@@ -2,6 +2,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::app::state::AppState;
+use crate::application::books::BookService;
 use crate::error::AppError;
 
 #[derive(Serialize)]
@@ -11,27 +12,22 @@ pub struct BookSummary {
     pub title: String,
     pub format: String,
     pub updated_at: String,
+    pub is_favorite: bool,
 }
 
 #[tauri::command]
 pub async fn books_list(state: State<'_, AppState>) -> Result<Vec<BookSummary>, AppError> {
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT id, title, source_format, updated_at
-         FROM books
-         WHERE deleted_at IS NULL
-         ORDER BY updated_at DESC
-         LIMIT 200",
-    )
-    .fetch_all(&state.pool)
-    .await?;
+    let service = BookService::new(&state.pool);
+    let books = service.list(200).await?;
 
-    Ok(rows
+    Ok(books
         .into_iter()
-        .map(|(id, title, format, updated_at)| BookSummary {
-            id,
-            title,
-            format,
-            updated_at,
+        .map(|book| BookSummary {
+            id: book.id,
+            title: book.title,
+            format: book.source_format,
+            updated_at: book.updated_at,
+            is_favorite: book.is_favorite,
         })
         .collect())
 }

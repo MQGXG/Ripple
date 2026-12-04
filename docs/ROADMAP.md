@@ -22,7 +22,7 @@
 
 ## M0：工程初始化
 
-> 进度：M0.1 与 M0.2 已完成（依赖、入口、Router、Pinia、Tailwind、IPC 往返、图标、SQLx、初始 migration、错误结构、日志）。M0.3–M0.6 待做。
+> 进度：M0.1–M0.3 已完成（依赖、入口、Router、Pinia、Tailwind、IPC 往返、图标、SQLx、初始 migration、错误结构、日志、资料库目录、文件存储服务、repository 分层）。M0.4–M0.6 待做。
 
 - 初始化 Tauri 2 + Vue 3 + TypeScript + Vite。
 - 配置 Tailwind CSS、Pinia、路由。

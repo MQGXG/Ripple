@@ -2891,8 +2891,10 @@ name = "ripple"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "hex",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tauri",
  "tauri-build",

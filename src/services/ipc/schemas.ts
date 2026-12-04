@@ -8,6 +8,13 @@ export const AppInfoSchema = z.object({
 export const StorageInfoSchema = z.object({
   databasePath: z.string(),
   databaseSizeBytes: z.number().int().nonnegative(),
+  libraryRoot: z.string(),
+  booksDir: z.string(),
+  attachmentsDir: z.string(),
+  coversDir: z.string(),
+  cacheDir: z.string(),
+  backupsDir: z.string(),
+  bookCount: z.number().int().nonnegative(),
 })
 
 export const BookSummarySchema = z.object({
@@ -15,6 +22,7 @@ export const BookSummarySchema = z.object({
   title: z.string(),
   format: z.string(),
   updatedAt: z.string(),
+  isFavorite: z.boolean(),
 })
 
 export const BookSummaryListSchema = z.array(BookSummarySchema)

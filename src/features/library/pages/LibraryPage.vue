@@ -2,11 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import {
-  AppInfoSchema,
-  BookSummaryListSchema,
-  StorageInfoSchema,
-} from '@/services/ipc/schemas'
+import { AppInfoSchema, BookSummaryListSchema, StorageInfoSchema } from '@/services/ipc/schemas'
 import type { AppInfo, BookSummary, StorageInfo } from '@/types/app'
 
 const appInfo = ref<AppInfo | null>(null)
@@ -77,12 +73,32 @@ onMounted(load)
       <div class="rounded-lg border border-stone/60 bg-white/60 p-5">
         <h2 class="text-sm font-medium">资料库</h2>
         <dl v-if="storage" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt class="text-ink/50">根目录</dt>
+          <dd class="break-all">{{ storage.libraryRoot }}</dd>
           <dt class="text-ink/50">数据库</dt>
           <dd class="break-all">{{ storage.databasePath }}</dd>
           <dt class="text-ink/50">大小</dt>
           <dd>{{ formatBytes(storage.databaseSizeBytes) }}</dd>
+          <dt class="text-ink/50">书籍</dt>
+          <dd>{{ storage.bookCount }} 本</dd>
         </dl>
       </div>
+    </div>
+
+    <div class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">
+      <h2 class="text-sm font-medium">目录结构</h2>
+      <dl v-if="storage" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dt class="text-ink/50">书籍</dt>
+        <dd class="break-all">{{ storage.booksDir }}</dd>
+        <dt class="text-ink/50">附件</dt>
+        <dd class="break-all">{{ storage.attachmentsDir }}</dd>
+        <dt class="text-ink/50">封面</dt>
+        <dd class="break-all">{{ storage.coversDir }}</dd>
+        <dt class="text-ink/50">缓存</dt>
+        <dd class="break-all">{{ storage.cacheDir }}</dd>
+        <dt class="text-ink/50">备份</dt>
+        <dd class="break-all">{{ storage.backupsDir }}</dd>
+      </dl>
     </div>
 
     <div class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">
@@ -95,8 +111,9 @@ onMounted(load)
         这里还很空。导入第一本书，澜自会起。
       </p>
       <ul v-else class="mt-3 divide-y divide-stone/40">
-        <li v-for="book in books" :key="book.id" class="py-2 text-sm">
-          {{ book.title }}
+        <li v-for="book in books" :key="book.id" class="flex items-center justify-between py-2 text-sm">
+          <span>{{ book.title }}</span>
+          <span v-if="book.isFavorite" class="text-xs text-teal">已收藏</span>
         </li>
       </ul>
     </div>

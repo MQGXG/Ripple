@@ -1,5 +1,7 @@
 mod app;
+mod application;
 mod commands;
+mod domain;
 mod error;
 mod infrastructure;
 
@@ -8,6 +10,7 @@ use tracing_subscriber::EnvFilter;
 
 use app::state::AppState;
 use infrastructure::database::pool;
+use infrastructure::filesystem::layout::StorageLayout;
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
@@ -26,14 +29,17 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
-            let database_dir = app_data_dir.join("database");
-            std::fs::create_dir_all(&database_dir)?;
-            let database_path = database_dir.join("app.sqlite");
+            let storage = StorageLayout::create(&app_data_dir)?;
+            let database_path = storage.database_dir.join("app.sqlite");
 
             let pool = tauri::async_runtime::block_on(pool::init_pool(&database_path))?;
-            tracing::info!(path = %database_path.display(), "database initialized");
+            tracing::info!(
+                database = %database_path.display(),
+                library = %storage.library_dir.display(),
+                "storage initialized"
+            );
 
-            app.manage(AppState::new(pool, database_path));
+            app.manage(AppState::new(pool, database_path, storage));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

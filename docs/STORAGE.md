@@ -72,7 +72,25 @@ AppData/
 
 ## 6. 路径安全
 
-- 所有外部传入路径先 `canonicalize`。
-- 校验结果必须位于资料库根目录之下。
-- 拒绝包含 `..`、绝对路径越界、符号链接指向库外的请求。
+- 拒绝绝对路径、`..`、根目录与盘符。
+- 目标文件不存在时先做组件级校验；文件存在后可用 `canonicalize` 再确认前缀仍在资料库内。
+- 拒绝符号链接指向库外的请求。
 - 不向前端返回内部绝对路径，除非接口明确需要且经过权限控制。
+
+## 7. 已落地的实现
+
+| 位置 | 内容 |
+|---|---|
+| `infrastructure/filesystem/layout.rs` | `StorageLayout`：启动时创建 `database/`、`library/{books,attachments,covers,exports}`、`cache/`、`backups/`、`logs/`；提供 `resolve_in_library` 与 `resolve_in_root` |
+| `infrastructure/filesystem/storage.rs` | `FileStorageService`：SHA-256、临时文件复制、校验后原子重命名、删除失败写入 `pending_cleanup` |
+| `infrastructure/database/repositories/book_repository.rs` | `BookRepository`：书籍列表与计数，软删除过滤 |
+| `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
+| `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
+
+路径规则：
+
+- `resolve_in_library("books/a.epub")` 返回 `library/books/a.epub`。
+- `resolve_in_library("../a.epub")`、绝对路径、含盘符路径一律返回 `STORAGE_PATH_ESCAPE`。
+- 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
+
+测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝。
