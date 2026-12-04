@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ivory: #f7f4ec;
+  --color-ink: #1f2328;
+  --color-teal: #4a6572;
+  --color-mist: #e6e2d8;
+  --color-stone: #d2cec5;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  isolation: isolate;
+}

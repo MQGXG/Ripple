@@ -1,0 +1,145 @@
+# 数据库设计
+
+> 状态：V1.0 基线
+> 读者：后端开发
+> 上游：[ARCHITECTURE.md](ARCHITECTURE.md)、[STORAGE.md](STORAGE.md)
+> 下游：[SEARCH.md](SEARCH.md)、[BACKUP.md](BACKUP.md)
+
+## 1. 数据库原则
+
+- 使用 SQLite。
+- 所有表使用稳定主键，建议 UUID 或 ULID 字符串。
+- 时间统一使用 UTC 时间戳或 ISO 8601 字符串，并在应用层统一转换。
+- 对用户可见内容支持软删除的表统一使用 `deleted_at`。
+- 为常用过滤字段、外键字段和排序字段建立索引。
+- 所有 schema 变更通过 migration 管理。
+- 数据库连接由统一的 Pool / DatabaseState 管理。
+
+## 2. 核心数据表
+
+| 领域 | 表 | 用途 |
+|---|---|---|
+| 系统 | `app_settings` | 应用设置 |
+| 系统 | `schema_metadata` | 数据库与数据格式版本元信息 |
+| 书库 | `books` | 书籍元数据 |
+| 书库 | `book_files` | 书籍文件及托管路径 |
+| 书库 | `book_chapters` | 章节目录与章节信息 |
+| 阅读 | `reading_progress` | 阅读进度 |
+| 阅读 | `bookmarks` | 书签 |
+| 阅读 | `highlights` | 高亮标注 |
+| 阅读 | `annotations` | 批注 |
+| 写作 | `document_folders` | 文档文件夹 |
+| 写作 | `documents` | 写作文档 |
+| 写作 | `document_versions` | 文档版本历史 |
+| 写作 | `document_assets` | 文档引用的图片等资源 |
+| 知识 | `excerpts` | 从书籍或资料中摘录的内容 |
+| 知识 | `notes` | 独立笔记 |
+| 知识 | `knowledge_cards` | 知识卡片 |
+| 知识 | `tags` | 标签 |
+| 知识 | `entity_tags` | 标签与实体关联 |
+| 知识 | `relations` | 实体之间的关系 |
+| 引用 | `citations` | 文档、摘录与来源之间的引用关系 |
+| 附件 | `attachments` | 通用附件元数据 |
+| 搜索 | `search_history` | 搜索历史 |
+| AI 预留 | `ai_conversations` | 未来 AI 会话 |
+| AI 预留 | `ai_messages` | 未来 AI 消息 |
+| 备份 | `backup_records` | 备份记录 |
+
+## 3. 关键字段
+
+### `books`
+
+`id`、`title`、`subtitle`、`authors_json`、`publisher`、`published_at`、`language`、`description`、`cover_path`、`source_format`、`file_id`、`created_at`、`updated_at`、`deleted_at`
+
+### `book_files`
+
+`id`、`book_id`、`relative_path`、`original_filename`、`file_format`、`mime_type`、`file_size`、`file_hash`、`imported_at`
+
+建议对 `(file_hash, book_id)` 建立唯一约束；跨书籍物理文件去重由文件存储服务决定。
+
+### `reading_progress`
+
+`id`、`book_id`、`locator_json`、`progress_percent`、`last_read_at`、`updated_at`
+
+`locator_json` 用于保存不同阅读格式的定位信息。EPUB 与 PDF 的定位结构不同，不应强行使用同一种坐标字段。
+
+### `documents`
+
+`id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`created_at`、`updated_at`、`deleted_at`
+
+TipTap 内容使用合法的空文档结构作为默认值：
+
+```json
+{ "type": "doc", "content": [] }
+```
+
+不要用 `{}` 作为默认 TipTap 文档内容。
+
+### `document_versions`
+
+`id`、`document_id`、`version_number`、`content_json`、`content_text`、`created_at`、`change_summary`
+
+### `excerpts`
+
+`id`、`book_id`、`chapter_id`、`source_locator_json`、`content`、`note`、`created_at`、`updated_at`、`deleted_at`
+
+### `highlights`
+
+`id`、`book_id`、`locator_json`、`selected_text`、`color`、`created_at`、`updated_at`、`deleted_at`
+
+### `annotations`
+
+`id`、`highlight_id`、`book_id`、`content`、`created_at`、`updated_at`、`deleted_at`
+
+## 4. 多态关系表的完整性
+
+`entity_tags`、`relations`、`citations` 等表可能关联多种实体类型。SQLite 普通外键无法校验多态目标是否真实存在。
+
+V1 规则：
+
+1. 将关联目标的 `entity_type` 和 `entity_id` 作为明确字段。
+2. 在 application service 中验证目标实体存在。
+3. 删除实体时统一清理或标记关联记录。
+4. 对关联创建、删除流程编写集成测试。
+
+多态关系规模变大时再引入统一实体注册表，V1 不提前复杂化。
+
+## 5. SQLite 连接配置
+
+以下配置在连接初始化或连接池连接钩子中落实：
+
+- `PRAGMA foreign_keys = ON`：必须对每个连接启用，不能只在 migration 中执行一次。
+- `PRAGMA journal_mode = WAL`：改善读写并发。
+- 设置合理的 `busy_timeout`。
+- 根据数据安全与性能要求设置 `synchronous`。
+- 连接池限制连接数，避免不必要的并发写入。
+- 备份使用 SQLite 支持的安全备份方式，不能在 WAL 状态下只复制主数据库文件。
+
+## 6. 全文搜索与中文分词
+
+SQLite FTS5 可以承担本地全文索引，但 `unicode61` 不提供适合中文的完整分词能力。
+
+V1 可评估：
+
+- 中文二元/多元 n-gram 索引。
+- 自定义 tokenizer。
+- 应用层中文切词后写入搜索字段。
+- 结构化字段检索与全文索引组合。
+
+先实现标题、作者、标签和正文的基础搜索，再用中文测试语料评估召回率与性能。详见 [SEARCH.md](SEARCH.md)。
+
+## 7. FTS 索引一致性
+
+- 插入时同步写入 FTS。
+- 更新时先删除旧索引，再按新内容和软删除状态决定是否重新插入。
+- 软删除时从 FTS 移除。
+- 恢复时重新加入 FTS。
+- migration 或修复工具应支持重建全文索引。
+- 对触发器与软删除流程编写测试。
+
+## 8. Migration 规则
+
+- 使用 SQLx migration，按时间顺序编号。
+- 已发布的 migration 不修改，只新增。
+- migration 前自动备份数据库。
+- 每次 migration 提供升级测试与新装测试两条路径。

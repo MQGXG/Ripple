@@ -1,0 +1,160 @@
+# Tauri Commands / IPC API
+
+> 状态：V1.0 基线
+> 读者：前端、后端开发
+> 上游：[ARCHITECTURE.md](ARCHITECTURE.md)、[BACKEND.md](BACKEND.md)
+> 下游：[FRONTEND.md](FRONTEND.md)
+
+## 1. 命令分组
+
+### 系统
+
+- `system_get_app_info`
+- `system_get_storage_info`
+- `system_open_path`
+- `system_get_capabilities`
+
+### 书籍
+
+- `books_import`
+- `books_list`
+- `books_get`
+- `books_update`
+- `books_delete`
+- `books_get_chapters`
+
+### 阅读
+
+- `reader_get_progress`
+- `reader_save_progress`
+- `reader_get_recent`
+- `reader_update_last_read`
+
+### 书签与标注
+
+- `bookmarks_create`
+- `bookmarks_list`
+- `bookmarks_update`
+- `bookmarks_delete`
+- `highlights_create`
+- `highlights_list`
+- `highlights_update`
+- `highlights_delete`
+- `annotations_create`
+- `annotations_update`
+- `annotations_delete`
+
+### 写作
+
+- `documents_create`
+- `documents_list`
+- `documents_get`
+- `documents_update`
+- `documents_delete`
+- `documents_move`
+- `documents_create_version`
+- `documents_list_versions`
+- `documents_restore_version`
+
+### 知识整理
+
+- `excerpts_create`
+- `excerpts_list`
+- `excerpts_update`
+- `excerpts_delete`
+- `notes_create`
+- `notes_list`
+- `notes_update`
+- `notes_delete`
+- `knowledge_cards_create`
+- `knowledge_cards_update`
+- `tags_list`
+- `tags_create`
+- `tags_update`
+- `tags_delete`
+
+### 引用与搜索
+
+- `citations_create`
+- `citations_list`
+- `search_all`
+- `search_history_list`
+- `search_history_clear`
+
+### 备份
+
+- `backup_create`
+- `backup_list`
+- `backup_verify`
+- `backup_restore`
+
+## 2. IPC 设计规范
+
+- 命令使用稳定、可读的 snake_case 名称。
+- 请求和响应结构使用 DTO，不直接暴露数据库实体。
+- 所有列表接口支持分页或限制返回数量。
+- 错误结构保持统一，例如 `code`、`message`、`details`。
+- 不向前端返回任意内部文件系统路径，除非接口确实需要且经过权限控制。
+- 可能耗时的操作支持进度事件或任务 ID。
+- 命令参数进行边界校验，包括字符串长度、文件大小和 ID 格式。
+
+## 3. 命名与序列化
+
+- Rust 命令函数 snake_case，DTO 使用 `#[serde(rename_all = "camelCase")]`。
+- 前端调用统一经 `services/ipc/invoke.ts`，不直接散落 `invoke`。
+- 命令名集中登记在 `services/ipc/commands.ts`。
+
+## 4. 统一错误结构
+
+```json
+{
+  "code": "BOOK_IMPORT_FAILED",
+  "message": "书籍导入失败",
+  "details": {
+    "reason": "UNSUPPORTED_FORMAT"
+  }
+}
+```
+
+### 错误码约定
+
+| 前缀 | 领域 |
+|---|---|
+| `SYSTEM_` | 系统与存储 |
+| `BOOK_` | 书库与导入 |
+| `READER_` | 阅读与进度 |
+| `ANNOTATION_` | 标注与批注 |
+| `DOCUMENT_` | 文档与版本 |
+| `KNOWLEDGE_` | 知识整理 |
+| `SEARCH_` | 搜索 |
+| `BACKUP_` | 备份与恢复 |
+
+错误码在实现时集中定义，前端按 `code` 分流提示，不解析 `message`。
+
+## 5. 长任务与进度
+
+导入、备份、恢复等可能耗时：
+
+- 调用返回 `taskId`。
+- 通过 Tauri event 推送 `task://progress`。
+- 支持取消：`task_cancel`。
+- 前端 Store 维护任务状态，不阻塞主界面。
+
+## 6. DTO 示例
+
+```ts
+export interface Book {
+  id: string
+  title: string
+  authors: string[]
+  format: 'epub' | 'pdf' | 'txt' | 'md'
+  coverPath?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type ReaderLocator =
+  | { type: 'epub'; cfi: string; href?: string }
+  | { type: 'pdf'; page: number; x?: number; y?: number }
+  | { type: 'text'; offset: number }
+```
