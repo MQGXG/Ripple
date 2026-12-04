@@ -2,18 +2,39 @@
 import { onMounted, ref } from 'vue'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import type { AppInfo } from '@/types/app'
+import {
+  AppInfoSchema,
+  BookSummaryListSchema,
+  StorageInfoSchema,
+} from '@/services/ipc/schemas'
+import type { AppInfo, BookSummary, StorageInfo } from '@/types/app'
 
-const info = ref<AppInfo | null>(null)
+const appInfo = ref<AppInfo | null>(null)
+const storage = ref<StorageInfo | null>(null)
+const books = ref<BookSummary[]>([])
 const error = ref<string | null>(null)
 const loading = ref(false)
 
-async function loadAppInfo() {
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+async function load() {
   loading.value = true
   error.value = null
 
   try {
-    info.value = await invokeCommand<AppInfo>(Commands.systemGetAppInfo)
+    const [rawAppInfo, rawStorage, rawBooks] = await Promise.all([
+      invokeCommand<unknown>(Commands.systemGetAppInfo),
+      invokeCommand<unknown>(Commands.systemGetStorageInfo),
+      invokeCommand<unknown>(Commands.booksList),
+    ])
+
+    appInfo.value = AppInfoSchema.parse(rawAppInfo)
+    storage.value = StorageInfoSchema.parse(rawStorage)
+    books.value = BookSummaryListSchema.parse(rawBooks)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -21,7 +42,7 @@ async function loadAppInfo() {
   }
 }
 
-onMounted(loadAppInfo)
+onMounted(load)
 </script>
 
 <template>
@@ -34,17 +55,50 @@ onMounted(loadAppInfo)
       </p>
     </header>
 
-    <div class="max-w-xl rounded-lg border border-stone/60 bg-white/60 p-5">
-      <h2 class="text-sm font-medium">运行环境</h2>
+    <p
+      v-if="error"
+      class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      {{ error }}
+    </p>
 
-      <p v-if="loading" class="mt-3 text-sm text-ink/50">读取中…</p>
-      <p v-else-if="error" class="mt-3 text-sm text-red-700">IPC 未连接：{{ error }}</p>
-      <dl v-else-if="info" class="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <dt class="text-ink/50">应用</dt>
-        <dd>{{ info.name }}</dd>
-        <dt class="text-ink/50">版本</dt>
-        <dd>{{ info.version }}</dd>
-      </dl>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="rounded-lg border border-stone/60 bg-white/60 p-5">
+        <h2 class="text-sm font-medium">运行环境</h2>
+        <p v-if="loading" class="mt-3 text-sm text-ink/50">读取中…</p>
+        <dl v-else-if="appInfo" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt class="text-ink/50">应用</dt>
+          <dd>{{ appInfo.name }}</dd>
+          <dt class="text-ink/50">版本</dt>
+          <dd>{{ appInfo.version }}</dd>
+        </dl>
+      </div>
+
+      <div class="rounded-lg border border-stone/60 bg-white/60 p-5">
+        <h2 class="text-sm font-medium">资料库</h2>
+        <dl v-if="storage" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt class="text-ink/50">数据库</dt>
+          <dd class="break-all">{{ storage.databasePath }}</dd>
+          <dt class="text-ink/50">大小</dt>
+          <dd>{{ formatBytes(storage.databaseSizeBytes) }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium">书库</h2>
+        <span class="text-xs text-ink/40">{{ books.length }} 本</span>
+      </div>
+
+      <p v-if="!loading && books.length === 0" class="mt-6 py-8 text-center text-sm text-ink/45">
+        这里还很空。导入第一本书，澜自会起。
+      </p>
+      <ul v-else class="mt-3 divide-y divide-stone/40">
+        <li v-for="book in books" :key="book.id" class="py-2 text-sm">
+          {{ book.title }}
+        </li>
+      </ul>
     </div>
   </section>
 </template>

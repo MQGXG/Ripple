@@ -82,7 +82,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-当前已完成 M0.1 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，`system_get_app_info` 的 IPC 往返可运行。
+当前已完成 M0.1 与 M0.2 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，`system_get_app_info`、`system_get_storage_info`、`books_list` 三个 IPC 可运行。
 
 ## 许可证
 

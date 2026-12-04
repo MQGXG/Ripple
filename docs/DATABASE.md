@@ -41,15 +41,17 @@
 | 引用 | `citations` | 文档、摘录与来源之间的引用关系 |
 | 附件 | `attachments` | 通用附件元数据 |
 | 搜索 | `search_history` | 搜索历史 |
-| AI 预留 | `ai_conversations` | 未来 AI 会话 |
-| AI 预留 | `ai_messages` | 未来 AI 消息 |
+| 运维 | `pending_cleanup` | 文件清理等待处理任务 |
+| AI 预留 | — | V1 不建表，仅保留扩展概念 |
 | 备份 | `backup_records` | 备份记录 |
 
 ## 3. 关键字段
 
 ### `books`
 
-`id`、`title`、`subtitle`、`authors_json`、`publisher`、`published_at`、`language`、`description`、`cover_path`、`source_format`、`file_id`、`created_at`、`updated_at`、`deleted_at`
+`id`、`title`、`subtitle`、`authors_json`、`publisher`、`published_at`、`language`、`description`、`cover_path`、`source_format`、`is_favorite`、`created_at`、`updated_at`、`deleted_at`
+
+书籍文件通过 `book_files.book_id` 关联，不在 `books` 上保存 `file_id`。
 
 ### `book_files`
 
@@ -65,7 +67,9 @@
 
 ### `documents`
 
-`id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`created_at`、`updated_at`、`deleted_at`
+`id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`created_at`、`updated_at`、`deleted_at`
+
+`revision` 用于自动保存的乐观锁：每次成功保存递增，旧版本写入被拒绝。
 
 TipTap 内容使用合法的空文档结构作为默认值：
 
@@ -143,3 +147,13 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
+
+## 9. 初始 migration（已落地）
+
+- 文件：`src-tauri/migrations/0001_init.sql`
+- 版本：`schema_metadata.schema_version = '1'`
+- 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
+- 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
+- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`bookmarks`、`highlights`、`annotations`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
+- 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
