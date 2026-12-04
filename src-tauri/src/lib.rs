@@ -2,7 +2,9 @@ mod app;
 mod application;
 mod commands;
 mod domain;
+mod dto;
 mod error;
+mod events;
 mod infrastructure;
 
 use tauri::Manager;
@@ -11,6 +13,7 @@ use tracing_subscriber::EnvFilter;
 use app::state::AppState;
 use infrastructure::database::pool;
 use infrastructure::filesystem::layout::StorageLayout;
+use infrastructure::protocol;
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
@@ -27,6 +30,9 @@ pub fn run() {
     init_tracing();
 
     tauri::Builder::default()
+        .register_uri_scheme_protocol(protocol::ASSET_PROTOCOL, |ctx, request| {
+            protocol::handle_asset_request(ctx, request)
+        })
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let storage = StorageLayout::create(&app_data_dir)?;
@@ -46,6 +52,7 @@ pub fn run() {
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
             commands::books::books_list,
+            commands::tasks::tasks_list,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

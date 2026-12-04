@@ -94,6 +94,32 @@
 - 文件系统操作与数据库事务无法天然构成一个原子事务，必须设计补偿与清理流程。
 - 同步功能未来通过接口接入，不在 V1 中提前实现复杂同步逻辑。
 
+## 3.1 请求与事件的流转
+
+命令调用：
+
+```text
+前端 service → invoke → command（DTO 校验/转换）
+             → application service
+             → repository / file storage
+             → SQLite / 文件系统
+```
+
+事件：
+
+```text
+application service → TaskRegistry 更新 → Tauri emit
+                    → 前端 listen → 更新 Store
+```
+
+边界规则：
+
+- DTO 只属于 IPC 边界，不进入 domain。
+- domain 不依赖 SQLx、Tauri、DTO。
+- application 可以编排 repository、文件存储和任务注册表。
+- infrastructure 提供实现，不反向依赖 application。
+- command 只做参数校验、DTO 转换与错误映射。
+
 ## 4. 工程目录
 
 ```text
@@ -115,10 +141,12 @@ Ripple/
 │  ├─ migrations/           SQL migration
 │  └─ src/
 │     ├─ app/               state / setup
-│     ├─ commands/          IPC 命令
+│     ├─ commands/          IPC 命令（薄适配）
+│     ├─ dto/               命令入参与返回结构
+│     ├─ events/            Tauri 事件名与 payload
 │     ├─ domain/            领域模型
-│     ├─ application/       用例服务
-│     ├─ infrastructure/    数据库 / 文件 / 解析 / 搜索
+│     ├─ application/       用例服务（books / tasks / …）
+│     ├─ infrastructure/    数据库 / 文件 / 协议 / 解析 / 搜索
 │     └─ error/             错误类型
 ├─ tests/                   frontend / integration
 ├─ package.json

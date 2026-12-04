@@ -82,7 +82,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-当前已完成 M0.1–M0.3 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，`system_get_app_info`、`system_get_storage_info`、`books_list` 三个 IPC 可运行。
+当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位，`system_get_app_info`、`system_get_storage_info`、`books_list`、`tasks_list` 四个 IPC 可运行。
 
 ## 许可证
 

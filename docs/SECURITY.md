@@ -27,6 +27,15 @@
 
 实际 capability 文件在 M0 配置，遵循最小权限。
 
+### asset 协议
+
+- 协议名 `asset`，Windows 下 URL 形如 `http://asset.localhost/<相对路径>`。
+- 回调把路径解析到资料库 `library/`，拒绝绝对路径、`..` 与盘符。
+- 只读取文件，不执行内容；越界返回 403，未命中返回 404。
+- CSP 已允许 `asset:` 与 `http://asset.localhost`。
+- 实现：`src-tauri/src/infrastructure/protocol/mod.rs`；前端 URL 生成：`src/services/ipc/assets.ts`。
+- M2 补 URL 解码、缓存头与流式读取。
+
 ## 2. 可靠性
 
 - 所有重要写入使用事务。

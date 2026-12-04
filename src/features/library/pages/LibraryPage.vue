@@ -2,12 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { AppInfoSchema, BookSummaryListSchema, StorageInfoSchema } from '@/services/ipc/schemas'
-import type { AppInfo, BookSummary, StorageInfo } from '@/types/app'
+import {
+  AppInfoSchema,
+  BookSummaryListSchema,
+  StorageInfoSchema,
+  TaskSnapshotListSchema,
+} from '@/services/ipc/schemas'
+import type { AppInfo, BookSummary, StorageInfo, TaskSnapshot } from '@/types/app'
 
 const appInfo = ref<AppInfo | null>(null)
 const storage = ref<StorageInfo | null>(null)
 const books = ref<BookSummary[]>([])
+const tasks = ref<TaskSnapshot[]>([])
 const error = ref<string | null>(null)
 const loading = ref(false)
 
@@ -22,15 +28,17 @@ async function load() {
   error.value = null
 
   try {
-    const [rawAppInfo, rawStorage, rawBooks] = await Promise.all([
+    const [rawAppInfo, rawStorage, rawBooks, rawTasks] = await Promise.all([
       invokeCommand<unknown>(Commands.systemGetAppInfo),
       invokeCommand<unknown>(Commands.systemGetStorageInfo),
       invokeCommand<unknown>(Commands.booksList),
+      invokeCommand<unknown>(Commands.tasksList),
     ])
 
     appInfo.value = AppInfoSchema.parse(rawAppInfo)
     storage.value = StorageInfoSchema.parse(rawStorage)
     books.value = BookSummaryListSchema.parse(rawBooks)
+    tasks.value = TaskSnapshotListSchema.parse(rawTasks)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -67,6 +75,8 @@ onMounted(load)
           <dd>{{ appInfo.name }}</dd>
           <dt class="text-ink/50">版本</dt>
           <dd>{{ appInfo.version }}</dd>
+          <dt class="text-ink/50">任务</dt>
+          <dd>{{ tasks.length }} 个</dd>
         </dl>
       </div>
 

@@ -72,7 +72,7 @@ impl StorageLayout {
     }
 }
 
-fn resolve_within(base: &Path, relative: &str) -> Result<PathBuf, AppError> {
+pub(crate) fn resolve_within(base: &Path, relative: &str) -> Result<PathBuf, AppError> {
     let rel = Path::new(relative);
 
     if rel.is_absolute() {

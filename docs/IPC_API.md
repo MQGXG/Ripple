@@ -136,9 +136,28 @@
 导入、备份、恢复等可能耗时：
 
 - 调用返回 `taskId`。
-- 通过 Tauri event 推送 `task://progress`。
-- 支持取消：`task_cancel`。
+- 任务状态通过 `TaskRegistry` 维护，`tasks_list` 可查询当前进程内的任务快照。
+- 通过 Tauri event 推送进度。
+- 支持取消：`task_cancel`（M2 实现）。
 - 前端 Store 维护任务状态，不阻塞主界面。
+
+### 事件
+
+| 事件 | 时机 | payload |
+|---|---|---|
+| `task://progress` | 进度更新 | `{ taskId, kind, processed, total, message }` |
+| `task://completed` | 任务完成 | `{ taskId, kind }` |
+| `task://failed` | 任务失败 | `{ taskId, kind, code, message }` |
+
+事件名与 payload 定义在 `src-tauri/src/events/`，前端监听封装在 `src/services/ipc/events.ts`。
+
+### 任务状态
+
+`pending` → `running` → `completed` / `failed` / `cancelled`。V1 任务只存在于当前进程，重启后清空。
+
+### 命令
+
+- `tasks_list`：返回当前任务快照列表。
 
 ## 6. DTO 示例
 

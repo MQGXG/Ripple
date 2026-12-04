@@ -5,6 +5,7 @@ export const Commands = {
   systemGetAppInfo: 'system_get_app_info',
   systemGetStorageInfo: 'system_get_storage_info',
   booksList: 'books_list',
+  tasksList: 'tasks_list',
 } as const
 
 export type CommandName = (typeof Commands)[keyof typeof Commands]

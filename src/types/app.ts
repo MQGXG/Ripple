@@ -22,3 +22,14 @@ export interface BookSummary {
   updatedAt: string
   isFavorite: boolean
 }
+
+export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+export interface TaskSnapshot {
+  id: string
+  kind: string
+  status: TaskStatus
+  processed: number
+  total: number | null
+  message: string | null
+}
