@@ -85,7 +85,7 @@
 - IPC 命令 snake_case；数据库表与字段 snake_case。
 - ID 字段统一 `id`，外键 `<entity>_id`。
 - Rust 侧序列化统一 `camelCase`（`#[serde(rename_all = "camelCase")]`），不让前端手写字段映射。
-- 提交前运行 `cargo fmt`、`cargo clippy`、`pnpm lint`、`pnpm typecheck` 与相关测试。
+- 提交前运行 `cargo fmt`、`cargo clippy`、`pnpm lint`、`pnpm typecheck`、`pnpm build` 与相关测试。
 
 ## 界面规范
 

@@ -412,6 +412,11 @@ function openHighlightById(id: string) {
   annotationDraft.value = highlight.annotations[0]?.content ?? ''
 }
 
+function cancelSelection() {
+  selection.value = null
+  adapter.clearSelection()
+}
+
 async function addHighlight(color: string) {
   const selected = selection.value
 
@@ -781,10 +786,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="px-2 text-xs text-ink/50 transition hover:text-ink"
-            @click="
-              selection = null
-              adapter.clearSelection()
-            "
+            @click="cancelSelection"
           >
             取消
           </button>

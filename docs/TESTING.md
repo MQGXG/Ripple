@@ -75,6 +75,7 @@ pnpm vitest run <file>
 - `cargo clippy -- -D warnings`
 - `pnpm lint`
 - `pnpm typecheck`
+- `pnpm build`（捕获 SFC 模板编译错误，`vue-tsc` 不覆盖这类问题）
 - 相关测试通过
 
 发版前额外：
