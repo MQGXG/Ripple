@@ -7,7 +7,8 @@
 
 ## 1. EPUB
 
-- 通过 epub.js 加载 EPUB。
+- 通过 epub.js 加载 EPUB，统一封装在 `ReaderAdapter` 后面，页面与业务层不直接调用引擎 API。
+- 引擎选型与回退条件见 [ADR 0006](ADR/0006-epub-engine.md)；S1-1 验证结果见 [验证记录](validation/s1-1-epub-engines/README.md)。
 - 保存 CFI 或等价稳定定位信息。
 - 记录章节 href、阅读进度和视图偏好。
 - 处理目录、分页、字体大小、行距、主题和高亮。
@@ -54,7 +55,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 不开放任意本地文件访问。
 - 前端只拿到可访问的资源 URL，不拿到任意绝对路径。
 
-> 具体协议方案在 M1 末尾定稿，并记录 ADR。
+> 具体协议方案在 M1 末尾定稿（S1-3），并记录 ADR。S1-1 已验证引擎可用 `ArrayBuffer` / `File` 打开，可作为受控协议之外的兜底加载方式。
 
 ## 6. 阅读进度
 

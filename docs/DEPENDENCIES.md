@@ -56,7 +56,7 @@
 | `@tiptap/extension-text-align` | ^3 | 对齐 | MIT | ✅ | 保留 |
 | `@tiptap/extension-highlight` | ^3 | 文本高亮 | MIT | ✅ | 保留 |
 | `@tiptap/markdown` | ^3 | Markdown 转换 | MIT | ✅ | 待验证（见 SPIKES） |
-| `epubjs` | ^0.3 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，需适配层（见 5.1） |
+| `epubjs` | ^0.3 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，已由 S1-1 验证，包 `ReaderAdapter`（见 ADR 0006） |
 | `pdfjs-dist` | ^5 | PDF 渲染 | Apache-2.0 | ✅ | 保留，保留 NOTICE |
 | `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | 保留 |
 | `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | 保留 |
@@ -130,8 +130,8 @@
 
 | 方案 | 许可证 | 更强在哪 | 弱在哪 | 结论 |
 |---|---|---|---|---|
-| **epub.js** | BSD-2-Clause | 示例多、API 简单、社区相对大 | 维护慢、0.3.x 长期、复杂 EPUB 要打补丁 | 默认方案 |
-| **foliate-js** | MIT | 更现代、更轻、Web Components、多格式（EPUB / MOBI / FB2 / CBZ） | 不是标准 npm 包、文档少、无 TypeScript 类型 | 备选 |
+| **epub.js** | BSD-2-Clause | 示例多、API 简单、社区相对大 | 维护慢、0.3.x 长期、复杂 EPUB 要打补丁 | 已选（S1-1 零失败，见 ADR 0006） |
+| **foliate-js** | MIT | 更现代、更轻、Web Components、多格式（EPUB / MOBI / FB2 / CBZ） | 不是标准 npm 包、文档少、无 TypeScript 类型 | 回退方案（触发条件见 ADR 0006） |
 | **Readium Web Toolkit** | BSD-3-Clause | EPUB 3 规范最完整、Readium CSS、LCP | 包大、API 复杂、学习成本高 | 严肃场景备选 |
 
 **谁真的更强**
@@ -140,7 +140,7 @@
 - 现代与轻量：foliate-js 更强。
 - 上手速度与资料：epub.js 最强。
 
-**判断**：epub.js 不是「最好」，是「最省事」。EPUB 是核心体验，必须用真实样本验证。若 M1 测试中脚注、竖排、复杂排版问题超过 3 类，评估 foliate-js 或 Readium。验证项见 [SPIKES.md](SPIKES.md)。
+**判断**：S1-1 用 9 本真实样本验证了 epub.js 与 foliate-js：渲染、目录、CFI、翻页、选区均通过，无失败类别。按既定决策线 V1 采用 epub.js，`ReaderAdapter` 隔离；foliate-js（上游 MIT）保留为回退。Tauri 协议、50 MB 大文件、加密字体、脚注跳转作为 M2 集成门禁，结果见 [S1-1 验证记录](validation/s1-1-epub-engines/README.md) 与 [ADR 0006](ADR/0006-epub-engine.md)。
 
 ### 5.2 Tailwind 4
 
@@ -212,7 +212,7 @@
 
 1. 「更强」的替代都各有明显短板，换过去是把已知问题换成未知问题。
 2. 真正的风险不在选型，在缺少适配层。只要 `ReaderAdapter`、`EditorAdapter` 等接口在，换库只是换实现。
-3. 唯一值得排期的是 M1 的 epub.js 与 foliate-js 真实样本对比，见 [SPIKES.md](SPIKES.md)。
+3. S1-1 已完成 epub.js 与 foliate-js 的真实样本对比，结论见 [S1-1 验证记录](validation/s1-1-epub-engines/README.md) 与 [ADR 0006](ADR/0006-epub-engine.md)；剩余集成门禁在 M2 复验。
 
 ## 6. 缺口
 

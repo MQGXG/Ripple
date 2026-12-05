@@ -16,7 +16,7 @@
 | 富文本与 Markdown 转换损失 | 格式不一致 | 明确支持范围，保留扩展数据 |
 | 大文件造成卡顿 | 阅读和导入体验差 | 后台任务、分页、缓存和虚拟化 |
 | 多态关系失去完整性 | 孤立关联数据 | service 层校验与删除清理测试 |
-| epub.js 维护缓慢 | 复杂 EPUB 兼容问题需自行修复 | 适配层隔离，M1 用真实样本验证，必要时评估 foliate-js / Readium |
+| epub.js 维护缓慢 | 复杂 EPUB 兼容问题需自行修复 | 适配层隔离；S1-1 功能验证通过，保留 foliate-js 回退（见 [ADR 0006](ADR/0006-epub-engine.md)），M2 复验协议与大文件 |
 | E2E 测试路径未定 | 发版前无法自动回归 | M0 验证 tauri-driver + WebdriverIO |
 | 依赖许可证或付费扩展 | 商用合规风险 | 依赖台账 + 许可证扫描 + 白名单，见 [DEPENDENCIES.md](DEPENDENCIES.md) |
 
