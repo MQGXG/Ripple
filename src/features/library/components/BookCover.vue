@@ -7,7 +7,7 @@ const props = defineProps<{
   progress?: number
 }>()
 
-const tones = ['bg-mist', 'bg-stone/40', 'bg-teal/10', 'bg-ink/5']
+const tones = ['bg-surface-muted', 'bg-line/40', 'bg-accent/10', 'bg-ink/5']
 
 const tone = computed(() => {
   const hash = Array.from(props.title).reduce(
@@ -25,11 +25,11 @@ const shortTitle = computed(() => Array.from(props.title).slice(0, 14).join(''))
 <template>
   <div class="flex min-w-0 flex-col gap-2">
     <div
-      class="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md border border-stone/60 p-3"
+      class="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md border border-line p-3"
       :class="tone"
     >
       <span
-        class="absolute right-2 top-2 rounded bg-ivory/70 px-1 text-[10px] uppercase tracking-wide text-ink/40"
+        class="absolute right-2 top-2 rounded bg-canvas/70 px-1 text-[10px] uppercase tracking-wide text-ink/40"
       >
         {{ format }}
       </span>
@@ -44,8 +44,8 @@ const shortTitle = computed(() => Array.from(props.title).slice(0, 14).join(''))
       <span v-else class="text-4xl font-medium text-ink/25">{{ initial }}</span>
 
       <div v-if="progress !== undefined" class="absolute inset-x-2 bottom-2">
-        <div class="h-1 overflow-hidden rounded-full bg-ivory/60">
-          <div class="h-full rounded-full bg-teal/60" :style="{ width: `${percent}%` }"></div>
+        <div class="h-1 overflow-hidden rounded-full bg-canvas/60">
+          <div class="h-full rounded-full bg-accent/60" :style="{ width: `${percent}%` }"></div>
         </div>
       </div>
     </div>

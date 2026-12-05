@@ -10,6 +10,11 @@ import {
 } from '@/services/ipc/schemas'
 import { useBookImport } from '@/features/library/composables/useBookImport'
 import BookCover from '@/features/library/components/BookCover.vue'
+import Button from '@/components/ui/Button.vue'
+import Card from '@/components/ui/Card.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import { buttonVariants } from '@/components/ui/buttonStyles'
 import { formatPercent } from '@/utils/format'
 import type { BookSummary, RecentBook, TaskSnapshot, TaskStatus } from '@/types/app'
 
@@ -144,30 +149,20 @@ onMounted(load)
   <section class="px-10 py-8">
     <header class="mb-8 flex items-start justify-between gap-6">
       <div>
-        <p class="text-xs tracking-[0.2em] text-teal/80">OVERVIEW</p>
+        <p class="text-xs tracking-[0.2em] text-accent/80">OVERVIEW</p>
         <h1 class="mt-2 text-3xl font-semibold">{{ greeting }}。观其澜，起于微。</h1>
         <p class="mt-2 text-sm text-ink/50">{{ dateLabel }}</p>
-        <p v-if="importStage" class="mt-2 text-sm text-teal">{{ importStage }}</p>
+        <p v-if="importStage" class="mt-2 text-sm text-accent">{{ importStage }}</p>
       </div>
-      <button
-        type="button"
-        class="shrink-0 rounded-md bg-teal px-4 py-2 text-sm font-medium text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="importing"
-        @click="importBook"
-      >
+      <Button class="shrink-0" :disabled="importing" @click="importBook">
         {{ importing ? '导入中…' : '导入书籍' }}
-      </button>
+      </Button>
     </header>
 
-    <p
-      v-if="loadError || importError"
-      class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-    >
-      {{ loadError ?? importError }}
-    </p>
+    <ErrorBanner :message="loadError ?? importError" />
 
     <div class="grid gap-4 lg:grid-cols-2">
-      <div class="rounded-lg border border-stone/60 bg-white/60 p-5">
+      <Card>
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-medium">继续阅读</h2>
           <span class="text-[11px] tracking-[0.2em] text-ink/30">READING</span>
@@ -195,56 +190,60 @@ onMounted(load)
             </p>
             <RouterLink
               :to="{ name: 'reader', params: { id: continueReading.id } }"
-              class="mt-5 inline-block rounded-md bg-teal px-3 py-1.5 text-xs text-ivory transition hover:opacity-90"
+              :class="buttonVariants('primary', 'sm')"
+              class="mt-5"
             >
               {{ continueReading.started ? '继续阅读' : '开始阅读' }}
             </RouterLink>
           </div>
         </div>
 
-        <div v-else class="flex min-h-40 flex-col items-center justify-center text-center">
-          <p class="text-sm text-ink/50">这里还很空。导入第一本书，澜自会起。</p>
-          <button
-            type="button"
-            class="mt-4 rounded-md border border-stone/60 px-3 py-1.5 text-xs text-ink/60 transition hover:bg-mist"
+        <EmptyState
+          v-else
+          title="这里还很空。导入第一本书，澜自会起。"
+          description="导入后，这里会显示你最近在读的书。"
+        >
+          <Button
+            class="mt-4"
+            variant="secondary"
+            size="sm"
             :disabled="importing"
             @click="importBook"
           >
             导入第一本书
-          </button>
-        </div>
-      </div>
+          </Button>
+        </EmptyState>
+      </Card>
 
-      <div class="rounded-lg border border-stone/60 bg-white/60 p-5">
+      <Card>
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-medium">继续写作</h2>
           <span class="text-[11px] tracking-[0.2em] text-ink/30">WRITING</span>
         </div>
 
-        <div class="flex min-h-40 flex-col items-center justify-center text-center">
-          <p class="text-lg font-medium text-ink/60">空白也是一种开始。</p>
-          <p class="mt-2 text-sm text-ink/40">写作系统将在 M4 接入。</p>
-          <RouterLink to="/writer" class="mt-4 text-xs text-teal underline">
+        <EmptyState title="空白也是一种开始。" description="写作系统将在 M4 接入。">
+          <RouterLink to="/writer" class="mt-4 text-xs text-accent underline">
             查看写作板块
           </RouterLink>
-        </div>
-      </div>
+        </EmptyState>
+      </Card>
     </div>
 
-    <div class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">
+    <Card class="mt-4">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-medium">
           {{ recent.length > 0 ? '最近阅读' : '最近加入' }}
         </h2>
-        <RouterLink to="/library" class="text-xs text-ink/40 transition hover:text-teal">
+        <RouterLink to="/library" class="text-xs text-ink/40 transition hover:text-accent">
           查看全部 →
         </RouterLink>
       </div>
 
       <p v-if="loading" class="py-10 text-center text-sm text-ink/45">读取中…</p>
-      <p v-else-if="shelfBooks.length === 0" class="py-12 text-center text-sm text-ink/45">
-        这里还很空。导入第一本书，澜自会起。
-      </p>
+      <EmptyState
+        v-else-if="shelfBooks.length === 0"
+        title="这里还很空。导入第一本书，澜自会起。"
+      />
       <div v-else class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <RouterLink
           v-for="book in shelfBooks"
@@ -256,7 +255,7 @@ onMounted(load)
 
         <button
           type="button"
-          class="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-stone/70 text-ink/35 transition hover:border-teal/50 hover:text-teal disabled:opacity-40"
+          class="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/50 hover:text-accent disabled:opacity-40"
           :disabled="importing"
           @click="importBook"
         >
@@ -264,20 +263,19 @@ onMounted(load)
           <span class="text-xs">导入</span>
         </button>
       </div>
-    </div>
+    </Card>
 
-    <div
-      v-if="activeTask"
-      class="mt-4 flex items-center justify-between gap-4 rounded-lg border border-stone/60 bg-white/60 px-5 py-4"
-    >
-      <div class="min-w-0">
-        <p class="text-sm font-medium">最近任务</p>
-        <p class="mt-1 truncate text-xs text-ink/45">
-          {{ taskLabel(activeTask.kind) }} · {{ statusLabels[activeTask.status] }} ·
-          {{ taskProgress(activeTask) }}
-        </p>
+    <Card v-if="activeTask" class="mt-4" :padded="false">
+      <div class="flex items-center justify-between gap-4 px-5 py-4">
+        <div class="min-w-0">
+          <p class="text-sm font-medium">最近任务</p>
+          <p class="mt-1 truncate text-xs text-ink/45">
+            {{ taskLabel(activeTask.kind) }} · {{ statusLabels[activeTask.status] }} ·
+            {{ taskProgress(activeTask) }}
+          </p>
+        </div>
+        <RouterLink to="/tasks" class="shrink-0 text-xs text-accent">任务中心 →</RouterLink>
       </div>
-      <RouterLink to="/tasks" class="shrink-0 text-xs text-teal">任务中心 →</RouterLink>
-    </div>
+    </Card>
   </section>
 </template>

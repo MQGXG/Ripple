@@ -26,7 +26,7 @@
 3. **主内容区**：书库、阅读器、笔记或编辑器。
 4. **辅助面板**：目录、批注、笔记、属性，按需显示。
 
-左侧导航：观澜（总览）/ 书库 / 最近阅读 / 高亮 / 摘录 / 笔记 / 文档 / 设置。
+左侧导航：观澜（总览）/ 阅读（书库）/ 写作 / 任务 / 设置。最近阅读、高亮、摘录作为页内区域，不单独占一级入口。
 
 底部：标签管理、搜索、设置、本地资料库状态。
 
@@ -36,10 +36,14 @@
 
 | 组件 | 规范 |
 |---|---|
-| 按钮 | 低圆角，避免胶囊式按钮泛滥 |
-| 卡片 | 浅色底、微弱边界 |
+| 按钮 | 统一使用 `src/components/ui/Button.vue`；变体 `primary` / `secondary` / `ghost` / `danger`，尺寸 `xs` / `sm` / `md`；链接按钮用 `buttonVariants()` |
+| 卡片 | 统一使用 `src/components/ui/Card.vue`，不在页面重复写边框与表面色 |
+| 输入框 | 统一使用 `src/components/ui/Field.vue`，支持单行与多行 |
+| 错误提示 | 统一使用 `src/components/ui/ErrorBanner.vue` |
+| 空状态 | 统一使用 `src/components/ui/EmptyState.vue` |
+| 页头 | 统一使用 `src/components/ui/PageHeader.vue` |
+| 书籍封面 | 统一使用 `src/features/library/components/BookCover.vue` |
 | 弹窗 | 简洁、明确层级 |
-| 输入框 | 柔和边框，聚焦时使用墨色描边 |
 | 侧边栏 | 固定宽度、低对比度背景 |
 | 分割线 | 细线、浅灰 |
 | 图标 | 统一线性图标，必要时使用填充 |
@@ -59,98 +63,86 @@
 
 ## 5. Design Token
 
+颜色集中在两个文件：
+
+- `src/styles/tokens.css`：原语、语义与深色模式变量。
+- `src/styles/main.css`：用 `@theme inline` 映射成 Tailwind 工具类。
+
+### 5.1 原语、语义与高亮
+
+```text
+原语：
+--ripple-ivory / --ripple-ink / --ripple-teal / --ripple-mist / --ripple-stone
+
+语义：
+--ripple-canvas       页面底色
+--ripple-text         主文字
+--ripple-accent       强调色
+--ripple-muted        次表面 / 分区
+--ripple-border       边框与分割线
+--ripple-surface      卡片表面
+--ripple-on-accent    强调色上的文字
+--ripple-danger       危险文字
+--ripple-danger-soft  危险浅底
+--ripple-danger-border 危险边框
+--ripple-sidebar      侧栏底色
+--ripple-pdf          PDF 外围底色
+
+高亮：
+--ripple-highlight-yellow / green / blue / pink
+```
+
+### 5.2 Tailwind 映射
+
 ```css
-:root {
-  /* Brand */
-  --ripple-ivory: #F7F4EC;
-  --ripple-ink: #1F2328;
-  --ripple-teal: #4A6572;
-  --ripple-mist: #E6E2D8;
-  --ripple-stone: #D2CEC5;
-
-  /* Surface */
-  --surface-app: #F7F4EC;
-  --surface-panel: #FFFFFF;
-  --surface-sidebar: #F0EDE4;
-  --surface-hover: #E6E2D8;
-
-  /* Text */
-  --text-primary: #1F2328;
-  --text-secondary: #5F666D;
-  --text-tertiary: #8A9199;
-  --text-inverse: #F7F4EC;
-
-  /* Border */
-  --border-subtle: #E6E2D8;
-  --border-default: #D2CEC5;
-
-  /* State */
-  --state-focus: #4A6572;
-  --state-success: #4F7A5C;
-  --state-warning: #9A7B3F;
-  --state-error: #9B4A44;
-
-  /* Shape */
-  --radius-small: 5px;
-  --radius-medium: 9px;
-  --radius-large: 14px;
-
-  /* Elevation */
-  --shadow-card: 0 2px 10px rgba(31, 35, 40, .04);
-  --shadow-dialog: 0 12px 40px rgba(31, 35, 40, .12);
+@theme inline {
+  --color-canvas: var(--ripple-canvas);
+  --color-surface: var(--ripple-surface);
+  --color-surface-muted: var(--ripple-muted);
+  --color-line: var(--ripple-border);
+  --color-accent: var(--ripple-accent);
+  --color-on-accent: var(--ripple-on-accent);
+  --color-danger: var(--ripple-danger);
+  --color-danger-soft: var(--ripple-danger-soft);
+  --color-danger-border: var(--ripple-danger-border);
+  --color-sidebar: var(--ripple-sidebar);
+  --color-pdf: var(--ripple-pdf);
 }
 ```
 
-### 深色模式
+页面使用 `bg-canvas`、`bg-surface`、`bg-surface-muted`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义工具类。旧别名 `ivory / teal / mist / stone` 仍保留映射，但新代码不再使用。
 
-```css
-:root[data-theme="dark"] {
-  --surface-app: #171A1D;
-  --surface-panel: #1F2328;
-  --surface-sidebar: #1B1F23;
-  --surface-hover: #262B30;
+### 5.3 使用规则
 
-  --text-primary: #E8E4DA;
-  --text-secondary: #A9AFB5;
-  --text-tertiary: #6F767D;
-  --text-inverse: #171A1D;
+- 不在页面写裸十六进制颜色。
+- 不使用 Tailwind 默认调色板（`bg-red-50`、`text-red-700` 等）。
+- 不使用旧品牌别名（`bg-teal`、`bg-ivory`、`border-stone` 等）。
+- 按钮、卡片、输入框、错误提示、空状态、页头统一使用共享组件。
+- `pnpm check:theme` 会扫描 `src` 并阻断上述违规。
 
-  --border-subtle: #2A2F34;
-  --border-default: #3A4046;
+允许的例外：
 
-  --ripple-teal: #7FA3B0;
-  --state-focus: #7FA3B0;
+- `src/styles/tokens.css` 与 `src/theme/highlightColors.ts` 的色值定义。
+- `src/features/reader/services/pdfReader.ts` 的 PDF 页面画布 `bg-white`，因为 PDF 页面本身应保持白底。
 
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, .28);
-  --shadow-dialog: 0 12px 40px rgba(0, 0, 0, .48);
-}
+### 5.4 深色模式
+
+`tokens.css` 已包含 `[data-theme='dark']` 的语义值。切换方式：
+
+```ts
+document.documentElement.dataset.theme = 'dark'
 ```
 
-### Tailwind 映射
+应用 UI 已经可以随 token 切换；但 EPUB iframe 与 PDF 页面仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
 
-Tailwind v4 使用 `@theme`：
+### 5.5 圆角与阴影
 
-```css
-@import "tailwindcss";
-
-@theme {
-  --color-ivory: #F7F4EC;
-  --color-ink: #1F2328;
-  --color-teal: #4A6572;
-  --color-mist: #E6E2D8;
-  --color-stone: #D2CEC5;
-  --radius-sm: 5px;
-  --radius-md: 9px;
-  --radius-lg: 14px;
-}
-```
-
-组件统一引用 token，不在页面写死色值。
+圆角与阴影目前仍使用 Tailwind 默认工具类，尚未 token 化。做完整皮肤系统时再补 `--radius-*` 与 `--shadow-*`。
 
 ## 6. 可访问性
 
 - 正文对比度不低于 4.5:1；大字号不低于 3:1。
-- 焦点态必须可见，使用 `--state-focus`。
+- 焦点态必须可见，使用 `--color-accent` 作为聚焦边框或焦点环。
 - 不只用颜色传达状态，配合图标或文字。
 - 键盘可达：所有主要操作有快捷键或 Tab 路径。
 

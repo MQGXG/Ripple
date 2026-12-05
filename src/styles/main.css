@@ -1,15 +1,28 @@
 @import 'tailwindcss';
+@import './tokens.css';
 
-@theme {
-  --color-ivory: #f7f4ec;
-  --color-ink: #1f2328;
-  --color-teal: #4a6572;
-  --color-mist: #e6e2d8;
-  --color-stone: #d2cec5;
-}
+@theme inline {
+  --color-ivory: var(--ripple-canvas);
+  --color-ink: var(--ripple-text);
+  --color-teal: var(--ripple-accent);
+  --color-mist: var(--ripple-muted);
+  --color-stone: var(--ripple-border);
 
-:root {
-  color-scheme: light;
+  --color-canvas: var(--ripple-canvas);
+  --color-surface: var(--ripple-surface);
+  --color-surface-muted: var(--ripple-muted);
+  --color-line: var(--ripple-border);
+  --color-accent: var(--ripple-accent);
+  --color-on-accent: var(--ripple-on-accent);
+  --color-danger: var(--ripple-danger);
+  --color-danger-soft: var(--ripple-danger-soft);
+  --color-danger-border: var(--ripple-danger-border);
+  --color-sidebar: var(--ripple-sidebar);
+  --color-pdf: var(--ripple-pdf);
+  --color-highlight-yellow: var(--ripple-highlight-yellow);
+  --color-highlight-green: var(--ripple-highlight-green);
+  --color-highlight-blue: var(--ripple-highlight-blue);
+  --color-highlight-pink: var(--ripple-highlight-pink);
 }
 
 html,
@@ -21,7 +34,12 @@ body,
 body {
   margin: 0;
   font-family:
-    'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    'Segoe UI',
+    'Microsoft YaHei',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

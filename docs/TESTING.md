@@ -76,6 +76,7 @@ pnpm vitest run <file>
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm build`（捕获 SFC 模板编译错误，`vue-tsc` 不覆盖这类问题）
+- `pnpm check:theme`（禁止裸 hex、默认调色板与旧品牌别名）
 - 相关测试通过
 
 发版前额外：

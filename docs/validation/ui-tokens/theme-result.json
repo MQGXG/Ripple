@@ -1,0 +1,22 @@
+{
+  "setup": {
+    "bookId": "aefe63df-9355-4a03-beec-a57f12def63c"
+  },
+  "light": {
+    "theme": "light",
+    "rootBg": "rgb(247, 244, 236)",
+    "asideBg": "rgb(240, 237, 228)",
+    "cardBg": "oklab(0.999994 0.0000455677 0.0000200868 / 0.6)",
+    "buttonBg": "rgb(74, 101, 114)",
+    "buttonColor": "rgb(247, 244, 236)"
+  },
+  "dark": {
+    "theme": "dark",
+    "rootBg": "rgb(22, 24, 27)",
+    "asideBg": "rgb(26, 29, 33)",
+    "cardBg": "oklab(0.246337 -0.0021818 -0.00853074 / 0.6)",
+    "buttonBg": "rgb(127, 160, 173)",
+    "buttonColor": "rgb(16, 18, 20)"
+  },
+  "consoleErrors": []
+}

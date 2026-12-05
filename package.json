@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:theme": "node scripts/check-theme.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light;
+
+  /* 原语 */
+  --ripple-ivory: #f7f4ec;
+  --ripple-ink: #1f2328;
+  --ripple-teal: #4a6572;
+  --ripple-mist: #e6e2d8;
+  --ripple-stone: #d2cec5;
+
+  /* 语义 */
+  --ripple-canvas: var(--ripple-ivory);
+  --ripple-text: var(--ripple-ink);
+  --ripple-accent: var(--ripple-teal);
+  --ripple-muted: var(--ripple-mist);
+  --ripple-border: var(--ripple-stone);
+  --ripple-surface: #ffffff;
+  --ripple-on-accent: var(--ripple-ivory);
+  --ripple-danger: #b42318;
+  --ripple-danger-soft: #fef3f2;
+  --ripple-danger-border: #fecdca;
+  --ripple-sidebar: #f0ede4;
+  --ripple-pdf: #d9d5cc;
+
+  /* 高亮 */
+  --ripple-highlight-yellow: #f6d365;
+  --ripple-highlight-green: #9fd8a0;
+  --ripple-highlight-blue: #9ec9f0;
+  --ripple-highlight-pink: #f3a6c0;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ripple-canvas: #16181b;
+  --ripple-text: #e8e6e1;
+  --ripple-accent: #7fa0ad;
+  --ripple-muted: #262a2f;
+  --ripple-border: #34383e;
+  --ripple-surface: #1e2125;
+  --ripple-on-accent: #101214;
+  --ripple-danger: #ff8a80;
+  --ripple-danger-soft: #3a1f1f;
+  --ripple-danger-border: #5c2b2b;
+  --ripple-sidebar: #1a1d21;
+  --ripple-pdf: #2a2d31;
+
+  --ripple-highlight-yellow: #8a6d2f;
+  --ripple-highlight-green: #4f7a52;
+  --ripple-highlight-blue: #4a6f8f;
+  --ripple-highlight-pink: #8a4d63;
+}

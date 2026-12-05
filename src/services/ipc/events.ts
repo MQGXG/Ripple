@@ -26,9 +26,7 @@ export interface TaskFailedEvent {
   message: string
 }
 
-export function onTaskProgress(
-  handler: (payload: TaskProgressEvent) => void,
-): Promise<UnlistenFn> {
+export function onTaskProgress(handler: (payload: TaskProgressEvent) => void): Promise<UnlistenFn> {
   return listen<TaskProgressEvent>(TaskEvents.progress, (event) => handler(event.payload))
 }
 

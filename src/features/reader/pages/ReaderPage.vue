@@ -31,13 +31,9 @@ import {
   type TextChapter,
 } from '@/features/reader/services/textReader'
 import type { BookDetail, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
-
-const highlightColors = [
-  { name: 'yellow', hex: '#f6d365' },
-  { name: 'green', hex: '#9fd8a0' },
-  { name: 'blue', hex: '#9ec9f0' },
-  { name: 'pink', hex: '#f3a6c0' },
-]
+import { highlightColors } from '@/theme/highlightColors'
+import Button from '@/components/ui/Button.vue'
+import { buttonVariants } from '@/components/ui/buttonStyles'
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
@@ -686,70 +682,40 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="flex h-full min-h-0 flex-col bg-ivory">
-    <header class="flex items-center gap-3 border-b border-stone/60 px-4 py-2">
-      <RouterLink
-        to="/library"
-        class="rounded px-2 py-1 text-sm text-ink/60 transition hover:bg-mist hover:text-ink"
-      >
-        ← 书库
-      </RouterLink>
+  <section class="flex h-full min-h-0 flex-col bg-canvas">
+    <header class="flex items-center gap-3 border-b border-line px-4 py-2">
+      <RouterLink to="/library" :class="buttonVariants('ghost', 'xs')"> ← 书库 </RouterLink>
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ detail?.title ?? '阅读' }}
       </span>
       <span class="text-xs tabular-nums text-ink/50">{{ percentLabel }}</span>
-      <button
+      <Button
         v-if="mode !== 'pdf'"
-        type="button"
-        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
+        variant="ghost"
+        size="xs"
         :disabled="loading"
         @click="toggleToc"
       >
         目录
-      </button>
-      <button
-        type="button"
-        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
-        :disabled="loading"
-        @click="toggleBookmarks"
-      >
-        书签
-      </button>
-      <button
+      </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleBookmarks"> 书签 </Button>
+      <Button
         v-if="mode === 'epub'"
-        type="button"
-        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
+        variant="ghost"
+        size="xs"
         :disabled="loading"
         @click="toggleHighlights"
       >
         高亮
-      </button>
-      <button
-        type="button"
-        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
-        :disabled="loading"
-        @click="prevPage"
-      >
-        上一页
-      </button>
-      <button
-        type="button"
-        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
-        :disabled="loading"
-        @click="nextPage"
-      >
-        下一页
-      </button>
+      </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage"> 上一页 </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage"> 下一页 </Button>
     </header>
 
     <div class="relative min-h-0 flex-1">
       <div v-if="mode === 'epub' || mode === null" ref="viewer" class="h-full w-full"></div>
 
-      <div
-        v-else-if="mode === 'pdf'"
-        ref="pdfViewer"
-        class="h-full overflow-auto bg-[#d9d5cc] p-4"
-      ></div>
+      <div v-else-if="mode === 'pdf'" ref="pdfViewer" class="h-full overflow-auto bg-pdf p-4"></div>
 
       <div
         v-else
@@ -769,7 +735,7 @@ onUnmounted(() => {
 
       <div
         v-if="selection"
-        class="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-stone/60 bg-ivory/95 p-2 shadow-lg"
+        class="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-line bg-canvas/95 p-2 shadow-lg"
       >
         <div class="flex items-center gap-2">
           <span class="px-1 text-xs text-ink/50">高亮</span>
@@ -795,22 +761,22 @@ onUnmounted(() => {
 
       <div
         v-if="loading"
-        class="absolute inset-0 flex items-center justify-center bg-ivory/85 text-sm text-ink/50"
+        class="absolute inset-0 flex items-center justify-center bg-canvas/85 text-sm text-ink/50"
       >
         正在打开…
       </div>
 
       <div
         v-if="error"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ivory/95 px-8 text-center"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-canvas/95 px-8 text-center"
       >
-        <p class="text-sm text-red-700">{{ error }}</p>
-        <RouterLink to="/library" class="text-sm text-teal underline">返回书库</RouterLink>
+        <p class="text-sm text-danger">{{ error }}</p>
+        <RouterLink to="/library" class="text-sm text-accent underline">返回书库</RouterLink>
       </div>
 
       <aside
         v-if="tocOpen"
-        class="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-stone/60 bg-ivory/95 p-3"
+        class="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-line bg-canvas/95 p-3"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">目录</span>
@@ -828,7 +794,7 @@ onUnmounted(() => {
           <li v-for="item in tocItems" :key="item.id">
             <button
               type="button"
-              class="w-full rounded py-1 pr-2 text-left text-sm text-ink/75 transition hover:bg-mist hover:text-ink"
+              class="w-full rounded py-1 pr-2 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
               :style="{ paddingLeft: `${8 + item.level * 12}px` }"
               @click="goTo(item)"
             >
@@ -840,7 +806,7 @@ onUnmounted(() => {
 
       <aside
         v-if="bookmarksOpen"
-        class="absolute inset-y-0 right-0 w-80 overflow-y-auto border-l border-stone/60 bg-ivory/95 p-3"
+        class="absolute inset-y-0 right-0 w-80 overflow-y-auto border-l border-line bg-canvas/95 p-3"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">书签</span>
@@ -853,16 +819,11 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <button
-          type="button"
-          class="w-full rounded-md bg-teal px-3 py-1.5 text-sm text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="bookmarkBusy || !hasLocation"
-          @click="addBookmark"
-        >
+        <Button class="w-full" :disabled="bookmarkBusy || !hasLocation" @click="addBookmark">
           {{ bookmarkBusy ? '添加中…' : '添加当前位置' }}
-        </button>
+        </Button>
 
-        <p v-if="bookmarkError" class="mt-2 text-xs text-red-700">{{ bookmarkError }}</p>
+        <p v-if="bookmarkError" class="mt-2 text-xs text-danger">{{ bookmarkError }}</p>
 
         <p v-if="bookmarks.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
           还没有书签。
@@ -871,7 +832,7 @@ onUnmounted(() => {
           <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-start gap-2">
             <button
               type="button"
-              class="min-w-0 flex-1 rounded px-2 py-1 text-left text-sm text-ink/75 transition hover:bg-mist hover:text-ink"
+              class="min-w-0 flex-1 rounded px-2 py-1 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
               @click="openBookmark(bookmark)"
             >
               <span class="block truncate">{{ bookmark.label ?? '未命名书签' }}</span>
@@ -881,7 +842,7 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
-              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-red-700"
+              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
               @click="removeBookmark(bookmark)"
             >
               删除
@@ -892,7 +853,7 @@ onUnmounted(() => {
 
       <aside
         v-if="highlightsOpen"
-        class="absolute inset-y-0 right-0 w-96 overflow-y-auto border-l border-stone/60 bg-ivory/95 p-3"
+        class="absolute inset-y-0 right-0 w-96 overflow-y-auto border-l border-line bg-canvas/95 p-3"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">高亮与批注</span>
@@ -905,7 +866,7 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <p v-if="highlightError" class="mb-2 text-xs text-red-700">{{ highlightError }}</p>
+        <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
 
         <p v-if="highlights.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
           选中正文文字即可添加高亮。
@@ -915,7 +876,7 @@ onUnmounted(() => {
           <li
             v-for="highlight in highlights"
             :key="highlight.id"
-            class="rounded-md border border-stone/50 p-2"
+            class="rounded-md border border-line p-2"
           >
             <div class="flex items-start gap-2">
               <button
@@ -932,7 +893,7 @@ onUnmounted(() => {
               </button>
               <button
                 type="button"
-                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-red-700"
+                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
                 @click="removeHighlight(highlight)"
               >
                 删除
@@ -943,12 +904,12 @@ onUnmounted(() => {
               <p
                 v-for="annotation in highlight.annotations"
                 :key="annotation.id"
-                class="rounded bg-mist/60 px-2 py-1 text-xs text-ink/60"
+                class="rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/60"
               >
                 {{ annotation.content }}
                 <button
                   type="button"
-                  class="ml-1 text-ink/30 transition hover:text-red-700"
+                  class="ml-1 text-ink/30 transition hover:text-danger"
                   @click="removeAnnotation(highlight, annotation)"
                 >
                   ×
@@ -960,7 +921,7 @@ onUnmounted(() => {
               <textarea
                 v-model="annotationDraft"
                 rows="3"
-                class="w-full rounded border border-stone/60 bg-white/70 px-2 py-1 text-sm outline-none focus:border-teal"
+                class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
                 placeholder="写批注…"
               ></textarea>
               <div class="flex items-center justify-between">
@@ -976,14 +937,13 @@ onUnmounted(() => {
                     @click="changeHighlightColor(highlight, color.name)"
                   ></button>
                 </div>
-                <button
-                  type="button"
-                  class="rounded bg-teal px-2 py-1 text-xs text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                <Button
+                  size="sm"
                   :disabled="highlightBusy || !annotationDraft.trim()"
                   @click="saveAnnotation(highlight)"
                 >
                   保存批注
-                </button>
+                </Button>
               </div>
             </div>
           </li>
@@ -992,7 +952,7 @@ onUnmounted(() => {
     </div>
 
     <footer
-      class="flex items-center justify-between border-t border-stone/60 px-4 py-1 text-[11px] text-ink/40"
+      class="flex items-center justify-between border-t border-line px-4 py-1 text-[11px] text-ink/40"
     >
       <span class="truncate">{{ currentLabel }}</span>
       <span>← / → 翻页</span>

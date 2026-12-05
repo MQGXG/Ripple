@@ -33,6 +33,14 @@ AppShell
 
 当前一级导航收敛为「观澜 / 阅读 / 写作」+「任务 / 设置」。**知微 · 精读**作为阅读器内的标注、摘录工具层，不单独占一级入口；运行环境与资料库路径移到设置页，不再占用首页。
 
+### 1.1 设计 Token 与基础组件
+
+- 颜色只从 `src/styles/tokens.css` 的语义变量取，`src/styles/main.css` 用 `@theme inline` 映射为 Tailwind 工具类。
+- 页面使用 `bg-canvas`、`bg-surface`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义类。
+- 按钮、卡片、输入框、错误提示、空状态、页头统一使用 `src/components/ui/` 下的组件。
+- 高亮色统一在 `src/theme/highlightColors.ts`。
+- `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
+
 最终导航名称与视觉层级在 UI 设计阶段调整，以上是功能结构基线。品牌模式命名见 [BRAND.md](BRAND.md)。
 
 ## 2. Pinia Store 划分

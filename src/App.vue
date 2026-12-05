@@ -14,10 +14,8 @@ const utilities = [
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-ivory text-ink">
-    <aside
-      class="h-full w-56 shrink-0 overflow-y-auto border-r border-stone/60 bg-[#F0EDE4] px-3 py-4"
-    >
+  <div class="flex h-screen overflow-hidden bg-canvas text-ink">
+    <aside class="h-full w-56 shrink-0 overflow-y-auto border-r border-line bg-sidebar px-3 py-4">
       <div class="mb-6 px-2">
         <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
         <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
@@ -28,21 +26,21 @@ const utilities = [
           v-for="item in navigation"
           :key="item.to"
           :to="item.to"
-          class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-mist hover:text-ink"
-          exact-active-class="bg-mist text-ink"
+          class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+          exact-active-class="bg-surface-muted text-ink"
         >
           {{ item.label }}
         </RouterLink>
       </nav>
 
-      <div class="mt-6 border-t border-stone/50 pt-4">
+      <div class="mt-6 border-t border-line pt-4">
         <nav class="space-y-1">
           <RouterLink
             v-for="item in utilities"
             :key="item.to"
             :to="item.to"
-            class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-mist hover:text-ink"
-            exact-active-class="bg-mist text-ink"
+            class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+            exact-active-class="bg-surface-muted text-ink"
           >
             {{ item.label }}
           </RouterLink>

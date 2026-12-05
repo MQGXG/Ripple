@@ -9,6 +9,7 @@ import type {
   ReaderTocItem,
 } from './readerTypes'
 import { flattenToc, toReaderLocation } from './readerUtils'
+import { highlightHex } from '@/theme/highlightColors'
 
 export type {
   ReaderAdapter,
@@ -18,13 +19,6 @@ export type {
   ReaderTocItem,
 } from './readerTypes'
 export { clampPercentage, flattenToc } from './readerUtils'
-
-const HIGHLIGHT_COLORS: Record<string, string> = {
-  yellow: '#f6d365',
-  green: '#9fd8a0',
-  blue: '#9ec9f0',
-  pink: '#f3a6c0',
-}
 
 /**
  * epub.js 的唯一接入点。页面与业务层只依赖 ReaderAdapter，
@@ -169,7 +163,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
   addHighlight(cfiRange: string, color: string, onClick?: () => void): void {
     this.rendition?.annotations.highlight(cfiRange, {}, onClick, 'ripple-highlight', {
-      fill: HIGHLIGHT_COLORS[color] ?? HIGHLIGHT_COLORS.yellow,
+      fill: highlightHex(color),
       'fill-opacity': '0.35',
       'mix-blend-mode': 'multiply',
     })
