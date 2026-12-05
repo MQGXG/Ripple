@@ -37,6 +37,23 @@ export function pdfProgress(page: number, pageCount: number): number {
   return clampPercentage((page - 1) / (pageCount - 1))
 }
 
+/**
+ * PDF 大纲的 href 存的是目标页码。取最后一个页码不超过当前页的条目作为高亮项。
+ */
+export function findActivePdfTocId(items: ReaderTocItem[], page: number): string | null {
+  let active: string | null = null
+
+  for (const item of items) {
+    const itemPage = Number.parseInt(item.href, 10)
+
+    if (Number.isFinite(itemPage) && itemPage <= page) {
+      active = item.id
+    }
+  }
+
+  return active
+}
+
 export interface EpubLocationLike {
   start?: {
     cfi?: string

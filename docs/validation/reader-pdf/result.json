@@ -1,0 +1,70 @@
+{
+  "alice": {
+    "id": "71b25a70-e9e8-4e6d-a086-e146172c31c0",
+    "title": "sample-alice"
+  },
+  "paper": {
+    "id": "dbc1bbb3-5e98-4527-b4d9-27f027eb52d6",
+    "title": "sample-paper"
+  },
+  "initial": {
+    "pageInput": "1",
+    "footer": "上一页 第 / 69 页 695.0 KB − 100% + 0%PDF下一页",
+    "canvasWidth": "1024px",
+    "title": "← 书库 sample-alice 侧栏 Aa 更多 已固定"
+  },
+  "jumped": true,
+  "jumpState": {
+    "pageInput": "30",
+    "footer": "上一页 第 / 69 页 695.0 KB − 100% + 43%PDF下一页",
+    "percent": 43
+  },
+  "widthBeforeZoom": "1009px",
+  "zoomClicked": true,
+  "zoomState": {
+    "footer": "上一页 第 / 69 页 695.0 KB − 125% + 43%PDF下一页",
+    "canvasWidth": "1261px",
+    "stored": "{\"version\":1,\"fontFamily\":\"sans\",\"fontSize\":17,\"letterSpacing\":0,\"lineHeight\":1.9,\"pageWidth\":720,\"horizontalInset\":24,\"paragraphSpacing\":0.8,\"textAlign\":\"left\",\"cjkWrapOptimize\":true,\"stickyChapterTitle\":true,\"paletteId\":\"paper\",\"paletteMode\":\"follow\",\"chromePinned\":true,\"pdfZoom\":1.25}"
+  },
+  "moreMenu": [
+    "切换侧栏Ctrl+B",
+    "阅读设置Ctrl+,",
+    "放大 PDF",
+    "缩小 PDF",
+    "PDF 适应宽度",
+    "全屏F11",
+    "✓取消固定工具栏"
+  ],
+  "resetFromMenu": true,
+  "resetClicked": true,
+  "zoomAfterReset": "上一页 第 / 69 页 695.0 KB − 100% + 43%PDF下一页",
+  "aliceToc": "目录 0书签 0标注 0 × 这本书没有目录。 共 0 章",
+  "outlineState": {
+    "header": "← 书库 sample-paper 侧栏 Aa 更多 已固定",
+    "text": "目录 1书签 0标注 0 × ABSTRACT共 1 章 定位当前章节",
+    "items": [
+      {
+        "label": "ABSTRACT",
+        "paddingLeft": "8px"
+      }
+    ]
+  },
+  "toPageTwo": true,
+  "pageTwo": "2",
+  "outlineClick": "ABSTRACT",
+  "outlineJump": {
+    "pageInput": "1",
+    "footer": "共 1 章 定位当前章节",
+    "active": [
+      "ABSTRACT"
+    ]
+  },
+  "deleteResults": [
+    "deleted:71b25a70-e9e8-4e6d-a086-e146172c31c0",
+    "deleted:dbc1bbb3-5e98-4527-b4d9-27f027eb52d6"
+  ],
+  "remainingBooks": [
+    "龙族"
+  ],
+  "consoleErrors": []
+}

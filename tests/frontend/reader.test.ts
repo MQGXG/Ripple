@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampPercentage,
+  findActivePdfTocId,
   flattenToc,
   parseReaderLocator,
   pdfProgress,
@@ -198,6 +199,7 @@ describe('reader helpers', () => {
       textAlign: 'unknown',
       paletteId: 'missing',
       paletteMode: 'unknown',
+      pdfZoom: 99,
     })
 
     expect(normalized.fontSize).toBe(30)
@@ -206,6 +208,9 @@ describe('reader helpers', () => {
     expect(normalized.horizontalInset).toBe(8)
     expect(normalized.pageWidth).toBe(520)
     expect(normalized.paragraphSpacing).toBe(1.6)
+    expect(normalized.pdfZoom).toBe(3)
+    expect(normalizeReaderPreferences({ pdfZoom: 0.1 }).pdfZoom).toBe(0.5)
+    expect(normalizeReaderPreferences({ pdfZoom: 1.1 }).pdfZoom).toBe(1)
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
     expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
@@ -360,5 +365,20 @@ describe('reader helpers', () => {
     expect(pdfProgress(3, 5)).toBeCloseTo(0.5, 6)
     expect(pdfProgress(1, 1)).toBe(1)
     expect(pdfProgress(1, 0)).toBe(0)
+  })
+
+  it('finds the active pdf outline entry for the current page', () => {
+    const items = [
+      { id: 'pdf-0', label: '封面', href: '1', level: 0 },
+      { id: 'pdf-1', label: '第一章', href: '3', level: 0 },
+      { id: 'pdf-2', label: '第一节', href: '5', level: 1 },
+      { id: 'pdf-3', label: '第二章', href: '9', level: 0 },
+    ]
+
+    expect(findActivePdfTocId(items, 1)).toBe('pdf-0')
+    expect(findActivePdfTocId(items, 4)).toBe('pdf-1')
+    expect(findActivePdfTocId(items, 7)).toBe('pdf-2')
+    expect(findActivePdfTocId(items, 12)).toBe('pdf-3')
+    expect(findActivePdfTocId([], 3)).toBeNull()
   })
 })

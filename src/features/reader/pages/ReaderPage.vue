@@ -15,7 +15,7 @@ import {
   type ReaderSelection,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
-import { parseReaderLocator } from '@/features/reader/services/readerUtils'
+import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
@@ -24,7 +24,10 @@ import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterR
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
-import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
+import {
+  readerPreferenceLimits,
+  useReaderPreferences,
+} from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
 import {
   splitTextChaptersWithRules,
@@ -76,6 +79,8 @@ const textChapterIndex = ref(0)
 const textPercent = ref(0)
 const pdfPage = ref(1)
 const pdfPageCount = ref(0)
+const pdfOutline = ref<ReaderTocItem[]>([])
+const pdfPageInput = ref('1')
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
@@ -246,8 +251,9 @@ const modeLabel = computed(() => {
   if (mode.value === 'text') return 'TXT / Markdown'
   return 'EPUB'
 })
+const pdfZoomLabel = computed(() => `${Math.round(preferences.value.pdfZoom * 100)}%`)
 const tocItems = computed<ReaderTocItem[]>(() => {
-  if (mode.value === 'pdf') return []
+  if (mode.value === 'pdf') return pdfOutline.value
   if (mode.value !== 'text') return toc.value
 
   return textChapters.value.map((chapter, index) => ({
@@ -270,6 +276,7 @@ const currentLabel = computed(() => {
 })
 const activeTocId = computed<string | null>(() => {
   if (mode.value === 'text') return `text-${textChapterIndex.value}`
+  if (mode.value === 'pdf') return findActivePdfTocId(pdfOutline.value, pdfPage.value)
 
   const href = currentHref.value
 
@@ -365,6 +372,42 @@ async function openReader() {
   }
 }
 
+function handleBookChange(next: string, previous: string) {
+  if (!next || !previous || next === previous) return
+
+  flushProgress()
+  unsubscribe?.()
+  unsubscribeSelection?.()
+  unsubscribe = null
+  unsubscribeSelection = null
+  adapter.destroy()
+  pdfAdapter.destroy()
+  saveTimer = null
+  lastLocation = null
+
+  mode.value = null
+  selection.value = null
+  currentHref.value = null
+  percentage.value = 0
+  hasLocation.value = false
+  toc.value = []
+  pdfOutline.value = []
+  pdfPage.value = 1
+  pdfPageCount.value = 0
+  pdfPageInput.value = '1'
+  textSource.value = ''
+  textChapters.value = []
+  textChapterIndex.value = 0
+  bookmarks.value = []
+  highlights.value = []
+  detail.value = null
+  activeFile.value = null
+
+  void openReader()
+}
+
+watch(bookId, handleBookChange)
+
 async function openEpub(relativePath: string) {
   mode.value = 'epub'
   await nextTick()
@@ -418,6 +461,7 @@ function applyTextChapters() {
 
 async function openPdf(relativePath: string) {
   mode.value = 'pdf'
+  pdfOutline.value = []
   await nextTick()
 
   if (!pdfViewer.value) {
@@ -425,6 +469,7 @@ async function openPdf(relativePath: string) {
   }
 
   await pdfAdapter.open(libraryAssetUrl(relativePath), pdfViewer.value)
+  pdfAdapter.setZoom(preferences.value.pdfZoom)
   pdfPageCount.value = pdfAdapter.getPageCount()
   unsubscribe = pdfAdapter.onLocationChange(handlePdfLocation)
 
@@ -433,6 +478,38 @@ async function openPdf(relativePath: string) {
   if (initial) {
     handlePdfLocation(initial)
   }
+
+  void pdfAdapter
+    .getOutline()
+    .then((items) => {
+      if (mode.value === 'pdf') {
+        pdfOutline.value = items
+      }
+    })
+    .catch(() => {
+      // 大纲解析失败不影响正文阅读。
+    })
+}
+
+function zoomPdf(direction: number) {
+  const step = readerPreferenceLimits.pdfZoom.step
+  const current = preferences.value.pdfZoom
+  const next = current + direction * step
+
+  updatePreferences({ pdfZoom: next })
+}
+
+function commitPdfPage() {
+  const parsed = Number.parseInt(pdfPageInput.value, 10)
+
+  if (!Number.isFinite(parsed)) {
+    pdfPageInput.value = String(pdfPage.value)
+    return
+  }
+
+  const target = Math.min(Math.max(1, parsed), Math.max(1, pdfPageCount.value))
+  pdfPageInput.value = String(target)
+  void pdfAdapter.goToPage(target).catch(() => {})
 }
 
 async function restoreProgress() {
@@ -500,6 +577,7 @@ function handleEpubLocation(location: ReaderLocation) {
 
 function handlePdfLocation(location: ReaderLocation) {
   pdfPage.value = location.locator.type === 'pdf' ? location.locator.page : 1
+  pdfPageInput.value = String(pdfPage.value)
   percentage.value = location.percentage
   scheduleSave(location)
 }
@@ -1106,6 +1184,17 @@ async function goTo(item: ReaderTocItem) {
     return
   }
 
+  if (mode.value === 'pdf') {
+    const page = Number.parseInt(item.href, 10)
+
+    if (Number.isFinite(page)) {
+      pdfPageInput.value = String(page)
+      await pdfAdapter.goToPage(page)
+    }
+
+    return
+  }
+
   try {
     await adapter.displayHref(item.href)
   } catch {
@@ -1224,6 +1313,27 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     },
   },
   {
+    id: 'reader.pdfZoomIn',
+    label: '放大 PDF',
+    keys: [],
+    when: () => mode.value === 'pdf',
+    run: () => zoomPdf(1),
+  },
+  {
+    id: 'reader.pdfZoomOut',
+    label: '缩小 PDF',
+    keys: [],
+    when: () => mode.value === 'pdf',
+    run: () => zoomPdf(-1),
+  },
+  {
+    id: 'reader.pdfZoomReset',
+    label: 'PDF 适应宽度',
+    keys: [],
+    when: () => mode.value === 'pdf' && preferences.value.pdfZoom !== 1,
+    run: () => updatePreferences({ pdfZoom: 1 }),
+  },
+  {
     id: 'reader.toggleChromePin',
     label: preferences.value.chromePinned ? '取消固定工具栏' : '固定工具栏',
     keys: [],
@@ -1247,6 +1357,9 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.toggleSidebar',
     'reader.toggleSettings',
     'reader.openChapterRules',
+    'reader.pdfZoomIn',
+    'reader.pdfZoomOut',
+    'reader.pdfZoomReset',
     'reader.toggleFullscreen',
     'reader.toggleChromePin',
   ]
@@ -1278,6 +1391,15 @@ function onMoreSelect(item: ReaderMoreMenuItem) {
 }
 
 useReaderCommandHandler(() => readerCommands.value)
+
+watch(
+  () => preferences.value.pdfZoom,
+  (zoom) => {
+    if (mode.value === 'pdf') {
+      pdfAdapter.setZoom(zoom)
+    }
+  },
+)
 
 watch(
   readerContentStyle,
@@ -1590,12 +1712,44 @@ onUnmounted(() => {
     >
       <span class="flex min-w-0 items-center gap-2">
         <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage">上一页</Button>
-        <span class="min-w-0 truncate">{{ currentLabel }}</span>
+        <span v-if="mode === 'pdf'" class="flex items-center gap-1 tabular-nums">
+          第
+          <input
+            v-model="pdfPageInput"
+            type="text"
+            inputmode="numeric"
+            class="w-11 rounded border border-line bg-canvas px-1 py-0.5 text-center text-[11px] text-ink/70 focus:outline-none focus:ring-1 focus:ring-accent"
+            aria-label="跳转页码"
+            @keydown.enter.prevent="commitPdfPage"
+            @blur="commitPdfPage"
+          />
+          / {{ pdfPageCount }} 页
+        </span>
+        <span v-else class="min-w-0 truncate">{{ currentLabel }}</span>
       </span>
       <span class="flex shrink-0 items-center gap-3 tabular-nums">
         <span v-if="mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
         <span v-if="activeFile">{{ formatBytes(activeFile.fileSize) }}</span>
         <span v-if="mode === 'text'">UTF-8</span>
+        <span v-if="mode === 'pdf'" class="flex items-center gap-1">
+          <button
+            type="button"
+            class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            aria-label="缩小 PDF"
+            @click="zoomPdf(-1)"
+          >
+            −
+          </button>
+          <span class="w-10 text-center">{{ pdfZoomLabel }}</span>
+          <button
+            type="button"
+            class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            aria-label="放大 PDF"
+            @click="zoomPdf(1)"
+          >
+            +
+          </button>
+        </span>
         <span>{{ percentLabel }}</span>
         <span>{{ modeLabel }}</span>
         <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>

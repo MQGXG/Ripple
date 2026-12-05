@@ -20,6 +20,7 @@ export interface ReaderPreferences {
   paletteId: string
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
+  pdfZoom: number
 }
 
 export const readerPreferenceLimits = {
@@ -29,6 +30,7 @@ export const readerPreferenceLimits = {
   pageWidth: { min: 520, max: 920, step: 20 },
   horizontalInset: { min: 8, max: 80, step: 1 },
   paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
+  pdfZoom: { min: 0.5, max: 3, step: 0.25 },
 } as const
 
 export const defaultReaderPreferences: ReaderPreferences = {
@@ -46,6 +48,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
   chromePinned: true,
+  pdfZoom: 1,
 }
 
 const STORAGE_KEY = 'ripple.reader.preferences'
@@ -161,6 +164,14 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.chromePinned === 'boolean'
         ? source.chromePinned
         : defaultReaderPreferences.chromePinned,
+    pdfZoom: round(
+      clamp(
+        typeof source.pdfZoom === 'number' ? source.pdfZoom : defaultReaderPreferences.pdfZoom,
+        readerPreferenceLimits.pdfZoom.min,
+        readerPreferenceLimits.pdfZoom.max,
+      ),
+      readerPreferenceLimits.pdfZoom.step,
+    ),
   }
 }
 

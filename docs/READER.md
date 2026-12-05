@@ -31,8 +31,14 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 导入只校验 `%PDF-` 文件头并托管原文件，标题取文件名。
 - `PdfReaderAdapter` 使用 pdfjs-dist，按容器宽度缩放，canvas 渲染当前页。
 - 进度定位 `{ type: 'pdf', page }`，页码百分比为 `(page - 1) / (pageCount - 1)`。
-- 翻页先渲染目标页再上报位置；页脚显示「第 X / Y 页」。
-- 缩放、旋转、文本层、大纲与元数据提取仍未实现。
+- 翻页先渲染目标页再上报位置；页脚显示可编辑页码与总页数。
+- 页码输入支持 Enter / 失焦跳转，越界自动夹到 `1..pageCount`。
+- 缩放以「适应宽度」为 100%，底栏提供 `−` / `+`，More 菜单提供放大、缩小和适应宽度；缩放偏好持久化到 `ripple.reader.preferences` 的 `pdfZoom`。
+- 大纲通过 `getOutline()` 读取，解析目标页并复用阅读侧栏目录页签；无大纲时显示空状态。
+- 从阅读器直接切换到另一本书时会重新打开文档并清理上本文状态。
+- 文本层、选区批注、旋转与元数据提取仍未实现。
+
+验证记录见 [PDF 页码、缩放与大纲验证](validation/reader-pdf/README.md)。
 
 ## 3. TXT / Markdown
 
