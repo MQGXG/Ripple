@@ -6,17 +6,27 @@ import type {
   ReaderContentStyle,
   ReaderLocation,
   ReaderLocator,
+  ReaderSearchMatch,
   ReaderSelection,
   ReaderTocItem,
 } from './readerTypes'
 import { buildEpubReaderCss } from './readerStyles'
 import { flattenToc, toReaderLocation } from './readerUtils'
+import { makeSnippet } from './textSearch'
+
+interface EpubSearchSection {
+  href: string
+  document?: Document
+  load: (request?: () => Promise<unknown>) => Promise<Document>
+  cfiFromRange: (range: Range) => string
+}
 
 export type {
   ReaderAdapter,
   ReaderContentStyle,
   ReaderLocation,
   ReaderLocator,
+  ReaderSearchMatch,
   ReaderSelection,
   ReaderSelectionRect,
   ReaderTocItem,
@@ -57,6 +67,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private readerStyle: ReaderContentStyle | null = null
   private themeRegistered = false
   private locationsReady = false
+  private searchHighlight: string | null = null
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -136,6 +147,101 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
   getToc(): ReaderTocItem[] {
     return this.toc.map((item) => ({ ...item }))
+  }
+
+  async search(query: string, limit = 200): Promise<ReaderSearchMatch[]> {
+    const book = this.book
+    const needle = query.trim().toLowerCase()
+
+    if (!book || !needle) return []
+
+    const spine = (book.spine as unknown as { spineItems?: EpubSearchSection[] }).spineItems ?? []
+    const matches: ReaderSearchMatch[] = []
+
+    for (const section of spine) {
+      if (matches.length >= limit) break
+
+      try {
+        await section.load(book.load.bind(book) as () => Promise<unknown>)
+        const sectionDocument = section.document
+        const root = sectionDocument?.body ?? sectionDocument?.documentElement
+
+        if (!sectionDocument || !root) continue
+
+        const walker = sectionDocument.createTreeWalker(root, 4)
+        let node = walker.nextNode()
+
+        while (node && matches.length < limit) {
+          const parentTag = (node.parentElement as Element | null)?.tagName
+
+          if (parentTag !== 'SCRIPT' && parentTag !== 'STYLE' && parentTag !== 'NOSCRIPT') {
+            const text = node.textContent ?? ''
+            const lower = text.toLowerCase()
+            let from = 0
+
+            while (matches.length < limit) {
+              const index = lower.indexOf(needle, from)
+
+              if (index < 0) break
+
+              const range = sectionDocument.createRange()
+              range.setStart(node, index)
+              range.setEnd(node, index + needle.length)
+
+              try {
+                const cfi = section.cfiFromRange(range)
+                matches.push({
+                  id: `epub-${section.href}-${matches.length}`,
+                  locator: { type: 'epub', cfi, href: section.href },
+                  snippet: makeSnippet(text, index, needle.length),
+                  label: this.labelForHref(section.href),
+                })
+              } catch {
+                // 无法生成 CFI 的命中跳过，不影响其他结果。
+              }
+
+              from = index + Math.max(1, needle.length)
+            }
+          }
+
+          node = walker.nextNode()
+        }
+      } catch {
+        // 单个章节加载失败时继续搜索其他章节。
+      }
+    }
+
+    return matches
+  }
+
+  showSearchHighlight(cfi: string): void {
+    const accent = this.readerStyle?.accent
+
+    if (!accent) return
+
+    this.clearSearchHighlight()
+    this.rendition?.annotations.highlight(cfi, {}, undefined, 'ripple-search', {
+      fill: accent,
+      'fill-opacity': '0.35',
+      'mix-blend-mode': 'multiply',
+    })
+    this.searchHighlight = cfi
+  }
+
+  clearSearchHighlight(): void {
+    if (this.searchHighlight) {
+      this.rendition?.annotations.remove(this.searchHighlight, 'highlight')
+      this.searchHighlight = null
+    }
+  }
+
+  private labelForHref(href: string): string {
+    const target = href.split('#')[0]
+    const item = this.toc.find(
+      (entry) => entry.href === href || entry.href.split('#')[0] === target,
+    )
+
+    return item?.label ?? target.split('/').pop() ?? href
   }
 
   async display(locator: ReaderLocator): Promise<void> {
@@ -267,5 +373,6 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.toc = []
     this.themeRegistered = false
     this.locationsReady = false
+    this.searchHighlight = null
   }
 }

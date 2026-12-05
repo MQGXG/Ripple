@@ -1,0 +1,92 @@
+{
+  "books": {
+    "txt": {
+      "id": "95b26a8c-3a1f-4dd7-ae7f-a48a8a547f58",
+      "title": "readest-e2e-sample"
+    },
+    "pdf": {
+      "id": "65bebec9-5cba-49bf-86b5-3134be0238fd",
+      "title": "sample-alice"
+    },
+    "epub": {
+      "id": "afb1e873-16ab-4f29-8d5a-e300ae471980",
+      "title": "The Shop on the Corner"
+    }
+  },
+  "txt": {
+    "opened": true,
+    "matches": {
+      "items": 3,
+      "counter": "1/3",
+      "empty": false,
+      "busy": false
+    },
+    "state": {
+      "panel": true,
+      "title": "…One This is a synthetic plain-text book used by the Readest web en…",
+      "firstLabel": "全文",
+      "activeText": "全文…One This is a synthetic plain-text book used by the Readest web en…",
+      "markers": 1
+    },
+    "next": true,
+    "afterNext": {
+      "counter": "2/3",
+      "activeText": "全文…is not a real publication. The text below is intentionally repetiti…",
+      "markers": 1
+    },
+    "closed": {
+      "panel": false,
+      "markers": 0
+    }
+  },
+  "pdf": {
+    "opened": true,
+    "matches": {
+      "items": 93,
+      "counter": "1/93",
+      "empty": false,
+      "busy": false
+    },
+    "state": {
+      "panel": true,
+      "counter": "1/93",
+      "firstLabel": "第 1 页",
+      "pageInput": "1",
+      "searchBoxes": 1
+    },
+    "closed": {
+      "panel": false,
+      "searchBoxes": 0
+    }
+  },
+  "epub": {
+    "opened": true,
+    "matches": {
+      "items": 7,
+      "counter": "1/7",
+      "empty": false,
+      "busy": false
+    },
+    "state": {
+      "panel": true,
+      "counter": "1/7",
+      "firstLabel": "Cover",
+      "firstSnippet": "街角的书店",
+      "highlightNodes": 1,
+      "svgRects": 1
+    },
+    "closed": {
+      "panel": false,
+      "highlightNodes": 0
+    }
+  },
+  "deleteResults": [
+    "deleted:readest-e2e-sample",
+    "deleted:sample-alice",
+    "deleted:The Shop on the Corner"
+  ],
+  "remaining": [
+    "龙族"
+  ],
+  "consoleErrors": []
+}

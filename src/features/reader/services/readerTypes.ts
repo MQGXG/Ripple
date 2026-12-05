@@ -48,6 +48,13 @@ export interface ReaderTocItem {
   level: number
 }
 
+export interface ReaderSearchMatch {
+  id: string
+  locator: ReaderLocator
+  snippet: string
+  label: string
+}
+
 export interface ReaderSelectionRect {
   left: number
   top: number

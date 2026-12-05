@@ -12,6 +12,7 @@ import {
   type ReaderContentStyle,
   type ReaderLocation,
   type ReaderLocator,
+  type ReaderSearchMatch,
   type ReaderSelection,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
@@ -25,6 +26,7 @@ import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelection
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
+import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
 import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
 import {
   readerPreferenceLimits,
@@ -35,6 +37,7 @@ import {
   splitTextChaptersWithRules,
   useReaderChapterRules,
 } from '@/features/reader/services/chapterRules'
+import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   formatShortcut,
   useReaderCommandHandler,
@@ -101,6 +104,12 @@ const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
 const chapterRulesOpen = ref(false)
 const moreMenuOpen = ref(false)
+const searchOpen = ref(false)
+const searchQuery = ref('')
+const searchMatches = ref<ReaderSearchMatch[]>([])
+const searchActiveIndex = ref(0)
+const searchBusy = ref(false)
+const searchError = ref<string | null>(null)
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -144,20 +153,48 @@ const currentTextHighlights = computed(() => {
   })
 })
 
+const searchActiveMatch = computed(() => searchMatches.value[searchActiveIndex.value] ?? null)
+const textSearchRange = computed(() => {
+  const match = searchActiveMatch.value
+
+  if (mode.value !== 'text' || !match || !match.locator || match.locator.type !== 'text') {
+    return null
+  }
+
+  if (match.locator.chapter !== textChapterIndex.value) return null
+
+  return {
+    start: match.locator.offset,
+    end: match.locator.offset + (match.locator.length ?? 0),
+  }
+})
+
 interface TextSegment {
   text: string
   color: string | null
+  search?: boolean
 }
 
 function buildTextSegments(
   paragraph: TextParagraphRange,
   highlights: Array<{ start: number; end: number; color: string }>,
+  searchRange: { start: number; end: number } | null,
 ): TextSegment[] {
   const boundaries = new Set([paragraph.start, paragraph.end])
 
   for (const highlight of highlights) {
     const start = Math.max(paragraph.start, highlight.start)
     const end = Math.min(paragraph.end, highlight.end)
+
+    if (start < end) {
+      boundaries.add(start)
+      boundaries.add(end)
+    }
+  }
+
+  if (searchRange) {
+    const start = Math.max(paragraph.start, searchRange.start)
+    const end = Math.min(paragraph.end, searchRange.end)
 
     if (start < end) {
       boundaries.add(start)
@@ -175,11 +212,13 @@ function buildTextSegments(
 
     if (!text) continue
 
-    const color =
-      highlights.find((highlight) => highlight.start <= start && highlight.end >= end)?.color ??
-      null
+    const search = Boolean(searchRange && searchRange.start <= start && searchRange.end >= end)
+    const color = search
+      ? null
+      : (highlights.find((highlight) => highlight.start <= start && highlight.end >= end)?.color ??
+        null)
 
-    segments.push({ text, color })
+    segments.push({ text, color, search })
   }
 
   return segments
@@ -188,7 +227,7 @@ function buildTextSegments(
 const textParagraphs = computed(() =>
   splitTextParagraphsWithRanges(currentTextChapter.value).map((paragraph) => ({
     ...paragraph,
-    segments: buildTextSegments(paragraph, currentTextHighlights.value),
+    segments: buildTextSegments(paragraph, currentTextHighlights.value, textSearchRange.value),
   })),
 )
 const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
@@ -393,6 +432,7 @@ async function openReader() {
 function handleBookChange(next: string, previous: string) {
   if (!next || !previous || next === previous) return
 
+  closeSearch()
   flushProgress()
   unsubscribe?.()
   unsubscribeSelection?.()
@@ -686,8 +726,176 @@ function toggleMoreMenu() {
   }
 }
 
+let searchTimer: number | null = null
+let searchToken = 0
+
+function openSearch() {
+  searchOpen.value = true
+  sidebarOpen.value = false
+  readerSettingsOpen.value = false
+  chapterRulesOpen.value = false
+  moreMenuOpen.value = false
+  revealChrome()
+}
+
+function closeSearch() {
+  searchOpen.value = false
+  searchQuery.value = ''
+  searchMatches.value = []
+  searchActiveIndex.value = 0
+  searchBusy.value = false
+  searchError.value = null
+  searchToken += 1
+
+  if (searchTimer !== null) {
+    window.clearTimeout(searchTimer)
+    searchTimer = null
+  }
+
+  adapter.clearSearchHighlight()
+  pdfAdapter.setSearchHighlight(null)
+}
+
+function toggleSearch() {
+  if (searchOpen.value) {
+    closeSearch()
+  } else {
+    openSearch()
+  }
+}
+
+function searchTextBook(query: string): ReaderSearchMatch[] {
+  const matches: ReaderSearchMatch[] = []
+
+  for (const [index, chapter] of textChapters.value.entries()) {
+    const remaining = 200 - matches.length
+
+    if (remaining <= 0) break
+
+    for (const item of findTextMatches(chapter.content, query, remaining)) {
+      matches.push({
+        id: `text-${index}-${item.offset}`,
+        locator: {
+          type: 'text',
+          chapter: index,
+          offset: item.offset,
+          length: item.length,
+        },
+        snippet: makeSnippet(chapter.content, item.offset, item.length),
+        label: chapter.title,
+      })
+    }
+  }
+
+  return matches
+}
+
+async function runSearch() {
+  const query = searchQuery.value.trim()
+
+  if (!searchOpen.value) return
+
+  if (query.length < 2) {
+    searchMatches.value = []
+    searchActiveIndex.value = 0
+    searchBusy.value = false
+    searchError.value = null
+    return
+  }
+
+  const token = ++searchToken
+  searchBusy.value = true
+  searchError.value = null
+
+  try {
+    let matches: ReaderSearchMatch[] = []
+
+    if (mode.value === 'text') {
+      matches = searchTextBook(query)
+    } else if (mode.value === 'pdf') {
+      matches = await pdfAdapter.search(query)
+    } else if (mode.value === 'epub') {
+      matches = await adapter.search(query)
+    }
+
+    if (token !== searchToken) return
+
+    searchMatches.value = matches
+    searchActiveIndex.value = 0
+
+    if (matches.length > 0) {
+      void selectSearchMatch(0)
+    }
+  } catch (cause) {
+    if (token === searchToken) {
+      searchMatches.value = []
+      searchError.value = toIpcError(cause).message
+    }
+  } finally {
+    if (token === searchToken) {
+      searchBusy.value = false
+    }
+  }
+}
+
+async function selectSearchMatch(index: number) {
+  const match = searchMatches.value[index]
+
+  if (!match) return
+
+  searchActiveIndex.value = index
+  await applyLocator(match.locator)
+
+  if (match.locator.type === 'epub') {
+    adapter.showSearchHighlight(match.locator.cfi)
+  } else if (match.locator.type === 'pdf') {
+    pdfAdapter.setSearchHighlight({
+      page: match.locator.page,
+      start: match.locator.start ?? 0,
+      length: match.locator.length ?? 0,
+      fill: readerPalette.value.accent,
+    })
+  } else {
+    await nextTick()
+    textViewer.value?.querySelector('[data-search-match]')?.scrollIntoView({
+      block: 'center',
+    })
+  }
+}
+
+function nextSearchMatch() {
+  const total = searchMatches.value.length
+
+  if (total === 0) return
+
+  void selectSearchMatch((searchActiveIndex.value + 1) % total)
+}
+
+function prevSearchMatch() {
+  const total = searchMatches.value.length
+
+  if (total === 0) return
+
+  void selectSearchMatch((searchActiveIndex.value - 1 + total) % total)
+}
+
+watch(searchQuery, () => {
+  if (!searchOpen.value) return
+
+  if (searchTimer !== null) {
+    window.clearTimeout(searchTimer)
+  }
+
+  searchTimer = window.setTimeout(() => {
+    searchTimer = null
+    void runSearch()
+  }, 250)
+})
+
 function closeTopLayer() {
-  if (moreMenuOpen.value) {
+  if (searchOpen.value) {
+    closeSearch()
+  } else if (moreMenuOpen.value) {
     moreMenuOpen.value = false
   } else if (chapterRulesOpen.value) {
     chapterRulesOpen.value = false
@@ -713,7 +921,11 @@ function clearChromeHideTimer() {
 
 function hasOpenReaderPanel(): boolean {
   return (
-    readerSettingsOpen.value || sidebarOpen.value || chapterRulesOpen.value || moreMenuOpen.value
+    readerSettingsOpen.value ||
+    sidebarOpen.value ||
+    chapterRulesOpen.value ||
+    moreMenuOpen.value ||
+    searchOpen.value
   )
 }
 
@@ -1388,6 +1600,12 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleReaderSettings,
   },
   {
+    id: 'reader.search',
+    label: '搜索本书',
+    keys: ['Mod+F'],
+    run: toggleSearch,
+  },
+  {
     id: 'reader.toggleFullscreen',
     label: '全屏',
     keys: ['F11'],
@@ -1448,6 +1666,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
   const ids = [
     'reader.toggleSidebar',
     'reader.toggleSettings',
+    'reader.search',
     'reader.openChapterRules',
     'reader.pdfZoomIn',
     'reader.pdfZoomOut',
@@ -1527,7 +1746,7 @@ watch(
   { deep: true },
 )
 
-watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen], () => {
+watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, searchOpen], () => {
   if (hasOpenReaderPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
@@ -1616,6 +1835,7 @@ onUnmounted(() => {
         {{ detail?.title ?? '阅读' }}
       </span>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()"> 侧栏 </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSearch"> 搜索 </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
       </Button>
@@ -1636,6 +1856,20 @@ onUnmounted(() => {
       :items="moreMenuItems"
       @select="onMoreSelect"
       @close="moreMenuOpen = false"
+    />
+
+    <ReaderSearchPanel
+      v-if="searchOpen"
+      :query="searchQuery"
+      :matches="searchMatches"
+      :active-index="searchActiveIndex"
+      :busy="searchBusy"
+      :error="searchError"
+      @update:query="searchQuery = $event"
+      @select="selectSearchMatch"
+      @next="nextSearchMatch"
+      @prev="prevSearchMatch"
+      @close="closeSearch"
     />
 
     <ReaderSidebar
@@ -1736,12 +1970,19 @@ onUnmounted(() => {
                 <span
                   v-for="(segment, segmentIndex) in paragraph.segments"
                   :key="segmentIndex"
-                  :class="segment.color ? 'rounded-sm' : undefined"
+                  :class="
+                    segment.search
+                      ? 'rounded-sm bg-accent/20'
+                      : segment.color
+                        ? 'rounded-sm'
+                        : undefined
+                  "
                   :style="
-                    segment.color
+                    !segment.search && segment.color
                       ? { backgroundColor: highlightFill(segment.color), color: 'inherit' }
                       : undefined
                   "
+                  :data-search-match="segment.search ? 'true' : undefined"
                   v-text="segment.text"
                 ></span>
               </p>

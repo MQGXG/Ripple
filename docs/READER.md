@@ -293,3 +293,48 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 快捷键自定义、冲突检测和速查表后置。
 
 验证记录见 [命令层验证](validation/reader-commands/README.md)。
+
+## 13. 阅读器内搜索
+
+当前范围是**搜索当前这本书**，不是书库全局搜索。书库级 FTS、笔记与摘录搜索留到 M5。
+
+入口：
+
+- 顶栏「搜索」
+- `Ctrl/Cmd+F`
+- More 菜单「搜索本书」
+
+行为：
+
+- 输入后 250ms 防抖；少于 2 个字符不搜索。
+- 最多返回 200 条，避免大书一次性生成过多 DOM。
+- `Enter` 下一个，`Shift+Enter` 上一个；`Esc` 关闭并清除临时高亮。
+- 结果按章节或页码显示标签与上下文摘要，点击直接跳转。
+
+格式差异：
+
+| 格式         | 检索来源                 | 跳转与高亮                                   |
+| ------------ | ------------------------ | -------------------------------------------- |
+| TXT/Markdown | 章节原文逐章查找         | 写入章节内字符偏移，正文临时标记并滚动       |
+| PDF          | 每页文本层内容，按页缓存 | `{ page, start, length }` + 页面搜索框覆盖层 |
+| EPUB         | spine 内各章节文本节点   | 每个命中生成 CFI，用 SVG 标注并显示          |
+
+边界：
+
+- 只搜索当前书籍；书库标题、作者、笔记、摘录暂不参与。
+- 不支持正则、全词匹配和结果分页。
+- EPUB 首次搜索需要加载各章节，长篇 EPUB 会有等待。
+- 扫描版 PDF 没有文本层，无法搜索。
+- 切换书籍或关闭搜索会清理临时高亮，不写入数据库。
+
+相关文件：
+
+| 位置                                                   | 内容                         |
+| ------------------------------------------------------ | ---------------------------- |
+| `src/features/reader/components/ReaderSearchPanel.vue` | 搜索面板与结果列表           |
+| `src/features/reader/services/textSearch.ts`           | 文本匹配与摘要生成           |
+| `src/features/reader/services/pdfReader.ts`            | PDF 逐页文本检索与搜索覆盖层 |
+| `src/features/reader/services/readerAdapter.ts`        | EPUB 章节搜索与 CFI 标注     |
+| `src/features/reader/pages/ReaderPage.vue`             | 搜索状态、跳转与面板集成     |
+
+验证记录见 [阅读器内搜索验证](validation/reader-search/README.md)。

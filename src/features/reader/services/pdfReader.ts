@@ -1,9 +1,10 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { ReaderLocation, ReaderTocItem } from './readerTypes'
+import type { ReaderLocation, ReaderTocItem, ReaderSearchMatch } from './readerTypes'
 import { pdfProgress } from './readerUtils'
 import { rangeFromTextOffsets } from './pdfText'
+import { findTextMatches, makeSnippet } from './textSearch'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -11,6 +12,13 @@ const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3
 
 export interface PdfHighlightOverlay {
+  page: number
+  start: number
+  length: number
+  fill: string
+}
+
+interface PdfSearchHighlight {
   page: number
   start: number
   length: number
@@ -30,6 +38,8 @@ export class PdfReaderAdapter {
   private textLayer: HTMLElement | null = null
   private textTask: { cancel: () => void } | null = null
   private highlightItems: PdfHighlightOverlay[] = []
+  private pageTextCache = new Map<number, string>()
+  private searchHighlight: PdfSearchHighlight | null = null
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -73,6 +83,46 @@ export class PdfReaderAdapter {
   setHighlights(items: PdfHighlightOverlay[]): void {
     this.highlightItems = items
     this.paintHighlights()
+  }
+
+  setSearchHighlight(
+    item: { page: number; start: number; length: number; fill: string } | null,
+  ): void {
+    this.searchHighlight = item
+    this.paintHighlights()
+  }
+
+  async search(query: string, limit = 200): Promise<ReaderSearchMatch[]> {
+    const doc = this.doc
+    const needle = query.trim()
+
+    if (!doc || !needle) return []
+
+    const matches: ReaderSearchMatch[] = []
+
+    for (
+      let pageNumber = 1;
+      pageNumber <= doc.numPages && matches.length < limit;
+      pageNumber += 1
+    ) {
+      const text = await this.getPageText(pageNumber)
+
+      for (const found of findTextMatches(text, needle, limit - matches.length)) {
+        matches.push({
+          id: `pdf-${pageNumber}-${found.offset}`,
+          locator: {
+            type: 'pdf',
+            page: pageNumber,
+            start: found.offset,
+            length: found.length,
+          },
+          snippet: makeSnippet(text, found.offset, found.length),
+          label: `第 ${pageNumber} 页`,
+        })
+      }
+    }
+
+    return matches
   }
 
   scrollToOffset(offset: number): void {
@@ -152,6 +202,8 @@ export class PdfReaderAdapter {
     this.pageShell = null
     this.textLayer = null
     this.highlightItems = []
+    this.searchHighlight = null
+    this.pageTextCache.clear()
     const doc = this.doc
     this.doc = null
     this.container?.replaceChildren()
@@ -301,6 +353,28 @@ export class PdfReaderAdapter {
     this.handler?.(this.location())
   }
 
+  private async getPageText(pageNumber: number): Promise<string> {
+    const cached = this.pageTextCache.get(pageNumber)
+
+    if (cached !== undefined) return cached
+
+    const doc = this.doc
+
+    if (!doc) return ''
+
+    const page = await doc.getPage(pageNumber)
+    const content = await page.getTextContent()
+    const text = content.items
+      .map((item) => ('str' in item && typeof item.str === 'string' ? item.str : ''))
+      .join('')
+
+    if (this.doc === doc) {
+      this.pageTextCache.set(pageNumber, text)
+    }
+
+    return text
+  }
+
   private paintHighlights(): void {
     const shell = this.pageShell
     const textLayer = this.textLayer
@@ -312,8 +386,13 @@ export class PdfReaderAdapter {
     const layer = document.createElement('div')
     layer.className = 'pdf-highlight-layer'
     const shellRect = shell.getBoundingClientRect()
+    const items: Array<PdfHighlightOverlay & { search?: boolean }> = [...this.highlightItems]
 
-    for (const item of this.highlightItems) {
+    if (this.searchHighlight) {
+      items.push({ ...this.searchHighlight, search: true })
+    }
+
+    for (const item of items) {
       if (item.page !== this.page) continue
 
       const range = rangeFromTextOffsets(textLayer, item.start, item.start + item.length)
@@ -324,7 +403,7 @@ export class PdfReaderAdapter {
         if (rect.width <= 0 || rect.height <= 0) continue
 
         const box = document.createElement('div')
-        box.className = 'pdf-highlight-box'
+        box.className = item.search ? 'pdf-highlight-box pdf-search-box' : 'pdf-highlight-box'
         box.style.left = `${rect.left - shellRect.left}px`
         box.style.top = `${rect.top - shellRect.top}px`
         box.style.width = `${rect.width}px`

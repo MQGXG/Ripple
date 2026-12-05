@@ -16,6 +16,7 @@ import {
   splitTextChaptersWithRules,
 } from '@/features/reader/services/chapterRules'
 import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
+import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
   textContentLength,
@@ -283,6 +284,29 @@ describe('reader helpers', () => {
     expect(css).toContain('padding-bottom: 44px')
     expect(css).toContain('line-break: strict')
     expect(css).toContain('::selection')
+  })
+
+  it('finds text matches case-insensitively with source offsets', () => {
+    const text = 'Alice 和 ALICE 都说 alice。'
+    const matches = findTextMatches(text, 'alice', 10)
+
+    expect(matches.map((match) => match.offset)).toEqual([0, 8, 17])
+    expect(matches.every((match) => match.length === 5)).toBe(true)
+    expect(findTextMatches(text, '', 10)).toEqual([])
+    expect(findTextMatches('aaa', 'a', 2)).toEqual([
+      { offset: 0, length: 1 },
+      { offset: 1, length: 1 },
+    ])
+  })
+
+  it('builds snippets around a match without changing the source', () => {
+    const text = `${'前文'.repeat(30)}关键词${'后文'.repeat(30)}`
+    const offset = text.indexOf('关键词')
+    const snippet = makeSnippet(text, offset, 3, 10)
+
+    expect(snippet.startsWith('…')).toBe(true)
+    expect(snippet.endsWith('…')).toBe(true)
+    expect(snippet).toContain('关键词')
   })
 
   it('splits chapters with built-in and custom rules', () => {
