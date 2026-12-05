@@ -17,6 +17,8 @@ import {
 } from '@/features/reader/services/readerAdapter'
 import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
+import type { PdfHighlightOverlay } from '@/features/reader/services/pdfReader'
+import { textOffsetAtPoint } from '@/features/reader/services/pdfText'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
@@ -188,6 +190,22 @@ const textParagraphs = computed(() =>
     ...paragraph,
     segments: buildTextSegments(paragraph, currentTextHighlights.value),
   })),
+)
+const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
+  highlights.value.flatMap((highlight) => {
+    const locator = parseReaderLocator(highlight.locatorJson)
+
+    if (locator?.type !== 'pdf' || locator.start === undefined || !locator.length) return []
+
+    return [
+      {
+        page: locator.page,
+        start: locator.start,
+        length: locator.length,
+        fill: highlightFill(highlight.color),
+      },
+    ]
+  }),
 )
 const readerThemeSide = computed<'light' | 'dark'>(() =>
   preferences.value.paletteMode === 'follow' ? effectiveTheme.value : preferences.value.paletteMode,
@@ -470,6 +488,7 @@ async function openPdf(relativePath: string) {
 
   await pdfAdapter.open(libraryAssetUrl(relativePath), pdfViewer.value)
   pdfAdapter.setZoom(preferences.value.pdfZoom)
+  pdfAdapter.setHighlights(pdfHighlightOverlays.value)
   pdfPageCount.value = pdfAdapter.getPageCount()
   unsubscribe = pdfAdapter.onLocationChange(handlePdfLocation)
 
@@ -534,6 +553,11 @@ async function applyLocator(locator: ReaderLocator) {
   if (mode.value === 'pdf' && locator.type === 'pdf') {
     await pdfAdapter.goToPage(locator.page)
     pdfPageCount.value = pdfAdapter.getPageCount()
+
+    if (locator.start !== undefined) {
+      pdfAdapter.scrollToOffset(locator.start)
+    }
+
     return
   }
 
@@ -576,7 +600,13 @@ function handleEpubLocation(location: ReaderLocation) {
 }
 
 function handlePdfLocation(location: ReaderLocation) {
-  pdfPage.value = location.locator.type === 'pdf' ? location.locator.page : 1
+  const nextPage = location.locator.type === 'pdf' ? location.locator.page : 1
+
+  if (nextPage !== pdfPage.value && selection.value?.locator?.type === 'pdf') {
+    selection.value = null
+  }
+
+  pdfPage.value = nextPage
   pdfPageInput.value = String(pdfPage.value)
   percentage.value = location.percentage
   scheduleSave(location)
@@ -953,6 +983,62 @@ function captureTextSelection() {
   }
 }
 
+function capturePdfSelection() {
+  if (mode.value !== 'pdf') return
+
+  const viewer = pdfViewer.value
+  const shell = viewer?.querySelector<HTMLElement>('[data-pdf-page]')
+  const textLayer = shell?.querySelector<HTMLElement>('.textLayer')
+  const browserSelection = window.getSelection()
+
+  if (
+    !viewer ||
+    !shell ||
+    !textLayer ||
+    !browserSelection ||
+    browserSelection.rangeCount === 0 ||
+    browserSelection.isCollapsed
+  ) {
+    selection.value = null
+    return
+  }
+
+  const range = browserSelection.getRangeAt(0)
+
+  if (!textLayer.contains(range.startContainer) || !textLayer.contains(range.endContainer)) {
+    return
+  }
+
+  const start = textOffsetAtPoint(textLayer, range.startContainer, range.startOffset)
+  const end = textOffsetAtPoint(textLayer, range.endContainer, range.endOffset)
+
+  if (start === null || end === null || end <= start) return
+
+  const text = browserSelection.toString().trim()
+
+  if (!text) return
+
+  const rect = range.getBoundingClientRect()
+
+  selection.value = {
+    text,
+    rect: {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    },
+    locator: {
+      type: 'pdf',
+      page: pdfAdapter.getPage(),
+      start,
+      length: end - start,
+    },
+  }
+}
+
 async function addHighlight(color: string): Promise<Highlight | null> {
   const selected = selection.value
 
@@ -1152,6 +1238,12 @@ function onTextScroll() {
     selection.value = null
   }
   updateTextProgress()
+}
+
+function onPdfScroll() {
+  if (selection.value?.locator?.type === 'pdf') {
+    selection.value = null
+  }
 }
 
 async function setTextChapter(index: number, offset: number) {
@@ -1393,6 +1485,14 @@ function onMoreSelect(item: ReaderMoreMenuItem) {
 useReaderCommandHandler(() => readerCommands.value)
 
 watch(
+  pdfHighlightOverlays,
+  (items) => {
+    pdfAdapter.setHighlights(items)
+  },
+  { deep: true },
+)
+
+watch(
   () => preferences.value.pdfZoom,
   (zoom) => {
     if (mode.value === 'pdf') {
@@ -1580,6 +1680,9 @@ onUnmounted(() => {
         ref="pdfViewer"
         class="h-full overflow-auto bg-pdf px-4"
         :style="pdfViewerStyle"
+        @scroll.passive="onPdfScroll"
+        @mouseup="capturePdfSelection"
+        @keyup="capturePdfSelection"
       ></div>
 
       <div

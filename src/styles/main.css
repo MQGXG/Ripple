@@ -46,3 +46,64 @@ body {
 #app {
   isolation: isolate;
 }
+
+.pdf-page-shell {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  user-select: text;
+}
+
+.pdf-page-shell .textLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-page-shell .textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-page-shell .textLayer > :not(.markedContent),
+.pdf-page-shell .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-page-shell .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-page-shell .textLayer ::selection {
+  background: var(--ripple-reader-selection);
+}
+
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pdf-highlight-box {
+  position: absolute;
+  border-radius: 2px;
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+}

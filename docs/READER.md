@@ -35,10 +35,12 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 页码输入支持 Enter / 失焦跳转，越界自动夹到 `1..pageCount`。
 - 缩放以「适应宽度」为 100%，底栏提供 `−` / `+`，More 菜单提供放大、缩小和适应宽度；缩放偏好持久化到 `ripple.reader.preferences` 的 `pdfZoom`。
 - 大纲通过 `getOutline()` 读取，解析目标页并复用阅读侧栏目录页签；无大纲时显示空状态。
+- 文本层使用 PDF.js `TextLayer` 渲染，透明文字与 canvas 对齐，支持选中、复制与定位。
+- PDF 选区写入 `{ type: 'pdf', page, start, length }`，高亮通过页面矩形覆盖层绘制，不修改文本层 DOM。
 - 从阅读器直接切换到另一本书时会重新打开文档并清理上本文状态。
-- 文本层、选区批注、旋转与元数据提取仍未实现。
+- 旋转与元数据提取仍未实现。
 
-验证记录见 [PDF 页码、缩放与大纲验证](validation/reader-pdf/README.md)。
+验证记录见 [PDF 页码、缩放与大纲验证](validation/reader-pdf/README.md) 和 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md)。
 
 ## 3. TXT / Markdown
 
@@ -185,12 +187,14 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 选区矩形由 `EpubReaderAdapter` 计算并转换为视口坐标。
 - TXT / Markdown 选中文字后出现同一浮条：复制、四色、高亮、批注、取消。
 - TXT / Markdown 高亮按字符偏移渲染，刷新后仍能恢复；侧栏点击标注会滚动到对应段落。
+- PDF 选中文字后出现同一浮条：复制、四色、高亮、批注、取消。
+- PDF 高亮按页内字符偏移绘制矩形覆盖层，刷新与缩放后重新计算。
 
 当前边界：
 
-- PDF 选区与文本定位后续接入；EPUB 与 TXT / Markdown 已覆盖。
 - 摘录与知微页面尚未接入，当前动作是复制 / 高亮 / 批注。
 - 侧栏尚未支持固定、拖动宽度、搜索、导出和批量操作。
+- 扫描版 PDF 没有文本层，暂时无法选中文字。
 
 相关文件：
 
@@ -220,6 +224,27 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 验证记录见 [TXT / Markdown 选区与高亮验证](validation/reader-text-selection/README.md)。
 
+### 11.2 PDF 文本层、选区与高亮
+
+- 每页在 canvas 之上叠加 PDF.js `TextLayer`，文字透明但与页面文字对齐。
+- `--total-scale-factor` 跟随缩放比例，文本层宽度与页面 shell 一致。
+- 选中文字时用 `textOffsetAtPoint` 把 Range 边界换算成页内字符偏移。
+- locator 扩展为 `{ type: 'pdf', page, start, length }`；旧版仅页码的 locator 仍可读取。
+- 高亮不包裹文本节点，而是用 `Range` 计算矩形，在 canvas 与文本层之间绘制覆盖层。
+- 点击侧栏 PDF 标注时跳到对应页，并滚动到标注所在位置。
+- 扫描版 PDF 没有文本层时保持 canvas 阅读，不报错。
+
+相关文件：
+
+| 位置                                        | 内容                        |
+| ------------------------------------------- | --------------------------- |
+| `src/features/reader/services/pdfText.ts`   | 文本偏移、Range 映射与计数  |
+| `src/features/reader/services/pdfReader.ts` | 文本层、覆盖层与页面滚动    |
+| `src/features/reader/pages/ReaderPage.vue`  | PDF 选区捕获与标注状态      |
+| `src/styles/main.css`                       | `.textLayer` 与高亮覆盖样式 |
+
+验证记录见 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md)。
+
 ## 12. TXT / Markdown 排版与章节规则
 
 已落地（P2 第一版）：
@@ -238,7 +263,6 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 - 章节规则暂支持上移/下移，不支持拖动排序。
 - 规则直接使用捕获组作为标题；需要保留 “Chapter One” 时使用 `^(Chapter\\s+.+)$`。
-- PDF 选区浮条仍未接入。
 
 相关文件：
 

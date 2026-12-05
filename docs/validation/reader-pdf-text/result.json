@@ -1,0 +1,71 @@
+{
+  "book": {
+    "id": "9cf8f34e-6eb9-447d-a4e5-e65c737da9a7",
+    "title": "sample-alice"
+  },
+  "layerState": {
+    "spans": 51,
+    "page": "1",
+    "textLength": 541,
+    "shellWidth": 1024,
+    "canvasWidth": 1024,
+    "scale": "1.673202614379085",
+    "firstText": "Project",
+    "spanInsideShell": true
+  },
+  "selection": {
+    "ok": true,
+    "selected": "utenberg",
+    "spanText": "Gutenberg's"
+  },
+  "toolbar": {
+    "visible": true,
+    "text": "复制 高亮 批注 取消"
+  },
+  "highlightClicked": true,
+  "createdCount": 1,
+  "createdHighlight": {
+    "color": "yellow",
+    "selectedText": "utenberg",
+    "locator": "{\"type\":\"pdf\",\"page\":1,\"start\":9,\"length\":8}"
+  },
+  "overlayState": {
+    "boxes": 1,
+    "colors": [
+      "rgb(232, 201, 107)"
+    ],
+    "first": {
+      "width": 89,
+      "height": 19
+    }
+  },
+  "annotationsOpened": true,
+  "sidebarState": {
+    "text": "目录 0书签 0标注 1 × 第 1 页yellowutenberg 删除 共 1 条标注",
+    "hasItem": true
+  },
+  "scrolled": 672,
+  "itemClicked": true,
+  "afterJump": {
+    "scrollTop": 153,
+    "pageInput": "1",
+    "editor": true,
+    "active": []
+  },
+  "zoomClicked": true,
+  "zoomState": {
+    "shellWidth": 861,
+    "canvasWidth": 861,
+    "layerWidth": 861,
+    "boxes": 1
+  },
+  "persisted": {
+    "boxes": 1,
+    "spans": 51
+  },
+  "deleted": "deleted",
+  "remaining": [
+    "龙族"
+  ],
+  "consoleErrors": []
+}

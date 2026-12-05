@@ -94,6 +94,7 @@ export function parseReaderLocator(raw: string): ReaderLocator | null {
       offset?: unknown
       length?: unknown
       page?: unknown
+      start?: unknown
     }
 
     if (value.type === 'epub' && typeof value.cfi === 'string' && value.cfi.length > 0) {
@@ -124,7 +125,18 @@ export function parseReaderLocator(raw: string): ReaderLocator | null {
       Number.isInteger(value.page) &&
       value.page >= 1
     ) {
-      return { type: 'pdf', page: value.page }
+      return {
+        type: 'pdf',
+        page: value.page,
+        start:
+          typeof value.start === 'number' && Number.isFinite(value.start) && value.start >= 0
+            ? value.start
+            : undefined,
+        length:
+          typeof value.length === 'number' && Number.isFinite(value.length) && value.length > 0
+            ? value.length
+            : undefined,
+      }
     }
   } catch {
     // 忽略损坏的定位数据。

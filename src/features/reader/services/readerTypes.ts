@@ -13,6 +13,8 @@ export type ReaderLocator =
   | {
       type: 'pdf'
       page: number
+      start?: number
+      length?: number
     }
 
 export interface ReaderLocation {

@@ -3,11 +3,19 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { ReaderLocation, ReaderTocItem } from './readerTypes'
 import { pdfProgress } from './readerUtils'
+import { rangeFromTextOffsets } from './pdfText'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3
+
+export interface PdfHighlightOverlay {
+  page: number
+  start: number
+  length: number
+  fill: string
+}
 
 export class PdfReaderAdapter {
   private doc: PDFDocumentProxy | null = null
@@ -18,6 +26,10 @@ export class PdfReaderAdapter {
   private zoom = 1
   private outline: ReaderTocItem[] | null = null
   private outlinePromise: Promise<ReaderTocItem[]> | null = null
+  private pageShell: HTMLElement | null = null
+  private textLayer: HTMLElement | null = null
+  private textTask: { cancel: () => void } | null = null
+  private highlightItems: PdfHighlightOverlay[] = []
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -56,6 +68,27 @@ export class PdfReaderAdapter {
 
     this.zoom = next
     void this.render()
+  }
+
+  setHighlights(items: PdfHighlightOverlay[]): void {
+    this.highlightItems = items
+    this.paintHighlights()
+  }
+
+  scrollToOffset(offset: number): void {
+    const container = this.container
+    const textLayer = this.textLayer
+
+    if (!container || !textLayer) return
+
+    const range = rangeFromTextOffsets(textLayer, offset, offset + 1)
+
+    if (!range) return
+
+    const containerRect = container.getBoundingClientRect()
+    const rect = range.getBoundingClientRect()
+
+    container.scrollTop += rect.top - containerRect.top - 80
   }
 
   async getOutline(): Promise<ReaderTocItem[]> {
@@ -114,6 +147,11 @@ export class PdfReaderAdapter {
     this.renderToken += 1
     this.outline = null
     this.outlinePromise = null
+    this.textTask?.cancel()
+    this.textTask = null
+    this.pageShell = null
+    this.textLayer = null
+    this.highlightItems = []
     const doc = this.doc
     this.doc = null
     this.container?.replaceChildren()
@@ -197,6 +235,8 @@ export class PdfReaderAdapter {
     if (!doc || !container) return
 
     const token = ++this.renderToken
+    this.textTask?.cancel()
+    this.textTask = null
     const page = await doc.getPage(this.page)
 
     if (token !== this.renderToken || this.doc !== doc) return
@@ -212,9 +252,26 @@ export class PdfReaderAdapter {
 
     canvas.width = Math.floor(viewport.width * ratio)
     canvas.height = Math.floor(viewport.height * ratio)
-    canvas.style.width = `${Math.floor(viewport.width)}px`
-    canvas.style.height = `${Math.floor(viewport.height)}px`
-    canvas.className = 'mx-auto block bg-white shadow-sm'
+    canvas.style.width = '100%'
+    canvas.style.height = '100%'
+    canvas.className = 'block bg-white shadow-sm'
+
+    const shell = document.createElement('div')
+    shell.className = 'pdf-page-shell mx-auto'
+    shell.dataset.pdfPage = String(this.page)
+    shell.style.width = `${Math.floor(viewport.width)}px`
+    shell.style.height = `${Math.floor(viewport.height)}px`
+    shell.style.setProperty('--total-scale-factor', String(viewport.scale))
+    shell.style.setProperty('--scale-factor', String(viewport.scale))
+    shell.append(canvas)
+
+    const textLayer = document.createElement('div')
+    textLayer.className = 'textLayer'
+    shell.append(textLayer)
+
+    this.pageShell = shell
+    this.textLayer = textLayer
+    container.replaceChildren(shell)
 
     const params: Parameters<typeof page.render>[0] = { canvas, viewport }
 
@@ -226,7 +283,59 @@ export class PdfReaderAdapter {
 
     if (token !== this.renderToken || this.doc !== doc) return
 
-    container.replaceChildren(canvas)
+    try {
+      const task = new pdfjsLib.TextLayer({
+        textContentSource: page.streamTextContent(),
+        container: textLayer,
+        viewport,
+      })
+      this.textTask = task
+      await task.render()
+    } catch {
+      // 文本层失败时仍保留 canvas 阅读。
+    }
+
+    if (token !== this.renderToken || this.doc !== doc) return
+
+    this.paintHighlights()
     this.handler?.(this.location())
+  }
+
+  private paintHighlights(): void {
+    const shell = this.pageShell
+    const textLayer = this.textLayer
+
+    if (!shell || !textLayer) return
+
+    shell.querySelector('.pdf-highlight-layer')?.remove()
+
+    const layer = document.createElement('div')
+    layer.className = 'pdf-highlight-layer'
+    const shellRect = shell.getBoundingClientRect()
+
+    for (const item of this.highlightItems) {
+      if (item.page !== this.page) continue
+
+      const range = rangeFromTextOffsets(textLayer, item.start, item.start + item.length)
+
+      if (!range) continue
+
+      for (const rect of range.getClientRects()) {
+        if (rect.width <= 0 || rect.height <= 0) continue
+
+        const box = document.createElement('div')
+        box.className = 'pdf-highlight-box'
+        box.style.left = `${rect.left - shellRect.left}px`
+        box.style.top = `${rect.top - shellRect.top}px`
+        box.style.width = `${rect.width}px`
+        box.style.height = `${rect.height}px`
+        box.style.backgroundColor = item.fill
+        layer.append(box)
+      }
+    }
+
+    if (layer.childElementCount > 0) {
+      shell.insertBefore(layer, textLayer)
+    }
   }
 }

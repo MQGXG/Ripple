@@ -17,6 +17,11 @@ import {
 } from '@/features/reader/services/chapterRules'
 import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
 import {
+  rangeFromTextOffsets,
+  textContentLength,
+  textOffsetAtPoint,
+} from '@/features/reader/services/pdfText'
+import {
   formatShortcut,
   isEditableTarget,
   matchesShortcut,
@@ -354,7 +359,18 @@ describe('reader helpers', () => {
       offset: 10,
       length: 6,
     })
-    expect(parseReaderLocator('{"type":"pdf","page":3}')).toEqual({ type: 'pdf', page: 3 })
+    expect(parseReaderLocator('{"type":"pdf","page":3}')).toEqual({
+      type: 'pdf',
+      page: 3,
+      start: undefined,
+      length: undefined,
+    })
+    expect(parseReaderLocator('{"type":"pdf","page":3,"start":12,"length":6}')).toMatchObject({
+      type: 'pdf',
+      page: 3,
+      start: 12,
+      length: 6,
+    })
     expect(parseReaderLocator('{"type":"pdf","page":0}')).toBeNull()
     expect(parseReaderLocator('not-json')).toBeNull()
   })
@@ -380,5 +396,22 @@ describe('reader helpers', () => {
     expect(findActivePdfTocId(items, 7)).toBe('pdf-2')
     expect(findActivePdfTocId(items, 12)).toBe('pdf-3')
     expect(findActivePdfTocId([], 3)).toBeNull()
+  })
+
+  it('maps pdf text offsets to text layer ranges', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<span>Hello </span><span>world</span><br><span>again</span>'
+
+    expect(textContentLength(root)).toBe(16)
+
+    const inner = rangeFromTextOffsets(root, 3, 8)
+    expect(inner?.toString()).toBe('lo wo')
+
+    const crossSpan = rangeFromTextOffsets(root, 6, 11)
+    expect(crossSpan?.toString()).toBe('world')
+
+    const word = root.querySelectorAll('span')[1]?.firstChild as Text
+    expect(textOffsetAtPoint(root, word, 2)).toBe(8)
+    expect(rangeFromTextOffsets(root, 4, 4)).toBeNull()
   })
 })
