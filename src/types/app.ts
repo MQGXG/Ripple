@@ -66,6 +66,26 @@ export interface BookChapter {
   orderIndex: number
 }
 
+export interface BookFile {
+  id: string
+  bookId: string
+  relativePath: string
+  originalFilename: string
+  fileFormat: string
+  mimeType: string | null
+  fileSize: number
+  fileHash: string
+  importedAt: string
+}
+
+export interface ReadingProgress {
+  bookId: string
+  locatorJson: string
+  progressPercent: number
+  lastReadAt: string
+  updatedAt: string
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

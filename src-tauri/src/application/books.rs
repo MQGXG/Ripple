@@ -1,9 +1,10 @@
 use chrono::Utc;
 use sqlx::SqlitePool;
 
-use crate::domain::book::{Book, BookChapter};
+use crate::domain::book::{Book, BookChapter, BookFile};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_chapter_repository::BookChapterRepository;
+use crate::infrastructure::database::repositories::book_file_repository::BookFileRepository;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 
 /// 书籍元数据更新入参。由 command 层校验并转换后传入，避免 DTO 进入 application。
@@ -42,6 +43,17 @@ impl<'a> BookService<'a> {
             .get(id)
             .await?
             .ok_or_else(book_not_found)
+    }
+
+    pub async fn list_files(&self, book_id: &str) -> Result<Vec<BookFile>, AppError> {
+        BookRepository::new(self.pool)
+            .get(book_id)
+            .await?
+            .ok_or_else(book_not_found)?;
+
+        BookFileRepository::new(self.pool)
+            .list_by_book(book_id)
+            .await
     }
 
     pub async fn list_chapters(&self, book_id: &str) -> Result<Vec<BookChapter>, AppError> {

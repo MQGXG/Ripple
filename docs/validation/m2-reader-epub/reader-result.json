@@ -1,0 +1,44 @@
+{
+  "bookId": "29aba798-d07a-4468-8b87-5f552cb5a407",
+  "opened": {
+    "title": "Alices Adventures in Wonderland",
+    "iframes": 1,
+    "rect": {
+      "width": 6336,
+      "height": 730
+    },
+    "coverImages": 0
+  },
+  "toc": {
+    "count": 14,
+    "labels": [
+      "Title",
+      "About",
+      "Chapter 1 - Down the Rabbit Hole",
+      "Chapter 2 - The Pool of Tears"
+    ]
+  },
+  "chapter": {
+    "text": "Chapter 1 Down the Rabbit Hole Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book h",
+    "percent": "0%"
+  },
+  "progress": {
+    "bookId": "29aba798-d07a-4468-8b87-5f552cb5a407",
+    "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/12/1:509)\",\"href\":\"main0.xml\"}",
+    "progressPercent": 0.04054054054054054,
+    "lastReadAt": "2026-12-05T07:07:32.224325300+00:00",
+    "updatedAt": "2026-12-05T07:07:32.224325300+00:00"
+  },
+  "restored": {
+    "text": "Chapter 1 Down the Rabbit Hole Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book h",
+    "progress": null
+  },
+  "restoreProgress": {
+    "bookId": "29aba798-d07a-4468-8b87-5f552cb5a407",
+    "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/12/1:509)\",\"href\":\"main0.xml\"}",
+    "progressPercent": 0.04054054054054054,
+    "lastReadAt": "2026-12-05T07:07:37.910025700+00:00",
+    "updatedAt": "2026-12-05T07:07:37.910025700+00:00"
+  },
+  "consoleErrors": []
+}

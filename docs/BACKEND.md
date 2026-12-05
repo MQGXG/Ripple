@@ -86,6 +86,14 @@
 - 当前仅支持 EPUB，单文件上限 200 MB；封面提取、PDF/TXT/MD 导入待后续。
 - 封面暂不生成，`cover_path` 为空；封面失败不影响导入的规则已预留。
 
+### 3.2 阅读服务（M2.2）
+
+- `application/reader.rs` 的 `ReaderService`：查询与保存阅读进度。
+- `reading_progress` 按 `book_id` 唯一，`ReadingProgressRepository` 用 upsert，重复保存只有一行。
+- 校验：书籍必须存在；`locator_json` 为合法 JSON 且 ≤ 8 KB；百分比裁剪到 0–1。
+- 前端 `EpubReaderAdapter` 负责 epub.js 细节；阅读页只依赖 `ReaderAdapter`。
+- 进度保存为 800 ms 防抖，离开阅读页补一次最终保存；恢复时按 CFI 定位。
+
 ## 4. 文档自动保存流程
 
 1. 编辑器内容变化时更新前端临时状态。

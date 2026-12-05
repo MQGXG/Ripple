@@ -59,6 +59,28 @@ export const BookChapterSchema = z.object({
 
 export const BookChapterListSchema = z.array(BookChapterSchema)
 
+export const BookFileSchema = z.object({
+  id: z.string(),
+  bookId: z.string(),
+  relativePath: z.string(),
+  originalFilename: z.string(),
+  fileFormat: z.string(),
+  mimeType: z.string().nullable(),
+  fileSize: z.number().int().nonnegative(),
+  fileHash: z.string(),
+  importedAt: z.string(),
+})
+
+export const BookFileListSchema = z.array(BookFileSchema)
+
+export const ReadingProgressSchema = z.object({
+  bookId: z.string(),
+  locatorJson: z.string(),
+  progressPercent: z.number().min(0).max(1),
+  lastReadAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({

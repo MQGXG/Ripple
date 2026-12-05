@@ -1,0 +1,139 @@
+import ePub from 'epubjs'
+import type { Book, Rendition } from 'epubjs'
+import type { Location as EpubLocation } from 'epubjs'
+import type { ReaderAdapter, ReaderLocation, ReaderLocator, ReaderTocItem } from './readerTypes'
+import { flattenToc, toReaderLocation } from './readerUtils'
+
+export type { ReaderAdapter, ReaderLocation, ReaderLocator, ReaderTocItem } from './readerTypes'
+export { clampPercentage, flattenToc } from './readerUtils'
+
+/**
+ * epub.js 的唯一接入点。页面与业务层只依赖 ReaderAdapter，
+ * 换引擎时替换本类，不扩散到阅读页。
+ */
+export class EpubReaderAdapter implements ReaderAdapter {
+  private book: Book | null = null
+  private rendition: Rendition | null = null
+  private toc: ReaderTocItem[] = []
+  private handler: ((location: ReaderLocation) => void) | null = null
+  private locationsReady = false
+
+  async open(url: string, container: HTMLElement): Promise<void> {
+    this.destroy()
+    this.locationsReady = false
+
+    const book = ePub(url)
+    this.book = book
+    await book.ready
+
+    const navigation = await book.loaded.navigation
+    this.toc = flattenToc(navigation.toc)
+
+    const rendition = book.renderTo(container, {
+      width: '100%',
+      height: '100%',
+      flow: 'paginated',
+      spread: 'none',
+    })
+    this.rendition = rendition
+
+    rendition.on('relocated', (location: EpubLocation) => {
+      // locations 未就绪时百分比恒为 0，先不上报，避免覆盖已保存的进度。
+      if (!this.locationsReady) return
+
+      const mapped = this.mapLocation(location)
+
+      if (mapped) {
+        this.handler?.(mapped)
+      }
+    })
+
+    await rendition.display()
+
+    // locations 用于把 CFI 换算成全书百分比。生成完成后重新上报一次当前位置，
+    // 让百分比从 0 更新为真实值；失败不影响阅读。
+    void book.locations
+      .generate(1024)
+      .then(() => {
+        if (this.book !== book) return
+
+        this.locationsReady = true
+
+        const current = this.currentLocation()
+
+        if (current) {
+          this.handler?.(current)
+        }
+      })
+      .catch(() => {
+        if (this.book === book) {
+          this.locationsReady = true
+        }
+      })
+  }
+
+  getToc(): ReaderTocItem[] {
+    return this.toc.map((item) => ({ ...item }))
+  }
+
+  async display(locator: ReaderLocator): Promise<void> {
+    await this.rendition?.display(locator.cfi)
+  }
+
+  async displayHref(href: string): Promise<void> {
+    await this.rendition?.display(href)
+  }
+
+  async next(): Promise<void> {
+    await this.rendition?.next()
+  }
+
+  async prev(): Promise<void> {
+    await this.rendition?.prev()
+  }
+
+  currentLocation(): ReaderLocation | null {
+    if (!this.rendition) return null
+
+    const current = this.rendition.currentLocation()
+
+    if (!current || current instanceof Promise) return null
+
+    return this.mapLocation(current as unknown as EpubLocation)
+  }
+
+  private mapLocation(location: EpubLocation): ReaderLocation | null {
+    const book = this.book
+    const start = location?.start
+
+    if (!start?.cfi) return null
+
+    let percentage = start.percentage
+
+    if (book && book.locations.length() > 0) {
+      percentage = book.locations.percentageFromCfi(start.cfi)
+    }
+
+    return toReaderLocation(location, percentage)
+  }
+
+  onLocationChange(handler: (location: ReaderLocation) => void): () => void {
+    this.handler = handler
+
+    return () => {
+      if (this.handler === handler) {
+        this.handler = null
+      }
+    }
+  }
+
+  destroy(): void {
+    this.handler = null
+    this.rendition?.destroy()
+    this.book?.destroy()
+    this.rendition = null
+    this.book = null
+    this.toc = []
+    this.locationsReady = false
+  }
+}

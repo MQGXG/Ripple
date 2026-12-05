@@ -22,6 +22,7 @@
 - `books_update`
 - `books_delete`
 - `books_get_chapters`
+- `books_get_files`
 
 `books_import` 约定：
 
@@ -35,8 +36,17 @@
 
 - `reader_get_progress`
 - `reader_save_progress`
-- `reader_get_recent`
-- `reader_update_last_read`
+- `reader_get_recent`（未实现）
+- `reader_update_last_read`（未实现）
+
+`reader_get_progress` / `reader_save_progress` 约定：
+
+- 查询入参：`{ bookId: string }`，无进度返回 `null`。
+- 保存入参：`{ input: { bookId, locatorJson, progressPercent } }`。
+- `locatorJson` 必须是合法 JSON，长度 ≤ 8 KB；`progressPercent` 裁剪到 0–1。
+- 返回：`{ bookId, locatorJson, progressPercent, lastReadAt, updatedAt }`。
+- 错误码：`READER_BOOK_NOT_FOUND`、`READER_INVALID_PROGRESS`、`READER_INVALID_INPUT`。
+- 阅读器通过 `books_get_files` 取得 `relativePath`，再拼 `asset` URL。
 
 ### 书签与标注
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { Commands } from '@/services/ipc/commands'
@@ -182,13 +183,15 @@ onUnmounted(() => {
         这里还很空。导入第一本书，澜自会起。
       </p>
       <ul v-else class="mt-3 divide-y divide-stone/40">
-        <li
-          v-for="book in books"
-          :key="book.id"
-          class="flex items-center justify-between py-2 text-sm"
-        >
-          <span>{{ book.title }}</span>
-          <span v-if="book.isFavorite" class="text-xs text-teal">已收藏</span>
+        <li v-for="book in books" :key="book.id" class="text-sm">
+          <RouterLink
+            :to="{ name: 'reader', params: { id: book.id } }"
+            class="flex items-center justify-between py-2 transition hover:text-teal"
+          >
+            <span class="truncate">{{ book.title }}</span>
+            <span v-if="book.isFavorite" class="text-xs text-teal">已收藏</span>
+            <span v-else class="text-xs text-ink/30">阅读</span>
+          </RouterLink>
         </li>
       </ul>
     </div>

@@ -14,6 +14,8 @@
 - 处理目录、分页、字体大小、行距、主题和高亮。
 - EPUB 文件可能存在异常结构，需要错误隔离和导入校验。
 
+M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打开 `asset` URL，渲染正文、目录与翻页，阅读进度写入 `reading_progress` 并在再次打开时按 CFI 恢复。字号、行距、主题、高亮仍未实现。
+
 ## 2. PDF
 
 - 使用 PDF.js。
@@ -64,14 +66,34 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - `progress_percent` 用于列表展示。
 - 定时或翻页后 debounce 保存，避免频繁写库。
 
-## 7. 高亮与批注
+已落地：
+
+- `ReaderService` 校验书籍存在、`locator_json` 为合法 JSON 且不超过 8 KB，百分比裁剪到 0–1。
+- `ReadingProgressRepository` 使用 `ON CONFLICT(book_id)` upsert，重复保存只有一行。
+- 前端 `EpubReaderAdapter` 在 `relocated` 后 800 ms 防抖保存，离开阅读页时补一次最终保存。
+- epub.js `locations` 生成完成前不上报位置，避免把已有进度覆盖成 0%；完成后按 CFI 换算全书百分比。
+- 恢复时用保存的 CFI 调用 `rendition.display(cfi)`；定位失效则从当前页继续。
+
+## 7. 已落地文件（M2.2）
+
+| 位置 | 内容 |
+|---|---|
+| `src/features/reader/services/readerTypes.ts` | `ReaderAdapter`、`ReaderLocator`、`ReaderLocation`、`ReaderTocItem` |
+| `src/features/reader/services/readerAdapter.ts` | `EpubReaderAdapter`：epub.js 唯一接入点 |
+| `src/features/reader/services/readerUtils.ts` | 目录扁平化、百分比裁剪、location 映射 |
+| `src/features/reader/services/readingProgress.ts` | 进度 IPC 封装 |
+| `src/features/reader/pages/ReaderPage.vue` | 阅读页、目录面板、翻页、进度显示 |
+| `src-tauri/src/application/reader.rs` | `ReaderService` |
+| `src-tauri/src/infrastructure/database/repositories/reading_progress_repository.rs` | 进度 upsert / 查询 |
+
+## 8. 高亮与批注
 
 - 高亮保存 `locator_json` 与 `selected_text`。
 - 批注关联 `highlight_id`。
 - 定位失败时降级到「章节 + 选中文本」匹配。
 - 缩放、旋转变化不得破坏既有定位。
 
-## 8. 性能
+## 9. 性能
 
 - 大文件解析放后台任务。
 - 避免在 Vue 响应式系统中长期保存超大 PDF 页面对象或完整 EPUB 资源树。

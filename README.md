@@ -163,7 +163,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位。
 
-书籍仓储与导入已进入 M1/M2：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除，`books_get_chapters` 返回章节目录，`books_import` 完成 EPUB 的复制、哈希去重、元数据/目录解析与单事务写库。连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 9 个 IPC 可运行。EPUB 引擎选型（S1-1）采用 epub.js 并以 `ReaderAdapter` 隔离，见 [ADR 0006](docs/ADR/0006-epub-engine.md)。托管资源协议（S1-3）已加固并在真实 Tauri 窗口中验证 epub.js / PDF.js 加载，见 [ADR 0007](docs/ADR/0007-asset-protocol.md) 与 [验证记录](docs/validation/s1-3-asset-protocol/README.md)。M2.1 EPUB 导入闭环已验证，见 [导入验证记录](docs/validation/m2-import-epub/README.md)。
+书籍仓储、导入与 EPUB 阅读已进入 M2：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除，`books_get_chapters` 返回章节目录，`books_get_files` 返回托管文件路径，`books_import` 完成 EPUB 的复制、哈希去重、元数据/目录解析与单事务写库，`reader_get_progress` / `reader_save_progress` 保存与恢复阅读进度。连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 12 个 IPC 可运行。EPUB 引擎选型（S1-1）采用 epub.js 并以 `ReaderAdapter` 隔离，见 [ADR 0006](docs/ADR/0006-epub-engine.md)。托管资源协议（S1-3）已加固并在真实 Tauri 窗口中验证 epub.js / PDF.js 加载，见 [ADR 0007](docs/ADR/0007-asset-protocol.md) 与 [验证记录](docs/validation/s1-3-asset-protocol/README.md)。M2.1 EPUB 导入与 M2.2 最小阅读器均已验证，见 [导入验证记录](docs/validation/m2-import-epub/README.md) 与 [阅读器验证记录](docs/validation/m2-reader-epub/README.md)。
 
 ## 许可证
 

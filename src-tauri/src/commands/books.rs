@@ -8,7 +8,8 @@ use crate::application::books::{BookMetadataUpdate, BookService};
 use crate::application::import::{BookImportService, ImportProgress};
 use crate::application::tasks::task::TaskSnapshot;
 use crate::dto::book::{
-    BookChapterDto, BookDetailDto, BookImportResultDto, BookSummaryDto, BookUpdateInput,
+    BookChapterDto, BookDetailDto, BookFileDto, BookImportResultDto, BookSummaryDto,
+    BookUpdateInput,
 };
 use crate::error::AppError;
 use crate::events::task::{TaskCompletedEvent, TaskFailedEvent, TaskProgressEvent};
@@ -125,6 +126,17 @@ pub async fn books_get_chapters(
         .await?;
 
     Ok(chapters.into_iter().map(BookChapterDto::from).collect())
+}
+
+#[tauri::command]
+pub async fn books_get_files(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<BookFileDto>, AppError> {
+    validate_id(&id)?;
+    let files = BookService::new(&state.pool).list_files(id.trim()).await?;
+
+    Ok(files.into_iter().map(BookFileDto::from).collect())
 }
 
 #[tauri::command]

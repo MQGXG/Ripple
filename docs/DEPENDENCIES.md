@@ -57,7 +57,7 @@
 | `@tiptap/extension-text-align` | ^3 | 对齐 | MIT | ✅ | 保留 |
 | `@tiptap/extension-highlight` | ^3 | 文本高亮 | MIT | ✅ | 保留 |
 | `@tiptap/markdown` | ^3 | Markdown 转换 | MIT | ✅ | 待验证（见 SPIKES） |
-| `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议下加载通过，包 `ReaderAdapter`（见 ADR 0006 / 0007） |
+| `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议加载、M2.2 阅读器接入，包 `ReaderAdapter` |
 | `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | ✅ | 保留，S1-3 协议下渲染通过，保留 NOTICE |
 | `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | 保留 |
 | `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | 保留 |

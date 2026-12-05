@@ -50,7 +50,7 @@
 
 ## M2：书籍导入与阅读
 
-> 进度：M2.1 EPUB 导入闭环已完成——文件对话框、复制/去重/解析/写库、导入进度事件与书库页导入入口均可用，见 [M2.1 验证记录](validation/m2-import-epub/README.md)。下一步是阅读器接入，以及 PDF/TXT/MD 导入。
+> 进度：M2.1 EPUB 导入闭环已完成（见 [导入验证记录](validation/m2-import-epub/README.md)）；M2.2 最小 EPUB 阅读器已完成——从书库打开、目录、翻页、进度保存与恢复均可用（见 [阅读器验证记录](validation/m2-reader-epub/README.md)）。下一步是 PDF/TXT/Markdown 导入与阅读、书签与最近阅读。
 
 - 实现文件选择和导入任务。
 - 实现 EPUB、PDF、TXT、Markdown 解析与阅读。

@@ -8,8 +8,11 @@ export const Commands = {
   booksImport: 'books_import',
   booksGet: 'books_get',
   booksGetChapters: 'books_get_chapters',
+  booksGetFiles: 'books_get_files',
   booksUpdate: 'books_update',
   booksDelete: 'books_delete',
+  readerGetProgress: 'reader_get_progress',
+  readerSaveProgress: 'reader_save_progress',
   tasksList: 'tasks_list',
 } as const
 

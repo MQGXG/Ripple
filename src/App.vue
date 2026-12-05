@@ -5,8 +5,10 @@ const navigation = [{ to: '/', label: '观澜' }]
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-ivory text-ink">
-    <aside class="w-56 shrink-0 border-r border-stone/60 bg-[#F0EDE4] px-3 py-4">
+  <div class="flex h-screen overflow-hidden bg-ivory text-ink">
+    <aside
+      class="h-full w-56 shrink-0 overflow-y-auto border-r border-stone/60 bg-[#F0EDE4] px-3 py-4"
+    >
       <div class="mb-6 px-2">
         <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
         <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
@@ -29,7 +31,7 @@ const navigation = [{ to: '/', label: '观澜' }]
       </p>
     </aside>
 
-    <main class="min-w-0 flex-1">
+    <main class="min-w-0 flex-1 overflow-y-auto">
       <RouterView />
     </main>
   </div>

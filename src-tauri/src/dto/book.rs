@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::book::{Book, BookChapter};
+use crate::domain::book::{Book, BookChapter, BookFile};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -89,6 +89,36 @@ impl From<BookChapter> for BookChapterDto {
             title: chapter.title,
             href: chapter.href,
             order_index: chapter.order_index,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookFileDto {
+    pub id: String,
+    pub book_id: String,
+    pub relative_path: String,
+    pub original_filename: String,
+    pub file_format: String,
+    pub mime_type: Option<String>,
+    pub file_size: i64,
+    pub file_hash: String,
+    pub imported_at: String,
+}
+
+impl From<BookFile> for BookFileDto {
+    fn from(file: BookFile) -> Self {
+        Self {
+            id: file.id,
+            book_id: file.book_id,
+            relative_path: file.relative_path,
+            original_filename: file.original_filename,
+            file_format: file.file_format,
+            mime_type: file.mime_type,
+            file_size: file.file_size,
+            file_hash: file.file_hash,
+            imported_at: file.imported_at,
         }
     }
 }
