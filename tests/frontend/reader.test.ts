@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { clampPercentage, flattenToc } from '@/features/reader/services/readerUtils'
+import {
+  clampPercentage,
+  flattenToc,
+  parseReaderLocator,
+  pdfProgress,
+} from '@/features/reader/services/readerUtils'
 import {
   isTextHeading,
   splitTextChapters,
@@ -89,5 +94,28 @@ describe('reader helpers', () => {
     expect(textProgress(1, 4, 250, 1000, 500)).toBeCloseTo(0.375, 6)
     expect(textProgress(3, 4, 500, 1000, 500)).toBe(1)
     expect(textProgress(0, 0, 0, 0, 0)).toBe(0)
+  })
+
+  it('parses epub, text and pdf locators', () => {
+    expect(parseReaderLocator('{"type":"epub","cfi":"epubcfi(/6/2)"}')).toMatchObject({
+      type: 'epub',
+      cfi: 'epubcfi(/6/2)',
+    })
+    expect(parseReaderLocator('{"type":"text","chapter":2,"offset":10}')).toEqual({
+      type: 'text',
+      chapter: 2,
+      offset: 10,
+    })
+    expect(parseReaderLocator('{"type":"pdf","page":3}')).toEqual({ type: 'pdf', page: 3 })
+    expect(parseReaderLocator('{"type":"pdf","page":0}')).toBeNull()
+    expect(parseReaderLocator('not-json')).toBeNull()
+  })
+
+  it('computes pdf progress from page index', () => {
+    expect(pdfProgress(1, 2)).toBe(0)
+    expect(pdfProgress(2, 2)).toBe(1)
+    expect(pdfProgress(3, 5)).toBeCloseTo(0.5, 6)
+    expect(pdfProgress(1, 1)).toBe(1)
+    expect(pdfProgress(1, 0)).toBe(0)
   })
 })

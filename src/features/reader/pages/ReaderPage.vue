@@ -9,9 +9,10 @@ import { getReadingProgress, saveReadingProgress } from '@/features/reader/servi
 import {
   EpubReaderAdapter,
   type ReaderLocation,
-  type ReaderLocator,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
+import { parseReaderLocator } from '@/features/reader/services/readerUtils'
+import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
 import {
   splitTextChapters,
   textProgress,
@@ -22,20 +23,24 @@ import type { BookDetail } from '@/types/app'
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detail = ref<BookDetail | null>(null)
-const mode = ref<'epub' | 'text' | null>(null)
+const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
 const tocOpen = ref(false)
 const viewer = ref<HTMLDivElement | null>(null)
 const textViewer = ref<HTMLDivElement | null>(null)
+const pdfViewer = ref<HTMLDivElement | null>(null)
 const textChapters = ref<TextChapter[]>([])
 const textChapterIndex = ref(0)
 const textPercent = ref(0)
+const pdfPage = ref(1)
+const pdfPageCount = ref(0)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
 const currentHref = ref<string | null>(null)
 
 const adapter = new EpubReaderAdapter()
+const pdfAdapter = new PdfReaderAdapter()
 let unsubscribe: (() => void) | null = null
 let saveTimer: number | null = null
 let lastLocation: ReaderLocation | null = null
@@ -51,6 +56,7 @@ const percentLabel = computed(() => {
 })
 const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
 const tocItems = computed<ReaderTocItem[]>(() => {
+  if (mode.value === 'pdf') return []
   if (mode.value !== 'text') return toc.value
 
   return textChapters.value.map((chapter, index) => ({
@@ -61,6 +67,10 @@ const tocItems = computed<ReaderTocItem[]>(() => {
   }))
 })
 const currentLabel = computed(() => {
+  if (mode.value === 'pdf') {
+    return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : ''
+  }
+
   if (mode.value === 'text') {
     return textChapters.value[textChapterIndex.value]?.title ?? ''
   }
@@ -80,7 +90,9 @@ async function openReader() {
       id: bookId.value,
     })
     const files = BookFileListSchema.parse(rawFiles)
-    const file = files.find((item) => ['epub', 'txt', 'md'].includes(item.fileFormat.toLowerCase()))
+    const file = files.find((item) =>
+      ['epub', 'pdf', 'txt', 'md'].includes(item.fileFormat.toLowerCase()),
+    )
 
     if (!file) {
       throw new Error('这本书没有可读取的文件')
@@ -88,8 +100,12 @@ async function openReader() {
 
     detail.value = book
 
-    if (file.fileFormat.toLowerCase() === 'epub') {
+    const format = file.fileFormat.toLowerCase()
+
+    if (format === 'epub') {
       await openEpub(file.relativePath)
+    } else if (format === 'pdf') {
+      await openPdf(file.relativePath)
     } else {
       await openText(file.relativePath)
     }
@@ -132,9 +148,28 @@ async function openText(relativePath: string) {
   updateTextProgress()
 }
 
+async function openPdf(relativePath: string) {
+  mode.value = 'pdf'
+  await nextTick()
+
+  if (!pdfViewer.value) {
+    throw new Error('阅读器尚未准备好')
+  }
+
+  await pdfAdapter.open(libraryAssetUrl(relativePath), pdfViewer.value)
+  pdfPageCount.value = pdfAdapter.getPageCount()
+  unsubscribe = pdfAdapter.onLocationChange(handlePdfLocation)
+
+  const initial = pdfAdapter.currentLocation()
+
+  if (initial) {
+    handlePdfLocation(initial)
+  }
+}
+
 async function restoreProgress() {
   const stored = await getReadingProgress(bookId.value)
-  const locator = stored ? parseLocator(stored.locatorJson) : null
+  const locator = stored ? parseReaderLocator(stored.locatorJson) : null
 
   if (!locator) return
 
@@ -147,51 +182,26 @@ async function restoreProgress() {
     return
   }
 
+  if (mode.value === 'pdf' && locator.type === 'pdf') {
+    await pdfAdapter.goToPage(locator.page)
+    pdfPageCount.value = pdfAdapter.getPageCount()
+    return
+  }
+
   if (mode.value === 'text' && locator.type === 'text') {
     await setTextChapter(locator.chapter, locator.offset)
   }
 }
 
-function parseLocator(raw: string): ReaderLocator | null {
-  try {
-    const value = JSON.parse(raw) as {
-      type?: unknown
-      cfi?: unknown
-      href?: unknown
-      chapter?: unknown
-      offset?: unknown
-    }
-
-    if (value.type === 'epub' && typeof value.cfi === 'string' && value.cfi.length > 0) {
-      return {
-        type: 'epub',
-        cfi: value.cfi,
-        href: typeof value.href === 'string' ? value.href : undefined,
-      }
-    }
-
-    if (
-      value.type === 'text' &&
-      typeof value.chapter === 'number' &&
-      Number.isInteger(value.chapter) &&
-      typeof value.offset === 'number'
-    ) {
-      return {
-        type: 'text',
-        chapter: value.chapter,
-        offset: value.offset,
-      }
-    }
-  } catch {
-    // 忽略损坏的定位数据。
-  }
-
-  return null
-}
-
 function handleEpubLocation(location: ReaderLocation) {
   percentage.value = location.percentage
   currentHref.value = location.locator.type === 'epub' ? (location.locator.href ?? null) : null
+  scheduleSave(location)
+}
+
+function handlePdfLocation(location: ReaderLocation) {
+  pdfPage.value = location.locator.type === 'pdf' ? location.locator.page : 1
+  percentage.value = location.percentage
   scheduleSave(location)
 }
 
@@ -297,6 +307,11 @@ async function goTo(item: ReaderTocItem) {
 }
 
 function nextPage() {
+  if (mode.value === 'pdf') {
+    void pdfAdapter.next().catch(() => {})
+    return
+  }
+
   if (mode.value === 'text') {
     scrollText(1)
     return
@@ -306,6 +321,11 @@ function nextPage() {
 }
 
 function prevPage() {
+  if (mode.value === 'pdf') {
+    void pdfAdapter.prev().catch(() => {})
+    return
+  }
+
   if (mode.value === 'text') {
     scrollText(-1)
     return
@@ -356,6 +376,7 @@ onUnmounted(() => {
   flushProgress()
   unsubscribe?.()
   adapter.destroy()
+  pdfAdapter.destroy()
 })
 </script>
 
@@ -373,6 +394,7 @@ onUnmounted(() => {
       </span>
       <span class="text-xs tabular-nums text-ink/50">{{ percentLabel }}</span>
       <button
+        v-if="mode !== 'pdf'"
         type="button"
         class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
         :disabled="loading"
@@ -399,7 +421,13 @@ onUnmounted(() => {
     </header>
 
     <div class="relative min-h-0 flex-1">
-      <div v-if="mode !== 'text'" ref="viewer" class="h-full w-full"></div>
+      <div v-if="mode === 'epub' || mode === null" ref="viewer" class="h-full w-full"></div>
+
+      <div
+        v-else-if="mode === 'pdf'"
+        ref="pdfViewer"
+        class="h-full overflow-auto bg-[#d9d5cc] p-4"
+      ></div>
 
       <div
         v-else

@@ -17,6 +17,7 @@ use crate::infrastructure::parsers::{
 
 pub const MAX_IMPORT_BYTES: u64 = 200 * 1024 * 1024;
 const MIME_EPUB: &str = "application/epub+zip";
+const MIME_PDF: &str = "application/pdf";
 const MIME_TEXT: &str = "text/plain; charset=utf-8";
 
 #[derive(Debug, Clone)]
@@ -48,6 +49,7 @@ impl<'a> BookImportService<'a> {
 
         match extension.as_str() {
             "epub" => self.import_epub(source, reporter).await,
+            "pdf" => self.import_pdf(source, reporter).await,
             "txt" | "md" => self.import_text(source, reporter).await,
             _ => Err(unsupported_format()),
         }
@@ -140,6 +142,87 @@ impl<'a> BookImportService<'a> {
         let chapters = build_chapters(&book_id, &parsed_chapters);
 
         self.persist_staged(&book, &file, &chapters, &staged, reporter)
+            .await?;
+        Ok(book)
+    }
+
+    /// 导入 PDF。后端只校验文件头并托管原文件，页面渲染与页数由前端 pdf.js 负责。
+    pub async fn import_pdf(
+        &self,
+        source: &Path,
+        reporter: &ImportReporter<'_>,
+    ) -> Result<Book, AppError> {
+        validate_common(source)?;
+
+        if extension_of(source) != "pdf" {
+            return Err(AppError::business(
+                "BOOK_UNSUPPORTED_FORMAT",
+                "PDF 导入收到了非 PDF 文件",
+            ));
+        }
+
+        validate_pdf_header(source)?;
+        report(reporter, 5, "检查文件");
+
+        let hash = FileStorageService::hash_file(source)?;
+        report(reporter, 15, "计算文件指纹");
+        self.ensure_not_duplicate(&hash).await?;
+        report(reporter, 25, "准备导入");
+
+        let book_id = Uuid::new_v4().to_string();
+        let filename = sanitize_filename(source, "pdf")?;
+        let relative_path = format!("books/{book_id}/{filename}");
+        let storage = FileStorageService::new(self.storage.clone());
+        let staged = storage.stage_import(source, &relative_path)?;
+
+        if staged.hash != hash {
+            storage.discard_import(&staged);
+            return Err(AppError::business(
+                "BOOK_IMPORT_FAILED",
+                "导入过程中文件发生变化，请重试",
+            ));
+        }
+
+        report(reporter, 60, "复制到资料库");
+
+        let now = Utc::now().to_rfc3339();
+        let title = source
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| "未命名 PDF".to_string());
+
+        let book = Book {
+            id: book_id.clone(),
+            title,
+            subtitle: None,
+            authors_json: "[]".to_string(),
+            publisher: None,
+            published_at: None,
+            language: None,
+            description: None,
+            cover_path: None,
+            source_format: "pdf".to_string(),
+            is_favorite: false,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+            deleted_at: None,
+        };
+        let file = BookFile {
+            id: Uuid::new_v4().to_string(),
+            book_id: book_id.clone(),
+            relative_path: staged.relative_path.clone(),
+            original_filename: filename,
+            file_format: "pdf".to_string(),
+            mime_type: Some(MIME_PDF.to_string()),
+            file_size: staged.size_bytes as i64,
+            file_hash: staged.hash.clone(),
+            imported_at: now,
+        };
+
+        self.persist_staged(&book, &file, &[], &staged, reporter)
             .await?;
         Ok(book)
     }
@@ -305,8 +388,27 @@ fn extension_of(source: &Path) -> String {
 fn unsupported_format() -> AppError {
     AppError::business(
         "BOOK_UNSUPPORTED_FORMAT",
-        "当前支持导入 EPUB、TXT 与 Markdown",
+        "当前支持导入 EPUB、PDF、TXT 与 Markdown",
     )
+}
+
+fn validate_pdf_header(source: &Path) -> Result<(), AppError> {
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(source)?;
+    let mut header = [0u8; 5];
+
+    file.read_exact(&mut header)
+        .map_err(|_| AppError::business("BOOK_PARSE_FAILED", "PDF 文件过短或无法读取"))?;
+
+    if &header != b"%PDF-" {
+        return Err(AppError::business(
+            "BOOK_PARSE_FAILED",
+            "不是有效的 PDF 文件",
+        ));
+    }
+
+    Ok(())
 }
 
 fn sanitize_filename(source: &Path, extension: &str) -> Result<String, AppError> {
@@ -574,6 +676,60 @@ mod tests {
         assert_eq!(chapters[0].title, "第1章 开始");
         assert_eq!(chapters[0].href.as_deref(), Some("line:4"));
         assert_eq!(chapters[1].title, "第2章 继续");
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[tokio::test]
+    async fn imports_pdf_and_records_file() {
+        let layout = temp_layout();
+        let pool = test_pool().await;
+        let source = layout.root.join("paper.pdf");
+        std::fs::write(&source, b"%PDF-1.4\n% ripple test\n").expect("write pdf");
+
+        let service = BookImportService::new(&pool, &layout);
+        let book = service.import(&source, &|_| {}).await.expect("import pdf");
+
+        assert_eq!(book.title, "paper");
+        assert_eq!(book.source_format, "pdf");
+        assert_eq!(book.authors_json, "[]");
+
+        let files = BookFileRepository::new(&pool)
+            .list_by_book(&book.id)
+            .await
+            .expect("files");
+        assert_eq!(files[0].file_format, "pdf");
+        assert_eq!(files[0].mime_type.as_deref(), Some(MIME_PDF));
+        assert!(layout.books_dir.join(&book.id).join("paper.pdf").exists());
+
+        let chapters = BookChapterRepository::new(&pool)
+            .list_by_book(&book.id)
+            .await
+            .expect("chapters");
+        assert!(chapters.is_empty());
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[tokio::test]
+    async fn rejects_pdf_without_header() {
+        let layout = temp_layout();
+        let pool = test_pool().await;
+        let source = layout.root.join("broken.pdf");
+        std::fs::write(&source, b"not a pdf").expect("write");
+
+        let service = BookImportService::new(&pool, &layout);
+        let error = service
+            .import(&source, &|_| {})
+            .await
+            .expect_err("invalid pdf");
+
+        assert_eq!(error.code(), "BOOK_PARSE_FAILED");
+        assert!(BookRepository::new(&pool)
+            .list(10)
+            .await
+            .expect("list")
+            .is_empty());
 
         let _ = std::fs::remove_dir_all(&layout.root);
     }

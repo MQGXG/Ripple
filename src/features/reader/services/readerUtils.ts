@@ -1,5 +1,5 @@
 import type { NavItem } from 'epubjs'
-import type { ReaderLocation, ReaderTocItem } from './readerTypes'
+import type { ReaderLocation, ReaderLocator, ReaderTocItem } from './readerTypes'
 
 export function flattenToc(
   items: NavItem[],
@@ -31,6 +31,12 @@ export function clampPercentage(value: number): number {
   return Math.min(1, Math.max(0, value))
 }
 
+export function pdfProgress(page: number, pageCount: number): number {
+  if (pageCount <= 0) return 0
+  if (pageCount === 1) return 1
+  return clampPercentage((page - 1) / (pageCount - 1))
+}
+
 export interface EpubLocationLike {
   start?: {
     cfi?: string
@@ -55,4 +61,55 @@ export function toReaderLocation(
     },
     percentage: clampPercentage(percentageOverride ?? start.percentage ?? 0),
   }
+}
+
+/**
+ * 解析 `reading_progress.locator_json`。未知或损坏的定位返回 null，
+ * 阅读器从头开始而不是报错。
+ */
+export function parseReaderLocator(raw: string): ReaderLocator | null {
+  try {
+    const value = JSON.parse(raw) as {
+      type?: unknown
+      cfi?: unknown
+      href?: unknown
+      chapter?: unknown
+      offset?: unknown
+      page?: unknown
+    }
+
+    if (value.type === 'epub' && typeof value.cfi === 'string' && value.cfi.length > 0) {
+      return {
+        type: 'epub',
+        cfi: value.cfi,
+        href: typeof value.href === 'string' ? value.href : undefined,
+      }
+    }
+
+    if (
+      value.type === 'text' &&
+      typeof value.chapter === 'number' &&
+      Number.isInteger(value.chapter) &&
+      typeof value.offset === 'number'
+    ) {
+      return {
+        type: 'text',
+        chapter: value.chapter,
+        offset: value.offset,
+      }
+    }
+
+    if (
+      value.type === 'pdf' &&
+      typeof value.page === 'number' &&
+      Number.isInteger(value.page) &&
+      value.page >= 1
+    ) {
+      return { type: 'pdf', page: value.page }
+    }
+  } catch {
+    // 忽略损坏的定位数据。
+  }
+
+  return null
 }

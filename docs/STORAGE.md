@@ -90,7 +90,7 @@ AppData/
 | `infrastructure/database/repositories/book_import_repository.rs` | `BookImportRepository::insert_import`：书籍、文件、章节单事务写入 |
 | `infrastructure/database/repositories/book_repository.rs` | `BookRepository`：书籍列表与计数，软删除过滤 |
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
-| `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
+| `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
 | `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
 
 路径规则：
@@ -99,4 +99,4 @@ AppData/
 - `resolve_in_library("../a.epub")`、绝对路径、含盘符路径一律返回 `STORAGE_PATH_ESCAPE`。
 - 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
 
-测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、重复导入拦截、解析失败无残留。
+测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、PDF 头校验、重复导入拦截、解析失败无残留。

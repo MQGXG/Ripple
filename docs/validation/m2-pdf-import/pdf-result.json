@@ -1,0 +1,45 @@
+{
+  "setup": {
+    "bookId": "eb8f3b61-5c68-493a-adbf-f3af9ccfbdaf",
+    "duplicate": null,
+    "detail": {
+      "title": "sample-paper",
+      "authors": [],
+      "format": "pdf"
+    },
+    "file": {
+      "format": "pdf",
+      "mime": "application/pdf",
+      "size": 90191
+    }
+  },
+  "opened": {
+    "width": 1024,
+    "height": 1325,
+    "footer": "第 1 / 2 页",
+    "percent": "0%"
+  },
+  "afterNext": {
+    "footer": "第 2 / 2 页",
+    "percent": "100%",
+    "progress": {
+      "bookId": "eb8f3b61-5c68-493a-adbf-f3af9ccfbdaf",
+      "locatorJson": "{\"type\":\"pdf\",\"page\":2}",
+      "progressPercent": 1,
+      "lastReadAt": "2026-12-05T08:11:49.840759100+00:00",
+      "updatedAt": "2026-12-05T08:11:49.840759100+00:00"
+    }
+  },
+  "restored": {
+    "footer": "第 2 / 2 页",
+    "percent": "100%",
+    "progress": {
+      "bookId": "eb8f3b61-5c68-493a-adbf-f3af9ccfbdaf",
+      "locatorJson": "{\"type\":\"pdf\",\"page\":2}",
+      "progressPercent": 1,
+      "lastReadAt": "2026-12-05T08:11:51.953020100+00:00",
+      "updatedAt": "2026-12-05T08:11:51.953020100+00:00"
+    }
+  },
+  "consoleErrors": []
+}

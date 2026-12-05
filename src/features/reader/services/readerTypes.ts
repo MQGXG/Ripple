@@ -9,6 +9,10 @@ export type ReaderLocator =
       chapter: number
       offset: number
     }
+  | {
+      type: 'pdf'
+      page: number
+    }
 
 export interface ReaderLocation {
   locator: ReaderLocator

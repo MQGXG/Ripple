@@ -65,7 +65,7 @@ async function importBook() {
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: '书籍', extensions: ['epub', 'txt', 'md'] }],
+      filters: [{ name: '书籍', extensions: ['epub', 'pdf', 'txt', 'md'] }],
     })
     const path = Array.isArray(selected) ? selected[0] : selected
 
