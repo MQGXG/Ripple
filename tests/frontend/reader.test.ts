@@ -9,6 +9,11 @@ import {
   defaultReaderPreferences,
   normalizeReaderPreferences,
 } from '@/features/reader/services/readerPreferences'
+import {
+  defaultChapterRules,
+  previewChapterRule,
+  splitTextChaptersWithRules,
+} from '@/features/reader/services/chapterRules'
 import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
 import { readerPaletteCssVars, readerPalettes, resolveReaderPalette } from '@/theme/readerPalettes'
 import {
@@ -168,8 +173,10 @@ describe('reader helpers', () => {
     const normalized = normalizeReaderPreferences({
       fontFamily: 'unknown',
       fontSize: 100,
+      letterSpacing: 99,
       lineHeight: 0.1,
       pageWidth: 1,
+      horizontalInset: 1,
       paragraphSpacing: 99,
       textAlign: 'unknown',
       paletteId: 'missing',
@@ -177,7 +184,9 @@ describe('reader helpers', () => {
     })
 
     expect(normalized.fontSize).toBe(30)
+    expect(normalized.letterSpacing).toBe(4)
     expect(normalized.lineHeight).toBe(1.4)
+    expect(normalized.horizontalInset).toBe(8)
     expect(normalized.pageWidth).toBe(520)
     expect(normalized.paragraphSpacing).toBe(1.6)
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
@@ -225,22 +234,66 @@ describe('reader helpers', () => {
       selection: colors.selection,
       fontFamily: readerFontStack('serif'),
       fontSize: 20,
+      letterSpacing: 0.5,
       lineHeight: 2,
       pageWidth: 680,
+      horizontalInset: 24,
       paragraphSpacing: 1,
       textAlign: 'justify',
+      cjkWrapOptimize: true,
       topInset: 56,
       bottomInset: 44,
     })
 
     expect(css).toContain('background-color:')
     expect(css).toContain('font-size: 20px')
+    expect(css).toContain('letter-spacing: 0.5px')
     expect(css).toContain('line-height: 2')
     expect(css).toContain('max-width: 680px')
+    expect(css).toContain('padding-left: 24px')
     expect(css).toContain('text-align: justify')
     expect(css).toContain('padding-top: 56px')
     expect(css).toContain('padding-bottom: 44px')
+    expect(css).toContain('line-break: strict')
     expect(css).toContain('::selection')
+  })
+
+  it('splits chapters with built-in and custom rules', () => {
+    const chapters = splitTextChaptersWithRules(
+      '书名\n\n第1章 开始\n正文一\n\n序章 雨夜\n正文二\n\nChapter 3 - End\n正文三\n',
+      defaultChapterRules,
+    )
+
+    expect(chapters).toEqual([
+      { title: '第1章 开始', content: '正文一' },
+      { title: '序章 雨夜', content: '正文二' },
+      { title: 'Chapter 3 - End', content: '正文三' },
+    ])
+
+    const custom = [
+      {
+        id: 'custom',
+        name: '方括号标题',
+        pattern: '^=== (.+) ===$',
+        enabled: true,
+        builtIn: false,
+        examples: [],
+      },
+    ]
+    expect(splitTextChaptersWithRules('=== 第一段 ===\n内容', custom)).toEqual([
+      { title: '第一段', content: '内容' },
+    ])
+  })
+
+  it('previews chapter rule hits and errors', () => {
+    const preview = previewChapterRule('^第(\\d+)章\\s*(.*)$', ['第1章 开始', '普通段落'])
+    expect(preview.kind).toBe('items')
+    if (preview.kind === 'items') {
+      expect(preview.items[0]?.hit).toBe(true)
+      expect(preview.items[1]?.hit).toBe(false)
+    }
+
+    expect(previewChapterRule('[', ['第1章']).kind).toBe('error')
   })
 
   it('parses epub, text and pdf locators', () => {

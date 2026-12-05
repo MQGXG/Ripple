@@ -9,10 +9,14 @@ export interface ReaderPreferences {
   version: 1
   fontFamily: ReaderFontFamily
   fontSize: number
+  letterSpacing: number
   lineHeight: number
   pageWidth: number
+  horizontalInset: number
   paragraphSpacing: number
   textAlign: ReaderTextAlign
+  cjkWrapOptimize: boolean
+  stickyChapterTitle: boolean
   paletteId: string
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
@@ -20,8 +24,10 @@ export interface ReaderPreferences {
 
 export const readerPreferenceLimits = {
   fontSize: { min: 14, max: 30, step: 1 },
+  letterSpacing: { min: -1, max: 4, step: 0.5 },
   lineHeight: { min: 1.4, max: 2.2, step: 0.1 },
   pageWidth: { min: 520, max: 920, step: 20 },
+  horizontalInset: { min: 8, max: 80, step: 1 },
   paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
 } as const
 
@@ -29,10 +35,14 @@ export const defaultReaderPreferences: ReaderPreferences = {
   version: 1,
   fontFamily: 'sans',
   fontSize: 17,
+  letterSpacing: 0,
   lineHeight: 1.9,
   pageWidth: 720,
+  horizontalInset: 24,
   paragraphSpacing: 0.8,
   textAlign: 'left',
+  cjkWrapOptimize: true,
+  stickyChapterTitle: true,
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
   chromePinned: true,
@@ -82,6 +92,16 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       ),
       readerPreferenceLimits.fontSize.step,
     ),
+    letterSpacing: round(
+      clamp(
+        typeof source.letterSpacing === 'number'
+          ? source.letterSpacing
+          : defaultReaderPreferences.letterSpacing,
+        readerPreferenceLimits.letterSpacing.min,
+        readerPreferenceLimits.letterSpacing.max,
+      ),
+      readerPreferenceLimits.letterSpacing.step,
+    ),
     lineHeight: round(
       clamp(
         typeof source.lineHeight === 'number'
@@ -102,6 +122,16 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       ),
       readerPreferenceLimits.pageWidth.step,
     ),
+    horizontalInset: round(
+      clamp(
+        typeof source.horizontalInset === 'number'
+          ? source.horizontalInset
+          : defaultReaderPreferences.horizontalInset,
+        readerPreferenceLimits.horizontalInset.min,
+        readerPreferenceLimits.horizontalInset.max,
+      ),
+      readerPreferenceLimits.horizontalInset.step,
+    ),
     paragraphSpacing: round(
       clamp(
         typeof source.paragraphSpacing === 'number'
@@ -115,6 +145,14 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
     textAlign: isTextAlign(source.textAlign)
       ? source.textAlign
       : defaultReaderPreferences.textAlign,
+    cjkWrapOptimize:
+      typeof source.cjkWrapOptimize === 'boolean'
+        ? source.cjkWrapOptimize
+        : defaultReaderPreferences.cjkWrapOptimize,
+    stickyChapterTitle:
+      typeof source.stickyChapterTitle === 'boolean'
+        ? source.stickyChapterTitle
+        : defaultReaderPreferences.stickyChapterTitle,
     paletteId,
     paletteMode: isPaletteMode(source.paletteMode)
       ? source.paletteMode

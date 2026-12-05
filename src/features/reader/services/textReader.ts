@@ -54,26 +54,29 @@ export function isTextHeading(line: string): boolean {
   return false
 }
 
+export type ChapterTitleMatcher = (line: string) => string | null
+
 /**
- * 把整本书拆成按标题分段的章节。存在标题时丢弃第一个标题之前的内容
- * （通常是书名、作者、简介等元数据）。
+ * 用给定匹配器拆分章节。匹配器返回标题表示命中，返回 null 表示正文。
+ * 存在标题时丢弃第一个标题之前的内容（通常是书名、作者、简介）。
  */
-export function splitTextChapters(text: string): TextChapter[] {
+export function splitTextChaptersBy(text: string, matchTitle: ChapterTitleMatcher): TextChapter[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  const firstHeading = lines.findIndex(isTextHeading)
+  const firstHeading = lines.findIndex((line) => matchTitle(line) !== null)
   const start = firstHeading >= 0 ? firstHeading : 0
   const chapters: Array<{ title: string; lines: string[] }> = []
   let current: { title: string; lines: string[] } | null = null
 
   for (let index = start; index < lines.length; index += 1) {
     const line = lines[index]
+    const title = matchTitle(line)
 
-    if (isTextHeading(line)) {
+    if (title) {
       if (current) {
         chapters.push(current)
       }
 
-      current = { title: line.trim(), lines: [] }
+      current = { title, lines: [] }
     } else {
       if (!current) {
         current = { title: '全文', lines: [] }
@@ -95,6 +98,13 @@ export function splitTextChapters(text: string): TextChapter[] {
     title: chapter.title,
     content: chapter.lines.join('\n').trim(),
   }))
+}
+
+/**
+ * 默认章节拆分：`第N章`、`第十二卷`、`Chapter N`，且必须是短行。
+ */
+export function splitTextChapters(text: string): TextChapter[] {
+  return splitTextChaptersBy(text, (line) => (isTextHeading(line) ? line.trim() : null))
 }
 
 /**

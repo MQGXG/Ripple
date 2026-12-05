@@ -20,9 +20,14 @@ import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
+import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
 import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
+import {
+  splitTextChaptersWithRules,
+  useReaderChapterRules,
+} from '@/features/reader/services/chapterRules'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
   createAnnotation,
@@ -34,12 +39,12 @@ import {
   updateHighlightColor,
 } from '@/features/reader/services/annotations'
 import {
-  splitTextChapters,
   splitTextParagraphs,
   textProgress,
   type TextChapter,
 } from '@/features/reader/services/textReader'
-import type { BookDetail, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+import type { BookDetail, BookFile, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+import { formatBytes } from '@/utils/format'
 import { highlightColorNames, type HighlightColorName } from '@/theme/highlightColors'
 import { readerPaletteCssVars, resolveReaderPalette } from '@/theme/readerPalettes'
 import { useAppearance } from '@/theme/useAppearance'
@@ -49,6 +54,7 @@ import { buttonVariants } from '@/components/ui/buttonStyles'
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detail = ref<BookDetail | null>(null)
+const activeFile = ref<BookFile | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
 const sidebarOpen = ref(false)
@@ -57,6 +63,7 @@ const viewer = ref<HTMLDivElement | null>(null)
 const textViewer = ref<HTMLDivElement | null>(null)
 const pdfViewer = ref<HTMLDivElement | null>(null)
 const textChapters = ref<TextChapter[]>([])
+const textSource = ref('')
 const textChapterIndex = ref(0)
 const textPercent = ref(0)
 const pdfPage = ref(1)
@@ -77,12 +84,14 @@ const selectionColor = ref<HighlightColorName>('yellow')
 const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
+const chapterRulesOpen = ref(false)
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
 
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
+const { chapterRules } = useReaderChapterRules()
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
@@ -123,22 +132,33 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   selection: readerPalette.value.selection,
   fontFamily: readerFontStack(preferences.value.fontFamily),
   fontSize: preferences.value.fontSize,
+  letterSpacing: preferences.value.letterSpacing,
   lineHeight: preferences.value.lineHeight,
   pageWidth: preferences.value.pageWidth,
+  horizontalInset: preferences.value.horizontalInset,
   paragraphSpacing: preferences.value.paragraphSpacing,
   textAlign: preferences.value.textAlign,
+  cjkWrapOptimize: preferences.value.cjkWrapOptimize,
   topInset: chromeTopInset.value,
   bottomInset: chromeBottomInset.value,
 }))
 const readerTextStyle = computed(() => ({
   fontFamily: readerContentStyle.value.fontFamily,
   fontSize: `${readerContentStyle.value.fontSize}px`,
+  letterSpacing: `${readerContentStyle.value.letterSpacing}px`,
   lineHeight: String(readerContentStyle.value.lineHeight),
   textAlign: readerContentStyle.value.textAlign,
+  overflowWrap: readerContentStyle.value.cjkWrapOptimize
+    ? ('break-word' as const)
+    : ('normal' as const),
+  lineBreak: readerContentStyle.value.cjkWrapOptimize ? ('strict' as const) : undefined,
 }))
 const textViewerStyle = computed(() => ({
-  paddingTop: `${chromeTopInset.value + 16}px`,
+  paddingTop: '16px',
   paddingBottom: `${chromeBottomInset.value + 16}px`,
+  paddingLeft: `${preferences.value.horizontalInset}px`,
+  paddingRight: `${preferences.value.horizontalInset}px`,
+  overflowAnchor: 'none' as const,
 }))
 const pdfViewerStyle = computed(() => ({
   paddingTop: `${chromeTopInset.value + 16}px`,
@@ -183,7 +203,9 @@ const activeTocId = computed<string | null>(() => {
   if (!href) return null
 
   const target = href.split('#')[0]
-  return toc.value.find((item) => item.href === href || item.href.split('#')[0] === target)?.id ?? null
+  return (
+    toc.value.find((item) => item.href === href || item.href.split('#')[0] === target)?.id ?? null
+  )
 })
 const highlightGroups = computed(() => {
   const groups = new Map<string, { key: string; label: string; items: Highlight[] }>()
@@ -237,6 +259,7 @@ async function openReader() {
     }
 
     detail.value = book
+    activeFile.value = file
 
     const format = file.fileFormat.toLowerCase()
 
@@ -295,12 +318,29 @@ async function openText(relativePath: string) {
 
   const text = await response.text()
 
-  textChapters.value = splitTextChapters(text)
+  mode.value = 'text'
+  textSource.value = text
+  applyTextChapters()
   textChapterIndex.value = 0
   textPercent.value = 0
-  mode.value = 'text'
   await nextTick()
   updateTextProgress()
+}
+
+function applyTextChapters() {
+  if (!textSource.value) return
+
+  textChapters.value = splitTextChaptersWithRules(textSource.value, chapterRules.value)
+  textChapterIndex.value = Math.min(
+    Math.max(0, textChapterIndex.value),
+    Math.max(0, textChapters.value.length - 1),
+  )
+  void nextTick(() => {
+    if (textViewer.value) {
+      textViewer.value.scrollTop = 0
+    }
+    updateTextProgress()
+  })
 }
 
 async function openPdf(relativePath: string) {
@@ -659,12 +699,7 @@ async function addHighlight(color: string): Promise<Highlight | null> {
       cfi: selected.cfiRange,
       href: currentHref.value ?? undefined,
     }
-    const saved = await createHighlight(
-      bookId.value,
-      JSON.stringify(locator),
-      selected.text,
-      color,
-    )
+    const saved = await createHighlight(bookId.value, JSON.stringify(locator), selected.text, color)
 
     highlights.value = [...highlights.value, saved]
     adapter.addHighlight(selected.cfiRange, highlightFill(color), () => openHighlightById(saved.id))
@@ -932,7 +967,9 @@ function onFullscreenChange() {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
-    if (readerSettingsOpen.value) {
+    if (chapterRulesOpen.value) {
+      chapterRulesOpen.value = false
+    } else if (readerSettingsOpen.value) {
       readerSettingsOpen.value = false
     } else if (sidebarOpen.value) {
       sidebarOpen.value = false
@@ -974,6 +1011,16 @@ watch(readerPalette, () => {
     renderHighlights()
   }
 })
+
+watch(
+  chapterRules,
+  () => {
+    if (mode.value === 'text') {
+      applyTextChapters()
+    }
+  },
+  { deep: true },
+)
 
 watch([readerSettingsOpen, sidebarOpen], () => {
   if (hasOpenReaderPanel()) {
@@ -1065,9 +1112,7 @@ onUnmounted(() => {
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ detail?.title ?? '阅读' }}
       </span>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()">
-        侧栏
-      </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()"> 侧栏 </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
       </Button>
@@ -1082,7 +1127,41 @@ onUnmounted(() => {
       </Button>
     </header>
 
-    <div class="relative min-h-0 flex-1">
+    <ReaderSidebar
+      v-if="sidebarOpen"
+      :tab="sidebarTab"
+      :toc-items="tocItems"
+      :active-toc-id="activeTocId"
+      :bookmarks="bookmarks"
+      :highlight-groups="highlightGroups"
+      :highlight-colors="readerHighlights"
+      :bookmark-busy="bookmarkBusy"
+      :can-bookmark="hasLocation"
+      :highlight-busy="highlightBusy"
+      :bookmark-error="bookmarkError"
+      :highlight-error="highlightError"
+      :editing-highlight-id="editingHighlightId"
+      :annotation-draft="annotationDraft"
+      :style="panelInsetStyle"
+      @update:tab="sidebarTab = $event"
+      @close="sidebarOpen = false"
+      @select-toc="goTo"
+      @locate-current="locateCurrentChapter"
+      @add-bookmark="addBookmark"
+      @select-bookmark="openBookmark"
+      @delete-bookmark="removeBookmark"
+      @select-highlight="selectHighlight"
+      @delete-highlight="removeHighlight"
+      @update:annotation-draft="annotationDraft = $event"
+      @save-annotation="saveAnnotation"
+      @remove-annotation="removeAnnotation"
+      @update-highlight-color="changeHighlightColor"
+    />
+
+    <div
+      class="relative min-h-0 flex-1 transition-[padding-left] duration-300"
+      :class="sidebarOpen ? 'pl-80' : ''"
+    >
       <div v-if="mode === 'epub' || mode === null" ref="viewer" class="h-full w-full"></div>
 
       <div
@@ -1094,26 +1173,54 @@ onUnmounted(() => {
 
       <div
         v-else
-        ref="textViewer"
-        class="h-full overflow-y-auto px-6"
-        :style="textViewerStyle"
-        @scroll.passive="onTextScroll"
+        class="flex h-full min-h-0 flex-col"
+        :style="{ paddingTop: `${chromeTopInset}px` }"
       >
-        <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
-          <h2 class="mb-4 text-lg font-medium" :style="{ color: 'var(--ripple-reader-heading)' }">
+        <div
+          v-if="preferences.stickyChapterTitle"
+          class="shrink-0 border-b border-line/60"
+          :style="{
+            paddingLeft: `${preferences.horizontalInset}px`,
+            paddingRight: `${preferences.horizontalInset}px`,
+          }"
+        >
+          <h2
+            class="mx-auto py-2 text-lg font-medium"
+            :style="{
+              color: 'var(--ripple-reader-heading)',
+              maxWidth: `${preferences.pageWidth}px`,
+            }"
+          >
             {{ textChapters[textChapterIndex]?.title ?? '' }}
           </h2>
-          <div :style="readerTextStyle">
-            <p
-              v-for="(paragraph, index) in textParagraphs"
-              :key="index"
-              class="whitespace-pre-wrap break-words"
-              :style="{ marginBottom: `${preferences.paragraphSpacing}em` }"
+        </div>
+
+        <div
+          ref="textViewer"
+          class="min-h-0 flex-1 overflow-y-auto"
+          :style="textViewerStyle"
+          @scroll.passive="onTextScroll"
+        >
+          <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
+            <h2
+              v-if="!preferences.stickyChapterTitle"
+              class="mb-4 text-lg font-medium"
+              :style="{ color: 'var(--ripple-reader-heading)' }"
             >
-              {{ paragraph }}
-            </p>
-          </div>
-        </article>
+              {{ textChapters[textChapterIndex]?.title ?? '' }}
+            </h2>
+            <div :style="readerTextStyle">
+              <p
+                v-for="(paragraph, index) in textParagraphs"
+                :key="index"
+                class="whitespace-pre-wrap break-words"
+                :style="{ marginBottom: `${preferences.paragraphSpacing}em` }"
+              >
+                {{ paragraph }}
+              </p>
+            </div>
+          </article>
+        </div>
       </div>
 
       <ReaderSettingsPanel
@@ -1121,12 +1228,16 @@ onUnmounted(() => {
         :model-value="preferences"
         :theme-side="readerThemeSide"
         :fullscreen="fullscreen"
+        :can-edit-chapter-rules="mode === 'text'"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"
         @reset="resetPreferences"
+        @open-chapter-rules="chapterRulesOpen = true"
         @toggle-fullscreen="toggleFullscreen"
       />
+
+      <ReaderChapterRulesPanel v-if="chapterRulesOpen" @close="chapterRulesOpen = false" />
 
       <ReaderSelectionToolbar
         v-if="selection"
@@ -1155,37 +1266,6 @@ onUnmounted(() => {
         <p class="text-sm text-danger">{{ error }}</p>
         <RouterLink to="/library" class="text-sm text-accent underline">返回书库</RouterLink>
       </div>
-
-      <ReaderSidebar
-        v-if="sidebarOpen"
-        :tab="sidebarTab"
-        :toc-items="tocItems"
-        :active-toc-id="activeTocId"
-        :bookmarks="bookmarks"
-        :highlight-groups="highlightGroups"
-        :highlight-colors="readerHighlights"
-        :bookmark-busy="bookmarkBusy"
-        :can-bookmark="hasLocation"
-        :highlight-busy="highlightBusy"
-        :bookmark-error="bookmarkError"
-        :highlight-error="highlightError"
-        :editing-highlight-id="editingHighlightId"
-        :annotation-draft="annotationDraft"
-        :style="panelInsetStyle"
-        @update:tab="sidebarTab = $event"
-        @close="sidebarOpen = false"
-        @select-toc="goTo"
-        @locate-current="locateCurrentChapter"
-        @add-bookmark="addBookmark"
-        @select-bookmark="openBookmark"
-        @delete-bookmark="removeBookmark"
-        @select-highlight="selectHighlight"
-        @delete-highlight="removeHighlight"
-        @update:annotation-draft="annotationDraft = $event"
-        @save-annotation="saveAnnotation"
-        @remove-annotation="removeAnnotation"
-        @update-highlight-color="changeHighlightColor"
-      />
     </div>
 
     <div
@@ -1212,6 +1292,8 @@ onUnmounted(() => {
       </span>
       <span class="flex shrink-0 items-center gap-3 tabular-nums">
         <span v-if="mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
+        <span v-if="activeFile">{{ formatBytes(activeFile.fileSize) }}</span>
+        <span v-if="mode === 'text'">UTF-8</span>
         <span>{{ percentLabel }}</span>
         <span>{{ modeLabel }}</span>
         <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>

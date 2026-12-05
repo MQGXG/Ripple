@@ -24,6 +24,7 @@ html, body {
 body {
   font-family: ${style.fontFamily} !important;
   font-size: ${style.fontSize}px !important;
+  letter-spacing: ${style.letterSpacing}px !important;
   line-height: ${style.lineHeight} !important;
   text-align: ${style.textAlign} !important;
   max-width: ${style.pageWidth}px !important;
@@ -31,9 +32,10 @@ body {
   margin-right: auto !important;
   padding-top: ${style.topInset}px !important;
   padding-bottom: ${style.bottomInset}px !important;
-  padding-left: 1.5rem !important;
-  padding-right: 1.5rem !important;
+  padding-left: ${style.horizontalInset}px !important;
+  padding-right: ${style.horizontalInset}px !important;
   box-sizing: border-box !important;
+  ${style.cjkWrapOptimize ? 'overflow-wrap: break-word !important; line-break: strict !important;' : ''}
 }
 p, blockquote, li, dd, dt {
   margin-bottom: ${style.paragraphSpacing}em !important;

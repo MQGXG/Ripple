@@ -1,0 +1,48 @@
+{
+  "typography": {
+    "ok": true,
+    "viewerPaddingLeft": "40px",
+    "viewerPaddingRight": "40px",
+    "articleMaxWidth": "680px",
+    "letterSpacing": "1.5px",
+    "overflowWrap": "break-word",
+    "headingPosition": "static",
+    "headingTop": "auto",
+    "footerText": "上一页全文898 字1.1 KBUTF-80%TXT / Markdown下一页"
+  },
+  "settings": {
+    "labels": [
+      "字号18 px",
+      "字间距1.5 px",
+      "行距1.9",
+      "页宽680 px",
+      "左右边距40 px",
+      "段间距0.9 em",
+      "中文换行优化已开启粘性章节标题已开启TXT / Markdown 分章 章节规则",
+      "字体系统黑体宋体",
+      "对齐左对齐两端对齐",
+      "顶栏与底栏 固定显示，或取消固定后移到窗口边缘再出现。 已固定",
+      "阅读配色宣纸宣纸青禾墨色雪白",
+      "配色模式跟随外观浅色深色 「跟随外观」会随应用的浅色 / 深色切换；选择浅色或深"
+    ],
+    "hasChapterRules": true
+  },
+  "formFilled": true,
+  "preview": "章节规则 按顺序匹配，启用后命中短行即视为章节标题。 关闭 新增规则 名称 示例（每行一条） 正则 OneTwoThree取消保存规则中文章节 内置 ^\\s*(第[0-9零一二三四五六七八九十百千万两]{1,12}[章节卷回部篇]\\s*.{0,60})\\s*$第1章 开始第十二回 风起第三卷 山河编辑序章 / 番外 内置 ^\\s*((?:序章|楔子|引子|前言|序言|尾声|后记|番外)[^\\n]{0,40})\\s*$序章楔子 雨夜番外 后来编辑Chapter N 内置 ^\\s*((?:Chapt",
+  "split": {
+    "sidebarTabs": [
+      "目录 3",
+      "书签 0",
+      "标注 0",
+      "×"
+    ],
+    "chapterTitles": [
+      "One",
+      "Two",
+      "Three"
+    ],
+    "scrollTop": 0,
+    "articleText": "This is a synthetic plain-text book used by the Readest web "
+  },
+  "consoleErrors": []
+}

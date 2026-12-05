@@ -195,3 +195,36 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/pages/ReaderPage.vue`                  | 侧栏状态、标注分组、选区动作 |
 
 验证记录见 [阅读侧栏与选区浮条验证](validation/reader-sidebar/README.md)。
+
+## 12. TXT / Markdown 排版与章节规则
+
+已落地（P2 第一版）：
+
+- 阅读设置新增字间距、左右边距、中文换行优化、粘性章节标题。
+- 字间距、左右边距同时作用于 EPUB iframe 与 TXT / Markdown 正文。
+- TXT / Markdown 的章节标题改为独立标题栏，正文滚动时标题常驻，避免浮层遮挡第一行。
+- 新增章节规则：
+  - 内置中文章节、序章/番外、Chapter N、数字序号；
+  - 自定义正则、启用/停用、上移/下移、示例预览、恢复默认；
+  - 保存后按新规则重新分章，滚动回章节顶部。
+- 底部状态栏增加文件大小；TXT / Markdown 显示 `UTF-8`。
+- 章节规则暂存 `localStorage` 的 `ripple.reader.chapterRules`，后续迁移 `app_settings`。
+
+当前边界：
+
+- 章节规则暂支持上移/下移，不支持拖动排序。
+- 规则直接使用捕获组作为标题；需要保留 “Chapter One” 时使用 `^(Chapter\\s+.+)$`。
+- More 菜单与阅读快捷键仍未做。
+- 选区浮条仍只覆盖 EPUB。
+
+相关文件：
+
+| 位置                                                         | 内容                                   |
+| ------------------------------------------------------------ | -------------------------------------- |
+| `src/features/reader/services/chapterRules.ts`               | 规则类型、默认规则、匹配、预览、持久化 |
+| `src/features/reader/services/textReader.ts`                 | 通用章节拆分 `splitTextChaptersBy`     |
+| `src/features/reader/components/ReaderChapterRulesPanel.vue` | 章节规则编辑面板                       |
+| `src/features/reader/components/ReaderSettingsPanel.vue`     | 字间距、左右边距、换行、章节规则入口   |
+| `src/features/reader/services/readerStyles.ts`               | EPUB 字间距、边距、换行注入            |
+
+验证记录见 [TXT / Markdown 排版与章节规则验证](validation/reader-p2/README.md)。

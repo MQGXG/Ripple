@@ -16,12 +16,14 @@ const props = defineProps<{
   modelValue: ReaderPreferences
   themeSide: ReaderPaletteThemeSide
   fullscreen: boolean
+  canEditChapterRules?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: ReaderPreferences]
   close: []
   reset: []
+  'open-chapter-rules': []
   'toggle-fullscreen': []
 }>()
 
@@ -54,7 +56,13 @@ function update<K extends keyof ReaderPreferences>(key: K, value: ReaderPreferen
 }
 
 function updateNumber(
-  key: 'fontSize' | 'lineHeight' | 'pageWidth' | 'paragraphSpacing',
+  key:
+    | 'fontSize'
+    | 'letterSpacing'
+    | 'lineHeight'
+    | 'pageWidth'
+    | 'horizontalInset'
+    | 'paragraphSpacing',
   event: Event,
 ) {
   const value = Number((event.target as HTMLInputElement).value)
@@ -119,6 +127,25 @@ function paletteStyle(id: string) {
 
       <section>
         <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">字间距</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.letterSpacing.toFixed(1) }} px
+          </span>
+        </div>
+        <input
+          :value="modelValue.letterSpacing"
+          type="range"
+          :min="readerPreferenceLimits.letterSpacing.min"
+          :max="readerPreferenceLimits.letterSpacing.max"
+          :step="readerPreferenceLimits.letterSpacing.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="字间距"
+          @input="updateNumber('letterSpacing', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
           <span class="text-xs text-ink/50">行距</span>
           <span class="text-xs tabular-nums text-ink/45">{{
             modelValue.lineHeight.toFixed(1)
@@ -155,6 +182,25 @@ function paletteStyle(id: string) {
 
       <section>
         <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">左右边距</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.horizontalInset }} px
+          </span>
+        </div>
+        <input
+          :value="modelValue.horizontalInset"
+          type="range"
+          :min="readerPreferenceLimits.horizontalInset.min"
+          :max="readerPreferenceLimits.horizontalInset.max"
+          :step="readerPreferenceLimits.horizontalInset.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="左右边距"
+          @input="updateNumber('horizontalInset', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
           <span class="text-xs text-ink/50">段间距</span>
           <span class="text-xs tabular-nums text-ink/45">
             {{ modelValue.paragraphSpacing.toFixed(1) }} em
@@ -170,6 +216,33 @@ function paletteStyle(id: string) {
           aria-label="段间距"
           @input="updateNumber('paragraphSpacing', $event)"
         />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">中文换行优化</span>
+          <Button
+            variant="secondary"
+            size="xs"
+            @click="update('cjkWrapOptimize', !modelValue.cjkWrapOptimize)"
+          >
+            {{ modelValue.cjkWrapOptimize ? '已开启' : '已关闭' }}
+          </Button>
+        </div>
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">粘性章节标题</span>
+          <Button
+            variant="secondary"
+            size="xs"
+            @click="update('stickyChapterTitle', !modelValue.stickyChapterTitle)"
+          >
+            {{ modelValue.stickyChapterTitle ? '已开启' : '已关闭' }}
+          </Button>
+        </div>
+        <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
+          <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>
+        </div>
       </section>
 
       <section>

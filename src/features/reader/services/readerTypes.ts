@@ -27,10 +27,13 @@ export interface ReaderContentStyle {
   selection: string
   fontFamily: string
   fontSize: number
+  letterSpacing: number
   lineHeight: number
   pageWidth: number
+  horizontalInset: number
   paragraphSpacing: number
   textAlign: 'left' | 'justify'
+  cjkWrapOptimize: boolean
   topInset: number
   bottomInset: number
 }
