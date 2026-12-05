@@ -689,7 +689,7 @@ onUnmounted(() => {
   <section class="flex h-full min-h-0 flex-col bg-ivory">
     <header class="flex items-center gap-3 border-b border-stone/60 px-4 py-2">
       <RouterLink
-        to="/"
+        to="/library"
         class="rounded px-2 py-1 text-sm text-ink/60 transition hover:bg-mist hover:text-ink"
       >
         ← 书库
@@ -805,7 +805,7 @@ onUnmounted(() => {
         class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ivory/95 px-8 text-center"
       >
         <p class="text-sm text-red-700">{{ error }}</p>
-        <RouterLink to="/" class="text-sm text-teal underline">返回书库</RouterLink>
+        <RouterLink to="/library" class="text-sm text-teal underline">返回书库</RouterLink>
       </div>
 
       <aside

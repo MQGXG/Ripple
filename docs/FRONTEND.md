@@ -10,27 +10,28 @@
 ```text
 AppShell
 ├─ Sidebar
-│  ├─ Library（书库）
-│  ├─ Recent（最近阅读）
-│  ├─ Highlights（高亮）
-│  ├─ Excerpts（摘录）
-│  ├─ Notes（笔记）
-│  ├─ Documents（文档）
-│  └─ Settings（设置）
+│  ├─ Home（观澜 · 总览）
+│  ├─ Library（阅读 · 无邪）
+│  ├─ Writer（写作 · 游艺）
+│  ├─ Tasks（任务）
+│  └─ Settings（设置 / 关于）
 ├─ Topbar
 │  ├─ Breadcrumb
-│  ├─ GlobalSearch
+│  ├─ GlobalSearch（后续接入）
 │  └─ WindowControls
 └─ MainView
+   ├─ HomePage
    ├─ LibraryPage
    ├─ BookDetailPage
-   ├─ TasksPage
    ├─ ReaderPage
    ├─ WriterPage
-   ├─ KnowledgePage
-   ├─ SearchPage
-   └─ SettingsPage
+   ├─ TasksPage
+   ├─ SettingsPage
+   ├─ KnowledgePage（后续）
+   └─ SearchPage（后续）
 ```
+
+当前一级导航收敛为「观澜 / 阅读 / 写作」+「任务 / 设置」。**知微 · 精读**作为阅读器内的标注、摘录工具层，不单独占一级入口；运行环境与资料库路径移到设置页，不再占用首页。
 
 最终导航名称与视觉层级在 UI 设计阶段调整，以上是功能结构基线。品牌模式命名见 [BRAND.md](BRAND.md)。
 

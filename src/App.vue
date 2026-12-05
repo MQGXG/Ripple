@@ -3,7 +3,13 @@ import { RouterLink, RouterView } from 'vue-router'
 
 const navigation = [
   { to: '/', label: '观澜' },
+  { to: '/library', label: '阅读' },
+  { to: '/writer', label: '写作' },
+]
+
+const utilities = [
   { to: '/tasks', label: '任务' },
+  { to: '/settings', label: '设置' },
 ]
 </script>
 
@@ -23,14 +29,28 @@ const navigation = [
           :key="item.to"
           :to="item.to"
           class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-mist hover:text-ink"
-          active-class="bg-mist text-ink"
+          exact-active-class="bg-mist text-ink"
         >
           {{ item.label }}
         </RouterLink>
       </nav>
 
+      <div class="mt-6 border-t border-stone/50 pt-4">
+        <nav class="space-y-1">
+          <RouterLink
+            v-for="item in utilities"
+            :key="item.to"
+            :to="item.to"
+            class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-mist hover:text-ink"
+            exact-active-class="bg-mist text-ink"
+          >
+            {{ item.label }}
+          </RouterLink>
+        </nav>
+      </div>
+
       <p class="mt-8 px-2 text-xs leading-relaxed text-ink/40">
-        无邪、知微、游艺将在后续里程碑接入。
+        知微 · 精读工具在阅读器中逐步接入。
       </p>
     </aside>
 

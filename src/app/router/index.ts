@@ -1,13 +1,33 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import LibraryPage from '@/features/library/pages/LibraryPage.vue'
+import HomePage from '@/features/library/pages/HomePage.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     {
       path: '/',
+      name: 'home',
+      component: HomePage,
+    },
+    {
+      path: '/library',
       name: 'library',
-      component: LibraryPage,
+      component: () => import('@/features/library/pages/LibraryPage.vue'),
+    },
+    {
+      path: '/writer',
+      name: 'writer',
+      component: () => import('@/features/writer/pages/WriterPage.vue'),
+    },
+    {
+      path: '/tasks',
+      name: 'tasks',
+      component: () => import('@/features/tasks/pages/TasksPage.vue'),
+    },
+    {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('@/features/settings/pages/SettingsPage.vue'),
     },
     {
       path: '/read/:id',
@@ -18,11 +38,6 @@ const router = createRouter({
       path: '/books/:id',
       name: 'book-detail',
       component: () => import('@/features/library/pages/BookDetailPage.vue'),
-    },
-    {
-      path: '/tasks',
-      name: 'tasks',
-      component: () => import('@/features/tasks/pages/TasksPage.vue'),
     },
     {
       path: '/:pathMatch(.*)*',

@@ -20,6 +20,7 @@ export const StorageInfoSchema = z.object({
 export const BookSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
+  authors: z.array(z.string()),
   format: z.string(),
   updatedAt: z.string(),
   isFavorite: z.boolean(),

@@ -7,6 +7,7 @@ use crate::domain::book::{Book, BookChapter, BookFile};
 pub struct BookSummaryDto {
     pub id: String,
     pub title: String,
+    pub authors: Vec<String>,
     pub format: String,
     pub updated_at: String,
     pub is_favorite: bool,
@@ -17,6 +18,7 @@ impl From<Book> for BookSummaryDto {
         Self {
             id: book.id,
             title: book.title,
+            authors: serde_json::from_str(&book.authors_json).unwrap_or_default(),
             format: book.source_format,
             updated_at: book.updated_at,
             is_favorite: book.is_favorite,

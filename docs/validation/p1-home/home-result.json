@@ -1,0 +1,18 @@
+{
+  "empty": "Ripple 观澜\n观其澜，起于微\n观澜\n阅读\n写作\n任务\n设置\n\n知微 · 精读工具在阅读器中逐步接入。\n\nOVERVIEW\n\n下午好。观其澜，起于微。\n\n12月5日星期六\n\n导入书籍\n继续阅读\nREADING\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n2%\n\nAlices Adventures in Wonderland\n\nLewis Carroll\n\n2% · 上次阅读\n\n继续阅读\n继续写作\nWRITING\n\n空白也是一种开始。\n\n写作系统将在 M4 接入。\n\n查看写作板块\n最近阅读\n查看全部 →\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n2%\n\n+\n导入",
+  "setup": {
+    "bookId": "58218c29-0ae5-424f-a5cf-651537bdbc1a",
+    "title": "Alices Adventures in Wonderland"
+  },
+  "afterImport": "Ripple 观澜\n观其澜，起于微\n观澜\n阅读\n写作\n任务\n设置\n\n知微 · 精读工具在阅读器中逐步接入。\n\nOVERVIEW\n\n下午好。观其澜，起于微。\n\n12月5日星期六\n\n导入书籍\n继续阅读\nREADING\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n0%\n\nAlices Adventures in Wonderland\n\nLewis Carroll\n\n尚未开始\n\n开始阅读\n继续写作\nWRITING\n\n空白也是一种开始。\n\n写作系统将在 M4 接入。\n\n查看写作板块\n最近加入\n查看全部 →\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n+\n导入\n\n最近任务\n\n导入书籍 · 已完成 · 100 / 100\n\n任务中心 →",
+  "homeText": "Ripple 观澜\n观其澜，起于微\n观澜\n阅读\n写作\n任务\n设置\n\n知微 · 精读工具在阅读器中逐步接入。\n\nOVERVIEW\n\n下午好。观其澜，起于微。\n\n12月5日星期六\n\n导入书籍\n继续阅读\nREADING\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n2%\n\nAlices Adventures in Wonderland\n\nLewis Carroll\n\n2% · 上次阅读\n\n继续阅读\n继续写作\nWRITING\n\n空白也是一种开始。\n\n写作系统将在 M4 接入。\n\n查看写作板块\n最近阅读\n查看全部 →\nEPUB\nA\n\nAlices Adventures in Wonderland\n\n2%\n\n+\n导入\n\n最近任务\n\n导入书籍 · 已完成 · 100 / 100\n\n任务中心 →",
+  "settingsText": "Ripple 观澜\n观其澜，起于微\n观澜\n阅读\n写作\n任务\n设置\n\n知微 · 精读工具在阅读器中逐步接入。\n\nSETTINGS\n\n设置\n\n应用信息、资料库位置与本地存储状态。\n\n应用\n名称\nRipple\n版本\n0.0.0\n任务\n1 个 任务中心\n资料库\n根目录\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\n数据库\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\database\\app.sqlite\n大小\n4.0 KB\n书籍\n1 本\n目录结构\n书籍\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\\books\n附件\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\\attachments\n封面\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\\covers\n缓存\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\cache\n备份\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\backups\n\nV1 为纯本地",
+  "nav": [
+    "观澜",
+    "阅读",
+    "写作",
+    "任务",
+    "设置"
+  ],
+  "consoleErrors": []
+}

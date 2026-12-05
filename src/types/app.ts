@@ -18,6 +18,7 @@ export interface StorageInfo {
 export interface BookSummary {
   id: string
   title: string
+  authors: string[]
   format: string
   updatedAt: string
   isFavorite: boolean

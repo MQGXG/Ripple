@@ -5,6 +5,7 @@ import {
   BookChapterListSchema,
   BookDetailSchema,
   BookImportResultSchema,
+  BookSummarySchema,
 } from '@/services/ipc/schemas'
 
 const validBook = {
@@ -63,6 +64,19 @@ describe('IPC contracts', () => {
   it('accepts a book import result with task id', () => {
     const payload = { taskId: 'task-1', book: validBook }
     expect(BookImportResultSchema.parse(payload)).toEqual(payload)
+  })
+
+  it('accepts a book summary with authors', () => {
+    const summary = {
+      id: 'book-1',
+      title: '观澜',
+      authors: ['张三', '李四'],
+      format: 'epub',
+      updatedAt: '2026-01-01T00:00:00Z',
+      isFavorite: false,
+    }
+
+    expect(BookSummarySchema.parse(summary)).toEqual(summary)
   })
 
   it('rejects a book detail payload without authors', () => {

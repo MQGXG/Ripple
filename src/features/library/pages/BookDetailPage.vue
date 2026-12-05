@@ -134,7 +134,7 @@ onMounted(load)
   <section class="px-10 py-8">
     <header class="mb-6 flex items-start justify-between gap-6">
       <div class="min-w-0">
-        <RouterLink to="/" class="text-sm text-ink/50 transition hover:text-teal">
+        <RouterLink to="/library" class="text-sm text-ink/50 transition hover:text-teal">
           ← 返回书库
         </RouterLink>
         <h1 class="mt-2 truncate text-3xl font-semibold">{{ book?.title ?? '书籍详情' }}</h1>
