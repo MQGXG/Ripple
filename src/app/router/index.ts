@@ -15,6 +15,16 @@ const router = createRouter({
       component: () => import('@/features/reader/pages/ReaderPage.vue'),
     },
     {
+      path: '/books/:id',
+      name: 'book-detail',
+      component: () => import('@/features/library/pages/BookDetailPage.vue'),
+    },
+    {
+      path: '/tasks',
+      name: 'tasks',
+      component: () => import('@/features/tasks/pages/TasksPage.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/pages/NotFoundPage.vue'),

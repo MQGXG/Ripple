@@ -92,19 +92,6 @@ impl<'a> BookService<'a> {
 
         Ok(book)
     }
-
-    pub async fn delete(&self, id: &str) -> Result<(), AppError> {
-        let deleted_at = Utc::now().to_rfc3339();
-
-        if !BookRepository::new(self.pool)
-            .soft_delete(id, &deleted_at)
-            .await?
-        {
-            return Err(book_not_found());
-        }
-
-        Ok(())
-    }
 }
 
 fn book_not_found() -> AppError {
@@ -195,42 +182,6 @@ mod tests {
             .await
             .expect_err("missing book should fail");
 
-        assert!(matches!(
-            error,
-            AppError::Business {
-                code: "BOOK_NOT_FOUND",
-                ..
-            }
-        ));
-    }
-
-    #[tokio::test]
-    async fn deleting_missing_book_reports_not_found() {
-        let pool = test_pool().await;
-        let service = BookService::new(&pool);
-
-        let error = service.delete("missing").await.expect_err("should fail");
-        assert!(matches!(
-            error,
-            AppError::Business {
-                code: "BOOK_NOT_FOUND",
-                ..
-            }
-        ));
-    }
-
-    #[tokio::test]
-    async fn deleted_book_is_no_longer_readable() {
-        let pool = test_pool().await;
-        BookRepository::new(&pool)
-            .create(&seed_book("book-1"))
-            .await
-            .expect("seed book");
-
-        let service = BookService::new(&pool);
-        service.delete("book-1").await.expect("delete");
-
-        let error = service.get("book-1").await.expect_err("should be gone");
         assert!(matches!(
             error,
             AppError::Business {

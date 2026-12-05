@@ -50,7 +50,7 @@
 
 ## M2：书籍导入与阅读
 
-> 进度：M2.1 EPUB 导入闭环已完成（见 [导入验证记录](validation/m2-import-epub/README.md)）；M2.2 最小 EPUB 阅读器已完成（见 [阅读器验证记录](validation/m2-reader-epub/README.md)）；M2.3 TXT / Markdown 导入与文本阅读已完成（见 [TXT 验证记录](validation/m2-txt-import/README.md)）；M2.4 PDF 导入与阅读已完成（见 [PDF 验证记录](validation/m2-pdf-import/README.md)）；M2.5 书签与最近阅读已完成（见 [书签验证记录](validation/m2-bookmarks-recent/README.md)）。M2 验收项已完成，下一步进入 M3 标注与知识整理。
+> 进度：M2.1 EPUB 导入闭环已完成（见 [导入验证记录](validation/m2-import-epub/README.md)）；M2.2 最小 EPUB 阅读器已完成（见 [阅读器验证记录](validation/m2-reader-epub/README.md)）；M2.3 TXT / Markdown 导入与文本阅读已完成（见 [TXT 验证记录](validation/m2-txt-import/README.md)）；M2.4 PDF 导入与阅读已完成（见 [PDF 验证记录](validation/m2-pdf-import/README.md)）；M2.5 书签与最近阅读已完成（见 [书签验证记录](validation/m2-bookmarks-recent/README.md)）；书籍详情 / 元数据编辑 / 删除与任务中心已完成（见 [详情与任务验证记录](validation/m2-book-detail-tasks/README.md)）。M2 验收项已完成，下一步进入 M3 标注与知识整理。
 
 - 实现文件选择和导入任务。
 - 实现 EPUB、PDF、TXT、Markdown 解析与阅读。

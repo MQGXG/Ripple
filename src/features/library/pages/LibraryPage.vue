@@ -15,6 +15,7 @@ import {
   TaskSnapshotListSchema,
 } from '@/services/ipc/schemas'
 import type { AppInfo, BookSummary, RecentBook, StorageInfo, TaskSnapshot } from '@/types/app'
+import { formatBytes, formatPercent } from '@/utils/format'
 
 const appInfo = ref<AppInfo | null>(null)
 const storage = ref<StorageInfo | null>(null)
@@ -26,17 +27,6 @@ const loading = ref(false)
 const importing = ref(false)
 const importStage = ref<string | null>(null)
 let unlistenProgress: UnlistenFn | null = null
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
-
-function formatPercent(value: number): string {
-  const percent = value * 100
-  return percent > 0 && percent < 1 ? `${percent.toFixed(1)}%` : `${Math.round(percent)}%`
-}
 
 async function load() {
   loading.value = true
@@ -212,15 +202,32 @@ onUnmounted(() => {
         这里还很空。导入第一本书，澜自会起。
       </p>
       <ul v-else class="mt-3 divide-y divide-stone/40">
-        <li v-for="book in books" :key="book.id" class="text-sm">
+        <li
+          v-for="book in books"
+          :key="book.id"
+          class="flex items-center justify-between gap-3 py-2 text-sm"
+        >
           <RouterLink
             :to="{ name: 'reader', params: { id: book.id } }"
-            class="flex items-center justify-between py-2 transition hover:text-teal"
+            class="min-w-0 flex-1 truncate transition hover:text-teal"
           >
-            <span class="truncate">{{ book.title }}</span>
-            <span v-if="book.isFavorite" class="text-xs text-teal">已收藏</span>
-            <span v-else class="text-xs text-ink/30">阅读</span>
+            {{ book.title }}
           </RouterLink>
+          <div class="flex shrink-0 items-center gap-3 text-xs">
+            <span v-if="book.isFavorite" class="text-teal">已收藏</span>
+            <RouterLink
+              :to="{ name: 'book-detail', params: { id: book.id } }"
+              class="text-ink/40 transition hover:text-teal"
+            >
+              详情
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'reader', params: { id: book.id } }"
+              class="text-ink/40 transition hover:text-teal"
+            >
+              阅读
+            </RouterLink>
+          </div>
         </li>
       </ul>
     </div>

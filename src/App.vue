@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 
-const navigation = [{ to: '/', label: '观澜' }]
+const navigation = [
+  { to: '/', label: '观澜' },
+  { to: '/tasks', label: '任务' },
+]
 </script>
 
 <template>

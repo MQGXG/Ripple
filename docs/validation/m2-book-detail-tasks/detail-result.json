@@ -1,0 +1,34 @@
+{
+  "setup": {
+    "bookId": "fa8b05c6-7388-4fd2-af55-e619f238e542",
+    "title": "Alices Adventures in Wonderland"
+  },
+  "loaded": {
+    "title": "Alices Adventures in Wonderland",
+    "files": "文件\n1 个",
+    "chapters": "章节目录\n14 项"
+  },
+  "savedTitle": "Alice 测试标题",
+  "reloadedTitle": "Alice 测试标题",
+  "tasks": {
+    "rows": [
+      "导入书籍 f7f12b46-88d6-4590-9294-919452402d11 已完成 100 / 100"
+    ],
+    "snapshots": [
+      {
+        "id": "f7f12b46-88d6-4590-9294-919452402d11",
+        "kind": "book_import",
+        "status": "completed",
+        "processed": 100,
+        "total": 100,
+        "message": null
+      }
+    ]
+  },
+  "afterDelete": {
+    "books": [],
+    "recent": []
+  },
+  "fileRemoved": true,
+  "consoleErrors": []
+}

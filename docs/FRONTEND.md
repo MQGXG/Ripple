@@ -23,6 +23,8 @@ AppShell
 │  └─ WindowControls
 └─ MainView
    ├─ LibraryPage
+   ├─ BookDetailPage
+   ├─ TasksPage
    ├─ ReaderPage
    ├─ WriterPage
    ├─ KnowledgePage

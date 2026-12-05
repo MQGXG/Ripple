@@ -31,6 +31,8 @@
 - 事件：`task://progress`、`task://completed`、`task://failed`，`kind = "book_import"`。
 - 错误码：`BOOK_IMPORT_FAILED`、`BOOK_UNSUPPORTED_FORMAT`、`BOOK_PARSE_FAILED`、`BOOK_ALREADY_IMPORTED`。
 - 支持格式：EPUB、PDF、TXT、Markdown；EPUB / PDF 上限 200 MB，TXT / Markdown 上限 50 MB。
+- `books_delete`：软删除书籍，并删除其托管文件；文件删除失败写入 `pending_cleanup`。
+- `books_update` / `books_get` / `books_get_chapters` / `books_get_files` 已接入书籍详情页。
 
 ### 阅读
 
