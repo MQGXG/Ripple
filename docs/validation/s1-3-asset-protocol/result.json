@@ -1,0 +1,85 @@
+{
+  "result": {
+    "status": "done",
+    "checks": {
+      "epub": {
+        "status": 200,
+        "contentType": "application/epub+zip",
+        "contentLength": "414345",
+        "contentRange": null,
+        "acceptRanges": "bytes",
+        "bytes": 414345
+      },
+      "pdf": {
+        "status": 200,
+        "contentType": "application/pdf",
+        "contentLength": "90191",
+        "contentRange": null,
+        "acceptRanges": "bytes",
+        "bytes": 90191
+      },
+      "pdfHead": {
+        "status": 200,
+        "contentType": "application/pdf",
+        "contentLength": "90191",
+        "contentRange": null,
+        "acceptRanges": "bytes",
+        "bytes": 0
+      },
+      "range": {
+        "status": 206,
+        "contentType": "application/pdf",
+        "contentLength": "1024",
+        "contentRange": "bytes 0-1023/90191",
+        "acceptRanges": "bytes",
+        "bytes": 1024
+      },
+      "missing": {
+        "status": 404,
+        "contentType": "text/plain; charset=utf-8",
+        "contentLength": null,
+        "contentRange": null,
+        "acceptRanges": null,
+        "bytes": 14
+      },
+      "traversal": {
+        "status": 403,
+        "contentType": "text/plain; charset=utf-8",
+        "contentLength": null,
+        "contentRange": null,
+        "acceptRanges": null,
+        "bytes": 11
+      },
+      "unicode": {
+        "status": 200,
+        "contentType": "application/epub+zip",
+        "contentLength": "414345",
+        "contentRange": null,
+        "acceptRanges": "bytes",
+        "bytes": 414345
+      }
+    },
+    "epubjs": {
+      "metadata": "Alice's Adventures in Wonderland",
+      "tocCount": 14,
+      "spineCount": 16,
+      "cfi": "epubcfi(/6/2!/4/1:0)",
+      "textLength": 0,
+      "images": 1,
+      "ms": 863,
+      "ok": true,
+      "bufferOpenOk": true,
+      "bufferRef": 16
+    },
+    "pdfjs": {
+      "numPages": 2,
+      "textItems": 224,
+      "rendered": true,
+      "ms": 259,
+      "ok": true
+    },
+    "errors": [],
+    "finishedAt": "2026-12-05T06:05:03.118Z"
+  },
+  "consoleErrors": []
+}

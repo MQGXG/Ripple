@@ -50,12 +50,12 @@ export type ReaderLocator =
 
 EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
-- 使用 Tauri 自定义协议或受控命令读取托管文件。
-- 协议 scope 限定在资料库目录。
-- 不开放任意本地文件访问。
-- 前端只拿到可访问的资源 URL，不拿到任意绝对路径。
+- 使用自定义 `asset` 协议读取托管文件，处理器限定在资料库 `library/`。
+- 协议 scope 限定在资料库目录，前端只拿到相对路径拼出的 URL。
+- 不开放任意本地文件访问，不向前端暴露绝对路径。
+- 支持 `Range`，供 PDF.js 分块读取；EPUB 子资源（图片 / CSS / 字体）走同一协议。
 
-> 具体协议方案在 M1 末尾定稿（S1-3），并记录 ADR。S1-1 已验证引擎可用 `ArrayBuffer` / `File` 打开，可作为受控协议之外的兜底加载方式。
+> 方案见 [ADR 0007](ADR/0007-asset-protocol.md)，真实窗口验证见 [S1-3 记录](validation/s1-3-asset-protocol/README.md)。当协议不可用时，引擎仍可用 `ArrayBuffer` / `File` 打开作为兜底（S1-1 已验证）。
 
 ## 6. 阅读进度
 

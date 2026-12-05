@@ -86,10 +86,12 @@
 
 | 项 | 内容 |
 |---|---|
+| 状态 | 已完成，见 [验证记录](validation/s1-3-asset-protocol/README.md) 与 [ADR 0007](ADR/0007-asset-protocol.md) |
 | 目标 | 确定前端如何安全读取托管文件 |
 | 对比 | Tauri 自定义协议、`convertFileSrc`、受控 command |
 | 通过标准 | scope 限定资料库、epub.js 与 PDF.js 都能加载、不暴露任意路径 |
-| 产出 | 协议方案 + capability 配置，写入 ADR |
+| 结论 | 采用自定义 `asset` 协议，处理器限定 `library/`；解码后拒绝穿越；支持 Range / HEAD / CORS。真实 Tauri WebView2 中 epub.js 与 PDF.js 均加载成功，控制台零错误 |
+| 产出 | 协议实现 + 单元测试 + CSP 配置，写入 ADR 0007（自定义协议不受 capability 权限列表约束，边界由处理器保证） |
 
 ### S1-4 SQLx 校验模式
 

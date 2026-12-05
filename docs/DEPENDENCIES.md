@@ -56,8 +56,8 @@
 | `@tiptap/extension-text-align` | ^3 | 对齐 | MIT | ✅ | 保留 |
 | `@tiptap/extension-highlight` | ^3 | 文本高亮 | MIT | ✅ | 保留 |
 | `@tiptap/markdown` | ^3 | Markdown 转换 | MIT | ✅ | 待验证（见 SPIKES） |
-| `epubjs` | ^0.3 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，已由 S1-1 验证，包 `ReaderAdapter`（见 ADR 0006） |
-| `pdfjs-dist` | ^5 | PDF 渲染 | Apache-2.0 | ✅ | 保留，保留 NOTICE |
+| `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议下加载通过，包 `ReaderAdapter`（见 ADR 0006 / 0007） |
+| `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | ✅ | 保留，S1-3 协议下渲染通过，保留 NOTICE |
 | `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | 保留 |
 | `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | 保留 |
 | `@codemirror/language-data` | ^6 | 代码块语言高亮 | MIT | ✅ | 可选 |
@@ -229,6 +229,7 @@
 - 每季度集中升级一次，跑全量测试，不追最新。
 - 升级前读 changelog，记录 breaking change。
 - 不为「顺手」升级大版本；大版本升级单独开任务。
+- pnpm 12 要求显式允许依赖的构建脚本；`pnpm-workspace.yaml` 的 `allowBuilds` 只列已确认安全项。当前为 `esbuild`、`core-js`、`es5-ext`（后两者是 epubjs 传递依赖，安装脚本仅打印提示信息，不写文件、不联网）。新增条目需说明理由。
 
 ## 8. 新增依赖检查清单
 

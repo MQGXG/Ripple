@@ -163,7 +163,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位。
 
-书籍仓储已进入 M1：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除，`books_get_chapters` 返回章节目录；文件与章节仓储已就绪，等待 M2 导入编排接入。连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 8 个 IPC 可运行。EPUB 引擎选型（S1-1）已完成，V1 采用 epub.js 并以 `ReaderAdapter` 隔离，结论见 [ADR 0006](docs/ADR/0006-epub-engine.md) 与 [验证记录](docs/validation/s1-1-epub-engines/README.md)。
+书籍仓储已进入 M1：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除，`books_get_chapters` 返回章节目录；文件与章节仓储已就绪，等待 M2 导入编排接入。连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 8 个 IPC 可运行。EPUB 引擎选型（S1-1）采用 epub.js 并以 `ReaderAdapter` 隔离，见 [ADR 0006](docs/ADR/0006-epub-engine.md)。托管资源协议（S1-3）已加固并在真实 Tauri 窗口中验证 epub.js / PDF.js 加载，见 [ADR 0007](docs/ADR/0007-asset-protocol.md) 与 [验证记录](docs/validation/s1-3-asset-protocol/README.md)。
 
 ## 许可证
 

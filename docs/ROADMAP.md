@@ -36,7 +36,7 @@
 
 ## M1：数据库与资料库
 
-> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍、书籍文件与章节仓储的读取/写入/软删除已就绪，`books_get` / `books_update` / `books_delete` / `books_get_chapters` 已接通并有测试覆盖；`book_files` 与章节批量写入等待 M2 导入编排接入。S1-1 EPUB 引擎选型已完成（V1 采用 epub.js，见 [ADR 0006](ADR/0006-epub-engine.md)），S1-2 至 S1-5 待做。
+> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍、书籍文件与章节仓储的读取/写入/软删除已就绪，`books_get` / `books_update` / `books_delete` / `books_get_chapters` 已接通并有测试覆盖；`book_files` 与章节批量写入等待 M2 导入编排接入。S1-1 EPUB 引擎选型（V1 采用 epub.js，见 [ADR 0006](ADR/0006-epub-engine.md)）与 S1-3 资源协议（见 [ADR 0007](ADR/0007-asset-protocol.md)）已完成，S1-2、S1-4、S1-5 待做。
 
 - 建立 SQLite 连接池。
 - 配置连接级 PRAGMA。
