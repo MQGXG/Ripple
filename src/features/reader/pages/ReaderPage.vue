@@ -8,6 +8,12 @@ import { libraryAssetUrl } from '@/services/ipc/assets'
 import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
 import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
 import {
+  createExcerpt,
+  deleteExcerpt,
+  listExcerpts,
+  updateExcerptNote,
+} from '@/features/reader/services/excerpts'
+import {
   EpubReaderAdapter,
   type ReaderContentStyle,
   type ReaderLocation,
@@ -27,7 +33,10 @@ import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterR
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
-import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
+import type {
+  ReaderExcerptItem,
+  ReaderSidebarTab,
+} from '@/features/reader/components/readerSidebarTypes'
 import {
   readerPreferenceLimits,
   useReaderPreferences,
@@ -59,7 +68,14 @@ import {
   type TextChapter,
   type TextParagraphRange,
 } from '@/features/reader/services/textReader'
-import type { BookDetail, BookFile, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+import type {
+  BookDetail,
+  BookFile,
+  Bookmark,
+  Excerpt,
+  Highlight,
+  HighlightAnnotation,
+} from '@/types/app'
 import { formatBytes } from '@/utils/format'
 import { highlightColorNames, type HighlightColorName } from '@/theme/highlightColors'
 import { readerPaletteCssVars, resolveReaderPalette } from '@/theme/readerPalettes'
@@ -102,6 +118,11 @@ const selection = ref<ReaderSelection | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
 const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
+const excerpts = ref<Excerpt[]>([])
+const excerptBusy = ref(false)
+const excerptError = ref<string | null>(null)
+const editingExcerptId = ref<string | null>(null)
+const excerptNoteDraft = ref('')
 const readerSettingsOpen = ref(false)
 const chapterRulesOpen = ref(false)
 const moreMenuOpen = ref(false)
@@ -381,6 +402,36 @@ const highlightGroups = computed(() => {
   return [...groups.values()]
 })
 
+function locatorLabel(locator: ReaderLocator | null): string {
+  if (!locator) return '未知位置'
+
+  if (locator.type === 'text') {
+    return textChapters.value[locator.chapter]?.title ?? `第 ${locator.chapter + 1} 章`
+  }
+
+  if (locator.type === 'pdf') {
+    return `第 ${locator.page} 页`
+  }
+
+  const target = locator.href?.split('#')[0]
+
+  if (!target) return 'EPUB'
+
+  return (
+    toc.value.find((item) => item.href === locator.href || item.href.split('#')[0] === target)
+      ?.label ??
+    target.split('/').pop() ??
+    'EPUB'
+  )
+}
+
+const excerptItems = computed<ReaderExcerptItem[]>(() =>
+  excerpts.value.map((excerpt) => ({
+    excerpt,
+    label: locatorLabel(excerpt.locatorJson ? parseReaderLocator(excerpt.locatorJson) : null),
+  })),
+)
+
 async function openReader() {
   loading.value = true
   error.value = null
@@ -428,6 +479,19 @@ async function openReader() {
     } catch {
       highlights.value = []
     }
+
+    try {
+      excerpts.value = await listExcerpts(bookId.value)
+    } catch {
+      excerpts.value = []
+    }
+
+    const queryLocator =
+      typeof route.query.locator === 'string' ? parseReaderLocator(route.query.locator) : null
+
+    if (queryLocator) {
+      await applyLocator(queryLocator)
+    }
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -465,6 +529,11 @@ function handleBookChange(next: string, previous: string) {
   textChapterIndex.value = 0
   bookmarks.value = []
   highlights.value = []
+  excerpts.value = []
+  editingHighlightId.value = null
+  annotationDraft.value = ''
+  editingExcerptId.value = null
+  excerptNoteDraft.value = ''
   detail.value = null
   activeFile.value = null
 
@@ -1323,6 +1392,19 @@ function capturePdfSelection() {
   }
 }
 
+function selectionLocator(selected: ReaderSelection): ReaderLocator | null {
+  return (
+    selected.locator ??
+    (selected.cfiRange
+      ? {
+          type: 'epub',
+          cfi: selected.cfiRange,
+          href: currentHref.value ?? undefined,
+        }
+      : null)
+  )
+}
+
 async function addHighlight(color: string): Promise<Highlight | null> {
   const selected = selection.value
 
@@ -1332,15 +1414,7 @@ async function addHighlight(color: string): Promise<Highlight | null> {
   highlightError.value = null
 
   try {
-    const locator: ReaderLocator | null =
-      selected.locator ??
-      (selected.cfiRange
-        ? {
-            type: 'epub',
-            cfi: selected.cfiRange,
-            href: currentHref.value ?? undefined,
-          }
-        : null)
+    const locator = selectionLocator(selected)
 
     if (!locator) return null
 
@@ -1373,6 +1447,88 @@ async function annotateSelection() {
 
   if (saved) {
     openHighlightById(saved.id)
+  }
+}
+
+async function createExcerptFromSelection() {
+  const selected = selection.value
+
+  if (!selected || excerptBusy.value) return
+
+  const locator = selectionLocator(selected)
+
+  if (!locator) return
+
+  excerptBusy.value = true
+  excerptError.value = null
+
+  try {
+    const saved = await createExcerpt(bookId.value, JSON.stringify(locator), selected.text)
+
+    excerpts.value = [saved, ...excerpts.value]
+    selection.value = null
+    adapter.clearSelection()
+    window.getSelection()?.removeAllRanges()
+    openSidebar('excerpts')
+    editingExcerptId.value = saved.id
+    excerptNoteDraft.value = ''
+  } catch (cause) {
+    excerptError.value = toIpcError(cause).message
+  } finally {
+    excerptBusy.value = false
+  }
+}
+
+async function selectExcerpt(excerpt: Excerpt) {
+  const locator = excerpt.locatorJson ? parseReaderLocator(excerpt.locatorJson) : null
+
+  if (locator) {
+    await applyLocator(locator)
+  }
+
+  openSidebar('excerpts')
+  editingExcerptId.value = excerpt.id
+  excerptNoteDraft.value = excerpt.note ?? ''
+}
+
+async function deleteExcerptItem(excerpt: Excerpt) {
+  if (excerptBusy.value) return
+
+  excerptBusy.value = true
+  excerptError.value = null
+
+  try {
+    await deleteExcerpt(bookId.value, excerpt.id)
+    excerpts.value = excerpts.value.filter((item) => item.id !== excerpt.id)
+
+    if (editingExcerptId.value === excerpt.id) {
+      editingExcerptId.value = null
+      excerptNoteDraft.value = ''
+    }
+  } catch (cause) {
+    excerptError.value = toIpcError(cause).message
+  } finally {
+    excerptBusy.value = false
+  }
+}
+
+async function saveExcerptNote(excerpt: Excerpt) {
+  if (excerptBusy.value) return
+
+  excerptBusy.value = true
+  excerptError.value = null
+
+  try {
+    const note = excerptNoteDraft.value.trim()
+    const saved = await updateExcerptNote(bookId.value, excerpt.id, note || null)
+
+    excerpts.value = excerpts.value.map((item) => (item.id === saved.id ? saved : item))
+    editingExcerptId.value = null
+    excerptNoteDraft.value = ''
+  } catch (cause) {
+    excerptError.value = toIpcError(cause).message
+  } finally {
+    excerptBusy.value = false
   }
 }
 
@@ -1982,14 +2138,19 @@ onUnmounted(() => {
       :active-toc-id="activeTocId"
       :bookmarks="bookmarks"
       :highlight-groups="highlightGroups"
+      :excerpt-items="excerptItems"
       :highlight-colors="readerHighlights"
       :bookmark-busy="bookmarkBusy"
       :can-bookmark="hasLocation"
       :highlight-busy="highlightBusy"
+      :excerpt-busy="excerptBusy"
       :bookmark-error="bookmarkError"
       :highlight-error="highlightError"
+      :excerpt-error="excerptError"
       :editing-highlight-id="editingHighlightId"
       :annotation-draft="annotationDraft"
+      :editing-excerpt-id="editingExcerptId"
+      :excerpt-note-draft="excerptNoteDraft"
       :style="panelInsetStyle"
       @update:tab="sidebarTab = $event"
       @close="sidebarOpen = false"
@@ -2000,8 +2161,12 @@ onUnmounted(() => {
       @delete-bookmark="removeBookmark"
       @select-highlight="selectHighlight"
       @delete-highlight="removeHighlight"
+      @select-excerpt="selectExcerpt"
+      @delete-excerpt="deleteExcerptItem"
       @update:annotation-draft="annotationDraft = $event"
+      @update:excerpt-note-draft="excerptNoteDraft = $event"
       @save-annotation="saveAnnotation"
+      @save-excerpt-note="saveExcerptNote"
       @remove-annotation="removeAnnotation"
       @update-highlight-color="changeHighlightColor"
     />
@@ -2115,10 +2280,11 @@ onUnmounted(() => {
         :selection="selection"
         :colors="readerHighlights"
         :selected-color="selectionColor"
-        :busy="highlightBusy"
+        :busy="highlightBusy || excerptBusy"
         @copy="copySelection"
         @select-color="selectionColor = $event as HighlightColorName"
         @highlight="highlightSelection"
+        @excerpt="createExcerptFromSelection"
         @annotate="annotateSelection"
         @cancel="cancelSelection"
       />

@@ -176,35 +176,36 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 已落地（P1 第一版）：
 
-- 目录 / 书签 / 标注收进统一侧栏，替换原来的三个互斥浮层。
+- 目录 / 书签 / 标注 / 摘录收进统一侧栏，替换原来的三个互斥浮层。
 - 侧栏宽 320px，浮在正文上；页签显示数量，底部显示当前页签总数。
 - 目录：当前章节高亮、自动居中、定位当前章节。
 - 书签：添加当前位置、跳转、删除。
 - 标注：按章节分组，展示颜色、摘录文字、批注；支持改色、编辑批注、删除。
-- EPUB 选中文字后出现浮条：复制、四色、高亮、批注、取消。
+- 摘录：展示来源章节 / 页码、摘录文字、备注；支持编辑备注、删除、返回原文。
+- EPUB 选中文字后出现浮条：复制、四色、高亮、摘录、批注、取消。
 - 浮条贴着选区，空间不足自动向下；颜色先选择，再点高亮或批注，避免误触即写库。
 - 新建高亮会把当前章节 href 写入 locator，便于侧栏按章节分组。
 - 选区矩形由 `EpubReaderAdapter` 计算并转换为视口坐标。
-- TXT / Markdown 选中文字后出现同一浮条：复制、四色、高亮、批注、取消。
+- TXT / Markdown 选中文字后出现同一浮条：复制、四色、高亮、摘录、批注、取消。
 - TXT / Markdown 高亮按字符偏移渲染，刷新后仍能恢复；侧栏点击标注会滚动到对应段落。
-- PDF 选中文字后出现同一浮条：复制、四色、高亮、批注、取消。
+- PDF 选中文字后出现同一浮条：复制、四色、高亮、摘录、批注、取消。
 - PDF 高亮按页内字符偏移绘制矩形覆盖层，刷新与缩放后重新计算。
 
 当前边界：
 
-- 摘录与知微页面尚未接入，当前动作是复制 / 高亮 / 批注。
 - 侧栏尚未支持固定、拖动宽度、搜索、导出和批量操作。
 - 扫描版 PDF 没有文本层，暂时无法选中文字。
+- 摘录暂不支持标签、引用关系和全局搜索。
 
 相关文件：
 
-| 位置                                                        | 内容                         |
-| ----------------------------------------------------------- | ---------------------------- |
-| `src/features/reader/components/ReaderSidebar.vue`          | 目录 / 书签 / 标注侧栏       |
-| `src/features/reader/components/ReaderSelectionToolbar.vue` | 选区浮条                     |
-| `src/features/reader/components/readerSidebarTypes.ts`      | 侧栏页签类型                 |
-| `src/features/reader/services/readerAdapter.ts`             | 选区矩形与 iframe 坐标换算   |
-| `src/features/reader/pages/ReaderPage.vue`                  | 侧栏状态、标注分组、选区动作 |
+| 位置                                                        | 内容                          |
+| ----------------------------------------------------------- | ----------------------------- |
+| `src/features/reader/components/ReaderSidebar.vue`          | 目录 / 书签 / 标注 / 摘录侧栏 |
+| `src/features/reader/components/ReaderSelectionToolbar.vue` | 选区浮条                      |
+| `src/features/reader/components/readerSidebarTypes.ts`      | 侧栏页签与摘录条目类型        |
+| `src/features/reader/services/readerAdapter.ts`             | 选区矩形与 iframe 坐标换算    |
+| `src/features/reader/pages/ReaderPage.vue`                  | 侧栏状态、标注分组、选区动作  |
 
 验证记录见 [阅读侧栏与选区浮条验证](validation/reader-sidebar/README.md)。
 
@@ -369,3 +370,63 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/services/readerPreferences.ts`      | `readingRuler` 偏好持久化 |
 
 验证记录见 [阅读尺验证](validation/reader-ruler/README.md)。
+
+## 15. 摘录与知微
+
+摘录把选中文字从“临时操作”变成可回溯的内容资产。
+
+### 15.1 数据
+
+使用现有 `excerpts` 表，不新增 migration：
+
+- `book_id` 关联书籍；
+- `source_locator_json` 保存 EPUB / TXT / PDF 定位；
+- `content` 保存原文；
+- `note` 保存可选备注；
+- 软删除使用 `deleted_at`。
+
+IPC：
+
+- `excerpts_list`：按书或全部最近摘录；
+- `excerpts_create`；
+- `excerpts_update_note`；
+- `excerpts_delete`。
+
+限制：内容 ≤ 20,000 字，备注 ≤ 4,000 字，locator ≤ 8 KB 且必须是合法 JSON。
+
+### 15.2 阅读器
+
+- 选区浮条增加「摘录」。
+- 摘录后自动打开侧栏「摘录」页签，并进入备注编辑。
+- 侧栏显示来源章节 / 页码、摘录正文、备注。
+- 点击摘录回到原文位置，并打开备注编辑。
+- 删除为软删除。
+
+### 15.3 知微
+
+- `/zhiwei` 页面展示最近摘录，不占一级导航。
+- 页面入口：
+  - 左侧栏底部「知微 · 最近摘录」
+  - 阅读侧栏「查看全部摘录」
+- 每条显示书名、格式、时间、正文与备注。
+- 「回到原文」通过 `?locator=...` 返回阅读器并定位，不覆盖原有阅读进度逻辑。
+
+边界：
+
+- 暂不支持标签、引用、摘录搜索、导出和批量操作。
+- 摘录排序为创建时间倒序，不做手动排序。
+- 知微页面最多展示 100 条。
+- 书籍被删除后，摘录仍保留但无法跳转。
+
+相关文件：
+
+| 位置                                               | 内容                   |
+| -------------------------------------------------- | ---------------------- |
+| `src-tauri/src/domain/excerpt.rs`                  | 摘录领域类型           |
+| `src-tauri/src/application/excerpts.rs`            | 摘录业务校验与编排     |
+| `src-tauri/src/commands/excerpts.rs`               | 摘录 IPC 命令          |
+| `src/features/reader/services/excerpts.ts`         | 前端摘录 service       |
+| `src/features/zhiwei/pages/ZhiweiPage.vue`         | 知微最近摘录页面       |
+| `src/features/reader/components/ReaderSidebar.vue` | 侧栏摘录页签与备注编辑 |
+
+验证记录见 [摘录与知微验证](validation/reader-excerpts/README.md)。

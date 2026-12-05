@@ -38,6 +38,8 @@ import {
 import {
   BookFileSchema,
   BookmarkSchema,
+  ExcerptListSchema,
+  ExcerptSchema,
   HighlightListSchema,
   HighlightSchema,
   ReadingProgressSchema,
@@ -189,6 +191,27 @@ describe('reader helpers', () => {
     expect(HighlightSchema.parse(highlight)).toEqual(highlight)
     expect(HighlightListSchema.parse([highlight])).toEqual([highlight])
     expect(HighlightSchema.safeParse({ ...highlight, selectedText: '' }).success).toBe(true)
+  })
+
+  it('accepts excerpt payloads from the reader and knowledge view', () => {
+    const excerpt = {
+      id: 'excerpt-1',
+      bookId: 'book-1',
+      documentId: null,
+      chapterId: null,
+      locatorJson: '{"type":"text","chapter":0,"offset":1,"length":4}',
+      content: '一段摘录',
+      note: '备注',
+      bookTitle: '观澜',
+      bookFormat: 'txt',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+
+    expect(ExcerptSchema.parse(excerpt)).toEqual(excerpt)
+    expect(ExcerptListSchema.parse([excerpt])).toEqual([excerpt])
+    expect(ExcerptSchema.safeParse({ ...excerpt, content: '' }).success).toBe(true)
+    expect(ExcerptSchema.safeParse({ ...excerpt, locatorJson: null }).success).toBe(true)
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {

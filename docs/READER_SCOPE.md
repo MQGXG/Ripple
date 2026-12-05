@@ -39,13 +39,11 @@
 
 还没做：
 
-- 统一的阅读侧栏。
-- 贴近选区的文字工具条。
-- 按章节分组的标注卡片。
-- 字间距、左右边距、中文换行优化、粘性章节标题。
-- TXT / Markdown 自定义章节规则。
-- 阅读内搜索、阅读尺、PDF 缩放 / 页码跳转 / 大纲。
-- 摘录与知微页面。
+- 笔记、标签、引用关系与来源回溯。
+- 摘录搜索、导出与批量操作。
+- 书库全局搜索。
+- PDF 旋转与元数据。
+- 快捷键自定义与快捷键面板。
 
 ## 3. 参考项目能提供什么
 
@@ -146,11 +144,11 @@ Readest 证明了三件事：
 | 选中文字浮条 | 复制、高亮、批注、四色；摘录在 M3.2 接入                 | 贴着选区；空间不足向下；点击外部关闭   |
 | 空状态       | 每个页签有明确空状态                                     | 不再出现空白面板                       |
 
-P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。TXT / Markdown 与 PDF 选区、高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；摘录接入后续里程碑。
+P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。TXT / Markdown 与 PDF 选区、高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；摘录与知微入口已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)。
 
 ### P2：TXT / Markdown 阅读面与章节规则
 
-P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。快捷键自定义仍后置。
+P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。摘录、侧栏摘录页签与知微最近摘录已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)。快捷键自定义仍后置。
 
 | 功能         | 范围                                                      | 验收                           |
 | ------------ | --------------------------------------------------------- | ------------------------------ |
@@ -253,7 +251,7 @@ V1 保持纯本地，架构预留，不实现。
 
 | 阶段    | 阅读器内容                                                                           |
 | ------- | ------------------------------------------------------------------------------------ |
-| M3.2    | 摘录、知微入口、最近摘录                                                             |
+| M3.2    | 摘录、知微入口、最近摘录（已做）                                                     |
 | M3.3    | 笔记、标签、引用、来源回溯                                                           |
 | 阅读 P1 | 阅读侧栏、选中文字浮条、标注卡片                                                     |
 | 阅读 P2 | TXT / Markdown 排版、章节规则、PDF 页码 / 缩放 / 大纲 / 文本层、阅读器内搜索、阅读尺 |

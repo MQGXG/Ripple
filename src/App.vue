@@ -53,9 +53,12 @@ const utilities = [
         </nav>
       </div>
 
-      <p class="mt-8 px-2 text-xs leading-relaxed text-ink/40">
-        知微 · 精读工具在阅读器中逐步接入。
-      </p>
+      <RouterLink
+        to="/zhiwei"
+        class="mt-8 block rounded-md px-2 py-2 text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+      >
+        知微 · 最近摘录 →
+      </RouterLink>
     </aside>
 
     <main class="min-w-0 flex-1 overflow-y-auto">

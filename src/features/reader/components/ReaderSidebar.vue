@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
-import type { Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+import type { Bookmark, Excerpt, Highlight, HighlightAnnotation } from '@/types/app'
 import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
-import type { ReaderSidebarTab } from './readerSidebarTypes'
+import type { ReaderExcerptItem, ReaderSidebarTab } from './readerSidebarTypes'
 
 interface HighlightGroup {
   key: string
@@ -17,14 +18,19 @@ const props = defineProps<{
   activeTocId: string | null
   bookmarks: Bookmark[]
   highlightGroups: HighlightGroup[]
+  excerptItems: ReaderExcerptItem[]
   highlightColors: Array<{ name: string; hex: string }>
   bookmarkBusy: boolean
   canBookmark: boolean
   highlightBusy: boolean
+  excerptBusy: boolean
   bookmarkError: string | null
   highlightError: string | null
+  excerptError: string | null
   editingHighlightId: string | null
   annotationDraft: string
+  editingExcerptId: string | null
+  excerptNoteDraft: string
 }>()
 
 const emit = defineEmits<{
@@ -37,8 +43,12 @@ const emit = defineEmits<{
   deleteBookmark: [bookmark: Bookmark]
   selectHighlight: [highlight: Highlight]
   deleteHighlight: [highlight: Highlight]
+  selectExcerpt: [excerpt: Excerpt]
+  deleteExcerpt: [excerpt: Excerpt]
   'update:annotationDraft': [value: string]
+  'update:excerptNoteDraft': [value: string]
   saveAnnotation: [highlight: Highlight]
+  saveExcerptNote: [excerpt: Excerpt]
   removeAnnotation: [highlight: Highlight, annotation: HighlightAnnotation]
   updateHighlightColor: [highlight: Highlight, color: string]
 }>()
@@ -53,6 +63,7 @@ const tabs = computed(() => [
     label: '标注',
     count: props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
   },
+  { id: 'excerpts' as const, label: '摘录', count: props.excerptItems.length },
 ])
 
 const totalHighlights = computed(() =>
@@ -60,11 +71,19 @@ const totalHighlights = computed(() =>
 )
 
 function highlightHex(name: string | null): string {
-  return props.highlightColors.find((color) => color.name === name)?.hex ?? props.highlightColors[0]?.hex ?? ''
+  return (
+    props.highlightColors.find((color) => color.name === name)?.hex ??
+    props.highlightColors[0]?.hex ??
+    ''
+  )
 }
 
 function onAnnotationInput(event: Event) {
   emit('update:annotationDraft', (event.target as HTMLTextAreaElement).value)
+}
+
+function onExcerptNoteInput(event: Event) {
+  emit('update:excerptNoteDraft', (event.target as HTMLTextAreaElement).value)
 }
 
 async function scrollActiveIntoView() {
@@ -177,6 +196,74 @@ watch(
         </ul>
       </template>
 
+      <template v-else-if="tab === 'excerpts'">
+        <p v-if="excerptError" class="mb-2 text-xs text-danger">{{ excerptError }}</p>
+        <p v-if="excerptItems.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
+          选中正文后点「摘录」，或到知微查看全部。
+        </p>
+        <div v-else class="space-y-3">
+          <ul class="space-y-2">
+            <li
+              v-for="item in excerptItems"
+              :key="item.excerpt.id"
+              class="rounded-md border border-line p-2"
+            >
+              <div class="flex items-start gap-2">
+                <button
+                  type="button"
+                  class="min-w-0 flex-1 text-left"
+                  @click="emit('selectExcerpt', item.excerpt)"
+                >
+                  <span class="block text-[11px] tracking-wide text-ink/35">{{ item.label }}</span>
+                  <span class="mt-1 block text-sm leading-6 text-ink/75">
+                    {{ item.excerpt.content }}
+                  </span>
+                  <span
+                    v-if="item.excerpt.note"
+                    class="mt-1 block rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/55"
+                  >
+                    {{ item.excerpt.note }}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
+                  @click="emit('deleteExcerpt', item.excerpt)"
+                >
+                  删除
+                </button>
+              </div>
+
+              <div v-if="editingExcerptId === item.excerpt.id" class="mt-2 space-y-2">
+                <textarea
+                  :value="excerptNoteDraft"
+                  rows="3"
+                  class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+                  placeholder="写备注…"
+                  @input="onExcerptNoteInput"
+                ></textarea>
+                <div class="flex justify-end">
+                  <Button
+                    size="sm"
+                    :disabled="excerptBusy"
+                    @click="emit('saveExcerptNote', item.excerpt)"
+                  >
+                    保存备注
+                  </Button>
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <RouterLink
+            to="/zhiwei"
+            class="block text-center text-xs text-accent transition hover:underline"
+          >
+            查看全部摘录
+          </RouterLink>
+        </div>
+      </template>
+
       <template v-else>
         <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
         <p v-if="totalHighlights === 0" class="px-2 py-8 text-center text-sm text-ink/45">
@@ -252,9 +339,7 @@ watch(
                         type="button"
                         class="h-5 w-5 rounded-full border"
                         :class="
-                          highlight.color === color.name
-                            ? 'border-ink/50'
-                            : 'border-transparent'
+                          highlight.color === color.name ? 'border-ink/50' : 'border-transparent'
                         "
                         :style="{ backgroundColor: color.hex }"
                         :title="color.name"
@@ -277,10 +362,13 @@ watch(
       </template>
     </div>
 
-    <footer class="flex items-center justify-between border-t border-line px-3 py-2 text-[11px] text-ink/35">
+    <footer
+      class="flex items-center justify-between border-t border-line px-3 py-2 text-[11px] text-ink/35"
+    >
       <span>
         <template v-if="tab === 'toc'">共 {{ tocItems.length }} 章</template>
         <template v-else-if="tab === 'bookmarks'">共 {{ bookmarks.length }} 条书签</template>
+        <template v-else-if="tab === 'excerpts'">共 {{ excerptItems.length }} 条摘录</template>
         <template v-else>共 {{ totalHighlights }} 条标注</template>
       </span>
       <button

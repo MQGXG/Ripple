@@ -124,6 +124,22 @@ export const HighlightSchema = z.object({
 
 export const HighlightListSchema = z.array(HighlightSchema)
 
+export const ExcerptSchema = z.object({
+  id: z.string(),
+  bookId: z.string().nullable(),
+  documentId: z.string().nullable(),
+  chapterId: z.string().nullable(),
+  locatorJson: z.string().nullable(),
+  content: z.string(),
+  note: z.string().nullable(),
+  bookTitle: z.string().nullable(),
+  bookFormat: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const ExcerptListSchema = z.array(ExcerptSchema)
+
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({

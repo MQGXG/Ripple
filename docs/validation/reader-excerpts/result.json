@@ -1,0 +1,51 @@
+{
+  "book": {
+    "id": "7d18409e-c017-4880-8642-8ed240678c6b",
+    "title": "readest-e2e-sample"
+  },
+  "selection": {
+    "ok": true,
+    "selected": "his is a syn"
+  },
+  "toolbar": "复制 高亮 摘录 批注 取消",
+  "createdViaToolbar": true,
+  "createdId": "84ac3cde-d1f6-4dc1-ac5b-b66c6461a69f",
+  "createdContent": "his is a syn",
+  "createdLocator": "{\"type\":\"text\",\"chapter\":0,\"offset\":34,\"length\":12}",
+  "note": "这是我留下的备注",
+  "sidebarAfterCreate": {
+    "text": "目录 1书签 0标注 0摘录 1 × 全文his is a syn 删除 保存备注 查看全部摘录 共 1 条摘录",
+    "hasItem": true,
+    "hasNoteEditor": true,
+    "activeTab": "摘录 1"
+  },
+  "noteSaved": true,
+  "tabOpened": true,
+  "afterReload": {
+    "panel": true,
+    "hasItem": true,
+    "hasNote": true
+  },
+  "excerptClicked": true,
+  "noteEditorAfterClick": "这是我留下的备注",
+  "zhiweiState": {
+    "text": "知微最近摘录把读到的细节留下来，随时回到原文。共 1 条readest-e2e-sample · TXThis is a syn这是我留下的备注2026-12-05 19:10 回到原文 →",
+    "hasExcerpt": true,
+    "hasBookTitle": true,
+    "hasBack": true
+  },
+  "backClicked": true,
+  "backState": {
+    "hash": "#/read/7d18409e-c017-4880-8642-8ed240678c6b?locator={%22type%22:%22text%22,%22chapter%22:0,%22offset%22:34,%22length%22:12}",
+    "hasLocatorQuery": true,
+    "title": "← 书库 readest-e2e-sample 侧栏 搜索 Aa 更多 已固定",
+    "hasExcerptText": true
+  },
+  "deleted": true,
+  "excerptsAfterDelete": 0,
+  "bookDeleted": "deleted",
+  "remaining": [
+    "龙族"
+  ],
+  "consoleErrors": []
+}

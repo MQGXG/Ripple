@@ -89,6 +89,24 @@
 - `label` 最长 200 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
 - 错误码：`BOOKMARK_BOOK_NOT_FOUND`、`BOOKMARK_NOT_FOUND`、`BOOKMARK_INVALID_INPUT`。
 
+### 摘录
+
+- `excerpts_list`
+- `excerpts_create`
+- `excerpts_update_note`
+- `excerpts_delete`
+
+摘录命令约定：
+
+- `excerpts_list`：`{ bookId?: string, limit?: number }` → `Excerpt[]`；`bookId` 为空时返回最近摘录。
+- `excerpts_create`：`{ input: { bookId, locatorJson, content, note? } }` → `Excerpt`。
+- `excerpts_update_note`：`{ input: { bookId, excerptId, note } }` → `Excerpt`。
+- `excerpts_delete`：`{ bookId, excerptId }` → `void`，软删除。
+- 返回字段：`id`、`bookId`、`locatorJson`、`content`、`note`、`bookTitle`、`bookFormat`、`createdAt`、`updatedAt`。
+- `content` ≤ 20,000 字符；`note` ≤ 4,000 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
+- `limit` 默认 100，最大 200。
+- 错误码：`EXCERPT_BOOK_NOT_FOUND`、`EXCERPT_NOT_FOUND`、`EXCERPT_INVALID_INPUT`。
+
 ### 写作
 
 - `documents_create`
@@ -163,16 +181,16 @@
 
 ### 错误码约定
 
-| 前缀 | 领域 |
-|---|---|
-| `SYSTEM_` | 系统与存储 |
-| `BOOK_` | 书库与导入 |
-| `READER_` | 阅读与进度 |
+| 前缀          | 领域       |
+| ------------- | ---------- |
+| `SYSTEM_`     | 系统与存储 |
+| `BOOK_`       | 书库与导入 |
+| `READER_`     | 阅读与进度 |
 | `ANNOTATION_` | 标注与批注 |
-| `DOCUMENT_` | 文档与版本 |
-| `KNOWLEDGE_` | 知识整理 |
-| `SEARCH_` | 搜索 |
-| `BACKUP_` | 备份与恢复 |
+| `DOCUMENT_`   | 文档与版本 |
+| `KNOWLEDGE_`  | 知识整理   |
+| `SEARCH_`     | 搜索       |
+| `BACKUP_`     | 备份与恢复 |
 
 错误码在实现时集中定义，前端按 `code` 分流提示，不解析 `message`。
 
@@ -188,11 +206,11 @@
 
 ### 事件
 
-| 事件 | 时机 | payload |
-|---|---|---|
-| `task://progress` | 进度更新 | `{ taskId, kind, processed, total, message }` |
-| `task://completed` | 任务完成 | `{ taskId, kind }` |
-| `task://failed` | 任务失败 | `{ taskId, kind, code, message }` |
+| 事件               | 时机     | payload                                       |
+| ------------------ | -------- | --------------------------------------------- |
+| `task://progress`  | 进度更新 | `{ taskId, kind, processed, total, message }` |
+| `task://completed` | 任务完成 | `{ taskId, kind }`                            |
+| `task://failed`    | 任务失败 | `{ taskId, kind, code, message }`             |
 
 事件名与 payload 定义在 `src-tauri/src/events/`，前端监听封装在 `src/services/ipc/events.ts`。
 

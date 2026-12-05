@@ -13,6 +13,7 @@ const emit = defineEmits<{
   copy: []
   selectColor: [name: string]
   highlight: []
+  excerpt: []
   annotate: []
   cancel: []
 }>()
@@ -114,6 +115,14 @@ onMounted(() => {
       @click="emit('highlight')"
     >
       高亮
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('excerpt')"
+    >
+      摘录
     </button>
     <button
       type="button"

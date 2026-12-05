@@ -123,6 +123,20 @@ export interface Highlight {
   annotations: HighlightAnnotation[]
 }
 
+export interface Excerpt {
+  id: string
+  bookId: string | null
+  documentId: string | null
+  chapterId: string | null
+  locatorJson: string | null
+  content: string
+  note: string | null
+  bookTitle: string | null
+  bookFormat: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

@@ -20,6 +20,11 @@ const router = createRouter({
       component: () => import('@/features/writer/pages/WriterPage.vue'),
     },
     {
+      path: '/zhiwei',
+      name: 'zhiwei',
+      component: () => import('@/features/zhiwei/pages/ZhiweiPage.vue'),
+    },
+    {
       path: '/tasks',
       name: 'tasks',
       component: () => import('@/features/tasks/pages/TasksPage.vue'),
