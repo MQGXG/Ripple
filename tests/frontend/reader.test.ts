@@ -25,6 +25,7 @@ import {
   isTextHeading,
   splitTextChapters,
   splitTextParagraphs,
+  splitTextParagraphsWithRanges,
   textProgress,
 } from '@/features/reader/services/textReader'
 import {
@@ -117,6 +118,17 @@ describe('reader helpers', () => {
     expect(splitTextParagraphs('第一段\n\n第二段\n第三段')).toEqual(['第一段', '第二段\n第三段'])
     expect(splitTextParagraphs('第一行\n第二行')).toEqual(['第一行', '第二行'])
     expect(splitTextParagraphs('  \n ')).toEqual([])
+  })
+
+  it('keeps source offsets when splitting text paragraphs', () => {
+    expect(splitTextParagraphsWithRanges('第一段\n\n第二段\n第三段')).toEqual([
+      { text: '第一段', start: 0, end: 3 },
+      { text: '第二段\n第三段', start: 5, end: 12 },
+    ])
+    expect(splitTextParagraphsWithRanges('第一行\n第二行')).toEqual([
+      { text: '第一行', start: 0, end: 3 },
+      { text: '第二行', start: 4, end: 7 },
+    ])
   })
 
   it('computes text progress from chapter index and scroll ratio', () => {
@@ -329,6 +341,13 @@ describe('reader helpers', () => {
       type: 'text',
       chapter: 2,
       offset: 10,
+      length: undefined,
+    })
+    expect(parseReaderLocator('{"type":"text","chapter":2,"offset":10,"length":6}')).toMatchObject({
+      type: 'text',
+      chapter: 2,
+      offset: 10,
+      length: 6,
     })
     expect(parseReaderLocator('{"type":"pdf","page":3}')).toEqual({ type: 'pdf', page: 3 })
     expect(parseReaderLocator('{"type":"pdf","page":0}')).toBeNull()

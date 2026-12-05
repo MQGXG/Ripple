@@ -8,6 +8,7 @@ export type ReaderLocator =
       type: 'text'
       chapter: number
       offset: number
+      length?: number
     }
   | {
       type: 'pdf'
@@ -55,9 +56,10 @@ export interface ReaderSelectionRect {
 }
 
 export interface ReaderSelection {
-  cfiRange: string
+  cfiRange?: string
   text: string
   rect?: ReaderSelectionRect
+  locator?: ReaderLocator
 }
 
 export interface ReaderAdapter {

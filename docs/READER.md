@@ -177,10 +177,12 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 浮条贴着选区，空间不足自动向下；颜色先选择，再点高亮或批注，避免误触即写库。
 - 新建高亮会把当前章节 href 写入 locator，便于侧栏按章节分组。
 - 选区矩形由 `EpubReaderAdapter` 计算并转换为视口坐标。
+- TXT / Markdown 选中文字后出现同一浮条：复制、四色、高亮、批注、取消。
+- TXT / Markdown 高亮按字符偏移渲染，刷新后仍能恢复；侧栏点击标注会滚动到对应段落。
 
 当前边界：
 
-- 选区浮条只覆盖 EPUB；TXT / PDF 选区与文本定位后续接入。
+- PDF 选区与文本定位后续接入；EPUB 与 TXT / Markdown 已覆盖。
 - 摘录与知微页面尚未接入，当前动作是复制 / 高亮 / 批注。
 - 侧栏尚未支持固定、拖动宽度、搜索、导出和批量操作。
 
@@ -195,6 +197,22 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/pages/ReaderPage.vue`                  | 侧栏状态、标注分组、选区动作 |
 
 验证记录见 [阅读侧栏与选区浮条验证](validation/reader-sidebar/README.md)。
+
+### 11.1 TXT / Markdown 选区与高亮
+
+- 分段时保留原文偏移，`TextParagraphRange` 记录 `start` / `end`。
+- 选中文字时把 DOM Range 换算为字符偏移，写入 `{ type: 'text', chapter, offset, length }`。
+- 高亮渲染按偏移切分段落，只在命中区间套背景色，不改变原文。
+- 滚动正文或切换章节会取消选区浮条，避免浮条留在错误位置。
+- 点击侧栏标注时先切到对应章节，再滚动到包含该偏移的段落。
+- 选区浮条与 EPUB 共用 `ReaderSelectionToolbar.vue`。
+
+当前限制：
+
+- 偏移基于浏览器文本节点长度，遇到非常规编辑字符时可能与 SQLite 侧统计略有差异。
+- PDF 字符偏移仍未接入。
+
+验证记录见 [TXT / Markdown 选区与高亮验证](validation/reader-text-selection/README.md)。
 
 ## 12. TXT / Markdown 排版与章节规则
 
@@ -214,8 +232,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 - 章节规则暂支持上移/下移，不支持拖动排序。
 - 规则直接使用捕获组作为标题；需要保留 “Chapter One” 时使用 `^(Chapter\\s+.+)$`。
-- More 菜单与阅读快捷键仍未做。
-- 选区浮条仍只覆盖 EPUB。
+- PDF 选区浮条仍未接入。
 
 相关文件：
 

@@ -75,6 +75,7 @@ export function parseReaderLocator(raw: string): ReaderLocator | null {
       href?: unknown
       chapter?: unknown
       offset?: unknown
+      length?: unknown
       page?: unknown
     }
 
@@ -96,6 +97,7 @@ export function parseReaderLocator(raw: string): ReaderLocator | null {
         type: 'text',
         chapter: value.chapter,
         offset: value.offset,
+        length: typeof value.length === 'number' ? value.length : undefined,
       }
     }
 

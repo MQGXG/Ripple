@@ -146,11 +146,11 @@ Readest 证明了三件事：
 | 选中文字浮条 | 复制、高亮、批注、四色；摘录在 M3.2 接入                 | 贴着选区；空间不足向下；点击外部关闭   |
 | 空状态       | 每个页签有明确空状态                                     | 不再出现空白面板                       |
 
-P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。当前选区高亮仍只覆盖 EPUB，TXT / PDF 选区与摘录接入后续里程碑。
+P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)；PDF 选区与摘录接入后续里程碑。
 
 ### P2：TXT / Markdown 阅读面与章节规则
 
-P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。快捷键自定义仍后置；选区浮条仍只覆盖 EPUB。
+P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。快捷键自定义仍后置；PDF 选区浮条仍未接入。
 
 | 功能         | 范围                                                      | 验收                           |
 | ------------ | --------------------------------------------------------- | ------------------------------ |

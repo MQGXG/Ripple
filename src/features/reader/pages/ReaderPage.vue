@@ -46,9 +46,10 @@ import {
   updateHighlightColor,
 } from '@/features/reader/services/annotations'
 import {
-  splitTextParagraphs,
+  splitTextParagraphsWithRanges,
   textProgress,
   type TextChapter,
+  type TextParagraphRange,
 } from '@/features/reader/services/textReader'
 import type { BookDetail, BookFile, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
 import { formatBytes } from '@/utils/format'
@@ -118,7 +119,71 @@ const percentLabel = computed(() => {
   return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
 })
 const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
-const textParagraphs = computed(() => splitTextParagraphs(currentTextChapter.value))
+const currentTextHighlights = computed(() => {
+  return highlights.value.flatMap((highlight) => {
+    const locator = parseReaderLocator(highlight.locatorJson)
+
+    if (locator?.type !== 'text' || locator.chapter !== textChapterIndex.value) return []
+
+    const length = locator.length ?? 0
+
+    if (length <= 0) return []
+
+    return {
+      start: locator.offset,
+      end: locator.offset + length,
+      color: highlight.color ?? 'yellow',
+    }
+  })
+})
+
+interface TextSegment {
+  text: string
+  color: string | null
+}
+
+function buildTextSegments(
+  paragraph: TextParagraphRange,
+  highlights: Array<{ start: number; end: number; color: string }>,
+): TextSegment[] {
+  const boundaries = new Set([paragraph.start, paragraph.end])
+
+  for (const highlight of highlights) {
+    const start = Math.max(paragraph.start, highlight.start)
+    const end = Math.min(paragraph.end, highlight.end)
+
+    if (start < end) {
+      boundaries.add(start)
+      boundaries.add(end)
+    }
+  }
+
+  const points = [...boundaries].sort((a, b) => a - b)
+  const segments: TextSegment[] = []
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index]!
+    const end = points[index + 1]!
+    const text = currentTextChapter.value.slice(start, end)
+
+    if (!text) continue
+
+    const color =
+      highlights.find((highlight) => highlight.start <= start && highlight.end >= end)?.color ??
+      null
+
+    segments.push({ text, color })
+  }
+
+  return segments
+}
+
+const textParagraphs = computed(() =>
+  splitTextParagraphsWithRanges(currentTextChapter.value).map((paragraph) => ({
+    ...paragraph,
+    segments: buildTextSegments(paragraph, currentTextHighlights.value),
+  })),
+)
 const readerThemeSide = computed<'light' | 'dark'>(() =>
   preferences.value.paletteMode === 'follow' ? effectiveTheme.value : preferences.value.paletteMode,
 )
@@ -396,8 +461,35 @@ async function applyLocator(locator: ReaderLocator) {
   }
 
   if (mode.value === 'text' && locator.type === 'text') {
-    await setTextChapter(locator.chapter, locator.offset)
+    await setTextChapter(locator.chapter, 0)
+    await nextTick()
+    scrollTextToOffset(locator.offset)
   }
+}
+
+function scrollTextToOffset(offset: number) {
+  const container = textViewer.value
+
+  if (!container) return
+
+  let target: HTMLElement | null = null
+
+  for (const paragraph of container.querySelectorAll<HTMLElement>('p[data-text-start]')) {
+    const start = Number(paragraph.dataset.textStart ?? 0)
+
+    if (start <= offset) {
+      target = paragraph
+    } else {
+      break
+    }
+  }
+
+  if (!target) return
+
+  const containerRect = container.getBoundingClientRect()
+  const targetRect = target.getBoundingClientRect()
+  container.scrollTop += targetRect.top - containerRect.top - 24
+  updateTextProgress()
 }
 
 function handleEpubLocation(location: ReaderLocation) {
@@ -720,6 +812,67 @@ function openHighlightById(id: string) {
 function cancelSelection() {
   selection.value = null
   adapter.clearSelection()
+  window.getSelection()?.removeAllRanges()
+}
+
+function closestTextParagraph(node: Node | null): HTMLElement | null {
+  const element = node instanceof Element ? node : node?.parentElement
+  return element?.closest<HTMLElement>('p[data-text-start]') ?? null
+}
+
+function captureTextSelection() {
+  if (mode.value !== 'text') return
+
+  const browserSelection = window.getSelection()
+
+  if (!browserSelection || browserSelection.rangeCount === 0 || browserSelection.isCollapsed) {
+    selection.value = null
+    return
+  }
+
+  const range = browserSelection.getRangeAt(0)
+  const startParagraph = closestTextParagraph(range.startContainer)
+  const endParagraph = closestTextParagraph(range.endContainer)
+
+  if (!startParagraph || !endParagraph) return
+
+  const startRange = document.createRange()
+  startRange.selectNodeContents(startParagraph)
+  startRange.setEnd(range.startContainer, range.startOffset)
+
+  const endRange = document.createRange()
+  endRange.selectNodeContents(endParagraph)
+  endRange.setEnd(range.endContainer, range.endOffset)
+
+  const start = Number(startParagraph.dataset.textStart ?? 0) + startRange.toString().length
+  const end = Number(endParagraph.dataset.textStart ?? 0) + endRange.toString().length
+
+  if (end <= start) return
+
+  const rawText = browserSelection.toString()
+  const text = rawText.trim()
+
+  if (!text) return
+
+  const rect = range.getBoundingClientRect()
+
+  selection.value = {
+    text,
+    rect: {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    },
+    locator: {
+      type: 'text',
+      chapter: textChapterIndex.value,
+      offset: start,
+      length: end - start,
+    },
+  }
 }
 
 async function addHighlight(color: string): Promise<Highlight | null> {
@@ -731,17 +884,29 @@ async function addHighlight(color: string): Promise<Highlight | null> {
   highlightError.value = null
 
   try {
-    const locator: ReaderLocator = {
-      type: 'epub',
-      cfi: selected.cfiRange,
-      href: currentHref.value ?? undefined,
-    }
+    const locator: ReaderLocator | null =
+      selected.locator ??
+      (selected.cfiRange
+        ? {
+            type: 'epub',
+            cfi: selected.cfiRange,
+            href: currentHref.value ?? undefined,
+          }
+        : null)
+
+    if (!locator) return null
+
     const saved = await createHighlight(bookId.value, JSON.stringify(locator), selected.text, color)
 
     highlights.value = [...highlights.value, saved]
-    adapter.addHighlight(selected.cfiRange, highlightFill(color), () => openHighlightById(saved.id))
+
+    if (locator.type === 'epub') {
+      adapter.addHighlight(locator.cfi, highlightFill(color), () => openHighlightById(saved.id))
+    }
+
     selection.value = null
     adapter.clearSelection()
+    window.getSelection()?.removeAllRanges()
     return saved
   } catch (cause) {
     highlightError.value = toIpcError(cause).message
@@ -905,12 +1070,16 @@ function updateTextProgress() {
 }
 
 function onTextScroll() {
+  if (selection.value?.locator?.type === 'text') {
+    selection.value = null
+  }
   updateTextProgress()
 }
 
 async function setTextChapter(index: number, offset: number) {
   if (textChapters.value.length === 0) return
 
+  selection.value = null
   textChapterIndex.value = Math.min(textChapters.value.length - 1, Math.max(0, index))
   await nextTick()
 
@@ -1320,6 +1489,8 @@ onUnmounted(() => {
           class="min-h-0 flex-1 overflow-y-auto"
           :style="textViewerStyle"
           @scroll.passive="onTextScroll"
+          @mouseup="captureTextSelection"
+          @keyup="captureTextSelection"
         >
           <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
             <h2
@@ -1331,12 +1502,23 @@ onUnmounted(() => {
             </h2>
             <div :style="readerTextStyle">
               <p
-                v-for="(paragraph, index) in textParagraphs"
-                :key="index"
+                v-for="paragraph in textParagraphs"
+                :key="paragraph.start"
                 class="whitespace-pre-wrap break-words"
+                :data-text-start="paragraph.start"
                 :style="{ marginBottom: `${preferences.paragraphSpacing}em` }"
               >
-                {{ paragraph }}
+                <span
+                  v-for="(segment, segmentIndex) in paragraph.segments"
+                  :key="segmentIndex"
+                  :class="segment.color ? 'rounded-sm' : undefined"
+                  :style="
+                    segment.color
+                      ? { backgroundColor: highlightFill(segment.color), color: 'inherit' }
+                      : undefined
+                  "
+                  v-text="segment.text"
+                ></span>
               </p>
             </div>
           </article>

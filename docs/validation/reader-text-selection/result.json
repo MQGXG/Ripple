@@ -1,0 +1,42 @@
+{
+  "book": {
+    "id": "38fe51fe-3d4e-4539-8bbd-11c8a4f1334b",
+    "title": "readest-e2e-sample"
+  },
+  "importedForTest": true,
+  "selection": {
+    "ok": true,
+    "paragraphs": 2,
+    "selected": "his is a"
+  },
+  "toolbar": {
+    "visible": true,
+    "text": "复制 高亮 批注 取消"
+  },
+  "clickedHighlight": true,
+  "createdHighlight": {
+    "color": "yellow",
+    "selectedText": "his is a",
+    "locator": "{\"type\":\"text\",\"chapter\":0,\"offset\":1,\"length\":8}"
+  },
+  "createdCount": 1,
+  "rendered": {
+    "coloredSpans": 1,
+    "text": "his is a"
+  },
+  "openedAnnotations": true,
+  "sidebarHighlight": {
+    "text": "目录 3书签 0标注 1 × Oneyellowhis is a 删除 共 1 条标注",
+    "hasItem": true
+  },
+  "persisted": {
+    "coloredSpans": 1
+  },
+  "clickedItem": true,
+  "annotationEditor": true,
+  "deletedTestBook": "deleted",
+  "remainingTitles": [
+    "龙族"
+  ],
+  "consoleErrors": []
+}

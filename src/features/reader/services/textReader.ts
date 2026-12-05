@@ -107,26 +107,74 @@ export function splitTextChapters(text: string): TextChapter[] {
   return splitTextChaptersBy(text, (line) => (isTextHeading(line) ? line.trim() : null))
 }
 
+export interface TextParagraphRange {
+  text: string
+  start: number
+  end: number
+}
+
 /**
- * 把章节内容拆成段，供阅读器应用段间距。
+ * 把章节内容拆成段，并保留原文中的字符偏移。
  * 优先按空行分段；没有空行时退回按单行分段，避免整章只有一个巨大段落。
  */
+export function splitTextParagraphsWithRanges(text: string): TextParagraphRange[] {
+  const normalized = text.replace(/\r\n?/g, '\n')
+
+  if (!normalized.trim()) return []
+
+  const parts = normalized.split(/(\n[ \t]*\n+)/)
+  const blocks: TextParagraphRange[] = []
+  let cursor = 0
+  let hasBlankSeparator = false
+
+  for (const part of parts) {
+    if (/^\n[ \t]*\n+$/.test(part)) {
+      hasBlankSeparator = true
+      cursor += part.length
+      continue
+    }
+
+    const leading = part.length - part.trimStart().length
+    const trailing = part.length - part.trimEnd().length
+    const value = part.trim()
+
+    if (value) {
+      blocks.push({
+        text: value,
+        start: cursor + leading,
+        end: cursor + part.length - trailing,
+      })
+    }
+
+    cursor += part.length
+  }
+
+  if (blocks.length > 1 || hasBlankSeparator) return blocks
+
+  const lines: TextParagraphRange[] = []
+  let lineStart = 0
+
+  for (const line of normalized.split('\n')) {
+    const leading = line.length - line.trimStart().length
+    const trailing = line.length - line.trimEnd().length
+    const value = line.trim()
+
+    if (value) {
+      lines.push({
+        text: value,
+        start: lineStart + leading,
+        end: lineStart + line.length - trailing,
+      })
+    }
+
+    lineStart += line.length + 1
+  }
+
+  return lines
+}
+
 export function splitTextParagraphs(text: string): string[] {
-  const normalized = text.replace(/\r\n?/g, '\n').trim()
-
-  if (!normalized) return []
-
-  const blocks = normalized
-    .split(/\n\s*\n+/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-
-  if (blocks.length > 1) return blocks
-
-  return normalized
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+  return splitTextParagraphsWithRanges(text).map((paragraph) => paragraph.text)
 }
 
 /**
