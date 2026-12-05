@@ -1,0 +1,46 @@
+{
+  "initial": {
+    "theme": "light",
+    "skin": "default",
+    "backgroundImage": "none",
+    "asideBg": "rgb(240, 237, 228)",
+    "stored": "{\"theme\":\"light\",\"skin\":\"default\"}"
+  },
+  "dark": {
+    "theme": "dark",
+    "skin": "default",
+    "backgroundImage": "none",
+    "asideBg": "rgb(26, 29, 33)",
+    "stored": "{\"theme\":\"dark\",\"skin\":\"default\"}"
+  },
+  "skinSelected": true,
+  "inkLight": {
+    "theme": "light",
+    "skin": "ink-wash",
+    "backgroundImage": "linear-gradient(rgba(247, 244, 236, 0.18), rgba(247, 244, 236, 0.18)), url(\"data",
+    "asideBg": "color(srgb 0.941176 0.929412 0.894118 / 0.74)",
+    "stored": "{\"theme\":\"light\",\"skin\":\"ink-wash\"}"
+  },
+  "inkDark": {
+    "theme": "dark",
+    "skin": "ink-wash",
+    "backgroundImage": "linear-gradient(rgba(10, 12, 14, 0.38), rgba(10, 12, 14, 0.38)), url(\"data:image",
+    "asideBg": "color(srgb 0.101961 0.113725 0.129412 / 0.74)",
+    "stored": "{\"theme\":\"dark\",\"skin\":\"ink-wash\"}"
+  },
+  "persisted": {
+    "theme": "dark",
+    "skin": "ink-wash",
+    "backgroundImage": "linear-gradient(rgba(10, 12, 14, 0.38), rgba(10, 12, 14, 0.38)), url(\"data:image",
+    "asideBg": "color(srgb 0.101961 0.113725 0.129412 / 0.74)",
+    "stored": "{\"theme\":\"dark\",\"skin\":\"ink-wash\"}"
+  },
+  "reset": {
+    "theme": "light",
+    "skin": "default",
+    "backgroundImage": "none",
+    "asideBg": "rgb(240, 237, 228)",
+    "stored": "{\"theme\":\"light\",\"skin\":\"default\"}"
+  },
+  "consoleErrors": []
+}

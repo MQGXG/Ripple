@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <filter id="mist" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="30" />
+    </filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f4ec" />
+      <stop offset="1" stop-color="#efe9dc" />
+    </linearGradient>
+    <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a6572" stop-opacity="0.36" />
+      <stop offset="1" stop-color="#4a6572" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#paper)" />
+
+  <circle cx="1180" cy="250" r="92" fill="#4a6572" opacity="0.12" filter="url(#mist)" />
+
+  <path d="M-80 520 C 160 430, 320 500, 500 430 C 680 360, 820 480, 1000 420 C 1180 360, 1340 470, 1680 390 L 1680 1000 L -80 1000 Z"
+        fill="#4a6572" opacity="0.10" filter="url(#soft)" />
+
+  <path d="M-80 720 C 180 560, 330 640, 520 560 C 700 484, 820 620, 1000 560 C 1180 500, 1320 640, 1680 520 L 1680 1000 L -80 1000 Z"
+        fill="url(#wash)" filter="url(#soft)" />
+  <path d="M-80 790 C 200 660, 380 760, 600 690 C 820 620, 980 760, 1180 690 C 1360 628, 1500 730, 1680 660 L 1680 1000 L -80 1000 Z"
+        fill="#4a6572" opacity="0.15" filter="url(#soft)" />
+  <path d="M-80 870 C 260 780, 460 850, 700 800 C 940 750, 1120 860, 1340 800 C 1480 762, 1580 810, 1680 780 L 1680 1000 L -80 1000 Z"
+        fill="#2f4a55" opacity="0.10" filter="url(#soft)" />
+
+  <g stroke="#4a6572" stroke-linecap="round" fill="none" opacity="0.30">
+    <path d="M80 920 C 260 900, 380 936, 560 916 C 720 898, 840 930, 1000 914" stroke-width="2" />
+    <path d="M180 950 C 340 934, 470 962, 640 946 C 800 930, 920 958, 1080 944" stroke-width="1.5" />
+    <path d="M1040 930 C 1180 914, 1320 940, 1500 922" stroke-width="1.5" />
+  </g>
+
+  <g fill="#f7f4ec" filter="url(#mist)">
+    <ellipse cx="360" cy="610" rx="300" ry="28" opacity="0.55" />
+    <ellipse cx="980" cy="640" rx="360" ry="24" opacity="0.5" />
+    <ellipse cx="1320" cy="700" rx="260" ry="18" opacity="0.45" />
+  </g>
+</svg>

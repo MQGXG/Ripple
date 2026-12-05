@@ -1,0 +1,6 @@
+dist
+build
+node_modules
+src-tauri/target
+src-tauri/gen
+src/assets/skins/*.svg

@@ -39,6 +39,7 @@ AppShell
 - 页面使用 `bg-canvas`、`bg-surface`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义类。
 - 按钮、卡片、输入框、错误提示、空状态、页头统一使用 `src/components/ui/` 下的组件。
 - 高亮色统一在 `src/theme/highlightColors.ts`。
+- 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换，偏好暂存 localStorage。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
 
 最终导航名称与视觉层级在 UI 设计阶段调整，以上是功能结构基线。品牌模式命名见 [BRAND.md](BRAND.md)。

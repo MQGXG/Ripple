@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
+import { useAppearance } from '@/theme/useAppearance'
+
+const { backgroundStyle, sidebarStyle } = useAppearance()
 
 const navigation = [
   { to: '/', label: '观澜' },
@@ -14,8 +17,11 @@ const utilities = [
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-canvas text-ink">
-    <aside class="h-full w-56 shrink-0 overflow-y-auto border-r border-line bg-sidebar px-3 py-4">
+  <div class="flex h-screen overflow-hidden bg-canvas text-ink" :style="backgroundStyle">
+    <aside
+      class="h-full w-56 shrink-0 overflow-y-auto border-r border-line bg-sidebar px-3 py-4"
+      :style="sidebarStyle"
+    >
       <div class="mb-6 px-2">
         <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
         <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>

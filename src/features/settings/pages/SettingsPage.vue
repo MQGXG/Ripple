@@ -6,9 +6,24 @@ import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import { AppInfoSchema, StorageInfoSchema, TaskSnapshotListSchema } from '@/services/ipc/schemas'
 import { formatBytes } from '@/utils/format'
 import Card from '@/components/ui/Card.vue'
+import Button from '@/components/ui/Button.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import { useAppearance, type ThemeMode } from '@/theme/useAppearance'
+import type { Skin } from '@/theme/skins'
 import type { AppInfo, StorageInfo, TaskSnapshot } from '@/types/app'
+
+const { theme, skinId, skins, setTheme, setSkin, resetAppearance } = useAppearance()
+
+const themeOptions: Array<{ value: ThemeMode; label: string }> = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'auto', label: '跟随系统' },
+]
+
+function skinThumbStyle(skin: Skin) {
+  return skin.image ? { backgroundImage: `url("${skin.image}")` } : {}
+}
 
 const appInfo = ref<AppInfo | null>(null)
 const storage = ref<StorageInfo | null>(null)
@@ -45,8 +60,69 @@ onMounted(load)
     <PageHeader
       eyebrow="SETTINGS"
       title="设置"
-      description="应用信息、资料库位置与本地存储状态。"
+      description="外观、应用信息、资料库位置与本地存储状态。"
     />
+
+    <Card class="mb-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium">外观</h2>
+        <Button variant="ghost" size="sm" @click="resetAppearance">恢复默认</Button>
+      </div>
+
+      <div class="mt-4">
+        <p class="text-xs text-ink/50">主题</p>
+        <div class="mt-2 inline-flex rounded-md border border-line p-1">
+          <button
+            v-for="option in themeOptions"
+            :key="option.value"
+            type="button"
+            class="rounded px-3 py-1.5 text-xs transition"
+            :class="
+              theme === option.value
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/60 hover:bg-surface-muted'
+            "
+            @click="setTheme(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <p class="text-xs text-ink/50">皮肤</p>
+        <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <button
+            v-for="skin in skins"
+            :key="skin.id"
+            type="button"
+            class="text-left"
+            @click="setSkin(skin.id)"
+          >
+            <div
+              class="relative h-24 overflow-hidden rounded-md border bg-surface-muted bg-cover bg-center transition"
+              :class="
+                skinId === skin.id
+                  ? 'border-accent ring-1 ring-accent'
+                  : 'border-line hover:border-accent/50'
+              "
+              :style="skinThumbStyle(skin)"
+            >
+              <span
+                v-if="skinId === skin.id"
+                class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] text-on-accent"
+              >
+                ✓
+              </span>
+            </div>
+            <p class="mt-2 text-xs font-medium text-ink/70">{{ skin.name }}</p>
+            <p class="mt-0.5 text-[11px] leading-4 text-ink/40">{{ skin.description }}</p>
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-4 text-[11px] text-ink/35">自定义背景图将在后续接入；当前提供原创水墨底纹。</p>
+    </Card>
 
     <ErrorBanner :message="error" />
 

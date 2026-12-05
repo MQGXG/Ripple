@@ -127,17 +127,26 @@
 
 ### 5.4 深色模式
 
-`tokens.css` 已包含 `[data-theme='dark']` 的语义值。切换方式：
+`tokens.css` 已包含 `[data-theme='dark']` 的语义值。设置页「外观」提供浅色 / 深色 / 跟随系统，切换方式：
 
 ```ts
 document.documentElement.dataset.theme = 'dark'
 ```
 
-应用 UI 已经可以随 token 切换；但 EPUB iframe 与 PDF 页面仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
+主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；但 EPUB iframe 与 PDF 页面仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
 
 ### 5.5 圆角与阴影
 
 圆角与阴影目前仍使用 Tailwind 默认工具类，尚未 token 化。做完整皮肤系统时再补 `--radius-*` 与 `--shadow-*`。
+
+### 5.6 皮肤与背景
+
+- 皮肤清单在 `src/theme/skins.ts`，当前包含宣纸、水墨云烟、竹影清风、千里江山。
+- `src/theme/useAppearance.ts` 负责主题、皮肤、系统深色监听、背景样式与侧栏透明度。
+- 皮肤背景应用到 `App.vue` 根节点；侧栏在皮肤模式下使用半透明背景，卡片继续使用 `bg-surface/60` 让底纹透出。
+- 当前预设底纹是项目内原创 SVG（`src/assets/skins/`），不使用参考项目素材。
+- 自定义背景图上传尚未接入；接入时需要校验图片、压缩、托管到资料库并支持恢复默认。
+- 皮肤只影响应用界面；EPUB iframe 与 PDF 页面内容尚未跟随。
 
 ## 6. 可访问性
 
