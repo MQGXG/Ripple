@@ -1,0 +1,56 @@
+{
+  "setup": {
+    "bookId": "200eeac0-c1e8-4a03-b6a8-eeb48c02d1db",
+    "title": "Alices Adventures in Wonderland"
+  },
+  "created": {
+    "list": [
+      {
+        "id": "a79cbfae-5cfa-4e85-bada-6490d05e07d8",
+        "bookId": "200eeac0-c1e8-4a03-b6a8-eeb48c02d1db",
+        "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/2/2/2/1:0)\",\"href\":\"main0.xml\"}",
+        "label": "Chapter 1 - Down the Rabbit Hole",
+        "createdAt": "2026-12-05T08:28:47.402181500+00:00"
+      }
+    ],
+    "panelText": "Ripple 观澜\n观其澜，起于微\n观澜\n\n无邪、知微、游艺将在后续里程碑接入。\n书签\n关闭\n添加当前位置\nChapter 1 - Down the Rabbit Hole\n2026-12-05 08:28\n删除",
+    "progress": {
+      "bookId": "200eeac0-c1e8-4a03-b6a8-eeb48c02d1db",
+      "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/2/2/2/1:0)\",\"href\":\"main0.xml\"}",
+      "progressPercent": 0.02027027027027027,
+      "lastReadAt": "2026-12-05T08:28:46.892084500+00:00",
+      "updatedAt": "2026-12-05T08:28:46.892084500+00:00"
+    }
+  },
+  "afterReload": {
+    "list": [
+      {
+        "id": "a79cbfae-5cfa-4e85-bada-6490d05e07d8",
+        "bookId": "200eeac0-c1e8-4a03-b6a8-eeb48c02d1db",
+        "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/2/2/2/1:0)\",\"href\":\"main0.xml\"}",
+        "label": "Chapter 1 - Down the Rabbit Hole",
+        "createdAt": "2026-12-05T08:28:47.402181500+00:00"
+      }
+    ],
+    "labels": [
+      "Chapter 1 - Down the Rabbit Hole2026-12-05 08:28",
+      "删除"
+    ]
+  },
+  "afterJump": {
+    "footer": "main0.xml"
+  },
+  "recent": {
+    "list": [
+      {
+        "bookId": "200eeac0-c1e8-4a03-b6a8-eeb48c02d1db",
+        "title": "Alices Adventures in Wonderland",
+        "format": "epub",
+        "progressPercent": 0.02027027027027027,
+        "lastReadAt": "2026-12-05T08:28:53.496896900+00:00"
+      }
+    ],
+    "text": "Ripple 观澜\n观其澜，起于微\n观澜\n\n无邪、知微、游艺将在后续里程碑接入。\n\nOVERVIEW\n\n观澜\n\n书库总览。导入一本书，澜自会起。\n\n导入书籍\n运行环境\n应用\nRipple\n版本\n0.0.0\n任务\n1 个\n资料库\n根目录\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\n数据库\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\database\\app.sqlite\n大小\n4.0 KB\n书籍\n1 本\n最近阅读\n1 本\nAlices Adventures in Wonderland\n2%\n目录结构\n书籍\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\\books\n附件\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\library\\attachments\n封面\nC:\\Users\\GX\\AppData\\Roaming\\app.guanlan.ripple\\librar"
+  },
+  "consoleErrors": []
+}

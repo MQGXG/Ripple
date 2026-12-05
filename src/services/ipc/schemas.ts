@@ -81,6 +81,26 @@ export const ReadingProgressSchema = z.object({
   updatedAt: z.string(),
 })
 
+export const BookmarkSchema = z.object({
+  id: z.string(),
+  bookId: z.string(),
+  locatorJson: z.string(),
+  label: z.string().nullable(),
+  createdAt: z.string(),
+})
+
+export const BookmarkListSchema = z.array(BookmarkSchema)
+
+export const RecentBookSchema = z.object({
+  bookId: z.string(),
+  title: z.string(),
+  format: z.string(),
+  progressPercent: z.number().min(0).max(1),
+  lastReadAt: z.string(),
+})
+
+export const RecentBookListSchema = z.array(RecentBookSchema)
+
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({

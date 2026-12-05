@@ -86,6 +86,22 @@ export interface ReadingProgress {
   updatedAt: string
 }
 
+export interface Bookmark {
+  id: string
+  bookId: string
+  locatorJson: string
+  label: string | null
+  createdAt: string
+}
+
+export interface RecentBook {
+  bookId: string
+  title: string
+  format: string
+  progressPercent: number
+  lastReadAt: string
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

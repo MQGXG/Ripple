@@ -1,2 +1,3 @@
 pub mod book;
+pub mod bookmark;
 pub mod reading;

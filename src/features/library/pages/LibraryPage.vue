@@ -10,14 +10,16 @@ import {
   AppInfoSchema,
   BookImportResultSchema,
   BookSummaryListSchema,
+  RecentBookListSchema,
   StorageInfoSchema,
   TaskSnapshotListSchema,
 } from '@/services/ipc/schemas'
-import type { AppInfo, BookSummary, StorageInfo, TaskSnapshot } from '@/types/app'
+import type { AppInfo, BookSummary, RecentBook, StorageInfo, TaskSnapshot } from '@/types/app'
 
 const appInfo = ref<AppInfo | null>(null)
 const storage = ref<StorageInfo | null>(null)
 const books = ref<BookSummary[]>([])
+const recent = ref<RecentBook[]>([])
 const tasks = ref<TaskSnapshot[]>([])
 const error = ref<string | null>(null)
 const loading = ref(false)
@@ -31,22 +33,29 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
+function formatPercent(value: number): string {
+  const percent = value * 100
+  return percent > 0 && percent < 1 ? `${percent.toFixed(1)}%` : `${Math.round(percent)}%`
+}
+
 async function load() {
   loading.value = true
   error.value = null
 
   try {
-    const [rawAppInfo, rawStorage, rawBooks, rawTasks] = await Promise.all([
+    const [rawAppInfo, rawStorage, rawBooks, rawTasks, rawRecent] = await Promise.all([
       invokeCommand<unknown>(Commands.systemGetAppInfo),
       invokeCommand<unknown>(Commands.systemGetStorageInfo),
       invokeCommand<unknown>(Commands.booksList),
       invokeCommand<unknown>(Commands.tasksList),
+      invokeCommand<unknown>(Commands.readerGetRecent, { limit: 5 }),
     ])
 
     appInfo.value = AppInfoSchema.parse(rawAppInfo)
     storage.value = StorageInfoSchema.parse(rawStorage)
     books.value = BookSummaryListSchema.parse(rawBooks)
     tasks.value = TaskSnapshotListSchema.parse(rawTasks)
+    recent.value = RecentBookListSchema.parse(rawRecent)
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -155,6 +164,26 @@ onUnmounted(() => {
           <dd>{{ storage.bookCount }} 本</dd>
         </dl>
       </div>
+    </div>
+
+    <div v-if="recent.length > 0" class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium">最近阅读</h2>
+        <span class="text-xs text-ink/40">{{ recent.length }} 本</span>
+      </div>
+      <ul class="mt-3 divide-y divide-stone/40">
+        <li v-for="item in recent" :key="item.bookId" class="text-sm">
+          <RouterLink
+            :to="{ name: 'reader', params: { id: item.bookId } }"
+            class="flex items-center justify-between py-2 transition hover:text-teal"
+          >
+            <span class="truncate">{{ item.title }}</span>
+            <span class="text-xs tabular-nums text-ink/40">
+              {{ formatPercent(item.progressPercent) }}
+            </span>
+          </RouterLink>
+        </li>
+      </ul>
     </div>
 
     <div class="mt-4 rounded-lg border border-stone/60 bg-white/60 p-5">

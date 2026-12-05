@@ -31,6 +31,10 @@ describe('IPC contracts', () => {
     expect(Commands.booksGetChapters).toBe('books_get_chapters')
     expect(Commands.booksUpdate).toBe('books_update')
     expect(Commands.booksDelete).toBe('books_delete')
+    expect(Commands.bookmarksCreate).toBe('bookmarks_create')
+    expect(Commands.bookmarksList).toBe('bookmarks_list')
+    expect(Commands.bookmarksDelete).toBe('bookmarks_delete')
+    expect(Commands.readerGetRecent).toBe('reader_get_recent')
   })
 
   it('normalizes Tauri error payloads for the UI', () => {

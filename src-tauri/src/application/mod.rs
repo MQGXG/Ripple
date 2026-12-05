@@ -1,3 +1,4 @@
+pub mod bookmarks;
 pub mod books;
 pub mod import;
 pub mod reader;

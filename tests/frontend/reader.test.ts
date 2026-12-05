@@ -10,7 +10,12 @@ import {
   splitTextChapters,
   textProgress,
 } from '@/features/reader/services/textReader'
-import { BookFileSchema, ReadingProgressSchema } from '@/services/ipc/schemas'
+import {
+  BookFileSchema,
+  BookmarkSchema,
+  ReadingProgressSchema,
+  RecentBookSchema,
+} from '@/services/ipc/schemas'
 
 describe('reader helpers', () => {
   it('clamps progress into the 0..1 range', () => {
@@ -94,6 +99,27 @@ describe('reader helpers', () => {
     expect(textProgress(1, 4, 250, 1000, 500)).toBeCloseTo(0.375, 6)
     expect(textProgress(3, 4, 500, 1000, 500)).toBe(1)
     expect(textProgress(0, 0, 0, 0, 0)).toBe(0)
+  })
+
+  it('accepts bookmark and recent reading payloads', () => {
+    const bookmark = {
+      id: 'bookmark-1',
+      bookId: 'book-1',
+      locatorJson: '{"type":"pdf","page":2}',
+      label: '第 2 / 2 页',
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+    const recent = {
+      bookId: 'book-1',
+      title: '龙族',
+      format: 'txt',
+      progressPercent: 0.42,
+      lastReadAt: '2026-01-01T00:00:00Z',
+    }
+
+    expect(BookmarkSchema.parse(bookmark)).toEqual(bookmark)
+    expect(RecentBookSchema.parse(recent)).toEqual(recent)
+    expect(RecentBookSchema.safeParse({ ...recent, progressPercent: -0.1 }).success).toBe(false)
   })
 
   it('parses epub, text and pdf locators', () => {

@@ -2,7 +2,7 @@ use chrono::Utc;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
-use crate::domain::reading::ReadingProgress;
+use crate::domain::reading::{ReadingProgress, RecentBook};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::database::repositories::reading_progress_repository::ReadingProgressRepository;
@@ -27,6 +27,13 @@ impl<'a> ReaderService<'a> {
     pub async fn get_progress(&self, book_id: &str) -> Result<Option<ReadingProgress>, AppError> {
         ensure_book_exists(self.pool, book_id).await?;
         ReadingProgressRepository::new(self.pool).get(book_id).await
+    }
+
+    pub async fn list_recent(&self, limit: i64) -> Result<Vec<RecentBook>, AppError> {
+        let limit = limit.clamp(1, 100);
+        ReadingProgressRepository::new(self.pool)
+            .list_recent(limit)
+            .await
     }
 
     pub async fn save_progress(

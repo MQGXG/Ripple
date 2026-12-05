@@ -1,3 +1,4 @@
+pub mod bookmarks;
 pub mod books;
 pub mod reader;
 pub mod system;

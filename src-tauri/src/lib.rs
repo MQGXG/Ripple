@@ -59,8 +59,12 @@ pub fn run() {
             commands::books::books_get_files,
             commands::books::books_update,
             commands::books::books_delete,
+            commands::bookmarks::bookmarks_create,
+            commands::bookmarks::bookmarks_list,
+            commands::bookmarks::bookmarks_delete,
             commands::reader::reader_get_progress,
             commands::reader::reader_save_progress,
+            commands::reader::reader_get_recent,
             commands::tasks::tasks_list,
         ])
         .run(tauri::generate_context!())

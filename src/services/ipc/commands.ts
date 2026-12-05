@@ -11,8 +11,12 @@ export const Commands = {
   booksGetFiles: 'books_get_files',
   booksUpdate: 'books_update',
   booksDelete: 'books_delete',
+  bookmarksCreate: 'bookmarks_create',
+  bookmarksList: 'bookmarks_list',
+  bookmarksDelete: 'bookmarks_delete',
   readerGetProgress: 'reader_get_progress',
   readerSaveProgress: 'reader_save_progress',
+  readerGetRecent: 'reader_get_recent',
   tasksList: 'tasks_list',
 } as const
 

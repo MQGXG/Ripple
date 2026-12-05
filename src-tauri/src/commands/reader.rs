@@ -2,7 +2,7 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::reader::{ReaderService, SaveProgressInput};
-use crate::dto::reader::{ReadingProgressDto, SaveProgressInputDto};
+use crate::dto::reader::{ReadingProgressDto, RecentBookDto, SaveProgressInputDto};
 use crate::error::AppError;
 
 const MAX_ID_CHARS: usize = 64;
@@ -36,6 +36,18 @@ pub async fn reader_save_progress(
         .await?;
 
     Ok(ReadingProgressDto::from(saved))
+}
+
+#[tauri::command]
+pub async fn reader_get_recent(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+) -> Result<Vec<RecentBookDto>, AppError> {
+    let recent = ReaderService::new(&state.pool)
+        .list_recent(limit.unwrap_or(20))
+        .await?;
+
+    Ok(recent.into_iter().map(RecentBookDto::from).collect())
 }
 
 fn validate_id(id: &str) -> Result<(), AppError> {

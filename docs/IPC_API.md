@@ -36,7 +36,7 @@
 
 - `reader_get_progress`
 - `reader_save_progress`
-- `reader_get_recent`（未实现）
+- `reader_get_recent`
 - `reader_update_last_read`（未实现）
 
 `reader_get_progress` / `reader_save_progress` 约定：
@@ -48,19 +48,32 @@
 - 错误码：`READER_BOOK_NOT_FOUND`、`READER_INVALID_PROGRESS`、`READER_INVALID_INPUT`。
 - 阅读器通过 `books_get_files` 取得 `relativePath`，再拼 `asset` URL。
 
+`reader_get_recent` 约定：
+
+- 入参：`{ limit?: number }`，默认 20，最大 100。
+- 返回：`{ bookId, title, format, progressPercent, lastReadAt }[]`，按最后阅读时间倒序，只含未删除书籍。
+
 ### 书签与标注
 
 - `bookmarks_create`
 - `bookmarks_list`
-- `bookmarks_update`
 - `bookmarks_delete`
-- `highlights_create`
-- `highlights_list`
-- `highlights_update`
-- `highlights_delete`
-- `annotations_create`
-- `annotations_update`
-- `annotations_delete`
+- `bookmarks_update`（未实现）
+- `highlights_create`（未实现）
+- `highlights_list`（未实现）
+- `highlights_update`（未实现）
+- `highlights_delete`（未实现）
+- `annotations_create`（未实现）
+- `annotations_update`（未实现）
+- `annotations_delete`（未实现）
+
+书签命令约定：
+
+- `bookmarks_create`：`{ input: { bookId, locatorJson, label? } }` → `Bookmark`。
+- `bookmarks_list`：`{ bookId }` → `Bookmark[]`，按创建时间倒序。
+- `bookmarks_delete`：`{ bookId, bookmarkId }` → `void`，软删除。
+- `label` 最长 200 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
+- 错误码：`BOOKMARK_BOOK_NOT_FOUND`、`BOOKMARK_NOT_FOUND`、`BOOKMARK_INVALID_INPUT`。
 
 ### 写作
 

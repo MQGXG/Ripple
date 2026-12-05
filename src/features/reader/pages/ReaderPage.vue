@@ -9,16 +9,18 @@ import { getReadingProgress, saveReadingProgress } from '@/features/reader/servi
 import {
   EpubReaderAdapter,
   type ReaderLocation,
+  type ReaderLocator,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
 import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
+import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
   splitTextChapters,
   textProgress,
   type TextChapter,
 } from '@/features/reader/services/textReader'
-import type { BookDetail } from '@/types/app'
+import type { BookDetail, Bookmark } from '@/types/app'
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
@@ -38,6 +40,11 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
 const currentHref = ref<string | null>(null)
+const bookmarks = ref<Bookmark[]>([])
+const bookmarksOpen = ref(false)
+const bookmarkBusy = ref(false)
+const bookmarkError = ref<string | null>(null)
+const hasLocation = ref(false)
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
@@ -111,6 +118,12 @@ async function openReader() {
     }
 
     await restoreProgress()
+
+    try {
+      bookmarks.value = await listBookmarks(bookId.value)
+    } catch {
+      bookmarks.value = []
+    }
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -171,8 +184,12 @@ async function restoreProgress() {
   const stored = await getReadingProgress(bookId.value)
   const locator = stored ? parseReaderLocator(stored.locatorJson) : null
 
-  if (!locator) return
+  if (locator) {
+    await applyLocator(locator)
+  }
+}
 
+async function applyLocator(locator: ReaderLocator) {
   if (mode.value === 'epub' && locator.type === 'epub') {
     try {
       await adapter.display(locator)
@@ -207,6 +224,7 @@ function handlePdfLocation(location: ReaderLocation) {
 
 function scheduleSave(location: ReaderLocation) {
   lastLocation = location
+  hasLocation.value = true
 
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer)
@@ -242,6 +260,81 @@ function flushProgress() {
   if (lastLocation) {
     void persist(lastLocation)
   }
+}
+
+function toggleToc() {
+  tocOpen.value = !tocOpen.value
+
+  if (tocOpen.value) {
+    bookmarksOpen.value = false
+  }
+}
+
+function toggleBookmarks() {
+  bookmarksOpen.value = !bookmarksOpen.value
+
+  if (bookmarksOpen.value) {
+    tocOpen.value = false
+  }
+}
+
+function bookmarkLabel(): string {
+  if (mode.value === 'text') {
+    return textChapters.value[textChapterIndex.value]?.title ?? '当前阅读位置'
+  }
+
+  if (mode.value === 'pdf') {
+    return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : '当前页'
+  }
+
+  const href = currentHref.value
+
+  if (!href) return '当前阅读位置'
+
+  const target = href.split('#')[0]
+  const item = toc.value.find((entry) => entry.href === href || entry.href.split('#')[0] === target)
+
+  return item?.label ?? href.split('/').pop() ?? '当前阅读位置'
+}
+
+async function addBookmark() {
+  if (bookmarkBusy.value || !lastLocation) return
+
+  bookmarkBusy.value = true
+  bookmarkError.value = null
+
+  try {
+    const saved = await createBookmark(
+      bookId.value,
+      JSON.stringify(lastLocation.locator),
+      bookmarkLabel(),
+    )
+    bookmarks.value = [saved, ...bookmarks.value]
+  } catch (cause) {
+    bookmarkError.value = toIpcError(cause).message
+  } finally {
+    bookmarkBusy.value = false
+  }
+}
+
+async function removeBookmark(bookmark: Bookmark) {
+  bookmarkError.value = null
+
+  try {
+    await deleteBookmark(bookId.value, bookmark.id)
+    bookmarks.value = bookmarks.value.filter((item) => item.id !== bookmark.id)
+  } catch (cause) {
+    bookmarkError.value = toIpcError(cause).message
+  }
+}
+
+async function openBookmark(bookmark: Bookmark) {
+  const locator = parseReaderLocator(bookmark.locatorJson)
+
+  if (!locator) return
+
+  bookmarksOpen.value = false
+  await applyLocator(locator)
 }
 
 function updateTextProgress() {
@@ -398,9 +491,17 @@ onUnmounted(() => {
         type="button"
         class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
         :disabled="loading"
-        @click="tocOpen = !tocOpen"
+        @click="toggleToc"
       >
         目录
+      </button>
+      <button
+        type="button"
+        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
+        :disabled="loading"
+        @click="toggleBookmarks"
+      >
+        书签
       </button>
       <button
         type="button"
@@ -485,6 +586,58 @@ onUnmounted(() => {
               @click="goTo(item)"
             >
               {{ item.label }}
+            </button>
+          </li>
+        </ul>
+      </aside>
+
+      <aside
+        v-if="bookmarksOpen"
+        class="absolute inset-y-0 right-0 w-80 overflow-y-auto border-l border-stone/60 bg-ivory/95 p-3"
+      >
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs tracking-wide text-ink/50">书签</span>
+          <button
+            type="button"
+            class="text-xs text-ink/50 transition hover:text-ink"
+            @click="bookmarksOpen = false"
+          >
+            关闭
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="w-full rounded-md bg-teal px-3 py-1.5 text-sm text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="bookmarkBusy || !hasLocation"
+          @click="addBookmark"
+        >
+          {{ bookmarkBusy ? '添加中…' : '添加当前位置' }}
+        </button>
+
+        <p v-if="bookmarkError" class="mt-2 text-xs text-red-700">{{ bookmarkError }}</p>
+
+        <p v-if="bookmarks.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
+          还没有书签。
+        </p>
+        <ul v-else class="mt-3 space-y-1">
+          <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-start gap-2">
+            <button
+              type="button"
+              class="min-w-0 flex-1 rounded px-2 py-1 text-left text-sm text-ink/75 transition hover:bg-mist hover:text-ink"
+              @click="openBookmark(bookmark)"
+            >
+              <span class="block truncate">{{ bookmark.label ?? '未命名书签' }}</span>
+              <span class="block text-[11px] text-ink/35">
+                {{ bookmark.createdAt.slice(0, 16).replace('T', ' ') }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-red-700"
+              @click="removeBookmark(bookmark)"
+            >
+              删除
             </button>
           </li>
         </ul>
