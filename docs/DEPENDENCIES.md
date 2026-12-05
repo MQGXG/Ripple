@@ -101,7 +101,7 @@
 | `tracing-subscriber` | 0.3 | 日志输出 | MIT | ✅ | 保留 |
 | `zip` | 4.6 | EPUB 解包 | MIT | ✅ | 保留，仅启用 `deflate`；S1-1 / M2.1 验证 |
 | `quick-xml` | 0.39 | OPF / NCX / NAV 解析 | MIT | ✅ | 保留，M2.1 导入使用 |
-| `encoding_rs` | 0.8 | TXT 编码转换 | Apache-2.0 OR MIT | ✅ | 保留 |
+| `encoding_rs` | 0.8 | TXT 编码转换 | Apache-2.0 OR MIT | ✅ | 保留，M2.3 文本导入使用 |
 | `chardetng` | 0.1 | 编码检测 | Apache-2.0 OR MIT | ✅ | 保留 |
 | `walkdir` | 2 | 目录遍历 | MIT OR Apache-2.0 | ✅ | 保留 |
 | `tempfile` | 3 | 临时文件与测试 | MIT OR Apache-2.0 | ✅ | 保留 |

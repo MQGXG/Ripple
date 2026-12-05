@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { clampPercentage, flattenToc } from '@/features/reader/services/readerUtils'
+import {
+  isTextHeading,
+  splitTextChapters,
+  textProgress,
+} from '@/features/reader/services/textReader'
 import { BookFileSchema, ReadingProgressSchema } from '@/services/ipc/schemas'
 
 describe('reader helpers', () => {
@@ -53,5 +58,36 @@ describe('reader helpers', () => {
     expect(ReadingProgressSchema.safeParse({ ...progress, progressPercent: 1.5 }).success).toBe(
       false,
     )
+  })
+
+  it('recognizes text chapter headings without false positives', () => {
+    expect(isTextHeading('第1章 献词')).toBe(true)
+    expect(isTextHeading('第十二卷 风起')).toBe(true)
+    expect(isTextHeading('Chapter 3')).toBe(true)
+    expect(isTextHeading('他说：第一章写得不错。')).toBe(false)
+    expect(isTextHeading('这是一个普通句子。')).toBe(false)
+  })
+
+  it('splits text by headings and drops the preamble', () => {
+    const chapters = splitTextChapters(
+      '书名：龙族\n作者：江南\n\n第1章 开始\n正文一\n\n第2章 继续\n正文二\n',
+    )
+
+    expect(chapters).toEqual([
+      { title: '第1章 开始', content: '正文一' },
+      { title: '第2章 继续', content: '正文二' },
+    ])
+  })
+
+  it('falls back to a single text chapter without headings', () => {
+    const chapters = splitTextChapters('第一行\n第二行\n')
+    expect(chapters).toEqual([{ title: '全文', content: '第一行\n第二行' }])
+  })
+
+  it('computes text progress from chapter index and scroll ratio', () => {
+    expect(textProgress(0, 4, 0, 1000, 500)).toBe(0)
+    expect(textProgress(1, 4, 250, 1000, 500)).toBeCloseTo(0.375, 6)
+    expect(textProgress(3, 4, 500, 1000, 500)).toBe(1)
+    expect(textProgress(0, 0, 0, 0, 0)).toBe(0)
   })
 })

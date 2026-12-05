@@ -30,7 +30,7 @@
 - 返回：`{ taskId: string, book: BookDetail }`。
 - 事件：`task://progress`、`task://completed`、`task://failed`，`kind = "book_import"`。
 - 错误码：`BOOK_IMPORT_FAILED`、`BOOK_UNSUPPORTED_FORMAT`、`BOOK_PARSE_FAILED`、`BOOK_ALREADY_IMPORTED`。
-- 当前仅支持 EPUB，单文件上限 200 MB。
+- 支持格式：EPUB、TXT、Markdown；EPUB 上限 200 MB，TXT / Markdown 上限 50 MB。
 
 ### 阅读
 

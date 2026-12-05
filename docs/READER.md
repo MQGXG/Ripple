@@ -31,6 +31,13 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 大文件避免一次性执行昂贵的全文渲染。
 - 对编码进行检测或提供编码错误提示。
 
+已落地（M2.3）：
+
+- 导入时统一转换为 UTF-8；支持 UTF-8 / BOM / UTF-16 / GB18030 回退。
+- 按 `第N章` / `Chapter N` 切分章节，阅读器只渲染当前章节，避免 6 MB 级文本一次性进入 DOM。
+- 进度保存为 `{ type: 'text', chapter, offset }`，`offset` 是当前章节内的滚动位置。
+- Markdown 当前按纯文本显示，语法渲染待后续实现。
+
 ## 4. 阅读定位抽象
 
 不同格式使用不同定位结构，通过统一 `ReaderLocator` 类型封装：
@@ -45,7 +52,7 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 export type ReaderLocator =
   | { type: 'epub'; cfi: string; href?: string }
   | { type: 'pdf'; page: number; x?: number; y?: number }
-  | { type: 'text'; offset: number }
+  | { type: 'text'; chapter: number; offset: number }
 ```
 
 ## 5. 资源加载与 Tauri 安全

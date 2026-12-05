@@ -83,7 +83,8 @@
 - `infrastructure/database/repositories/book_import_repository.rs`：`books`、`book_files`、`book_chapters` 同一事务写入。
 - 实际顺序为「临时文件 → 提交文件 → 数据库事务」，数据库失败时删除正式文件或写入 `pending_cleanup`。这样数据库不会出现指向缺失文件的记录；崩溃最多留下可清理的孤儿文件。
 - 去重：全局哈希命中且对应书籍未软删除时返回 `BOOK_ALREADY_IMPORTED`；已软删除的书籍允许重新导入。
-- 当前仅支持 EPUB，单文件上限 200 MB；封面提取、PDF/TXT/MD 导入待后续。
+- 当前支持 EPUB、TXT 与 Markdown；EPUB 上限 200 MB，TXT / Markdown 上限 50 MB。
+- 文本导入：解码为 UTF-8（UTF-8 / BOM / UTF-16 / GB18030 回退），从 `书名：`、`作者：`、`简介：` 提取元数据，按 `第N章` / `Chapter N` 切分目录，按归一化文本哈希去重。
 - 封面暂不生成，`cover_path` 为空；封面失败不影响导入的规则已预留。
 
 ### 3.2 阅读服务（M2.2）

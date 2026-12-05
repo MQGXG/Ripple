@@ -70,7 +70,7 @@ pub async fn books_import(
         };
 
         BookImportService::new(&state.pool, &state.storage)
-            .import_epub(Path::new(path.trim()), &reporter)
+            .import(Path::new(path.trim()), &reporter)
             .await
     };
 

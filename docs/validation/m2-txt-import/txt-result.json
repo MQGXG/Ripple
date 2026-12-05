@@ -1,0 +1,68 @@
+{
+  "setup": {
+    "bookId": "e362944b-1e46-4795-adc8-32a12bdc5a04",
+    "duplicate": null,
+    "detail": {
+      "title": "龙族",
+      "authors": [
+        "江南"
+      ],
+      "format": "txt"
+    },
+    "file": {
+      "format": "txt",
+      "mime": "text/plain; charset=utf-8",
+      "size": 6512367
+    },
+    "chapterCount": 419,
+    "firstChapters": [
+      {
+        "title": "第1章 献词",
+        "href": "line:4"
+      },
+      {
+        "title": "第2章 序幕：白帝城",
+        "href": "line:11"
+      },
+      {
+        "title": "第3章 卡塞尔之门（1）",
+        "href": "line:49"
+      },
+      {
+        "title": "第4章 卡塞尔之门（2）",
+        "href": "line:138"
+      }
+    ]
+  },
+  "chapter1": {
+    "heading": "第1章 献词",
+    "text": "在你最孤独最无望的时候，有一扇门会在你身边打开。 路明非等了十八年，在他最衰的那一刻，门开了。 谨以此书献给所有有梦想的衰小孩。 ——江南"
+  },
+  "toc": {
+    "count": 419,
+    "first": [
+      "第1章 献词",
+      "第2章 序幕：白帝城",
+      "第3章 卡塞尔之门（1）"
+    ]
+  },
+  "progress": {
+    "bookId": "e362944b-1e46-4795-adc8-32a12bdc5a04",
+    "locatorJson": "{\"type\":\"text\",\"chapter\":2,\"offset\":0}",
+    "progressPercent": 0.00477326968973747,
+    "lastReadAt": "2026-12-05T08:02:50.478116400+00:00",
+    "updatedAt": "2026-12-05T08:02:50.478116400+00:00"
+  },
+  "restored": {
+    "heading": "第2章 序幕：白帝城",
+    "percent": "0%"
+  },
+  "restoreProgress": {
+    "bookId": "e362944b-1e46-4795-adc8-32a12bdc5a04",
+    "locatorJson": "{\"type\":\"text\",\"chapter\":2,\"offset\":4386}",
+    "progressPercent": 0.007159904534606206,
+    "lastReadAt": "2026-12-05T08:02:58.512372300+00:00",
+    "updatedAt": "2026-12-05T08:02:58.512372300+00:00"
+  },
+  "consoleErrors": []
+}

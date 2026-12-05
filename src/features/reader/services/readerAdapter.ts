@@ -77,6 +77,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   }
 
   async display(locator: ReaderLocator): Promise<void> {
+    if (locator.type !== 'epub') return
     await this.rendition?.display(locator.cfi)
   }
 

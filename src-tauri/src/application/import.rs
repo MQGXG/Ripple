@@ -10,11 +10,14 @@ use crate::infrastructure::database::repositories::book_file_repository::BookFil
 use crate::infrastructure::database::repositories::book_import_repository::BookImportRepository;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::filesystem::layout::StorageLayout;
-use crate::infrastructure::filesystem::storage::FileStorageService;
-use crate::infrastructure::parsers::{parse_epub, ParsedChapter, ParsedEpub};
+use crate::infrastructure::filesystem::storage::{FileStorageService, StagedImport};
+use crate::infrastructure::parsers::{
+    parse_epub, parse_text, ParsedChapter, ParsedEpub, ParsedText, ParsedTextChapter,
+};
 
 pub const MAX_IMPORT_BYTES: u64 = 200 * 1024 * 1024;
 const MIME_EPUB: &str = "application/epub+zip";
+const MIME_TEXT: &str = "text/plain; charset=utf-8";
 
 #[derive(Debug, Clone)]
 pub struct ImportProgress {
@@ -35,6 +38,21 @@ impl<'a> BookImportService<'a> {
         Self { pool, storage }
     }
 
+    /// 按扩展名分派：EPUB 走 zip/OPF 解析，TXT / Markdown 走文本解析。
+    pub async fn import(
+        &self,
+        source: &Path,
+        reporter: &ImportReporter<'_>,
+    ) -> Result<Book, AppError> {
+        let extension = extension_of(source);
+
+        match extension.as_str() {
+            "epub" => self.import_epub(source, reporter).await,
+            "txt" | "md" => self.import_text(source, reporter).await,
+            _ => Err(unsupported_format()),
+        }
+    }
+
     /// 导入单个 EPUB。
     ///
     /// 顺序：校验 → 哈希 → 去重 → 解析 → 复制到临时文件 → 提交文件 →
@@ -45,7 +63,15 @@ impl<'a> BookImportService<'a> {
         source: &Path,
         reporter: &ImportReporter<'_>,
     ) -> Result<Book, AppError> {
-        validate_source(source)?;
+        validate_common(source)?;
+
+        if extension_of(source) != "epub" {
+            return Err(AppError::business(
+                "BOOK_UNSUPPORTED_FORMAT",
+                "EPUB 导入收到了非 EPUB 文件",
+            ));
+        }
+
         report(reporter, 5, "检查文件");
 
         let hash = FileStorageService::hash_file(source)?;
@@ -68,9 +94,8 @@ impl<'a> BookImportService<'a> {
         report(reporter, 40, "准备导入");
 
         let book_id = Uuid::new_v4().to_string();
-        let filename = sanitize_filename(source)?;
+        let filename = sanitize_filename(source, "epub")?;
         let relative_path = format!("books/{book_id}/{filename}");
-
         let storage = FileStorageService::new(self.storage.clone());
         let staged = storage.stage_import(source, &relative_path)?;
 
@@ -114,15 +139,107 @@ impl<'a> BookImportService<'a> {
         };
         let chapters = build_chapters(&book_id, &parsed_chapters);
 
-        if let Err(error) = storage.commit_import(&staged) {
-            storage.discard_import(&staged);
+        self.persist_staged(&book, &file, &chapters, &staged, reporter)
+            .await?;
+        Ok(book)
+    }
+
+    /// 导入 TXT / Markdown。
+    ///
+    /// 文本先解码并统一转换为 UTF-8，再写入资料库；去重基于归一化后的
+    /// 文本内容，因此同一内容的不同编码会被识别为重复。
+    pub async fn import_text(
+        &self,
+        source: &Path,
+        reporter: &ImportReporter<'_>,
+    ) -> Result<Book, AppError> {
+        validate_common(source)?;
+
+        let format = extension_of(source);
+
+        if format != "txt" && format != "md" {
+            return Err(unsupported_format());
+        }
+
+        report(reporter, 5, "检查文件");
+        let parsed = parse_text(source)?;
+
+        let ParsedText {
+            title,
+            authors,
+            description,
+            text,
+            chapters: parsed_chapters,
+        } = parsed;
+
+        let bytes = text.as_bytes();
+        let hash = FileStorageService::hash_bytes(bytes);
+        report(reporter, 15, "计算文件指纹");
+        self.ensure_not_duplicate(&hash).await?;
+
+        report(reporter, 25, "准备导入");
+
+        let book_id = Uuid::new_v4().to_string();
+        let filename = sanitize_filename(source, &format)?;
+        let relative_path = format!("books/{book_id}/{filename}");
+        let storage = FileStorageService::new(self.storage.clone());
+        let staged = storage.stage_bytes(bytes, &relative_path)?;
+        report(reporter, 60, "写入资料库");
+
+        let now = Utc::now().to_rfc3339();
+        let book = Book {
+            id: book_id.clone(),
+            title,
+            subtitle: None,
+            authors_json: serde_json::to_string(&authors)?,
+            publisher: None,
+            published_at: None,
+            language: None,
+            description,
+            cover_path: None,
+            source_format: format.clone(),
+            is_favorite: false,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+            deleted_at: None,
+        };
+        let file = BookFile {
+            id: Uuid::new_v4().to_string(),
+            book_id: book_id.clone(),
+            relative_path: staged.relative_path.clone(),
+            original_filename: filename,
+            file_format: format,
+            mime_type: Some(MIME_TEXT.to_string()),
+            file_size: staged.size_bytes as i64,
+            file_hash: staged.hash.clone(),
+            imported_at: now,
+        };
+        let chapters = build_text_chapters(&book_id, &parsed_chapters);
+
+        self.persist_staged(&book, &file, &chapters, &staged, reporter)
+            .await?;
+        Ok(book)
+    }
+
+    async fn persist_staged(
+        &self,
+        book: &Book,
+        file: &BookFile,
+        chapters: &[BookChapter],
+        staged: &StagedImport,
+        reporter: &ImportReporter<'_>,
+    ) -> Result<(), AppError> {
+        let storage = FileStorageService::new(self.storage.clone());
+
+        if let Err(error) = storage.commit_import(staged) {
+            storage.discard_import(staged);
             return Err(error);
         }
 
         report(reporter, 80, "写入书库");
 
         if let Err(error) = BookImportRepository::new(self.pool)
-            .insert_import(&book, &file, &chapters)
+            .insert_import(book, file, chapters)
             .await
         {
             let _ = storage
@@ -132,7 +249,7 @@ impl<'a> BookImportService<'a> {
         }
 
         report(reporter, 100, "导入完成");
-        Ok(book)
+        Ok(())
     }
 
     async fn ensure_not_duplicate(&self, hash: &str) -> Result<(), AppError> {
@@ -154,7 +271,7 @@ impl<'a> BookImportService<'a> {
     }
 }
 
-fn validate_source(source: &Path) -> Result<(), AppError> {
+fn validate_common(source: &Path) -> Result<(), AppError> {
     let metadata = std::fs::metadata(source).map_err(|_| {
         AppError::business("BOOK_IMPORT_FAILED", "无法读取所选文件，请确认文件仍存在")
     })?;
@@ -174,22 +291,25 @@ fn validate_source(source: &Path) -> Result<(), AppError> {
         ));
     }
 
-    let extension = source
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default();
-
-    if !extension.eq_ignore_ascii_case("epub") {
-        return Err(AppError::business(
-            "BOOK_UNSUPPORTED_FORMAT",
-            "当前仅支持导入 EPUB",
-        ));
-    }
-
     Ok(())
 }
 
-fn sanitize_filename(source: &Path) -> Result<String, AppError> {
+fn extension_of(source: &Path) -> String {
+    source
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+
+fn unsupported_format() -> AppError {
+    AppError::business(
+        "BOOK_UNSUPPORTED_FORMAT",
+        "当前支持导入 EPUB、TXT 与 Markdown",
+    )
+}
+
+fn sanitize_filename(source: &Path, extension: &str) -> Result<String, AppError> {
     let name = source
         .file_name()
         .and_then(|value| value.to_str())
@@ -221,8 +341,10 @@ fn sanitize_filename(source: &Path) -> Result<String, AppError> {
         trimmed = trimmed.chars().take(180).collect();
     }
 
-    if !trimmed.to_ascii_lowercase().ends_with(".epub") {
-        trimmed.push_str(".epub");
+    let suffix = format!(".{extension}");
+
+    if !trimmed.to_ascii_lowercase().ends_with(&suffix) {
+        trimmed.push_str(&suffix);
     }
 
     Ok(trimmed)
@@ -253,6 +375,21 @@ fn build_chapters(book_id: &str, parsed: &[ParsedChapter]) -> Vec<BookChapter> {
     }
 
     chapters
+}
+
+fn build_text_chapters(book_id: &str, parsed: &[ParsedTextChapter]) -> Vec<BookChapter> {
+    parsed
+        .iter()
+        .enumerate()
+        .map(|(index, chapter)| BookChapter {
+            id: Uuid::new_v4().to_string(),
+            book_id: book_id.to_string(),
+            parent_id: None,
+            title: chapter.title.clone(),
+            href: Some(format!("line:{}", chapter.line_index)),
+            order_index: index as i64,
+        })
+        .collect()
 }
 
 fn report(reporter: &ImportReporter<'_>, processed: u64, message: &str) {
@@ -359,6 +496,10 @@ mod tests {
         writer.finish().expect("finish zip");
     }
 
+    fn write_text(path: &Path, contents: &str) {
+        std::fs::write(path, contents).expect("write text");
+    }
+
     #[tokio::test]
     async fn imports_epub_with_metadata_and_nested_chapters() {
         let layout = temp_layout();
@@ -391,6 +532,48 @@ mod tests {
             Some(chapters[0].id.as_str())
         );
         assert_eq!(chapters[2].title, "第二章");
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[tokio::test]
+    async fn imports_text_with_metadata_and_chapters() {
+        let layout = temp_layout();
+        let pool = test_pool().await;
+        let source = layout.root.join("龙族(江南).txt");
+        write_text(
+            &source,
+            "书名：龙族\n作者：江南\n简介：测试简介\n\n第1章 开始\n正文一\n\n第2章 继续\n正文二\n",
+        );
+
+        let service = BookImportService::new(&pool, &layout);
+        let book = service.import(&source, &|_| {}).await.expect("import text");
+
+        assert_eq!(book.title, "龙族");
+        assert_eq!(book.authors_json, r#"["江南"]"#);
+        assert_eq!(book.source_format, "txt");
+
+        let files = BookFileRepository::new(&pool)
+            .list_by_book(&book.id)
+            .await
+            .expect("files");
+        assert_eq!(files[0].file_format, "txt");
+        assert_eq!(files[0].mime_type.as_deref(), Some(MIME_TEXT));
+
+        let stored = std::fs::read(layout.books_dir.join(&book.id).join("龙族(江南).txt"))
+            .expect("stored text");
+        assert_eq!(String::from_utf8(stored).expect("utf8"), {
+            "书名：龙族\n作者：江南\n简介：测试简介\n\n第1章 开始\n正文一\n\n第2章 继续\n正文二\n"
+        });
+
+        let chapters = BookChapterRepository::new(&pool)
+            .list_by_book(&book.id)
+            .await
+            .expect("chapters");
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[0].title, "第1章 开始");
+        assert_eq!(chapters[0].href.as_deref(), Some("line:4"));
+        assert_eq!(chapters[1].title, "第2章 继续");
 
         let _ = std::fs::remove_dir_all(&layout.root);
     }
@@ -452,7 +635,7 @@ mod tests {
 
     #[test]
     fn sanitizes_dangerous_file_names() {
-        let name = sanitize_filename(Path::new("a/b:c?.epub")).expect("name");
+        let name = sanitize_filename(Path::new("a/b:c?.epub"), "epub").expect("name");
         assert_eq!(name, "b_c_.epub");
     }
 

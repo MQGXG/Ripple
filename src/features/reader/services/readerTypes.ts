@@ -1,8 +1,14 @@
-export interface ReaderLocator {
-  type: 'epub'
-  cfi: string
-  href?: string
-}
+export type ReaderLocator =
+  | {
+      type: 'epub'
+      cfi: string
+      href?: string
+    }
+  | {
+      type: 'text'
+      chapter: number
+      offset: number
+    }
 
 export interface ReaderLocation {
   locator: ReaderLocator

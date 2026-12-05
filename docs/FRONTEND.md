@@ -87,7 +87,7 @@ export interface Book {
 export type ReaderLocator =
   | { type: 'epub'; cfi: string; href?: string }
   | { type: 'pdf'; page: number; x?: number; y?: number }
-  | { type: 'text'; offset: number }
+  | { type: 'text'; chapter: number; offset: number }
 
 export interface Document {
   id: string

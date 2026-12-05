@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
@@ -12,14 +12,24 @@ import {
   type ReaderLocator,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
+import {
+  splitTextChapters,
+  textProgress,
+  type TextChapter,
+} from '@/features/reader/services/textReader'
 import type { BookDetail } from '@/types/app'
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detail = ref<BookDetail | null>(null)
+const mode = ref<'epub' | 'text' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
 const tocOpen = ref(false)
 const viewer = ref<HTMLDivElement | null>(null)
+const textViewer = ref<HTMLDivElement | null>(null)
+const textChapters = ref<TextChapter[]>([])
+const textChapterIndex = ref(0)
+const textPercent = ref(0)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
@@ -30,8 +40,33 @@ let unsubscribe: (() => void) | null = null
 let saveTimer: number | null = null
 let lastLocation: ReaderLocation | null = null
 
-const percentLabel = computed(() => `${Math.round(percentage.value * 100)}%`)
-const currentHrefLabel = computed(() => currentHref.value?.split('/').pop() ?? '')
+const displayPercent = computed(() =>
+  mode.value === 'text' ? textPercent.value : percentage.value,
+)
+const percentLabel = computed(() => {
+  const value = displayPercent.value * 100
+
+  // 长书早期不足 1% 时保留一位小数，避免一直显示 0%。
+  return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
+})
+const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
+const tocItems = computed<ReaderTocItem[]>(() => {
+  if (mode.value !== 'text') return toc.value
+
+  return textChapters.value.map((chapter, index) => ({
+    id: `text-${index}`,
+    label: chapter.title,
+    href: '',
+    level: 0,
+  }))
+})
+const currentLabel = computed(() => {
+  if (mode.value === 'text') {
+    return textChapters.value[textChapterIndex.value]?.title ?? ''
+  }
+
+  return currentHref.value?.split('/').pop() ?? ''
+})
 
 async function openReader() {
   loading.value = true
@@ -45,31 +80,21 @@ async function openReader() {
       id: bookId.value,
     })
     const files = BookFileListSchema.parse(rawFiles)
-    const file = files.find((item) => item.fileFormat.toLowerCase() === 'epub')
+    const file = files.find((item) => ['epub', 'txt', 'md'].includes(item.fileFormat.toLowerCase()))
 
     if (!file) {
-      throw new Error('这本书没有可读取的 EPUB 文件')
-    }
-
-    if (!viewer.value) {
-      throw new Error('阅读器尚未准备好')
+      throw new Error('这本书没有可读取的文件')
     }
 
     detail.value = book
-    await adapter.open(libraryAssetUrl(file.relativePath), viewer.value)
-    toc.value = adapter.getToc()
-    unsubscribe = adapter.onLocationChange(handleLocation)
 
-    const stored = await getReadingProgress(bookId.value)
-    const locator = stored ? parseLocator(stored.locatorJson) : null
-
-    if (locator) {
-      try {
-        await adapter.display(locator)
-      } catch {
-        // 旧定位失效时从当前页继续，不阻断阅读。
-      }
+    if (file.fileFormat.toLowerCase() === 'epub') {
+      await openEpub(file.relativePath)
+    } else {
+      await openText(file.relativePath)
     }
+
+    await restoreProgress()
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -77,15 +102,84 @@ async function openReader() {
   }
 }
 
+async function openEpub(relativePath: string) {
+  mode.value = 'epub'
+  await nextTick()
+
+  if (!viewer.value) {
+    throw new Error('阅读器尚未准备好')
+  }
+
+  await adapter.open(libraryAssetUrl(relativePath), viewer.value)
+  toc.value = adapter.getToc()
+  unsubscribe = adapter.onLocationChange(handleEpubLocation)
+}
+
+async function openText(relativePath: string) {
+  const response = await fetch(libraryAssetUrl(relativePath))
+
+  if (!response.ok) {
+    throw new Error('无法读取文本文件')
+  }
+
+  const text = await response.text()
+
+  textChapters.value = splitTextChapters(text)
+  textChapterIndex.value = 0
+  textPercent.value = 0
+  mode.value = 'text'
+  await nextTick()
+  updateTextProgress()
+}
+
+async function restoreProgress() {
+  const stored = await getReadingProgress(bookId.value)
+  const locator = stored ? parseLocator(stored.locatorJson) : null
+
+  if (!locator) return
+
+  if (mode.value === 'epub' && locator.type === 'epub') {
+    try {
+      await adapter.display(locator)
+    } catch {
+      // 旧定位失效时从当前页继续，不阻断阅读。
+    }
+    return
+  }
+
+  if (mode.value === 'text' && locator.type === 'text') {
+    await setTextChapter(locator.chapter, locator.offset)
+  }
+}
+
 function parseLocator(raw: string): ReaderLocator | null {
   try {
-    const value = JSON.parse(raw) as Partial<ReaderLocator>
+    const value = JSON.parse(raw) as {
+      type?: unknown
+      cfi?: unknown
+      href?: unknown
+      chapter?: unknown
+      offset?: unknown
+    }
 
     if (value.type === 'epub' && typeof value.cfi === 'string' && value.cfi.length > 0) {
       return {
         type: 'epub',
         cfi: value.cfi,
         href: typeof value.href === 'string' ? value.href : undefined,
+      }
+    }
+
+    if (
+      value.type === 'text' &&
+      typeof value.chapter === 'number' &&
+      Number.isInteger(value.chapter) &&
+      typeof value.offset === 'number'
+    ) {
+      return {
+        type: 'text',
+        chapter: value.chapter,
+        offset: value.offset,
       }
     }
   } catch {
@@ -95,10 +189,14 @@ function parseLocator(raw: string): ReaderLocator | null {
   return null
 }
 
-function handleLocation(location: ReaderLocation) {
-  lastLocation = location
+function handleEpubLocation(location: ReaderLocation) {
   percentage.value = location.percentage
-  currentHref.value = location.locator.href ?? null
+  currentHref.value = location.locator.type === 'epub' ? (location.locator.href ?? null) : null
+  scheduleSave(location)
+}
+
+function scheduleSave(location: ReaderLocation) {
+  lastLocation = location
 
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer)
@@ -136,8 +234,60 @@ function flushProgress() {
   }
 }
 
+function updateTextProgress() {
+  const element = textViewer.value
+
+  if (!element) return
+
+  const percent = textProgress(
+    textChapterIndex.value,
+    textChapters.value.length,
+    element.scrollTop,
+    element.scrollHeight,
+    element.clientHeight,
+  )
+
+  textPercent.value = percent
+  scheduleSave({
+    locator: {
+      type: 'text',
+      chapter: textChapterIndex.value,
+      offset: Math.round(element.scrollTop),
+    },
+    percentage: percent,
+  })
+}
+
+function onTextScroll() {
+  updateTextProgress()
+}
+
+async function setTextChapter(index: number, offset: number) {
+  if (textChapters.value.length === 0) return
+
+  textChapterIndex.value = Math.min(textChapters.value.length - 1, Math.max(0, index))
+  await nextTick()
+
+  if (textViewer.value) {
+    textViewer.value.scrollTop =
+      offset === Number.MAX_SAFE_INTEGER ? textViewer.value.scrollHeight : offset
+  }
+
+  updateTextProgress()
+}
+
 async function goTo(item: ReaderTocItem) {
   tocOpen.value = false
+
+  if (mode.value === 'text') {
+    const index = Number(item.id.replace('text-', ''))
+
+    if (Number.isInteger(index)) {
+      await setTextChapter(index, 0)
+    }
+
+    return
+  }
 
   try {
     await adapter.displayHref(item.href)
@@ -147,18 +297,52 @@ async function goTo(item: ReaderTocItem) {
 }
 
 function nextPage() {
+  if (mode.value === 'text') {
+    scrollText(1)
+    return
+  }
+
   void adapter.next().catch(() => {})
 }
 
 function prevPage() {
+  if (mode.value === 'text') {
+    scrollText(-1)
+    return
+  }
+
   void adapter.prev().catch(() => {})
 }
 
+function scrollText(direction: 1 | -1) {
+  const element = textViewer.value
+
+  if (!element) return
+
+  const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
+  const atTop = element.scrollTop <= 4
+
+  if (direction > 0 && atBottom && textChapterIndex.value < textChapters.value.length - 1) {
+    void setTextChapter(textChapterIndex.value + 1, 0)
+    return
+  }
+
+  if (direction < 0 && atTop && textChapterIndex.value > 0) {
+    void setTextChapter(textChapterIndex.value - 1, Number.MAX_SAFE_INTEGER)
+    return
+  }
+
+  element.scrollBy({
+    top: direction * element.clientHeight * 0.9,
+    behavior: 'smooth',
+  })
+}
+
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'ArrowRight') {
-    void adapter.next().catch(() => {})
-  } else if (event.key === 'ArrowLeft') {
-    void adapter.prev().catch(() => {})
+  if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+    nextPage()
+  } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    prevPage()
   }
 }
 
@@ -215,7 +399,23 @@ onUnmounted(() => {
     </header>
 
     <div class="relative min-h-0 flex-1">
-      <div ref="viewer" class="h-full w-full"></div>
+      <div v-if="mode !== 'text'" ref="viewer" class="h-full w-full"></div>
+
+      <div
+        v-else
+        ref="textViewer"
+        class="h-full overflow-y-auto px-6 py-6"
+        @scroll.passive="onTextScroll"
+      >
+        <article class="mx-auto max-w-3xl">
+          <h2 class="mb-4 text-lg font-medium text-ink/80">
+            {{ textChapters[textChapterIndex]?.title ?? '' }}
+          </h2>
+          <div class="whitespace-pre-wrap break-words text-[15px] leading-8 text-ink/85">
+            {{ currentTextChapter }}
+          </div>
+        </article>
+      </div>
 
       <div
         v-if="loading"
@@ -247,9 +447,9 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <p v-if="toc.length === 0" class="px-2 py-4 text-sm text-ink/45">这本书没有目录。</p>
+        <p v-if="tocItems.length === 0" class="px-2 py-4 text-sm text-ink/45">这本书没有目录。</p>
         <ul v-else class="space-y-1">
-          <li v-for="item in toc" :key="item.id">
+          <li v-for="item in tocItems" :key="item.id">
             <button
               type="button"
               class="w-full rounded py-1 pr-2 text-left text-sm text-ink/75 transition hover:bg-mist hover:text-ink"
@@ -266,7 +466,7 @@ onUnmounted(() => {
     <footer
       class="flex items-center justify-between border-t border-stone/60 px-4 py-1 text-[11px] text-ink/40"
     >
-      <span class="truncate">{{ currentHrefLabel }}</span>
+      <span class="truncate">{{ currentLabel }}</span>
       <span>← / → 翻页</span>
     </footer>
   </section>

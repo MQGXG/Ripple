@@ -1,0 +1,114 @@
+import { clampPercentage } from './readerUtils'
+
+export interface TextChapter {
+  title: string
+  content: string
+}
+
+const MAX_HEADING_LENGTH = 80
+const CHINESE_NUMERALS = '零一二三四五六七八九十百千万两'
+const CHINESE_UNITS = '章节卷回部篇'
+
+/**
+ * 与后端 txt 解析保持一致的标题识别规则：
+ * `第1章`、`第十二卷`、`Chapter 3`，且必须是短行。
+ */
+export function isTextHeading(line: string): boolean {
+  const trimmed = line.trim()
+
+  if (!trimmed || Array.from(trimmed).length > MAX_HEADING_LENGTH) {
+    return false
+  }
+
+  if (trimmed.startsWith('第')) {
+    const rest = trimmed.slice(1)
+    let digits = 0
+
+    for (const character of rest) {
+      if (/[0-9]/.test(character) || CHINESE_NUMERALS.includes(character)) {
+        digits += 1
+      } else {
+        break
+      }
+    }
+
+    if (digits > 0) {
+      const next = Array.from(rest)[digits]
+
+      if (next && CHINESE_UNITS.includes(next)) {
+        return true
+      }
+    }
+  }
+
+  const lower = trimmed.toLowerCase()
+
+  if (lower.startsWith('chapter')) {
+    const rest = lower.slice('chapter'.length).trimStart()
+
+    if (rest && /[0-9]/.test(rest[0])) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/**
+ * 把整本书拆成按标题分段的章节。存在标题时丢弃第一个标题之前的内容
+ * （通常是书名、作者、简介等元数据）。
+ */
+export function splitTextChapters(text: string): TextChapter[] {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const firstHeading = lines.findIndex(isTextHeading)
+  const start = firstHeading >= 0 ? firstHeading : 0
+  const chapters: Array<{ title: string; lines: string[] }> = []
+  let current: { title: string; lines: string[] } | null = null
+
+  for (let index = start; index < lines.length; index += 1) {
+    const line = lines[index]
+
+    if (isTextHeading(line)) {
+      if (current) {
+        chapters.push(current)
+      }
+
+      current = { title: line.trim(), lines: [] }
+    } else {
+      if (!current) {
+        current = { title: '全文', lines: [] }
+      }
+
+      current.lines.push(line)
+    }
+  }
+
+  if (current) {
+    chapters.push(current)
+  }
+
+  if (chapters.length === 0) {
+    chapters.push({ title: '全文', lines: [] })
+  }
+
+  return chapters.map((chapter) => ({
+    title: chapter.title,
+    content: chapter.lines.join('\n').trim(),
+  }))
+}
+
+/**
+ * 文本阅读进度：章节序号 + 当前章节内的滚动比例。
+ */
+export function textProgress(
+  chapterIndex: number,
+  chapterCount: number,
+  scrollTop: number,
+  scrollHeight: number,
+  clientHeight: number,
+): number {
+  if (chapterCount <= 0) return 0
+
+  const ratio = clampPercentage(scrollTop / Math.max(1, scrollHeight - clientHeight))
+  return clampPercentage((chapterIndex + ratio) / chapterCount)
+}

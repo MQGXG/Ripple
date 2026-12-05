@@ -99,6 +99,41 @@ impl FileStorageService {
         }
     }
 
+    /// 计算字节内容的 SHA-256，供文本归一化后的去重使用。
+    pub fn hash_bytes(bytes: &[u8]) -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(bytes);
+        hex::encode(hasher.finalize())
+    }
+
+    /// 把内存中的内容写入临时文件并校验，返回待提交状态。
+    pub fn stage_bytes(
+        &self,
+        bytes: &[u8],
+        relative_target: &str,
+    ) -> Result<StagedImport, AppError> {
+        let target = self.layout.resolve_in_library(relative_target)?;
+
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        let temp = target.with_extension(format!("{}.tmp", Uuid::new_v4()));
+
+        if let Err(error) = fs::write(&temp, bytes) {
+            let _ = fs::remove_file(&temp);
+            return Err(AppError::Io(error));
+        }
+
+        Ok(StagedImport {
+            relative_path: relative_target.to_string(),
+            temp_path: temp,
+            final_path: target,
+            hash: Self::hash_bytes(bytes),
+            size_bytes: bytes.len() as u64,
+        })
+    }
+
     /// 把临时文件原子重命名到正式路径。
     pub fn commit_import(&self, staged: &StagedImport) -> Result<(), AppError> {
         fs::rename(&staged.temp_path, &staged.final_path)?;
