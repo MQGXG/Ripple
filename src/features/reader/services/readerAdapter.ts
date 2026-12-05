@@ -18,9 +18,32 @@ export type {
   ReaderLocation,
   ReaderLocator,
   ReaderSelection,
+  ReaderSelectionRect,
   ReaderTocItem,
 } from './readerTypes'
 export { clampPercentage, flattenToc } from './readerUtils'
+
+function selectionRect(contents: Contents): ReaderSelection['rect'] {
+  const selection = contents.window.getSelection()
+
+  if (!selection || selection.rangeCount === 0) return undefined
+
+  const range = selection.getRangeAt(0)
+  const rect = range.getBoundingClientRect()
+  const frame = contents.window.frameElement as HTMLElement | null
+  const frameRect = frame?.getBoundingClientRect()
+
+  if (!frameRect || rect.width === 0) return undefined
+
+  return {
+    left: frameRect.left + rect.left,
+    top: frameRect.top + rect.top,
+    right: frameRect.left + rect.right,
+    bottom: frameRect.top + rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  }
+}
 
 /**
  * epub.js 的唯一接入点。页面与业务层只依赖 ReaderAdapter，
@@ -160,7 +183,11 @@ export class EpubReaderAdapter implements ReaderAdapter {
       const text = contents.window.getSelection()?.toString().trim() ?? ''
 
       if (text) {
-        handler({ cfiRange, text })
+        handler({
+          cfiRange,
+          text,
+          rect: selectionRect(contents),
+        })
       }
     }
 

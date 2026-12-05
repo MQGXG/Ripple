@@ -18,6 +18,9 @@ import {
 import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
+import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
+import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
+import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
 import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
@@ -48,7 +51,8 @@ const bookId = computed(() => String(route.params.id ?? ''))
 const detail = ref<BookDetail | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
-const tocOpen = ref(false)
+const sidebarOpen = ref(false)
+const sidebarTab = ref<ReaderSidebarTab>('toc')
 const viewer = ref<HTMLDivElement | null>(null)
 const textViewer = ref<HTMLDivElement | null>(null)
 const pdfViewer = ref<HTMLDivElement | null>(null)
@@ -62,15 +66,14 @@ const error = ref<string | null>(null)
 const percentage = ref(0)
 const currentHref = ref<string | null>(null)
 const bookmarks = ref<Bookmark[]>([])
-const bookmarksOpen = ref(false)
 const bookmarkBusy = ref(false)
 const bookmarkError = ref<string | null>(null)
 const hasLocation = ref(false)
 const highlights = ref<Highlight[]>([])
-const highlightsOpen = ref(false)
 const highlightBusy = ref(false)
 const highlightError = ref<string | null>(null)
 const selection = ref<ReaderSelection | null>(null)
+const selectionColor = ref<HighlightColorName>('yellow')
 const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
@@ -171,6 +174,46 @@ const currentLabel = computed(() => {
   }
 
   return currentHref.value?.split('/').pop() ?? ''
+})
+const activeTocId = computed<string | null>(() => {
+  if (mode.value === 'text') return `text-${textChapterIndex.value}`
+
+  const href = currentHref.value
+
+  if (!href) return null
+
+  const target = href.split('#')[0]
+  return toc.value.find((item) => item.href === href || item.href.split('#')[0] === target)?.id ?? null
+})
+const highlightGroups = computed(() => {
+  const groups = new Map<string, { key: string; label: string; items: Highlight[] }>()
+
+  for (const highlight of highlights.value) {
+    const locator = parseReaderLocator(highlight.locatorJson)
+    let key = 'ungrouped'
+    let label = '本书标注'
+
+    if (locator?.type === 'epub' && locator.href) {
+      const target = locator.href.split('#')[0]
+      const item = toc.value.find(
+        (entry) => entry.href === locator.href || entry.href.split('#')[0] === target,
+      )
+      key = item?.id ?? target
+      label = item?.label ?? target
+    } else if (locator?.type === 'text') {
+      key = `text-${locator.chapter}`
+      label = textChapters.value[locator.chapter]?.title ?? `第 ${locator.chapter + 1} 章`
+    } else if (locator?.type === 'pdf') {
+      key = `pdf-${locator.page}`
+      label = `第 ${locator.page} 页`
+    }
+
+    const group = groups.get(key) ?? { key, label, items: [] }
+    group.items.push(highlight)
+    groups.set(key, group)
+  }
+
+  return [...groups.values()]
 })
 
 async function openReader() {
@@ -361,46 +404,27 @@ function flushProgress() {
   }
 }
 
-function toggleToc() {
-  tocOpen.value = !tocOpen.value
-
-  if (tocOpen.value) {
-    bookmarksOpen.value = false
-    highlightsOpen.value = false
-    readerSettingsOpen.value = false
-    revealChrome()
-  }
+function openSidebar(tab: ReaderSidebarTab) {
+  sidebarTab.value = tab
+  sidebarOpen.value = true
+  readerSettingsOpen.value = false
+  revealChrome()
 }
 
-function toggleBookmarks() {
-  bookmarksOpen.value = !bookmarksOpen.value
-
-  if (bookmarksOpen.value) {
-    tocOpen.value = false
-    highlightsOpen.value = false
-    readerSettingsOpen.value = false
-    revealChrome()
+function toggleSidebar(tab: ReaderSidebarTab = sidebarTab.value) {
+  if (sidebarOpen.value && sidebarTab.value === tab) {
+    sidebarOpen.value = false
+    return
   }
-}
 
-function toggleHighlights() {
-  highlightsOpen.value = !highlightsOpen.value
-
-  if (highlightsOpen.value) {
-    tocOpen.value = false
-    bookmarksOpen.value = false
-    readerSettingsOpen.value = false
-    revealChrome()
-  }
+  openSidebar(tab)
 }
 
 function toggleReaderSettings() {
   readerSettingsOpen.value = !readerSettingsOpen.value
 
   if (readerSettingsOpen.value) {
-    tocOpen.value = false
-    bookmarksOpen.value = false
-    highlightsOpen.value = false
+    sidebarOpen.value = false
     revealChrome()
   }
 }
@@ -413,7 +437,7 @@ function clearChromeHideTimer() {
 }
 
 function hasOpenReaderPanel(): boolean {
-  return readerSettingsOpen.value || tocOpen.value || bookmarksOpen.value || highlightsOpen.value
+  return readerSettingsOpen.value || sidebarOpen.value
 }
 
 function hideChrome(): void {
@@ -562,7 +586,6 @@ async function openBookmark(bookmark: Bookmark) {
 
   if (!locator) return
 
-  bookmarksOpen.value = false
   await applyLocator(locator)
 }
 
@@ -597,14 +620,22 @@ function renderHighlights() {
   }
 }
 
+async function selectHighlight(highlight: Highlight) {
+  const locator = parseReaderLocator(highlight.locatorJson)
+
+  if (locator) {
+    await applyLocator(locator)
+  }
+
+  openHighlightById(highlight.id)
+}
+
 function openHighlightById(id: string) {
   const highlight = highlights.value.find((item) => item.id === id)
 
   if (!highlight) return
 
-  highlightsOpen.value = true
-  bookmarksOpen.value = false
-  tocOpen.value = false
+  openSidebar('highlights')
   editingHighlightId.value = highlight.id
   annotationDraft.value = highlight.annotations[0]?.content ?? ''
 }
@@ -614,18 +645,23 @@ function cancelSelection() {
   adapter.clearSelection()
 }
 
-async function addHighlight(color: string) {
+async function addHighlight(color: string): Promise<Highlight | null> {
   const selected = selection.value
 
-  if (!selected || highlightBusy.value) return
+  if (!selected || highlightBusy.value) return null
 
   highlightBusy.value = true
   highlightError.value = null
 
   try {
+    const locator: ReaderLocator = {
+      type: 'epub',
+      cfi: selected.cfiRange,
+      href: currentHref.value ?? undefined,
+    }
     const saved = await createHighlight(
       bookId.value,
-      JSON.stringify({ type: 'epub', cfi: selected.cfiRange }),
+      JSON.stringify(locator),
       selected.text,
       color,
     )
@@ -634,11 +670,38 @@ async function addHighlight(color: string) {
     adapter.addHighlight(selected.cfiRange, highlightFill(color), () => openHighlightById(saved.id))
     selection.value = null
     adapter.clearSelection()
+    return saved
   } catch (cause) {
     highlightError.value = toIpcError(cause).message
+    return null
   } finally {
     highlightBusy.value = false
   }
+}
+
+async function highlightSelection() {
+  await addHighlight(selectionColor.value)
+}
+
+async function annotateSelection() {
+  const saved = await addHighlight(selectionColor.value)
+
+  if (saved) {
+    openHighlightById(saved.id)
+  }
+}
+
+async function copySelection() {
+  if (!selection.value) return
+
+  try {
+    await navigator.clipboard.writeText(selection.value.text)
+  } catch {
+    // 剪贴板不可用时保留选区，不打断阅读。
+    return
+  }
+
+  cancelSelection()
 }
 
 async function changeHighlightColor(highlight: Highlight, color: string) {
@@ -787,9 +850,11 @@ async function setTextChapter(index: number, offset: number) {
   updateTextProgress()
 }
 
-async function goTo(item: ReaderTocItem) {
-  tocOpen.value = false
+function locateCurrentChapter() {
+  sidebarTab.value = 'toc'
+}
 
+async function goTo(item: ReaderTocItem) {
   if (mode.value === 'text') {
     const index = Number(item.id.replace('text-', ''))
 
@@ -869,10 +934,10 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     if (readerSettingsOpen.value) {
       readerSettingsOpen.value = false
-    } else if (tocOpen.value || bookmarksOpen.value || highlightsOpen.value) {
-      tocOpen.value = false
-      bookmarksOpen.value = false
-      highlightsOpen.value = false
+    } else if (sidebarOpen.value) {
+      sidebarOpen.value = false
+    } else if (selection.value) {
+      cancelSelection()
     }
 
     if (!preferences.value.chromePinned) {
@@ -910,7 +975,7 @@ watch(readerPalette, () => {
   }
 })
 
-watch([readerSettingsOpen, tocOpen, bookmarksOpen, highlightsOpen], () => {
+watch([readerSettingsOpen, sidebarOpen], () => {
   if (hasOpenReaderPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
@@ -1000,24 +1065,8 @@ onUnmounted(() => {
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ detail?.title ?? '阅读' }}
       </span>
-      <Button
-        v-if="mode !== 'pdf'"
-        variant="ghost"
-        size="xs"
-        :disabled="loading"
-        @click="toggleToc"
-      >
-        目录
-      </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleBookmarks"> 书签 </Button>
-      <Button
-        v-if="mode === 'epub'"
-        variant="ghost"
-        size="xs"
-        :disabled="loading"
-        @click="toggleHighlights"
-      >
-        高亮
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()">
+        侧栏
       </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
@@ -1079,31 +1128,18 @@ onUnmounted(() => {
         @toggle-fullscreen="toggleFullscreen"
       />
 
-      <div
+      <ReaderSelectionToolbar
         v-if="selection"
-        class="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-line bg-canvas/95 p-2 shadow-lg"
-      >
-        <div class="flex items-center gap-2">
-          <span class="px-1 text-xs text-ink/50">高亮</span>
-          <button
-            v-for="color in readerHighlights"
-            :key="color.name"
-            type="button"
-            class="h-6 w-6 rounded-full border border-ink/10 transition hover:scale-110 disabled:opacity-40"
-            :style="{ backgroundColor: color.hex }"
-            :title="color.name"
-            :disabled="highlightBusy"
-            @click="addHighlight(color.name)"
-          ></button>
-          <button
-            type="button"
-            class="px-2 text-xs text-ink/50 transition hover:text-ink"
-            @click="cancelSelection"
-          >
-            取消
-          </button>
-        </div>
-      </div>
+        :selection="selection"
+        :colors="readerHighlights"
+        :selected-color="selectionColor"
+        :busy="highlightBusy"
+        @copy="copySelection"
+        @select-color="selectionColor = $event as HighlightColorName"
+        @highlight="highlightSelection"
+        @annotate="annotateSelection"
+        @cancel="cancelSelection"
+      />
 
       <div
         v-if="loading"
@@ -1120,184 +1156,36 @@ onUnmounted(() => {
         <RouterLink to="/library" class="text-sm text-accent underline">返回书库</RouterLink>
       </div>
 
-      <aside
-        v-if="tocOpen"
-        class="absolute inset-y-0 left-0 z-20 w-72 overflow-y-auto border-r border-line bg-canvas/95 p-3"
+      <ReaderSidebar
+        v-if="sidebarOpen"
+        :tab="sidebarTab"
+        :toc-items="tocItems"
+        :active-toc-id="activeTocId"
+        :bookmarks="bookmarks"
+        :highlight-groups="highlightGroups"
+        :highlight-colors="readerHighlights"
+        :bookmark-busy="bookmarkBusy"
+        :can-bookmark="hasLocation"
+        :highlight-busy="highlightBusy"
+        :bookmark-error="bookmarkError"
+        :highlight-error="highlightError"
+        :editing-highlight-id="editingHighlightId"
+        :annotation-draft="annotationDraft"
         :style="panelInsetStyle"
-      >
-        <div class="mb-2 flex items-center justify-between">
-          <span class="text-xs tracking-wide text-ink/50">目录</span>
-          <button
-            type="button"
-            class="text-xs text-ink/50 transition hover:text-ink"
-            @click="tocOpen = false"
-          >
-            关闭
-          </button>
-        </div>
-
-        <p v-if="tocItems.length === 0" class="px-2 py-4 text-sm text-ink/45">这本书没有目录。</p>
-        <ul v-else class="space-y-1">
-          <li v-for="item in tocItems" :key="item.id">
-            <button
-              type="button"
-              class="w-full rounded py-1 pr-2 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
-              :style="{ paddingLeft: `${8 + item.level * 12}px` }"
-              @click="goTo(item)"
-            >
-              {{ item.label }}
-            </button>
-          </li>
-        </ul>
-      </aside>
-
-      <aside
-        v-if="bookmarksOpen"
-        class="absolute inset-y-0 right-0 z-20 w-80 overflow-y-auto border-l border-line bg-canvas/95 p-3"
-        :style="panelInsetStyle"
-      >
-        <div class="mb-2 flex items-center justify-between">
-          <span class="text-xs tracking-wide text-ink/50">书签</span>
-          <button
-            type="button"
-            class="text-xs text-ink/50 transition hover:text-ink"
-            @click="bookmarksOpen = false"
-          >
-            关闭
-          </button>
-        </div>
-
-        <Button class="w-full" :disabled="bookmarkBusy || !hasLocation" @click="addBookmark">
-          {{ bookmarkBusy ? '添加中…' : '添加当前位置' }}
-        </Button>
-
-        <p v-if="bookmarkError" class="mt-2 text-xs text-danger">{{ bookmarkError }}</p>
-
-        <p v-if="bookmarks.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
-          还没有书签。
-        </p>
-        <ul v-else class="mt-3 space-y-1">
-          <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-start gap-2">
-            <button
-              type="button"
-              class="min-w-0 flex-1 rounded px-2 py-1 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
-              @click="openBookmark(bookmark)"
-            >
-              <span class="block truncate">{{ bookmark.label ?? '未命名书签' }}</span>
-              <span class="block text-[11px] text-ink/35">
-                {{ bookmark.createdAt.slice(0, 16).replace('T', ' ') }}
-              </span>
-            </button>
-            <button
-              type="button"
-              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
-              @click="removeBookmark(bookmark)"
-            >
-              删除
-            </button>
-          </li>
-        </ul>
-      </aside>
-
-      <aside
-        v-if="highlightsOpen"
-        class="absolute inset-y-0 right-0 z-20 w-96 overflow-y-auto border-l border-line bg-canvas/95 p-3"
-        :style="panelInsetStyle"
-      >
-        <div class="mb-2 flex items-center justify-between">
-          <span class="text-xs tracking-wide text-ink/50">高亮与批注</span>
-          <button
-            type="button"
-            class="text-xs text-ink/50 transition hover:text-ink"
-            @click="highlightsOpen = false"
-          >
-            关闭
-          </button>
-        </div>
-
-        <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
-
-        <p v-if="highlights.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
-          选中正文文字即可添加高亮。
-        </p>
-
-        <ul v-else class="space-y-3">
-          <li
-            v-for="highlight in highlights"
-            :key="highlight.id"
-            class="rounded-md border border-line p-2"
-          >
-            <div class="flex items-start gap-2">
-              <button
-                type="button"
-                class="min-w-0 flex-1 text-left"
-                @click="openHighlightById(highlight.id)"
-              >
-                <span class="block text-[11px] uppercase tracking-wide text-ink/35">
-                  {{ highlight.color ?? 'yellow' }}
-                </span>
-                <span class="block text-sm leading-6 text-ink/75">
-                  {{ highlight.selectedText }}
-                </span>
-              </button>
-              <button
-                type="button"
-                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
-                @click="removeHighlight(highlight)"
-              >
-                删除
-              </button>
-            </div>
-
-            <div v-if="highlight.annotations.length" class="mt-2 space-y-1">
-              <p
-                v-for="annotation in highlight.annotations"
-                :key="annotation.id"
-                class="rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/60"
-              >
-                {{ annotation.content }}
-                <button
-                  type="button"
-                  class="ml-1 text-ink/30 transition hover:text-danger"
-                  @click="removeAnnotation(highlight, annotation)"
-                >
-                  ×
-                </button>
-              </p>
-            </div>
-
-            <div v-if="editingHighlightId === highlight.id" class="mt-2 space-y-2">
-              <textarea
-                v-model="annotationDraft"
-                rows="3"
-                class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
-                placeholder="写批注…"
-              ></textarea>
-              <div class="flex items-center justify-between">
-                <div class="flex gap-1">
-                  <button
-                    v-for="color in readerHighlights"
-                    :key="color.name"
-                    type="button"
-                    class="h-5 w-5 rounded-full border"
-                    :class="highlight.color === color.name ? 'border-ink/50' : 'border-transparent'"
-                    :style="{ backgroundColor: color.hex }"
-                    :title="color.name"
-                    @click="changeHighlightColor(highlight, color.name)"
-                  ></button>
-                </div>
-                <Button
-                  size="sm"
-                  :disabled="highlightBusy || !annotationDraft.trim()"
-                  @click="saveAnnotation(highlight)"
-                >
-                  保存批注
-                </Button>
-              </div>
-            </div>
-          </li>
-        </ul>
-      </aside>
+        @update:tab="sidebarTab = $event"
+        @close="sidebarOpen = false"
+        @select-toc="goTo"
+        @locate-current="locateCurrentChapter"
+        @add-bookmark="addBookmark"
+        @select-bookmark="openBookmark"
+        @delete-bookmark="removeBookmark"
+        @select-highlight="selectHighlight"
+        @delete-highlight="removeHighlight"
+        @update:annotation-draft="annotationDraft = $event"
+        @save-annotation="saveAnnotation"
+        @remove-annotation="removeAnnotation"
+        @update-highlight-color="changeHighlightColor"
+      />
     </div>
 
     <div

@@ -42,9 +42,19 @@ export interface ReaderTocItem {
   level: number
 }
 
+export interface ReaderSelectionRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
 export interface ReaderSelection {
   cfiRange: string
   text: string
+  rect?: ReaderSelectionRect
 }
 
 export interface ReaderAdapter {

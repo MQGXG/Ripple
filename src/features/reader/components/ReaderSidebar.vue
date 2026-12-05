@@ -1,0 +1,296 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import Button from '@/components/ui/Button.vue'
+import type { Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
+import type { ReaderSidebarTab } from './readerSidebarTypes'
+
+interface HighlightGroup {
+  key: string
+  label: string
+  items: Highlight[]
+}
+
+const props = defineProps<{
+  tab: ReaderSidebarTab
+  tocItems: ReaderTocItem[]
+  activeTocId: string | null
+  bookmarks: Bookmark[]
+  highlightGroups: HighlightGroup[]
+  highlightColors: Array<{ name: string; hex: string }>
+  bookmarkBusy: boolean
+  canBookmark: boolean
+  highlightBusy: boolean
+  bookmarkError: string | null
+  highlightError: string | null
+  editingHighlightId: string | null
+  annotationDraft: string
+}>()
+
+const emit = defineEmits<{
+  'update:tab': [tab: ReaderSidebarTab]
+  close: []
+  selectToc: [item: ReaderTocItem]
+  locateCurrent: []
+  addBookmark: []
+  selectBookmark: [bookmark: Bookmark]
+  deleteBookmark: [bookmark: Bookmark]
+  selectHighlight: [highlight: Highlight]
+  deleteHighlight: [highlight: Highlight]
+  'update:annotationDraft': [value: string]
+  saveAnnotation: [highlight: Highlight]
+  removeAnnotation: [highlight: Highlight, annotation: HighlightAnnotation]
+  updateHighlightColor: [highlight: Highlight, color: string]
+}>()
+
+const listRef = ref<HTMLElement | null>(null)
+
+const tabs = computed(() => [
+  { id: 'toc' as const, label: '目录', count: props.tocItems.length },
+  { id: 'bookmarks' as const, label: '书签', count: props.bookmarks.length },
+  {
+    id: 'highlights' as const,
+    label: '标注',
+    count: props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
+  },
+])
+
+const totalHighlights = computed(() =>
+  props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
+)
+
+function highlightHex(name: string | null): string {
+  return props.highlightColors.find((color) => color.name === name)?.hex ?? props.highlightColors[0]?.hex ?? ''
+}
+
+function onAnnotationInput(event: Event) {
+  emit('update:annotationDraft', (event.target as HTMLTextAreaElement).value)
+}
+
+async function scrollActiveIntoView() {
+  await nextTick()
+  const active = listRef.value?.querySelector<HTMLElement>('[data-active="true"]')
+
+  if (active) {
+    active.scrollIntoView({ block: 'center' })
+  }
+}
+
+function locateCurrent() {
+  void scrollActiveIntoView()
+  emit('locateCurrent')
+}
+
+watch(
+  () => [props.tab, props.activeTocId] as const,
+  () => {
+    if (props.tab === 'toc') {
+      void scrollActiveIntoView()
+    }
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <aside class="absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-canvas">
+    <header class="flex items-center gap-1 border-b border-line p-2">
+      <button
+        v-for="item in tabs"
+        :key="item.id"
+        type="button"
+        class="rounded px-2 py-1.5 text-xs transition"
+        :class="
+          tab === item.id
+            ? 'bg-accent/10 font-medium text-accent'
+            : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+        "
+        @click="emit('update:tab', item.id)"
+      >
+        {{ item.label }}
+        <span class="ml-1 tabular-nums text-ink/35">{{ item.count }}</span>
+      </button>
+      <button
+        type="button"
+        class="ml-auto rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        aria-label="关闭侧栏"
+        @click="emit('close')"
+      >
+        ×
+      </button>
+    </header>
+
+    <div ref="listRef" class="min-h-0 flex-1 overflow-y-auto p-3">
+      <template v-if="tab === 'toc'">
+        <p v-if="tocItems.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
+          这本书没有目录。
+        </p>
+        <ul v-else class="space-y-1">
+          <li v-for="item in tocItems" :key="item.id">
+            <button
+              type="button"
+              class="w-full rounded py-1.5 pr-2 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
+              :class="item.id === activeTocId ? 'bg-accent/10 font-medium text-accent' : ''"
+              :data-active="item.id === activeTocId"
+              :style="{ paddingLeft: `${8 + item.level * 12}px` }"
+              @click="emit('selectToc', item)"
+            >
+              {{ item.label }}
+            </button>
+          </li>
+        </ul>
+      </template>
+
+      <template v-else-if="tab === 'bookmarks'">
+        <Button
+          class="w-full"
+          :disabled="bookmarkBusy || !canBookmark"
+          @click="emit('addBookmark')"
+        >
+          {{ bookmarkBusy ? '添加中…' : '添加当前位置' }}
+        </Button>
+
+        <p v-if="bookmarkError" class="mt-2 text-xs text-danger">{{ bookmarkError }}</p>
+        <p v-if="bookmarks.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
+          还没有书签。
+        </p>
+        <ul v-else class="mt-3 space-y-1">
+          <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-start gap-2">
+            <button
+              type="button"
+              class="min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm text-ink/75 transition hover:bg-surface-muted hover:text-ink"
+              @click="emit('selectBookmark', bookmark)"
+            >
+              <span class="block truncate">{{ bookmark.label ?? '未命名书签' }}</span>
+              <span class="block text-[11px] text-ink/35">
+                {{ bookmark.createdAt.slice(0, 16).replace('T', ' ') }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
+              @click="emit('deleteBookmark', bookmark)"
+            >
+              删除
+            </button>
+          </li>
+        </ul>
+      </template>
+
+      <template v-else>
+        <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
+        <p v-if="totalHighlights === 0" class="px-2 py-8 text-center text-sm text-ink/45">
+          选中正文文字即可添加高亮。
+        </p>
+        <div v-else class="space-y-4">
+          <section v-for="group in highlightGroups" :key="group.key">
+            <h3 class="mb-1 px-1 text-[11px] tracking-wide text-ink/35">{{ group.label }}</h3>
+            <ul class="space-y-2">
+              <li
+                v-for="highlight in group.items"
+                :key="highlight.id"
+                class="rounded-md border border-line p-2"
+              >
+                <div class="flex items-start gap-2">
+                  <button
+                    type="button"
+                    class="min-w-0 flex-1 text-left"
+                    @click="emit('selectHighlight', highlight)"
+                  >
+                    <span class="flex items-center gap-1.5">
+                      <span
+                        class="h-2 w-2 shrink-0 rounded-full"
+                        :style="{ backgroundColor: highlightHex(highlight.color) }"
+                      ></span>
+                      <span class="text-[11px] uppercase tracking-wide text-ink/35">
+                        {{ highlight.color ?? 'yellow' }}
+                      </span>
+                    </span>
+                    <span class="mt-1 block text-sm leading-6 text-ink/75">
+                      {{ highlight.selectedText }}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
+                    @click="emit('deleteHighlight', highlight)"
+                  >
+                    删除
+                  </button>
+                </div>
+
+                <div v-if="highlight.annotations.length" class="mt-2 space-y-1">
+                  <p
+                    v-for="annotation in highlight.annotations"
+                    :key="annotation.id"
+                    class="rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/60"
+                  >
+                    {{ annotation.content }}
+                    <button
+                      type="button"
+                      class="ml-1 text-ink/30 transition hover:text-danger"
+                      @click="emit('removeAnnotation', highlight, annotation)"
+                    >
+                      ×
+                    </button>
+                  </p>
+                </div>
+
+                <div v-if="editingHighlightId === highlight.id" class="mt-2 space-y-2">
+                  <textarea
+                    :value="annotationDraft"
+                    rows="3"
+                    class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+                    placeholder="写批注…"
+                    @input="onAnnotationInput"
+                  ></textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex gap-1">
+                      <button
+                        v-for="color in highlightColors"
+                        :key="color.name"
+                        type="button"
+                        class="h-5 w-5 rounded-full border"
+                        :class="
+                          highlight.color === color.name
+                            ? 'border-ink/50'
+                            : 'border-transparent'
+                        "
+                        :style="{ backgroundColor: color.hex }"
+                        :title="color.name"
+                        @click="emit('updateHighlightColor', highlight, color.name)"
+                      ></button>
+                    </div>
+                    <Button
+                      size="sm"
+                      :disabled="highlightBusy || !annotationDraft.trim()"
+                      @click="emit('saveAnnotation', highlight)"
+                    >
+                      保存批注
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </template>
+    </div>
+
+    <footer class="flex items-center justify-between border-t border-line px-3 py-2 text-[11px] text-ink/35">
+      <span>
+        <template v-if="tab === 'toc'">共 {{ tocItems.length }} 章</template>
+        <template v-else-if="tab === 'bookmarks'">共 {{ bookmarks.length }} 条书签</template>
+        <template v-else>共 {{ totalHighlights }} 条标注</template>
+      </span>
+      <button
+        v-if="tab === 'toc' && tocItems.length > 0"
+        type="button"
+        class="text-accent transition hover:underline"
+        @click="locateCurrent"
+      >
+        定位当前章节
+      </button>
+    </footer>
+  </aside>
+</template>

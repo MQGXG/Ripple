@@ -163,3 +163,35 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/pages/ReaderPage.vue`               | 阅读页状态、TXT 排版、状态栏、全屏 |
 
 验证记录见 [P1 阅读设置验证](validation/reader-p1/README.md)。
+
+## 11. 阅读侧栏与选区浮条
+
+已落地（P1 第一版）：
+
+- 目录 / 书签 / 标注收进统一侧栏，替换原来的三个互斥浮层。
+- 侧栏宽 320px，浮在正文上；页签显示数量，底部显示当前页签总数。
+- 目录：当前章节高亮、自动居中、定位当前章节。
+- 书签：添加当前位置、跳转、删除。
+- 标注：按章节分组，展示颜色、摘录文字、批注；支持改色、编辑批注、删除。
+- EPUB 选中文字后出现浮条：复制、四色、高亮、批注、取消。
+- 浮条贴着选区，空间不足自动向下；颜色先选择，再点高亮或批注，避免误触即写库。
+- 新建高亮会把当前章节 href 写入 locator，便于侧栏按章节分组。
+- 选区矩形由 `EpubReaderAdapter` 计算并转换为视口坐标。
+
+当前边界：
+
+- 选区浮条只覆盖 EPUB；TXT / PDF 选区与文本定位后续接入。
+- 摘录与知微页面尚未接入，当前动作是复制 / 高亮 / 批注。
+- 侧栏尚未支持固定、拖动宽度、搜索、导出和批量操作。
+
+相关文件：
+
+| 位置                                                        | 内容                         |
+| ----------------------------------------------------------- | ---------------------------- |
+| `src/features/reader/components/ReaderSidebar.vue`          | 目录 / 书签 / 标注侧栏       |
+| `src/features/reader/components/ReaderSelectionToolbar.vue` | 选区浮条                     |
+| `src/features/reader/components/readerSidebarTypes.ts`      | 侧栏页签类型                 |
+| `src/features/reader/services/readerAdapter.ts`             | 选区矩形与 iframe 坐标换算   |
+| `src/features/reader/pages/ReaderPage.vue`                  | 侧栏状态、标注分组、选区动作 |
+
+验证记录见 [阅读侧栏与选区浮条验证](validation/reader-sidebar/README.md)。

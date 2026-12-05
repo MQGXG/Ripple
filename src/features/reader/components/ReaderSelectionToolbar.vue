@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { ReaderSelection } from '@/features/reader/services/readerAdapter'
+
+const props = defineProps<{
+  selection: ReaderSelection
+  colors: Array<{ name: string; hex: string }>
+  selectedColor: string
+  busy: boolean
+}>()
+
+const emit = defineEmits<{
+  copy: []
+  selectColor: [name: string]
+  highlight: []
+  annotate: []
+  cancel: []
+}>()
+
+const toolbarRef = ref<HTMLElement | null>(null)
+const position = ref({ left: 0, top: 0 })
+const ready = ref(false)
+
+const rect = computed(() => props.selection.rect)
+
+async function updatePosition() {
+  await nextTick()
+  const toolbar = toolbarRef.value
+
+  if (!toolbar) {
+    ready.value = false
+    return
+  }
+
+  const width = toolbar.offsetWidth
+  const height = toolbar.offsetHeight
+  const margin = 10
+  const gap = 8
+  const selectionRect = rect.value
+
+  if (!selectionRect) {
+    position.value = {
+      left: Math.max(margin, window.innerWidth / 2 - width / 2),
+      top: Math.max(margin, window.innerHeight - height - 16),
+    }
+    ready.value = true
+    return
+  }
+
+  const center = selectionRect.left + selectionRect.width / 2
+  const left = Math.min(
+    Math.max(margin, center - width / 2),
+    Math.max(margin, window.innerWidth - width - margin),
+  )
+  const spaceAbove = selectionRect.top - margin
+  const top =
+    spaceAbove < height + gap
+      ? selectionRect.top + selectionRect.height + gap
+      : selectionRect.top - height - gap
+
+  position.value = { left, top }
+  ready.value = true
+}
+
+watch(
+  () => [props.selection, props.selectedColor] as const,
+  () => {
+    void updatePosition()
+  },
+  { deep: true },
+)
+
+onMounted(() => {
+  void updatePosition()
+})
+</script>
+
+<template>
+  <div
+    ref="toolbarRef"
+    class="fixed z-40 flex items-center gap-1 rounded-lg border border-line bg-canvas p-1.5 shadow-lg"
+    :class="ready ? '' : 'invisible'"
+    :style="{ left: `${position.left}px`, top: `${position.top}px` }"
+    role="toolbar"
+    aria-label="选中文字操作"
+    @mousedown.prevent
+  >
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('copy')"
+    >
+      复制
+    </button>
+    <span class="mx-1 h-5 w-px bg-line"></span>
+    <button
+      v-for="color in colors"
+      :key="color.name"
+      type="button"
+      class="h-5 w-5 rounded-full border transition hover:scale-110"
+      :class="selectedColor === color.name ? 'border-ink/50 ring-1 ring-accent' : 'border-ink/10'"
+      :style="{ backgroundColor: color.hex }"
+      :title="color.name"
+      :aria-label="`选择高亮颜色 ${color.name}`"
+      :aria-pressed="selectedColor === color.name"
+      @click="emit('selectColor', color.name)"
+    ></button>
+    <span class="mx-1 h-5 w-px bg-line"></span>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs font-medium text-accent transition hover:bg-surface-muted"
+      :disabled="busy"
+      @click="emit('highlight')"
+    >
+      高亮
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('annotate')"
+    >
+      批注
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+      @click="emit('cancel')"
+    >
+      取消
+    </button>
+  </div>
+</template>

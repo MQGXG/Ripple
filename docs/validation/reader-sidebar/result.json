@@ -1,0 +1,50 @@
+{
+  "sidebarOpened": true,
+  "sidebar": {
+    "opened": true,
+    "width": 320,
+    "tabs": [
+      "目录 14",
+      "书签 0",
+      "标注 0",
+      "×"
+    ]
+  },
+  "chapterClicked": true,
+  "activeChapter": "Chapter 1 - Down the Rabbit Hole",
+  "selected": {
+    "ok": true,
+    "text": "Alice was beginning to g"
+  },
+  "toolbar": {
+    "visible": true,
+    "left": 211,
+    "top": 222,
+    "buttons": [
+      "复制",
+      "",
+      "",
+      "",
+      "",
+      "高亮",
+      "批注",
+      "取消"
+    ]
+  },
+  "annotateClicked": true,
+  "noteInput": true,
+  "saveClicked": true,
+  "annotation": {
+    "tabText": "目录 14书签 0标注 1 ×",
+    "cardText": true,
+    "highlightCount": "1"
+  },
+  "bookmarkTab": true,
+  "addBookmarkClicked": true,
+  "bookmark": {
+    "tabText": "目录 14书签 1标注 1 ×",
+    "hasBookmark": true,
+    "countText": "共 1 条书签"
+  },
+  "consoleErrors": []
+}
