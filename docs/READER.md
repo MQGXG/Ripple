@@ -4,6 +4,8 @@
 > 读者：前端、后端开发
 > 上游：[ARCHITECTURE.md](ARCHITECTURE.md)
 > 下游：[IPC_API.md](IPC_API.md)
+>
+> 参考项目与阅读器对照见 [REFERENCES.md](REFERENCES.md)。当前阅读器下一阶段优先补阅读设置与阅读配色，再扩 PDF 能力。
 
 ## 1. EPUB
 

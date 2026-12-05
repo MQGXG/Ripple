@@ -25,6 +25,7 @@
 | 界面规范与设计 token | [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) |
 | 架构决策记录 | [docs/ADR/](docs/ADR/) |
 | 依赖台账、许可证、选型结论 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) |
+| 参考项目、许可证边界与阅读器对照 | [docs/REFERENCES.md](docs/REFERENCES.md) |
 | 技术验证项（spike） | [docs/SPIKES.md](docs/SPIKES.md) |
 | 立项原始蓝图（归档，供溯源） | [docs/source/RIPPLE_BLUEPRINT_V1.0.md](docs/source/RIPPLE_BLUEPRINT_V1.0.md) |
 
