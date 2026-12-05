@@ -3,9 +3,11 @@
 > 状态：现行台账
 > 读者：产品、前端、后端
 > 上游：[AGENTS.md](../AGENTS.md)、[DEPENDENCIES.md](DEPENDENCIES.md)
-> 下游：[READER.md](READER.md)、[ROADMAP.md](ROADMAP.md)
+> 下游：[READER.md](READER.md)、[READER_SCOPE.md](READER_SCOPE.md)、[ROADMAP.md](ROADMAP.md)
 
 本文记录四个参考项目的许可证边界、实际参考位置，以及阅读器方向的对照结论。参考项目只用于理解产品与工程思路，不把它们的代码、素材或设计文件直接搬进 Ripple。
+
+Ripple 最终做什么、什么时候做、哪些不做，见 [READER_SCOPE.md](READER_SCOPE.md)。本文只记录参考项目本身。
 
 本地参考路径为 `E:\mycodeHub\<项目名>`，位于 Ripple 仓库之外，不随仓库分发。
 

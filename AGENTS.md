@@ -14,6 +14,7 @@
 | IPC 命令、DTO、错误结构 | [docs/IPC_API.md](docs/IPC_API.md) |
 | 前端页面、Store、自动保存 | [docs/FRONTEND.md](docs/FRONTEND.md) |
 | 阅读器（EPUB / PDF / TXT / MD） | [docs/READER.md](docs/READER.md) |
+| 阅读器范围、优先级与取舍 | [docs/READER_SCOPE.md](docs/READER_SCOPE.md) |
 | 写作与 Markdown 兼容 | [docs/WRITER.md](docs/WRITER.md) |
 | 搜索与中文分词 | [docs/SEARCH.md](docs/SEARCH.md) |
 | 备份与恢复 | [docs/BACKUP.md](docs/BACKUP.md) |

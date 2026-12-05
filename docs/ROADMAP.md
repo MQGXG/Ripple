@@ -4,6 +4,8 @@
 > 读者：全体开发
 > 上游：[PRD.md](PRD.md)
 > 下游：[ACCEPTANCE.md](ACCEPTANCE.md)
+>
+> 阅读器的范围与优先级见 [READER_SCOPE.md](READER_SCOPE.md)，本文只保留里程碑顺序。
 
 ## 实施顺序
 

@@ -3,9 +3,9 @@
 > 状态：V1.0 基线
 > 读者：前端、后端开发
 > 上游：[ARCHITECTURE.md](ARCHITECTURE.md)
-> 下游：[IPC_API.md](IPC_API.md)
+> 下游：[IPC_API.md](IPC_API.md)、[READER_SCOPE.md](READER_SCOPE.md)
 >
-> 参考项目与阅读器对照见 [REFERENCES.md](REFERENCES.md)。当前阅读器下一阶段优先补阅读设置与阅读配色，再扩 PDF 能力。
+> 参考项目与阅读器对照见 [REFERENCES.md](REFERENCES.md)，范围与优先级见 [READER_SCOPE.md](READER_SCOPE.md)。当前优先做阅读侧栏、选中文字浮条与标注卡片，再补 TXT / Markdown 排版和章节规则。
 
 ## 1. EPUB
 
