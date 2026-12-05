@@ -6,8 +6,15 @@ import {
   pdfProgress,
 } from '@/features/reader/services/readerUtils'
 import {
+  defaultReaderPreferences,
+  normalizeReaderPreferences,
+} from '@/features/reader/services/readerPreferences'
+import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
+import { readerPaletteCssVars, readerPalettes, resolveReaderPalette } from '@/theme/readerPalettes'
+import {
   isTextHeading,
   splitTextChapters,
+  splitTextParagraphs,
   textProgress,
 } from '@/features/reader/services/textReader'
 import {
@@ -96,6 +103,12 @@ describe('reader helpers', () => {
     expect(chapters).toEqual([{ title: '全文', content: '第一行\n第二行' }])
   })
 
+  it('splits text chapters into paragraphs for spacing', () => {
+    expect(splitTextParagraphs('第一段\n\n第二段\n第三段')).toEqual(['第一段', '第二段\n第三段'])
+    expect(splitTextParagraphs('第一行\n第二行')).toEqual(['第一行', '第二行'])
+    expect(splitTextParagraphs('  \n ')).toEqual([])
+  })
+
   it('computes text progress from chapter index and scroll ratio', () => {
     expect(textProgress(0, 4, 0, 1000, 500)).toBe(0)
     expect(textProgress(1, 4, 250, 1000, 500)).toBeCloseTo(0.375, 6)
@@ -147,6 +160,82 @@ describe('reader helpers', () => {
     expect(HighlightSchema.parse(highlight)).toEqual(highlight)
     expect(HighlightListSchema.parse([highlight])).toEqual([highlight])
     expect(HighlightSchema.safeParse({ ...highlight, selectedText: '' }).success).toBe(true)
+  })
+
+  it('normalizes reader preferences and clamps unsafe values', () => {
+    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)
+
+    const normalized = normalizeReaderPreferences({
+      fontFamily: 'unknown',
+      fontSize: 100,
+      lineHeight: 0.1,
+      pageWidth: 1,
+      paragraphSpacing: 99,
+      textAlign: 'unknown',
+      paletteId: 'missing',
+      paletteMode: 'unknown',
+    })
+
+    expect(normalized.fontSize).toBe(30)
+    expect(normalized.lineHeight).toBe(1.4)
+    expect(normalized.pageWidth).toBe(520)
+    expect(normalized.paragraphSpacing).toBe(1.6)
+    expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
+    expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
+    expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
+    expect(normalized.paletteMode).toBe(defaultReaderPreferences.paletteMode)
+  })
+
+  it('ships complete reader palettes for both theme sides', () => {
+    expect(readerPalettes.length).toBeGreaterThanOrEqual(4)
+
+    for (const palette of readerPalettes) {
+      for (const side of [palette.light, palette.dark]) {
+        expect(side.background).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.text).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.accent).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.highlight.yellow).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.highlight.green).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.highlight.blue).toMatch(/^#[0-9a-f]{6}$/)
+        expect(side.highlight.pink).toMatch(/^#[0-9a-f]{6}$/)
+      }
+    }
+  })
+
+  it('resolves reader palette for the requested theme side', () => {
+    const light = resolveReaderPalette('eye', 'light')
+    const dark = resolveReaderPalette('eye', 'dark')
+
+    expect(light.background).not.toBe(dark.background)
+    expect(light.highlight.yellow).not.toBe(dark.highlight.yellow)
+
+    const vars = readerPaletteCssVars(light)
+    expect(vars['--ripple-canvas']).toBe(light.background)
+    expect(vars['--ripple-highlight-yellow']).toBe(light.highlight.yellow)
+  })
+
+  it('builds epub css with reader typography and colors', () => {
+    const colors = resolveReaderPalette('paper', 'dark')
+    const css = buildEpubReaderCss({
+      background: colors.background,
+      text: colors.text,
+      heading: colors.heading,
+      accent: colors.accent,
+      selection: colors.selection,
+      fontFamily: readerFontStack('serif'),
+      fontSize: 20,
+      lineHeight: 2,
+      pageWidth: 680,
+      paragraphSpacing: 1,
+      textAlign: 'justify',
+    })
+
+    expect(css).toContain('background-color:')
+    expect(css).toContain('font-size: 20px')
+    expect(css).toContain('line-height: 2')
+    expect(css).toContain('max-width: 680px')
+    expect(css).toContain('text-align: justify')
+    expect(css).toContain('::selection')
   })
 
   it('parses epub, text and pdf locators', () => {

@@ -1,0 +1,280 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import Button from '@/components/ui/Button.vue'
+import {
+  readerPreferenceLimits,
+  type ReaderPaletteMode,
+  type ReaderPreferences,
+} from '@/features/reader/services/readerPreferences'
+import {
+  readerPalettes,
+  resolveReaderPalette,
+  type ReaderPaletteThemeSide,
+} from '@/theme/readerPalettes'
+
+const props = defineProps<{
+  modelValue: ReaderPreferences
+  themeSide: ReaderPaletteThemeSide
+  fullscreen: boolean
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: ReaderPreferences]
+  close: []
+  reset: []
+  'toggle-fullscreen': []
+}>()
+
+const paletteModeOptions: Array<{ value: ReaderPaletteMode; label: string }> = [
+  { value: 'follow', label: '跟随外观' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+]
+
+const fontOptions = [
+  { value: 'sans', label: '系统黑体' },
+  { value: 'serif', label: '宋体' },
+] as const
+
+const alignOptions = [
+  { value: 'left', label: '左对齐' },
+  { value: 'justify', label: '两端对齐' },
+] as const
+
+const currentPaletteName = computed(
+  () => readerPalettes.find((palette) => palette.id === props.modelValue.paletteId)?.name ?? '宣纸',
+)
+
+function paletteColors(id: string) {
+  return resolveReaderPalette(id, props.themeSide)
+}
+
+function update<K extends keyof ReaderPreferences>(key: K, value: ReaderPreferences[K]) {
+  emit('update:modelValue', { ...props.modelValue, [key]: value })
+}
+
+function updateNumber(
+  key: 'fontSize' | 'lineHeight' | 'pageWidth' | 'paragraphSpacing',
+  event: Event,
+) {
+  const value = Number((event.target as HTMLInputElement).value)
+
+  if (Number.isFinite(value)) {
+    update(key, value)
+  }
+}
+
+function paletteStyle(id: string) {
+  const colors = resolveReaderPalette(id, props.themeSide)
+
+  return {
+    backgroundColor: colors.background,
+    color: colors.text,
+    borderColor: id === props.modelValue.paletteId ? colors.accent : colors.border,
+  }
+}
+</script>
+
+<template>
+  <aside
+    class="absolute inset-y-0 right-0 z-20 w-[21rem] overflow-y-auto border-l border-line bg-canvas p-4 shadow-xl"
+  >
+    <div class="mb-4 flex items-center justify-between">
+      <div>
+        <p class="text-[11px] tracking-[0.18em] text-ink/35">READING</p>
+        <h2 class="mt-1 text-sm font-medium">阅读设置</h2>
+      </div>
+      <div class="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="xs"
+          :aria-label="fullscreen ? '退出全屏' : '进入全屏'"
+          @click="emit('toggle-fullscreen')"
+        >
+          {{ fullscreen ? '退出全屏' : '全屏' }}
+        </Button>
+        <Button variant="ghost" size="xs" aria-label="关闭阅读设置" @click="emit('close')">
+          ×
+        </Button>
+      </div>
+    </div>
+
+    <div class="space-y-5">
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">字号</span>
+          <span class="text-xs tabular-nums text-ink/45">{{ modelValue.fontSize }} px</span>
+        </div>
+        <input
+          :value="modelValue.fontSize"
+          type="range"
+          :min="readerPreferenceLimits.fontSize.min"
+          :max="readerPreferenceLimits.fontSize.max"
+          :step="readerPreferenceLimits.fontSize.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="字号"
+          @input="updateNumber('fontSize', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">行距</span>
+          <span class="text-xs tabular-nums text-ink/45">{{
+            modelValue.lineHeight.toFixed(1)
+          }}</span>
+        </div>
+        <input
+          :value="modelValue.lineHeight"
+          type="range"
+          :min="readerPreferenceLimits.lineHeight.min"
+          :max="readerPreferenceLimits.lineHeight.max"
+          :step="readerPreferenceLimits.lineHeight.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="行距"
+          @input="updateNumber('lineHeight', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">页宽</span>
+          <span class="text-xs tabular-nums text-ink/45">{{ modelValue.pageWidth }} px</span>
+        </div>
+        <input
+          :value="modelValue.pageWidth"
+          type="range"
+          :min="readerPreferenceLimits.pageWidth.min"
+          :max="readerPreferenceLimits.pageWidth.max"
+          :step="readerPreferenceLimits.pageWidth.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="页宽"
+          @input="updateNumber('pageWidth', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">段间距</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.paragraphSpacing.toFixed(1) }} em
+          </span>
+        </div>
+        <input
+          :value="modelValue.paragraphSpacing"
+          type="range"
+          :min="readerPreferenceLimits.paragraphSpacing.min"
+          :max="readerPreferenceLimits.paragraphSpacing.max"
+          :step="readerPreferenceLimits.paragraphSpacing.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="段间距"
+          @input="updateNumber('paragraphSpacing', $event)"
+        />
+      </section>
+
+      <section>
+        <p class="text-xs text-ink/50">字体</p>
+        <div class="mt-2 inline-flex rounded-md border border-line p-1">
+          <button
+            v-for="option in fontOptions"
+            :key="option.value"
+            type="button"
+            class="rounded px-3 py-1.5 text-xs transition"
+            :class="
+              modelValue.fontFamily === option.value
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/60 hover:bg-surface-muted'
+            "
+            @click="update('fontFamily', option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <p class="text-xs text-ink/50">对齐</p>
+        <div class="mt-2 inline-flex rounded-md border border-line p-1">
+          <button
+            v-for="option in alignOptions"
+            :key="option.value"
+            type="button"
+            class="rounded px-3 py-1.5 text-xs transition"
+            :class="
+              modelValue.textAlign === option.value
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/60 hover:bg-surface-muted'
+            "
+            @click="update('textAlign', option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-ink/50">阅读配色</p>
+          <span class="text-[11px] text-ink/35">{{ currentPaletteName }}</span>
+        </div>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <button
+            v-for="palette in readerPalettes"
+            :key="palette.id"
+            type="button"
+            class="rounded-md border p-2 text-left transition hover:opacity-90"
+            :style="paletteStyle(palette.id)"
+            :class="palette.id === modelValue.paletteId ? 'ring-1 ring-accent' : ''"
+            :aria-pressed="palette.id === modelValue.paletteId"
+            @click="update('paletteId', palette.id)"
+          >
+            <span class="block text-xs font-medium">{{ palette.name }}</span>
+            <span class="mt-1 flex gap-1">
+              <span
+                class="h-1.5 w-4 rounded-full"
+                :style="{ backgroundColor: paletteColors(palette.id).text }"
+              ></span>
+              <span
+                class="h-1.5 w-4 rounded-full"
+                :style="{ backgroundColor: paletteColors(palette.id).accent }"
+              ></span>
+              <span
+                class="h-1.5 w-4 rounded-full"
+                :style="{ backgroundColor: paletteColors(palette.id).border }"
+              ></span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <p class="text-xs text-ink/50">配色模式</p>
+        <div class="mt-2 inline-flex rounded-md border border-line p-1">
+          <button
+            v-for="option in paletteModeOptions"
+            :key="option.value"
+            type="button"
+            class="rounded px-2.5 py-1.5 text-xs transition"
+            :class="
+              modelValue.paletteMode === option.value
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/60 hover:bg-surface-muted'
+            "
+            @click="update('paletteMode', option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+        <p class="mt-2 text-[11px] leading-5 text-ink/35">
+          「跟随外观」会随应用的浅色 / 深色切换；选择浅色或深色可让阅读页保持固定配色。
+        </p>
+      </section>
+
+      <div class="border-t border-line pt-3">
+        <Button variant="ghost" size="sm" class="w-full" @click="emit('reset')">
+          恢复阅读默认设置
+        </Button>
+      </div>
+    </div>
+  </aside>
+</template>

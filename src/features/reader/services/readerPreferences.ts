@@ -1,0 +1,158 @@
+import { ref } from 'vue'
+import { defaultReaderPaletteId, readerPalettes } from '@/theme/readerPalettes'
+import type { ReaderFontFamily } from './readerStyles'
+
+export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
+export type ReaderTextAlign = 'left' | 'justify'
+
+export interface ReaderPreferences {
+  version: 1
+  fontFamily: ReaderFontFamily
+  fontSize: number
+  lineHeight: number
+  pageWidth: number
+  paragraphSpacing: number
+  textAlign: ReaderTextAlign
+  paletteId: string
+  paletteMode: ReaderPaletteMode
+}
+
+export const readerPreferenceLimits = {
+  fontSize: { min: 14, max: 30, step: 1 },
+  lineHeight: { min: 1.4, max: 2.2, step: 0.1 },
+  pageWidth: { min: 520, max: 920, step: 20 },
+  paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
+} as const
+
+export const defaultReaderPreferences: ReaderPreferences = {
+  version: 1,
+  fontFamily: 'sans',
+  fontSize: 17,
+  lineHeight: 1.9,
+  pageWidth: 720,
+  paragraphSpacing: 0.8,
+  textAlign: 'left',
+  paletteId: defaultReaderPaletteId,
+  paletteMode: 'follow',
+}
+
+const STORAGE_KEY = 'ripple.reader.preferences'
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min
+  return Math.min(max, Math.max(min, value))
+}
+
+function round(value: number, step: number): number {
+  return Number((Math.round(value / step) * step).toFixed(2))
+}
+
+function isFontFamily(value: unknown): value is ReaderFontFamily {
+  return value === 'sans' || value === 'serif'
+}
+
+function isPaletteMode(value: unknown): value is ReaderPaletteMode {
+  return value === 'follow' || value === 'light' || value === 'dark'
+}
+
+function isTextAlign(value: unknown): value is ReaderTextAlign {
+  return value === 'left' || value === 'justify'
+}
+
+export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
+  const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const paletteId =
+    typeof source.paletteId === 'string' &&
+    readerPalettes.some((palette) => palette.id === source.paletteId)
+      ? source.paletteId
+      : defaultReaderPreferences.paletteId
+
+  return {
+    version: 1,
+    fontFamily: isFontFamily(source.fontFamily)
+      ? source.fontFamily
+      : defaultReaderPreferences.fontFamily,
+    fontSize: round(
+      clamp(
+        typeof source.fontSize === 'number' ? source.fontSize : defaultReaderPreferences.fontSize,
+        readerPreferenceLimits.fontSize.min,
+        readerPreferenceLimits.fontSize.max,
+      ),
+      readerPreferenceLimits.fontSize.step,
+    ),
+    lineHeight: round(
+      clamp(
+        typeof source.lineHeight === 'number'
+          ? source.lineHeight
+          : defaultReaderPreferences.lineHeight,
+        readerPreferenceLimits.lineHeight.min,
+        readerPreferenceLimits.lineHeight.max,
+      ),
+      readerPreferenceLimits.lineHeight.step,
+    ),
+    pageWidth: round(
+      clamp(
+        typeof source.pageWidth === 'number'
+          ? source.pageWidth
+          : defaultReaderPreferences.pageWidth,
+        readerPreferenceLimits.pageWidth.min,
+        readerPreferenceLimits.pageWidth.max,
+      ),
+      readerPreferenceLimits.pageWidth.step,
+    ),
+    paragraphSpacing: round(
+      clamp(
+        typeof source.paragraphSpacing === 'number'
+          ? source.paragraphSpacing
+          : defaultReaderPreferences.paragraphSpacing,
+        readerPreferenceLimits.paragraphSpacing.min,
+        readerPreferenceLimits.paragraphSpacing.max,
+      ),
+      readerPreferenceLimits.paragraphSpacing.step,
+    ),
+    textAlign: isTextAlign(source.textAlign)
+      ? source.textAlign
+      : defaultReaderPreferences.textAlign,
+    paletteId,
+    paletteMode: isPaletteMode(source.paletteMode)
+      ? source.paletteMode
+      : defaultReaderPreferences.paletteMode,
+  }
+}
+
+export function loadReaderPreferences(): ReaderPreferences {
+  if (typeof localStorage === 'undefined') return { ...defaultReaderPreferences }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw
+      ? normalizeReaderPreferences(JSON.parse(raw))
+      : { ...defaultReaderPreferences }
+  } catch {
+    return { ...defaultReaderPreferences }
+  }
+}
+
+export function saveReaderPreferences(preferences: ReaderPreferences): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences))
+  } catch {
+    // 阅读偏好写入失败不阻断阅读。
+  }
+}
+
+const preferences = ref<ReaderPreferences>(loadReaderPreferences())
+
+export function useReaderPreferences() {
+  function updatePreferences(patch: Partial<ReaderPreferences>): void {
+    preferences.value = normalizeReaderPreferences({ ...preferences.value, ...patch })
+    saveReaderPreferences(preferences.value)
+  }
+
+  function resetPreferences(): void {
+    preferences.value = { ...defaultReaderPreferences }
+    saveReaderPreferences(preferences.value)
+  }
+
+  return { preferences, updatePreferences, resetPreferences }
+}

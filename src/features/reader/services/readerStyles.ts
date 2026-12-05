@@ -1,0 +1,54 @@
+import type { ReaderContentStyle } from './readerTypes'
+
+const FONT_STACKS = {
+  sans: "'Segoe UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif",
+  serif: "'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', SimSun, serif",
+} as const
+
+export type ReaderFontFamily = keyof typeof FONT_STACKS
+
+export function readerFontStack(family: ReaderFontFamily): string {
+  return FONT_STACKS[family]
+}
+
+/**
+ * epub.js iframe 是独立文档，页面 token 不会自动穿透。
+ * 这里生成最小样式，背景、正文、标题、链接、选区和排版一起注入。
+ */
+export function buildEpubReaderCss(style: ReaderContentStyle): string {
+  return `
+html, body {
+  background-color: ${style.background} !important;
+  color: ${style.text} !important;
+}
+body {
+  font-family: ${style.fontFamily} !important;
+  font-size: ${style.fontSize}px !important;
+  line-height: ${style.lineHeight} !important;
+  text-align: ${style.textAlign} !important;
+  max-width: ${style.pageWidth}px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 1.5rem !important;
+  padding-right: 1.5rem !important;
+  box-sizing: border-box !important;
+}
+p, blockquote, li, dd, dt {
+  margin-bottom: ${style.paragraphSpacing}em !important;
+}
+h1, h2, h3, h4, h5, h6 {
+  color: ${style.heading} !important;
+}
+a {
+  color: ${style.accent} !important;
+}
+::selection {
+  background: ${style.selection} !important;
+  color: inherit !important;
+}
+img, svg, video {
+  max-width: 100% !important;
+  height: auto !important;
+}
+`.trim()
+}

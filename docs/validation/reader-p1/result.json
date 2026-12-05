@@ -1,0 +1,53 @@
+{
+  "env": {
+    "platform": "Windows 11",
+    "webview2": "158.0.4370.61",
+    "scale": "100%"
+  },
+  "epub": {
+    "palette": "青禾 / 深色",
+    "htmlBackground": "rgb(24, 29, 24)",
+    "bodyBackground": "rgb(24, 29, 24)",
+    "bodyColor": "rgb(220, 229, 215)",
+    "fontSize": "17px",
+    "lineHeight": "32.3px",
+    "textAlign": "left",
+    "maxWidth": "720px"
+  },
+  "text": {
+    "palette": "青禾 / 深色",
+    "fontSize": "17px",
+    "lineHeight": "32.3px",
+    "maxWidth": "720px",
+    "paragraphs": 10,
+    "paragraphMargin": "13.6px"
+  },
+  "pdf": {
+    "viewerBackground": "rgb(24, 29, 24)",
+    "canvasBackground": "rgb(255, 255, 255)"
+  },
+  "followAppearance": {
+    "appTheme": "dark",
+    "readerTheme": "paper / dark",
+    "pageBackground": "rgb(27, 25, 22)",
+    "bodyBackground": "rgb(27, 25, 22)",
+    "bodyColor": "rgb(230, 223, 210)"
+  },
+  "fixedLightWithDarkApp": {
+    "appTheme": "dark",
+    "readerTheme": "paper / light",
+    "pageBackground": "rgb(247, 243, 232)",
+    "bodyBackground": "rgb(247, 243, 232)",
+    "bodyColor": "rgb(41, 36, 29)"
+  },
+  "fontSlider": {
+    "changedTo": "22px",
+    "iframeFontSize": "22px",
+    "persistedFontSize": 22
+  },
+  "fullscreen": {
+    "isFullscreen": true,
+    "permissionError": null
+  },
+  "consoleErrors": 0
+}

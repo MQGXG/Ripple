@@ -34,20 +34,20 @@
 
 ## 3. 组件规范
 
-| 组件 | 规范 |
-|---|---|
-| 按钮 | 统一使用 `src/components/ui/Button.vue`；变体 `primary` / `secondary` / `ghost` / `danger`，尺寸 `xs` / `sm` / `md`；链接按钮用 `buttonVariants()` |
-| 卡片 | 统一使用 `src/components/ui/Card.vue`，不在页面重复写边框与表面色 |
-| 输入框 | 统一使用 `src/components/ui/Field.vue`，支持单行与多行 |
-| 错误提示 | 统一使用 `src/components/ui/ErrorBanner.vue` |
-| 空状态 | 统一使用 `src/components/ui/EmptyState.vue` |
-| 页头 | 统一使用 `src/components/ui/PageHeader.vue` |
-| 书籍封面 | 统一使用 `src/features/library/components/BookCover.vue` |
-| 弹窗 | 简洁、明确层级 |
-| 侧边栏 | 固定宽度、低对比度背景 |
-| 分割线 | 细线、浅灰 |
-| 图标 | 统一线性图标，必要时使用填充 |
-| 正文 | 中文优先系统字体，英文使用现代无衬线字体 |
+| 组件     | 规范                                                                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 按钮     | 统一使用 `src/components/ui/Button.vue`；变体 `primary` / `secondary` / `ghost` / `danger`，尺寸 `xs` / `sm` / `md`；链接按钮用 `buttonVariants()` |
+| 卡片     | 统一使用 `src/components/ui/Card.vue`，不在页面重复写边框与表面色                                                                                  |
+| 输入框   | 统一使用 `src/components/ui/Field.vue`，支持单行与多行                                                                                             |
+| 错误提示 | 统一使用 `src/components/ui/ErrorBanner.vue`                                                                                                       |
+| 空状态   | 统一使用 `src/components/ui/EmptyState.vue`                                                                                                        |
+| 页头     | 统一使用 `src/components/ui/PageHeader.vue`                                                                                                        |
+| 书籍封面 | 统一使用 `src/features/library/components/BookCover.vue`                                                                                           |
+| 弹窗     | 简洁、明确层级                                                                                                                                     |
+| 侧边栏   | 固定宽度、低对比度背景                                                                                                                             |
+| 分割线   | 细线、浅灰                                                                                                                                         |
+| 图标     | 统一线性图标，必要时使用填充                                                                                                                       |
+| 正文     | 中文优先系统字体，英文使用现代无衬线字体                                                                                                           |
 
 品牌展示字体不直接用于正文编辑区域。正文优先保证阅读舒适度和系统兼容性。
 
@@ -140,7 +140,7 @@
 document.documentElement.dataset.theme = 'dark'
 ```
 
-主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；原生标题栏通过 `getCurrentWindow().setTheme()` 同步。但 EPUB iframe 与 PDF 页面内容仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
+主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；原生标题栏通过 `getCurrentWindow().setTheme()` 同步。阅读器使用独立的 `ripple.reader.preferences` 与阅读配色：阅读页局部覆盖语义 token，EPUB iframe 注入样式，TXT / Markdown 直接应用，PDF 外围跟随且页面保持白底。
 
 ### 5.5 圆角与阴影
 
@@ -153,8 +153,17 @@ document.documentElement.dataset.theme = 'dark'
 - 皮肤背景应用到 `App.vue` 根节点；侧栏在皮肤模式下使用半透明背景，卡片继续使用 `bg-surface/60` 让底纹透出。
 - 当前预设底纹是项目内原创 SVG（`src/assets/skins/`），不使用参考项目素材。
 - 自定义背景图上传尚未接入；接入时需要校验图片、压缩、托管到资料库并支持恢复默认。
-- 皮肤只影响应用界面；EPUB iframe 与 PDF 页面内容尚未跟随。
+- 皮肤只影响应用界面；阅读页使用独立阅读配色，不强制继承皮肤。
+- EPUB iframe、TXT / Markdown 正文、PDF 外围都已分别处理；PDF 页面内容默认保持白底。
 - 原生标题栏颜色由 Tauri 窗口主题同步；WebView2 默认右键菜单已拦截，F12 保留在开发模式。
+
+### 5.7 阅读器配色
+
+- 阅读配色在 `src/theme/readerPalettes.ts`，与应用皮肤分开。
+- 当前预设：宣纸、青禾、墨色、雪白；每套包含亮色 / 暗色两侧。
+- 阅读页根节点通过 `readerPaletteCssVars()` 局部覆盖 `--ripple-canvas`、`--ripple-text`、`--ripple-accent` 等语义 token，不改变应用其他页面。
+- EPUB 由 `ReaderAdapter.setReaderStyle()` 注入 iframe；TXT / Markdown 使用同一套排版值；PDF 外围跟随背景，canvas 页面保持白底。
+- 高亮色跟随阅读配色，不再固定使用一套 hex。
 
 ## 6. 可访问性
 

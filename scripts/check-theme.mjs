@@ -2,7 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const root = path.resolve('src')
-const allowHex = new Set(['styles/tokens.css', 'theme/highlightColors.ts'])
+const allowHex = new Set([
+  'styles/tokens.css',
+  'theme/highlightColors.ts',
+  'theme/readerPalettes.ts',
+])
 const allowWhite = new Set(['features/reader/services/pdfReader.ts'])
 
 const rules = [
@@ -17,7 +21,8 @@ const rules = [
   },
   {
     label: '旧品牌别名（请改用 canvas / accent / surface-muted / line）',
-    pattern: /\b(?:(?:dark|hover|focus|active|disabled|group-hover):)*(?:bg|text|border|from|to|via|ring|fill|stroke|divide)-(?:teal|ivory|mist|stone)\b/,
+    pattern:
+      /\b(?:(?:dark|hover|focus|active|disabled|group-hover):)*(?:bg|text|border|from|to|via|ring|fill|stroke|divide)-(?:teal|ivory|mist|stone)\b/,
   },
 ]
 

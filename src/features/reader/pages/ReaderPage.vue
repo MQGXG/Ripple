@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import { libraryAssetUrl } from '@/services/ipc/assets'
@@ -8,6 +9,7 @@ import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
 import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
 import {
   EpubReaderAdapter,
+  type ReaderContentStyle,
   type ReaderLocation,
   type ReaderLocator,
   type ReaderSelection,
@@ -15,6 +17,9 @@ import {
 } from '@/features/reader/services/readerAdapter'
 import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
+import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
+import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
+import { readerFontStack } from '@/features/reader/services/readerStyles'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
   createAnnotation,
@@ -27,11 +32,14 @@ import {
 } from '@/features/reader/services/annotations'
 import {
   splitTextChapters,
+  splitTextParagraphs,
   textProgress,
   type TextChapter,
 } from '@/features/reader/services/textReader'
 import type { BookDetail, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
-import { highlightColors } from '@/theme/highlightColors'
+import { highlightColorNames, type HighlightColorName } from '@/theme/highlightColors'
+import { readerPaletteCssVars, resolveReaderPalette } from '@/theme/readerPalettes'
+import { useAppearance } from '@/theme/useAppearance'
 import Button from '@/components/ui/Button.vue'
 import { buttonVariants } from '@/components/ui/buttonStyles'
 
@@ -65,6 +73,11 @@ const highlightError = ref<string | null>(null)
 const selection = ref<ReaderSelection | null>(null)
 const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
+const readerSettingsOpen = ref(false)
+const fullscreen = ref(false)
+
+const { effectiveTheme } = useAppearance()
+const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
@@ -83,6 +96,42 @@ const percentLabel = computed(() => {
   return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
 })
 const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
+const textParagraphs = computed(() => splitTextParagraphs(currentTextChapter.value))
+const readerThemeSide = computed<'light' | 'dark'>(() =>
+  preferences.value.paletteMode === 'follow' ? effectiveTheme.value : preferences.value.paletteMode,
+)
+const readerPalette = computed(() =>
+  resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
+)
+const readerThemeVars = computed(() => readerPaletteCssVars(readerPalette.value))
+const readerContentStyle = computed<ReaderContentStyle>(() => ({
+  background: readerPalette.value.background,
+  text: readerPalette.value.text,
+  heading: readerPalette.value.heading,
+  accent: readerPalette.value.accent,
+  selection: readerPalette.value.selection,
+  fontFamily: readerFontStack(preferences.value.fontFamily),
+  fontSize: preferences.value.fontSize,
+  lineHeight: preferences.value.lineHeight,
+  pageWidth: preferences.value.pageWidth,
+  paragraphSpacing: preferences.value.paragraphSpacing,
+  textAlign: preferences.value.textAlign,
+}))
+const readerTextStyle = computed(() => ({
+  fontFamily: readerContentStyle.value.fontFamily,
+  fontSize: `${readerContentStyle.value.fontSize}px`,
+  lineHeight: String(readerContentStyle.value.lineHeight),
+  textAlign: readerContentStyle.value.textAlign,
+}))
+const readerHighlights = computed(() =>
+  highlightColorNames.map((name) => ({ name, hex: readerPalette.value.highlight[name] })),
+)
+const textWordCount = computed(() => currentTextChapter.value.replace(/\s/g, '').length)
+const modeLabel = computed(() => {
+  if (mode.value === 'pdf') return 'PDF'
+  if (mode.value === 'text') return 'TXT / Markdown'
+  return 'EPUB'
+})
 const tocItems = computed<ReaderTocItem[]>(() => {
   if (mode.value === 'pdf') return []
   if (mode.value !== 'text') return toc.value
@@ -168,6 +217,7 @@ async function openEpub(relativePath: string) {
   }
 
   await adapter.open(libraryAssetUrl(relativePath), viewer.value)
+  adapter.setReaderStyle(readerContentStyle.value)
   toc.value = adapter.getToc()
   unsubscribe = adapter.onLocationChange(handleEpubLocation)
   unsubscribeSelection = adapter.onSelected((selected) => {
@@ -299,6 +349,7 @@ function toggleToc() {
   if (tocOpen.value) {
     bookmarksOpen.value = false
     highlightsOpen.value = false
+    readerSettingsOpen.value = false
   }
 }
 
@@ -308,6 +359,7 @@ function toggleBookmarks() {
   if (bookmarksOpen.value) {
     tocOpen.value = false
     highlightsOpen.value = false
+    readerSettingsOpen.value = false
   }
 }
 
@@ -317,7 +369,64 @@ function toggleHighlights() {
   if (highlightsOpen.value) {
     tocOpen.value = false
     bookmarksOpen.value = false
+    readerSettingsOpen.value = false
   }
+}
+
+function toggleReaderSettings() {
+  readerSettingsOpen.value = !readerSettingsOpen.value
+
+  if (readerSettingsOpen.value) {
+    tocOpen.value = false
+    bookmarksOpen.value = false
+    highlightsOpen.value = false
+  }
+}
+
+function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
+async function syncFullscreen(): Promise<void> {
+  if (!isTauriRuntime()) {
+    fullscreen.value = Boolean(document.fullscreenElement)
+    return
+  }
+
+  try {
+    fullscreen.value = await getCurrentWindow().isFullscreen()
+  } catch {
+    fullscreen.value = false
+  }
+}
+
+async function toggleFullscreen(): Promise<void> {
+  if (isTauriRuntime()) {
+    try {
+      const next = !fullscreen.value
+      await getCurrentWindow().setFullscreen(next)
+      fullscreen.value = await getCurrentWindow().isFullscreen()
+    } catch {
+      fullscreen.value = false
+    }
+    return
+  }
+
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else {
+      await document.documentElement.requestFullscreen()
+    }
+    fullscreen.value = Boolean(document.fullscreenElement)
+  } catch {
+    fullscreen.value = false
+  }
+}
+
+function highlightFill(name: string | null): string {
+  const fallback = readerPalette.value.highlight.yellow
+  return readerPalette.value.highlight[name as HighlightColorName] ?? fallback
 }
 
 function bookmarkLabel(): string {
@@ -384,14 +493,28 @@ function highlightCfi(highlight: Highlight): string | null {
   return locator?.type === 'epub' ? locator.cfi : null
 }
 
+function clearRenderedHighlights() {
+  for (const highlight of highlights.value) {
+    const cfi = highlightCfi(highlight)
+
+    if (cfi) {
+      adapter.removeHighlight(cfi)
+    }
+  }
+}
+
 function renderHighlights() {
   if (mode.value !== 'epub') return
+
+  clearRenderedHighlights()
 
   for (const highlight of highlights.value) {
     const cfi = highlightCfi(highlight)
 
     if (cfi) {
-      adapter.addHighlight(cfi, highlight.color ?? 'yellow', () => openHighlightById(highlight.id))
+      adapter.addHighlight(cfi, highlightFill(highlight.color), () =>
+        openHighlightById(highlight.id),
+      )
     }
   }
 }
@@ -430,7 +553,7 @@ async function addHighlight(color: string) {
     )
 
     highlights.value = [...highlights.value, saved]
-    adapter.addHighlight(selected.cfiRange, color, () => openHighlightById(saved.id))
+    adapter.addHighlight(selected.cfiRange, highlightFill(color), () => openHighlightById(saved.id))
     selection.value = null
     adapter.clearSelection()
   } catch (cause) {
@@ -457,7 +580,7 @@ async function changeHighlightColor(highlight: Highlight, color: string) {
 
     if (cfi) {
       adapter.removeHighlight(cfi)
-      adapter.addHighlight(cfi, color, () => openHighlightById(highlight.id))
+      adapter.addHighlight(cfi, highlightFill(color), () => openHighlightById(highlight.id))
     }
   } catch (cause) {
     highlightError.value = toIpcError(cause).message
@@ -658,7 +781,30 @@ function scrollText(direction: 1 | -1) {
   })
 }
 
+function onFullscreenChange() {
+  if (!isTauriRuntime()) {
+    fullscreen.value = Boolean(document.fullscreenElement)
+  }
+}
+
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    if (readerSettingsOpen.value) {
+      readerSettingsOpen.value = false
+    } else if (tocOpen.value || bookmarksOpen.value || highlightsOpen.value) {
+      tocOpen.value = false
+      bookmarksOpen.value = false
+      highlightsOpen.value = false
+    }
+    return
+  }
+
+  const target = event.target as HTMLElement | null
+
+  if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+    return
+  }
+
   if (event.key === 'ArrowRight' || event.key === 'PageDown') {
     nextPage()
   } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
@@ -666,13 +812,41 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+watch(
+  readerContentStyle,
+  (style) => {
+    if (mode.value === 'epub') {
+      adapter.setReaderStyle(style)
+    }
+  },
+  { deep: true },
+)
+
+watch(readerPalette, () => {
+  if (mode.value === 'epub') {
+    renderHighlights()
+  }
+})
+
 onMounted(() => {
   void openReader()
+  void syncFullscreen()
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+
+  if (isTauriRuntime()) {
+    void getCurrentWindow()
+      .setFullscreen(false)
+      .catch(() => {})
+  } else if (document.fullscreenElement) {
+    void document.exitFullscreen().catch(() => {})
+  }
+
   flushProgress()
   unsubscribe?.()
   unsubscribeSelection?.()
@@ -682,7 +856,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="flex h-full min-h-0 flex-col bg-canvas">
+  <section
+    class="reader-page flex h-full min-h-0 flex-col bg-canvas text-ink"
+    :style="readerThemeVars"
+  >
     <header class="flex items-center gap-3 border-b border-line px-4 py-2">
       <RouterLink to="/library" :class="buttonVariants('ghost', 'xs')"> ← 书库 </RouterLink>
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
@@ -708,6 +885,9 @@ onUnmounted(() => {
       >
         高亮
       </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
+        Aa
+      </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage"> 上一页 </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage"> 下一页 </Button>
     </header>
@@ -723,15 +903,33 @@ onUnmounted(() => {
         class="h-full overflow-y-auto px-6 py-6"
         @scroll.passive="onTextScroll"
       >
-        <article class="mx-auto max-w-3xl">
-          <h2 class="mb-4 text-lg font-medium text-ink/80">
+        <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
+          <h2 class="mb-4 text-lg font-medium" :style="{ color: 'var(--ripple-reader-heading)' }">
             {{ textChapters[textChapterIndex]?.title ?? '' }}
           </h2>
-          <div class="whitespace-pre-wrap break-words text-[15px] leading-8 text-ink/85">
-            {{ currentTextChapter }}
+          <div :style="readerTextStyle">
+            <p
+              v-for="(paragraph, index) in textParagraphs"
+              :key="index"
+              class="whitespace-pre-wrap break-words"
+              :style="{ marginBottom: `${preferences.paragraphSpacing}em` }"
+            >
+              {{ paragraph }}
+            </p>
           </div>
         </article>
       </div>
+
+      <ReaderSettingsPanel
+        v-if="readerSettingsOpen"
+        :model-value="preferences"
+        :theme-side="readerThemeSide"
+        :fullscreen="fullscreen"
+        @update:model-value="updatePreferences"
+        @close="readerSettingsOpen = false"
+        @reset="resetPreferences"
+        @toggle-fullscreen="toggleFullscreen"
+      />
 
       <div
         v-if="selection"
@@ -740,7 +938,7 @@ onUnmounted(() => {
         <div class="flex items-center gap-2">
           <span class="px-1 text-xs text-ink/50">高亮</span>
           <button
-            v-for="color in highlightColors"
+            v-for="color in readerHighlights"
             :key="color.name"
             type="button"
             class="h-6 w-6 rounded-full border border-ink/10 transition hover:scale-110 disabled:opacity-40"
@@ -927,7 +1125,7 @@ onUnmounted(() => {
               <div class="flex items-center justify-between">
                 <div class="flex gap-1">
                   <button
-                    v-for="color in highlightColors"
+                    v-for="color in readerHighlights"
                     :key="color.name"
                     type="button"
                     class="h-5 w-5 rounded-full border"
@@ -952,10 +1150,22 @@ onUnmounted(() => {
     </div>
 
     <footer
-      class="flex items-center justify-between border-t border-line px-4 py-1 text-[11px] text-ink/40"
+      class="flex items-center justify-between gap-4 border-t border-line px-4 py-1 text-[11px] text-ink/40"
     >
-      <span class="truncate">{{ currentLabel }}</span>
-      <span>← / → 翻页</span>
+      <span class="min-w-0 truncate">{{ currentLabel }}</span>
+      <span class="flex shrink-0 items-center gap-3 tabular-nums">
+        <span v-if="mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
+        <span>{{ percentLabel }}</span>
+        <span>{{ modeLabel }}</span>
+        <span>← / → 翻页</span>
+      </span>
     </footer>
   </section>
 </template>
+
+<style scoped>
+.reader-page ::selection {
+  background: var(--ripple-reader-selection);
+  color: inherit;
+}
+</style>

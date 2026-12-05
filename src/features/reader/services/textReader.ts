@@ -98,6 +98,28 @@ export function splitTextChapters(text: string): TextChapter[] {
 }
 
 /**
+ * 把章节内容拆成段，供阅读器应用段间距。
+ * 优先按空行分段；没有空行时退回按单行分段，避免整章只有一个巨大段落。
+ */
+export function splitTextParagraphs(text: string): string[] {
+  const normalized = text.replace(/\r\n?/g, '\n').trim()
+
+  if (!normalized) return []
+
+  const blocks = normalized
+    .split(/\n\s*\n+/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+
+  if (blocks.length > 1) return blocks
+
+  return normalized
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+/**
  * 文本阅读进度：章节序号 + 当前章节内的滚动比例。
  */
 export function textProgress(

@@ -38,8 +38,9 @@ AppShell
 - 颜色只从 `src/styles/tokens.css` 的语义变量取，`src/styles/main.css` 用 `@theme inline` 映射为 Tailwind 工具类。
 - 页面使用 `bg-canvas`、`bg-surface`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义类。
 - 按钮、卡片、输入框、错误提示、空状态、页头统一使用 `src/components/ui/` 下的组件。
-- 高亮色统一在 `src/theme/highlightColors.ts`。
-- 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换，偏好暂存 localStorage。
+- 高亮名称与兜底色在 `src/theme/highlightColors.ts`；阅读器实际高亮色由当前阅读配色的 `highlight` 集合提供。
+- 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换，偏好写入 `localStorage` 的 `ripple.appearance`。
+- 阅读排版与阅读配色在 `src/theme/readerPalettes.ts`、`src/features/reader/services/readerPreferences.ts`，偏好写入 `localStorage` 的 `ripple.reader.preferences`；阅读页局部覆盖语义 token，不影响应用皮肤。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
 - 新增页面必须同时适配浅色、深色和至少一套皮肤；阅读器新表面要单独处理 iframe/canvas 主题。
 

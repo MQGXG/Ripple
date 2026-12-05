@@ -19,6 +19,20 @@ export interface ReaderLocation {
   percentage: number
 }
 
+export interface ReaderContentStyle {
+  background: string
+  text: string
+  heading: string
+  accent: string
+  selection: string
+  fontFamily: string
+  fontSize: number
+  lineHeight: number
+  pageWidth: number
+  paragraphSpacing: number
+  textAlign: 'left' | 'justify'
+}
+
 export interface ReaderTocItem {
   id: string
   label: string
@@ -41,7 +55,8 @@ export interface ReaderAdapter {
   currentLocation(): ReaderLocation | null
   onLocationChange(handler: (location: ReaderLocation) => void): () => void
   onSelected(handler: (selection: ReaderSelection) => void): () => void
-  addHighlight(cfiRange: string, color: string, onClick?: () => void): void
+  setReaderStyle(style: ReaderContentStyle): void
+  addHighlight(cfiRange: string, fill: string, onClick?: () => void): void
   removeHighlight(cfiRange: string): void
   clearSelection(): void
   destroy(): void

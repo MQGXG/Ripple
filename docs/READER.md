@@ -16,7 +16,7 @@
 - 处理目录、分页、字体大小、行距、主题和高亮。
 - EPUB 文件可能存在异常结构，需要错误隔离和导入校验。
 
-M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打开 `asset` URL，渲染正文、目录与翻页，阅读进度写入 `reading_progress` 并在再次打开时按 CFI 恢复。字号、行距、主题、高亮仍未实现。
+M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打开 `asset` URL，渲染正文、目录与翻页，阅读进度写入 `reading_progress` 并在再次打开时按 CFI 恢复。字号、行距、阅读配色已通过 `setReaderStyle` 注入 iframe，见第 10 节；高亮与批注见第 8 节。
 
 ## 2. PDF
 
@@ -101,15 +101,15 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 ## 7. 已落地文件（M2.2）
 
-| 位置 | 内容 |
-|---|---|
-| `src/features/reader/services/readerTypes.ts` | `ReaderAdapter`、`ReaderLocator`、`ReaderLocation`、`ReaderTocItem` |
-| `src/features/reader/services/readerAdapter.ts` | `EpubReaderAdapter`：epub.js 唯一接入点 |
-| `src/features/reader/services/readerUtils.ts` | 目录扁平化、百分比裁剪、location 映射 |
-| `src/features/reader/services/readingProgress.ts` | 进度 IPC 封装 |
-| `src/features/reader/pages/ReaderPage.vue` | 阅读页、目录面板、翻页、进度显示 |
-| `src-tauri/src/application/reader.rs` | `ReaderService` |
-| `src-tauri/src/infrastructure/database/repositories/reading_progress_repository.rs` | 进度 upsert / 查询 |
+| 位置                                                                                | 内容                                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `src/features/reader/services/readerTypes.ts`                                       | `ReaderAdapter`、`ReaderLocator`、`ReaderLocation`、`ReaderTocItem` |
+| `src/features/reader/services/readerAdapter.ts`                                     | `EpubReaderAdapter`：epub.js 唯一接入点                             |
+| `src/features/reader/services/readerUtils.ts`                                       | 目录扁平化、百分比裁剪、location 映射                               |
+| `src/features/reader/services/readingProgress.ts`                                   | 进度 IPC 封装                                                       |
+| `src/features/reader/pages/ReaderPage.vue`                                          | 阅读页、目录面板、翻页、进度显示                                    |
+| `src-tauri/src/application/reader.rs`                                               | `ReaderService`                                                     |
+| `src-tauri/src/infrastructure/database/repositories/reading_progress_repository.rs` | 进度 upsert / 查询                                                  |
 
 ## 8. 高亮与批注
 
@@ -131,3 +131,34 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 大文件解析放后台任务。
 - 避免在 Vue 响应式系统中长期保存超大 PDF 页面对象或完整 EPUB 资源树。
 - 缩略图与缓存异步生成。
+
+## 10. 阅读设置与阅读配色
+
+已落地（P1）：
+
+- 阅读页右上角 `Aa` 面板提供字号、行距、页宽、段间距、字体、对齐、阅读配色与配色模式。
+- 字号 14–30 px，行距 1.4–2.2，页宽 520–920 px，段间距 0–1.6 em；越界值在写入前收敛。
+- 字体只使用系统字体：系统黑体、宋体，不打包商业字体。
+- 阅读配色为项目原创：宣纸、青禾、墨色、雪白；每套有亮色与暗色两侧。
+- 配色模式：跟随外观 / 浅色 / 深色。阅读页可以使用与应用皮肤不同的明暗配色。
+- 阅读页只在根节点局部覆盖语义 token，不修改 `App.vue` 或其他页面。
+- EPUB：`EpubReaderAdapter.setReaderStyle()` 通过 epub.js `themes.registerCss()` + `select()` / `update()` 注入 iframe，并在新 section 渲染时重新应用。
+- TXT / Markdown：同一套字号、行距、页宽、对齐、段间距作用在正文；章节按空行拆段。
+- PDF：外围背景跟随阅读配色，页面 canvas 默认保持白底，不强制反色。
+- 高亮色从当前阅读配色的 `highlight` 集合取色；切换配色后重新渲染已有高亮。
+- 阅读页底部状态栏显示当前章节 / 页码、字数（文本）、百分比、格式。
+- 全屏通过 Tauri `setFullscreen` / `isFullscreen`，需要 `core:window:allow-set-fullscreen` 与 `core:window:allow-is-fullscreen`；离开阅读页时退出全屏。
+- 偏好暂存 `localStorage` 的 `ripple.reader.preferences`；后续迁移到 SQLite `app_settings` 时保持字段兼容。
+
+相关文件：
+
+| 位置                                                     | 内容                               |
+| -------------------------------------------------------- | ---------------------------------- |
+| `src/theme/readerPalettes.ts`                            | 阅读配色预设与语义 token 映射      |
+| `src/features/reader/services/readerPreferences.ts`      | 偏好默认值、校验、持久化           |
+| `src/features/reader/services/readerStyles.ts`           | EPUB 样式生成、字体栈              |
+| `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板                  |
+| `src/features/reader/services/readerAdapter.ts`          | iframe 主题注入                    |
+| `src/features/reader/pages/ReaderPage.vue`               | 阅读页状态、TXT 排版、状态栏、全屏 |
+
+验证记录见 [P1 阅读设置验证](validation/reader-p1/README.md)。

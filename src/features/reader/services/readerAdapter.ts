@@ -3,16 +3,18 @@ import type { Book, Contents, Rendition } from 'epubjs'
 import type { Location as EpubLocation } from 'epubjs'
 import type {
   ReaderAdapter,
+  ReaderContentStyle,
   ReaderLocation,
   ReaderLocator,
   ReaderSelection,
   ReaderTocItem,
 } from './readerTypes'
+import { buildEpubReaderCss } from './readerStyles'
 import { flattenToc, toReaderLocation } from './readerUtils'
-import { highlightHex } from '@/theme/highlightColors'
 
 export type {
   ReaderAdapter,
+  ReaderContentStyle,
   ReaderLocation,
   ReaderLocator,
   ReaderSelection,
@@ -29,6 +31,8 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private rendition: Rendition | null = null
   private toc: ReaderTocItem[] = []
   private handler: ((location: ReaderLocation) => void) | null = null
+  private readerStyle: ReaderContentStyle | null = null
+  private themeRegistered = false
   private locationsReady = false
 
   async open(url: string, container: HTMLElement): Promise<void> {
@@ -52,6 +56,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
+      this.applyReaderStyle()
     })
 
     rendition.on('relocated', (location: EpubLocation) => {
@@ -66,6 +71,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     })
 
     await rendition.display()
+    this.applyReaderStyle()
 
     // locations 用于把 CFI 换算成全书百分比。生成完成后重新上报一次当前位置，
     // 让百分比从 0 更新为真实值；失败不影响阅读。
@@ -165,9 +171,29 @@ export class EpubReaderAdapter implements ReaderAdapter {
     }
   }
 
-  addHighlight(cfiRange: string, color: string, onClick?: () => void): void {
+  setReaderStyle(style: ReaderContentStyle): void {
+    this.readerStyle = style
+    this.applyReaderStyle()
+  }
+
+  private applyReaderStyle(): void {
+    if (!this.rendition || !this.readerStyle) return
+
+    const theme = 'ripple-reader'
+    this.rendition.themes.registerCss(theme, buildEpubReaderCss(this.readerStyle))
+
+    if (!this.themeRegistered) {
+      this.rendition.themes.select(theme)
+      this.themeRegistered = true
+      return
+    }
+
+    this.rendition.themes.update(theme)
+  }
+
+  addHighlight(cfiRange: string, fill: string, onClick?: () => void): void {
     this.rendition?.annotations.highlight(cfiRange, {}, onClick, 'ripple-highlight', {
-      fill: highlightHex(color),
+      fill,
       'fill-opacity': '0.35',
       'mix-blend-mode': 'multiply',
     })
@@ -196,6 +222,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.rendition = null
     this.book = null
     this.toc = []
+    this.themeRegistered = false
     this.locationsReady = false
   }
 }
