@@ -76,6 +76,7 @@ const toc = ref<ReaderTocItem[]>([])
 const sidebarOpen = ref(false)
 const sidebarTab = ref<ReaderSidebarTab>('toc')
 const viewer = ref<HTMLDivElement | null>(null)
+const pageRef = ref<HTMLElement | null>(null)
 const textViewer = ref<HTMLDivElement | null>(null)
 const pdfViewer = ref<HTMLDivElement | null>(null)
 const textChapters = ref<TextChapter[]>([])
@@ -110,6 +111,11 @@ const searchMatches = ref<ReaderSearchMatch[]>([])
 const searchActiveIndex = ref(0)
 const searchBusy = ref(false)
 const searchError = ref<string | null>(null)
+const rulerVisible = ref(false)
+const rulerTop = ref(0)
+const rulerLeft = ref(0)
+const rulerWidth = ref(0)
+const RULER_HEIGHT = 36
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -433,6 +439,7 @@ function handleBookChange(next: string, previous: string) {
   if (!next || !previous || next === previous) return
 
   closeSearch()
+  rulerVisible.value = false
   flushProgress()
   unsubscribe?.()
   unsubscribeSelection?.()
@@ -763,6 +770,71 @@ function toggleSearch() {
     openSearch()
   }
 }
+
+function toggleReadingRuler() {
+  updatePreferences({ readingRuler: !preferences.value.readingRuler })
+
+  if (!preferences.value.readingRuler) {
+    rulerVisible.value = false
+  }
+}
+
+function placeRuler(clientX: number, clientY: number) {
+  const element = pageRef.value
+
+  if (!element || !preferences.value.readingRuler) return
+
+  const rect = element.getBoundingClientRect()
+  const top = clientY - rect.top - RULER_HEIGHT / 2
+  const contentTop = preferences.value.chromePinned ? 56 : 0
+  const contentBottom = rect.height - (preferences.value.chromePinned ? 44 : 0)
+
+  if (top + RULER_HEIGHT < contentTop + 4 || top > contentBottom - 4) {
+    rulerVisible.value = false
+    return
+  }
+
+  rulerTop.value = Math.min(Math.max(top, contentTop), contentBottom - RULER_HEIGHT)
+  rulerLeft.value = 0
+  rulerWidth.value = rect.width
+  rulerVisible.value = true
+}
+
+function handleRulerPointerMove(event: PointerEvent) {
+  if (!preferences.value.readingRuler) return
+
+  const target = event.target as Element | null
+
+  if (target?.closest?.('header, footer, aside, [role="menu"], [aria-label="阅读器搜索"]')) {
+    rulerVisible.value = false
+    return
+  }
+
+  placeRuler(event.clientX, event.clientY)
+}
+
+function handleIframeRulerMove(event: Event) {
+  if (!preferences.value.readingRuler) return
+
+  const detail = (event as CustomEvent<{ clientX: number; clientY: number }>).detail
+
+  if (detail) {
+    placeRuler(detail.clientX, detail.clientY)
+  }
+}
+
+function hideRuler() {
+  rulerVisible.value = false
+}
+
+watch(
+  () => preferences.value.readingRuler,
+  (enabled) => {
+    if (!enabled) {
+      rulerVisible.value = false
+    }
+  },
+)
 
 function searchTextBook(query: string): ReaderSearchMatch[] {
   const matches: ReaderSearchMatch[] = []
@@ -1606,6 +1678,12 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleSearch,
   },
   {
+    id: 'reader.toggleRuler',
+    label: preferences.value.readingRuler ? '关闭阅读尺' : '开启阅读尺',
+    keys: [],
+    run: toggleReadingRuler,
+  },
+  {
     id: 'reader.toggleFullscreen',
     label: '全屏',
     keys: ['F11'],
@@ -1667,6 +1745,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.toggleSidebar',
     'reader.toggleSettings',
     'reader.search',
+    'reader.toggleRuler',
     'reader.openChapterRules',
     'reader.pdfZoomIn',
     'reader.pdfZoomOut',
@@ -1687,11 +1766,15 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
           ? sidebarOpen.value
           : command.id === 'reader.toggleSettings'
             ? readerSettingsOpen.value
-            : command.id === 'reader.toggleFullscreen'
-              ? fullscreen.value
-              : command.id === 'reader.toggleChromePin'
-                ? preferences.value.chromePinned
-                : false,
+            : command.id === 'reader.search'
+              ? searchOpen.value
+              : command.id === 'reader.toggleRuler'
+                ? preferences.value.readingRuler
+                : command.id === 'reader.toggleFullscreen'
+                  ? fullscreen.value
+                  : command.id === 'reader.toggleChromePin'
+                    ? preferences.value.chromePinned
+                    : false,
       command,
     }))
 })
@@ -1772,11 +1855,15 @@ onMounted(() => {
     scheduleChromeHide(3000)
   }
   document.addEventListener('fullscreenchange', onFullscreenChange)
+  window.addEventListener('ripple-reader-pointermove', handleIframeRulerMove)
+  window.addEventListener('ripple-reader-pointerleave', hideRuler)
 })
 
 onUnmounted(() => {
   clearChromeHideTimer()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  window.removeEventListener('ripple-reader-pointermove', handleIframeRulerMove)
+  window.removeEventListener('ripple-reader-pointerleave', hideRuler)
 
   if (isTauriRuntime()) {
     void getCurrentWindow()
@@ -1796,9 +1883,25 @@ onUnmounted(() => {
 
 <template>
   <section
+    ref="pageRef"
     class="reader-page relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink"
     :style="readerThemeVars"
+    @pointermove="handleRulerPointerMove"
+    @pointerleave="hideRuler"
   >
+    <div
+      v-if="preferences.readingRuler && rulerVisible"
+      class="reader-ruler pointer-events-none absolute z-[15] rounded-sm border-y border-accent/20 bg-accent/10"
+      :style="{
+        top: `${rulerTop}px`,
+        left: `${rulerLeft}px`,
+        width: `${rulerWidth}px`,
+        height: `${RULER_HEIGHT}px`,
+      }"
+      aria-hidden="true"
+    >
+      <div class="absolute inset-x-0 top-1/2 h-px bg-accent/30"></div>
+    </div>
     <div
       v-if="!preferences.chromePinned"
       class="absolute inset-x-0 top-0 z-20 h-3"

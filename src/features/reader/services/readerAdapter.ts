@@ -106,6 +106,21 @@ export class EpubReaderAdapter implements ReaderAdapter {
           }),
         )
       })
+      view.document.addEventListener('pointermove', (event) => {
+        const frame = view.document.defaultView?.frameElement as HTMLElement | null
+        const rect = frame?.getBoundingClientRect()
+
+        if (!rect) return
+
+        window.dispatchEvent(
+          new CustomEvent('ripple-reader-pointermove', {
+            detail: { clientX: rect.left + event.clientX, clientY: rect.top + event.clientY },
+          }),
+        )
+      })
+      view.document.addEventListener('pointerleave', () => {
+        window.dispatchEvent(new CustomEvent('ripple-reader-pointerleave'))
+      })
       this.applyReaderStyle()
     })
 

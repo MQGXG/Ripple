@@ -239,6 +239,16 @@ function paletteStyle(id: string) {
             {{ modelValue.stickyChapterTitle ? '已开启' : '已关闭' }}
           </Button>
         </div>
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">阅读尺</span>
+          <Button
+            variant="secondary"
+            size="xs"
+            @click="update('readingRuler', !modelValue.readingRuler)"
+          >
+            {{ modelValue.readingRuler ? '已开启' : '已关闭' }}
+          </Button>
+        </div>
         <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
           <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
           <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>

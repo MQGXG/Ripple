@@ -338,3 +338,34 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/pages/ReaderPage.vue`             | 搜索状态、跳转与面板集成     |
 
 验证记录见 [阅读器内搜索验证](validation/reader-search/README.md)。
+
+## 14. 阅读尺
+
+阅读尺用于横向跟踪行，减少串行。默认关闭，按需开启。
+
+- 开启入口：
+  - More 菜单「开启阅读尺 / 关闭阅读尺」
+  - 阅读设置「阅读尺」开关
+- 显示：指针进入正文后，在指针位置显示 36px 高的横向色带与中线，离开正文、Header、Footer、侧栏或菜单时隐藏。
+- 各格式：
+  - TXT / Markdown 与 PDF 由阅读页的 `pointermove` 驱动。
+  - EPUB iframe 内把 `pointermove` 坐标转换为主窗口坐标后转发，阅读尺可跨 iframe 工作。
+- 状态保存到 `ripple.reader.preferences` 的 `readingRuler`。
+- 色带只使用语义 token（`accent` 透明度），不写死颜色。
+
+边界：
+
+- 只能横向跟踪，不做竖向阅读尺或聚光灯模式。
+- 不记忆每本书的开关状态，使用全局偏好。
+- 指针离开正文即隐藏，未提供固定在某一行的模式。
+
+相关文件：
+
+| 位置                                                     | 内容                      |
+| -------------------------------------------------------- | ------------------------- |
+| `src/features/reader/pages/ReaderPage.vue`               | 阅读尺状态、坐标与显隐    |
+| `src/features/reader/services/readerAdapter.ts`          | EPUB iframe 指针坐标转发  |
+| `src/features/reader/components/ReaderSettingsPanel.vue` | 阅读尺开关                |
+| `src/features/reader/services/readerPreferences.ts`      | `readingRuler` 偏好持久化 |
+
+验证记录见 [阅读尺验证](validation/reader-ruler/README.md)。

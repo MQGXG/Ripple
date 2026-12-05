@@ -150,7 +150,7 @@ P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [
 
 ### P2：TXT / Markdown 阅读面与章节规则
 
-P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。快捷键自定义仍后置。
+P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。快捷键自定义仍后置。
 
 | 功能         | 范围                                                      | 验收                           |
 | ------------ | --------------------------------------------------------- | ------------------------------ |
@@ -165,7 +165,7 @@ P2 第一版状态：字间距、左右边距、中文换行、粘性章节标�
 
 | 功能                       | 决策                                                                               |
 | -------------------------- | ---------------------------------------------------------------------------------- |
-| 阅读尺                     | 可做，排在侧栏和标注之后                                                           |
+| 阅读尺                     | 已做，见 [阅读尺验证](validation/reader-ruler/README.md)                           |
 | 全文搜索                   | 阅读器内搜索已做，见 [搜索验证](validation/reader-search/README.md)；书库 FTS 后置 |
 | PDF 缩放 / 页码跳转 / 大纲 | 已做，见 [PDF 验证](validation/reader-pdf/README.md)                               |
 | PDF 文本层 / 选区          | 已做，见 [PDF 文本层验证](validation/reader-pdf-text/README.md)                    |
@@ -251,15 +251,15 @@ V1 保持纯本地，架构预留，不实现。
 
 ## 8. 与里程碑的关系
 
-| 阶段    | 阅读器内容                                                                   |
-| ------- | ---------------------------------------------------------------------------- |
-| M3.2    | 摘录、知微入口、最近摘录                                                     |
-| M3.3    | 笔记、标签、引用、来源回溯                                                   |
-| 阅读 P1 | 阅读侧栏、选中文字浮条、标注卡片                                             |
-| 阅读 P2 | TXT / Markdown 排版、章节规则、PDF 页码 / 缩放 / 大纲 / 文本层、阅读器内搜索 |
-| 阅读 P3 | 阅读尺、PDF 旋转与元数据、书库全局搜索                                       |
-| M4      | 写作系统，不与阅读器主流程混合                                               |
-| M5      | 搜索、备份、发布                                                             |
+| 阶段    | 阅读器内容                                                                           |
+| ------- | ------------------------------------------------------------------------------------ |
+| M3.2    | 摘录、知微入口、最近摘录                                                             |
+| M3.3    | 笔记、标签、引用、来源回溯                                                           |
+| 阅读 P1 | 阅读侧栏、选中文字浮条、标注卡片                                                     |
+| 阅读 P2 | TXT / Markdown 排版、章节规则、PDF 页码 / 缩放 / 大纲 / 文本层、阅读器内搜索、阅读尺 |
+| 阅读 P3 | PDF 旋转与元数据、书库全局搜索                                                       |
+| M4      | 写作系统，不与阅读器主流程混合                                                       |
+| M5      | 搜索、备份、发布                                                                     |
 
 ## 9. 决策规则
 

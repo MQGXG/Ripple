@@ -217,6 +217,8 @@ describe('reader helpers', () => {
     expect(normalized.pdfZoom).toBe(3)
     expect(normalizeReaderPreferences({ pdfZoom: 0.1 }).pdfZoom).toBe(0.5)
     expect(normalizeReaderPreferences({ pdfZoom: 1.1 }).pdfZoom).toBe(1)
+    expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
+    expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
     expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)

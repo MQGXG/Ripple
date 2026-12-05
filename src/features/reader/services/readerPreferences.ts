@@ -17,6 +17,7 @@ export interface ReaderPreferences {
   textAlign: ReaderTextAlign
   cjkWrapOptimize: boolean
   stickyChapterTitle: boolean
+  readingRuler: boolean
   paletteId: string
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
@@ -45,6 +46,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   textAlign: 'left',
   cjkWrapOptimize: true,
   stickyChapterTitle: true,
+  readingRuler: false,
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
   chromePinned: true,
@@ -156,6 +158,10 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.stickyChapterTitle === 'boolean'
         ? source.stickyChapterTitle
         : defaultReaderPreferences.stickyChapterTitle,
+    readingRuler:
+      typeof source.readingRuler === 'boolean'
+        ? source.readingRuler
+        : defaultReaderPreferences.readingRuler,
     paletteId,
     paletteMode: isPaletteMode(source.paletteMode)
       ? source.paletteMode
