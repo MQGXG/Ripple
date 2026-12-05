@@ -15,6 +15,11 @@ import {
   splitTextChaptersWithRules,
 } from '@/features/reader/services/chapterRules'
 import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
+import {
+  formatShortcut,
+  isEditableTarget,
+  matchesShortcut,
+} from '@/features/reader/services/readerCommands'
 import { readerPaletteCssVars, readerPalettes, resolveReaderPalette } from '@/theme/readerPalettes'
 import {
   isTextHeading,
@@ -294,6 +299,25 @@ describe('reader helpers', () => {
     }
 
     expect(previewChapterRule('[', ['第1章']).kind).toBe('error')
+  })
+
+  it('matches and formats reader shortcuts', () => {
+    const event = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
+    expect(matchesShortcut(event, 'Mod+B', false)).toBe(true)
+    expect(matchesShortcut(event, 'Mod+B', true)).toBe(false)
+    expect(matchesShortcut(new KeyboardEvent('keydown', { key: 'b' }), 'Mod+B', false)).toBe(false)
+    expect(matchesShortcut(new KeyboardEvent('keydown', { key: 'ArrowRight' }), 'ArrowRight')).toBe(
+      true,
+    )
+    expect(formatShortcut('Mod+B', false)).toBe('Ctrl+B')
+    expect(formatShortcut('Mod+B', true)).toBe('⌘B')
+  })
+
+  it('detects editable targets for shortcut guards', () => {
+    const input = document.createElement('input')
+    const div = document.createElement('div')
+    expect(isEditableTarget(input)).toBe(true)
+    expect(isEditableTarget(div)).toBe(false)
   })
 
   it('parses epub, text and pdf locators', () => {

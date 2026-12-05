@@ -21,6 +21,8 @@ import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPane
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
+import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
+import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import type { ReaderSidebarTab } from '@/features/reader/components/readerSidebarTypes'
 import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
@@ -28,6 +30,11 @@ import {
   splitTextChaptersWithRules,
   useReaderChapterRules,
 } from '@/features/reader/services/chapterRules'
+import {
+  formatShortcut,
+  useReaderCommandHandler,
+  type ReaderCommand,
+} from '@/features/reader/services/readerCommands'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
   createAnnotation,
@@ -85,6 +92,7 @@ const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
 const chapterRulesOpen = ref(false)
+const moreMenuOpen = ref(false)
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -465,7 +473,34 @@ function toggleReaderSettings() {
 
   if (readerSettingsOpen.value) {
     sidebarOpen.value = false
+    moreMenuOpen.value = false
     revealChrome()
+  }
+}
+
+function toggleMoreMenu() {
+  moreMenuOpen.value = !moreMenuOpen.value
+
+  if (moreMenuOpen.value) {
+    revealChrome()
+  }
+}
+
+function closeTopLayer() {
+  if (moreMenuOpen.value) {
+    moreMenuOpen.value = false
+  } else if (chapterRulesOpen.value) {
+    chapterRulesOpen.value = false
+  } else if (readerSettingsOpen.value) {
+    readerSettingsOpen.value = false
+  } else if (sidebarOpen.value) {
+    sidebarOpen.value = false
+  } else if (selection.value) {
+    cancelSelection()
+  }
+
+  if (!preferences.value.chromePinned) {
+    scheduleChromeHide(200)
   }
 }
 
@@ -477,7 +512,9 @@ function clearChromeHideTimer() {
 }
 
 function hasOpenReaderPanel(): boolean {
-  return readerSettingsOpen.value || sidebarOpen.value
+  return (
+    readerSettingsOpen.value || sidebarOpen.value || chapterRulesOpen.value || moreMenuOpen.value
+  )
 }
 
 function hideChrome(): void {
@@ -965,36 +1002,113 @@ function onFullscreenChange() {
   }
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    if (chapterRulesOpen.value) {
-      chapterRulesOpen.value = false
-    } else if (readerSettingsOpen.value) {
-      readerSettingsOpen.value = false
-    } else if (sidebarOpen.value) {
-      sidebarOpen.value = false
-    } else if (selection.value) {
-      cancelSelection()
-    }
+const readerCommands = computed<ReaderCommand[]>(() => [
+  {
+    id: 'reader.nextPage',
+    label: '下一页',
+    keys: ['ArrowRight', 'PageDown'],
+    when: () =>
+      !readerSettingsOpen.value &&
+      !chapterRulesOpen.value &&
+      !moreMenuOpen.value &&
+      !selection.value,
+    run: nextPage,
+  },
+  {
+    id: 'reader.prevPage',
+    label: '上一页',
+    keys: ['ArrowLeft', 'PageUp'],
+    when: () =>
+      !readerSettingsOpen.value &&
+      !chapterRulesOpen.value &&
+      !moreMenuOpen.value &&
+      !selection.value,
+    run: prevPage,
+  },
+  {
+    id: 'reader.toggleSidebar',
+    label: '切换侧栏',
+    keys: ['Mod+B'],
+    run: toggleSidebar,
+  },
+  {
+    id: 'reader.toggleSettings',
+    label: '阅读设置',
+    keys: ['Mod+,'],
+    run: toggleReaderSettings,
+  },
+  {
+    id: 'reader.toggleFullscreen',
+    label: '全屏',
+    keys: ['F11'],
+    run: () => {
+      void toggleFullscreen()
+    },
+  },
+  {
+    id: 'reader.openChapterRules',
+    label: '章节规则',
+    keys: [],
+    when: () => mode.value === 'text',
+    run: () => {
+      chapterRulesOpen.value = true
+    },
+  },
+  {
+    id: 'reader.toggleChromePin',
+    label: preferences.value.chromePinned ? '取消固定工具栏' : '固定工具栏',
+    keys: [],
+    run: toggleChromePin,
+  },
+  {
+    id: 'reader.escape',
+    label: '关闭浮层',
+    keys: ['Escape'],
+    allowInEditable: true,
+    run: closeTopLayer,
+  },
+])
 
-    if (!preferences.value.chromePinned) {
-      scheduleChromeHide(200)
-    }
-    return
-  }
-
-  const target = event.target as HTMLElement | null
-
-  if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
-    return
-  }
-
-  if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-    nextPage()
-  } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-    prevPage()
-  }
+function commandFor(id: string): ReaderCommand {
+  return readerCommands.value.find((command) => command.id === id) ?? readerCommands.value[0]!
 }
+
+const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
+  const ids = [
+    'reader.toggleSidebar',
+    'reader.toggleSettings',
+    'reader.openChapterRules',
+    'reader.toggleFullscreen',
+    'reader.toggleChromePin',
+  ]
+
+  return ids
+    .map((id) => commandFor(id))
+    .filter((command) => !command.when || command.when())
+    .map((command) => ({
+      id: command.id,
+      label: command.label,
+      shortcut: command.keys[0] ? formatShortcut(command.keys[0]) : '',
+      active:
+        command.id === 'reader.toggleSidebar'
+          ? sidebarOpen.value
+          : command.id === 'reader.toggleSettings'
+            ? readerSettingsOpen.value
+            : command.id === 'reader.toggleFullscreen'
+              ? fullscreen.value
+              : command.id === 'reader.toggleChromePin'
+                ? preferences.value.chromePinned
+                : false,
+      command,
+    }))
+})
+
+function onMoreSelect(item: ReaderMoreMenuItem) {
+  moreMenuOpen.value = false
+  item.command.run()
+}
+
+useReaderCommandHandler(() => readerCommands.value)
 
 watch(
   readerContentStyle,
@@ -1022,7 +1136,7 @@ watch(
   { deep: true },
 )
 
-watch([readerSettingsOpen, sidebarOpen], () => {
+watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen], () => {
   if (hasOpenReaderPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
@@ -1047,13 +1161,11 @@ onMounted(() => {
   if (!preferences.value.chromePinned) {
     scheduleChromeHide(3000)
   }
-  window.addEventListener('keydown', onKeydown)
   document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onUnmounted(() => {
   clearChromeHideTimer()
-  window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
 
   if (isTauriRuntime()) {
@@ -1116,6 +1228,7 @@ onUnmounted(() => {
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
       </Button>
+      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu"> 更多 </Button>
       <Button
         variant="ghost"
         size="xs"
@@ -1126,6 +1239,13 @@ onUnmounted(() => {
         {{ preferences.chromePinned ? '已固定' : '固定' }}
       </Button>
     </header>
+
+    <ReaderMoreMenu
+      v-if="moreMenuOpen"
+      :items="moreMenuItems"
+      @select="onMoreSelect"
+      @close="moreMenuOpen = false"
+    />
 
     <ReaderSidebar
       v-if="sidebarOpen"

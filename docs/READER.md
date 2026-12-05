@@ -228,3 +228,21 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/services/readerStyles.ts`               | EPUB 字间距、边距、换行注入            |
 
 验证记录见 [TXT / Markdown 排版与章节规则验证](validation/reader-p2/README.md)。
+
+### 12.1 阅读器命令层
+
+- 快捷键统一注册在 `readerCommands.ts`，不在页面里散写 `keydown`。
+- 当前默认绑定：
+  - `→` / `PageDown`：下一页
+  - `←` / `PageUp`：上一页
+  - `Mod+B`：侧栏
+  - `Mod+,`：阅读设置
+  - `F11`：全屏
+  - `Esc`：关闭浮层
+- `Mod` 在 Windows 显示为 `Ctrl`，macOS 显示为 `⌘`。
+- 输入框、textarea、select、contenteditable 内不触发阅读命令；`Esc` 例外。
+- EPUB iframe 的 `keydown` 转发到主窗口，阅读 EPUB 时同一套命令仍然生效。
+- `ReaderMoreMenu` 读取同一份命令，显示快捷键、当前状态和禁用条件。
+- 快捷键自定义、冲突检测和速查表后置。
+
+验证记录见 [命令层验证](validation/reader-commands/README.md)。

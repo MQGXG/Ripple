@@ -79,6 +79,22 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
+      view.document.addEventListener('keydown', (event) => {
+        if (event.isComposing) return
+
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: event.key,
+            code: event.code,
+            ctrlKey: event.ctrlKey,
+            metaKey: event.metaKey,
+            altKey: event.altKey,
+            shiftKey: event.shiftKey,
+            repeat: event.repeat,
+            bubbles: true,
+          }),
+        )
+      })
       this.applyReaderStyle()
     })
 

@@ -1,0 +1,24 @@
+{
+  "menu": {
+    "items": [
+      "切换侧栏Ctrl+B",
+      "阅读设置Ctrl+,",
+      "章节规则",
+      "全屏F11",
+      "✓取消固定工具栏"
+    ],
+    "shortcutText": [
+      "Ctrl+B",
+      "Ctrl+,",
+      "章节规则",
+      "F11",
+      "取消固定工具栏"
+    ]
+  },
+  "menuClosed": true,
+  "sidebarByShortcut": true,
+  "sidebarClosedByEscape": true,
+  "settingsByShortcut": true,
+  "settingsClosedByEscape": true,
+  "consoleErrors": []
+}
