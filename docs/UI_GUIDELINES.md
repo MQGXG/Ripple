@@ -120,6 +120,13 @@
 - 按钮、卡片、输入框、错误提示、空状态、页头统一使用共享组件。
 - `pnpm check:theme` 会扫描 `src` 并阻断上述违规。
 
+新增页面检查：
+
+- 在浅色、深色和至少一套皮肤下各看一次。
+- 页面没有自己的背景色、卡片边框、按钮色；全部来自 token 与共享组件。
+- 如果新增阅读表面（iframe / canvas / 文本层），必须说明主题如何注入。
+- 提交前运行 `pnpm check:theme` 与 `pnpm build`。
+
 允许的例外：
 
 - `src/styles/tokens.css` 与 `src/theme/highlightColors.ts` 的色值定义。

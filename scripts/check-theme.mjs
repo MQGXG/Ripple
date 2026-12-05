@@ -8,17 +8,21 @@ const allowWhite = new Set(['features/reader/services/pdfReader.ts'])
 const rules = [
   {
     label: '任意色值（请改用语义 token 或 theme/highlightColors.ts）',
-    pattern: /(?:bg|text|border)-\[#[0-9a-fA-F]{3,8}\]/,
+    pattern: /(?:bg|text|border|from|to|via|ring|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/,
   },
   {
     label: 'Tailwind 默认调色板（请改用 danger / accent 等语义 token）',
-    pattern: /\b(?:bg|text|border|hover:bg|hover:text)-(?:red|green|blue|yellow)-\d{2,3}\b/,
+    pattern:
+      /\b(?:(?:dark|hover|focus|active|disabled|group-hover):)*(?:bg|text|border|from|to|via|ring|fill|stroke|divide)-(?:slate|gray|zinc|neutral|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/,
   },
   {
     label: '旧品牌别名（请改用 canvas / accent / surface-muted / line）',
-    pattern: /\b(?:bg|text|border)-(?:teal|ivory|mist|stone)\b/,
+    pattern: /\b(?:(?:dark|hover|focus|active|disabled|group-hover):)*(?:bg|text|border|from|to|via|ring|fill|stroke|divide)-(?:teal|ivory|mist|stone)\b/,
   },
 ]
+
+const whiteOrBlack =
+  /\b(?:(?:dark|hover|focus|active|disabled|group-hover):)*(?:bg|text|border|from|to|via|ring|fill|stroke|divide)-(?:white|black)\b/
 
 const failures = []
 
@@ -41,8 +45,8 @@ function walk(directory) {
         failures.push(`${relative}:${index + 1} 裸十六进制颜色：${line.trim()}`)
       }
 
-      if (!allowWhite.has(relative) && /\b(?:bg|text|border)-white\b/.test(line)) {
-        failures.push(`${relative}:${index + 1} 使用 white：${line.trim()}`)
+      if (!allowWhite.has(relative) && whiteOrBlack.test(line)) {
+        failures.push(`${relative}:${index + 1} 使用 white/black：${line.trim()}`)
       }
 
       for (const rule of rules) {

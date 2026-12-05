@@ -41,6 +41,7 @@ AppShell
 - 高亮色统一在 `src/theme/highlightColors.ts`。
 - 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换，偏好暂存 localStorage。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
+- 新增页面必须同时适配浅色、深色和至少一套皮肤；阅读器新表面要单独处理 iframe/canvas 主题。
 
 最终导航名称与视觉层级在 UI 设计阶段调整，以上是功能结构基线。品牌模式命名见 [BRAND.md](BRAND.md)。
 
