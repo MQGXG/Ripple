@@ -1,9 +1,20 @@
-use tauri::State;
+use std::path::Path;
+
+use tauri::{AppHandle, Emitter, State};
+use uuid::Uuid;
 
 use crate::app::state::AppState;
 use crate::application::books::{BookMetadataUpdate, BookService};
-use crate::dto::book::{BookChapterDto, BookDetailDto, BookSummaryDto, BookUpdateInput};
+use crate::application::import::{BookImportService, ImportProgress};
+use crate::application::tasks::task::TaskSnapshot;
+use crate::dto::book::{
+    BookChapterDto, BookDetailDto, BookImportResultDto, BookSummaryDto, BookUpdateInput,
+};
 use crate::error::AppError;
+use crate::events::task::{TaskCompletedEvent, TaskFailedEvent, TaskProgressEvent};
+use crate::events::{TASK_COMPLETED, TASK_FAILED, TASK_PROGRESS};
+
+const KIND_BOOK_IMPORT: &str = "book_import";
 
 const MAX_ID_CHARS: usize = 64;
 const MAX_TITLE_CHARS: usize = 500;
@@ -22,6 +33,77 @@ pub async fn books_list(state: State<'_, AppState>) -> Result<Vec<BookSummaryDto
     let books = service.list(200).await?;
 
     Ok(books.into_iter().map(BookSummaryDto::from).collect())
+}
+
+#[tauri::command]
+pub async fn books_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<BookImportResultDto, AppError> {
+    validate_import_path(&path)?;
+
+    let task_id = Uuid::new_v4().to_string();
+    state.tasks.insert(TaskSnapshot::new(
+        task_id.clone(),
+        KIND_BOOK_IMPORT,
+        Some(100),
+    ));
+
+    let result = {
+        let reporter = |progress: ImportProgress| {
+            state
+                .tasks
+                .update_progress(&task_id, progress.processed, progress.total);
+
+            let _ = app.emit(
+                TASK_PROGRESS,
+                TaskProgressEvent {
+                    task_id: task_id.clone(),
+                    kind: KIND_BOOK_IMPORT.to_string(),
+                    processed: progress.processed,
+                    total: progress.total,
+                    message: progress.message,
+                },
+            );
+        };
+
+        BookImportService::new(&state.pool, &state.storage)
+            .import_epub(Path::new(path.trim()), &reporter)
+            .await
+    };
+
+    match result {
+        Ok(book) => {
+            state.tasks.complete(&task_id);
+            let _ = app.emit(
+                TASK_COMPLETED,
+                TaskCompletedEvent {
+                    task_id: task_id.clone(),
+                    kind: KIND_BOOK_IMPORT.to_string(),
+                },
+            );
+
+            Ok(BookImportResultDto {
+                task_id,
+                book: BookDetailDto::from(book),
+            })
+        }
+        Err(error) => {
+            state.tasks.fail(&task_id, error.to_string());
+            let _ = app.emit(
+                TASK_FAILED,
+                TaskFailedEvent {
+                    task_id,
+                    kind: KIND_BOOK_IMPORT.to_string(),
+                    code: error.code().to_string(),
+                    message: error.to_string(),
+                },
+            );
+
+            Err(error)
+        }
+    }
 }
 
 #[tauri::command]
@@ -91,6 +173,24 @@ fn validate_id(id: &str) -> Result<(), AppError> {
 
     if id.chars().count() > MAX_ID_CHARS {
         return Err(invalid_input(format!("书籍 ID 超过 {MAX_ID_CHARS} 个字符")));
+    }
+
+    Ok(())
+}
+
+fn validate_import_path(path: &str) -> Result<(), AppError> {
+    let path = path.trim();
+
+    if path.is_empty() {
+        return Err(invalid_input("导入路径不能为空"));
+    }
+
+    if path.chars().count() > 4096 {
+        return Err(invalid_input("导入路径过长"));
+    }
+
+    if path.contains('\0') {
+        return Err(invalid_input("导入路径包含非法字符"));
     }
 
     Ok(())

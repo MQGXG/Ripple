@@ -157,3 +157,23 @@ V1 可评估：
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`bookmarks`、`highlights`、`annotations`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
+
+## 10. SQLx 查询模式（S1-4 结论）
+
+V1 **保持运行时查询**：`sqlx::query` / `sqlx::query_as` + `FromRow` 结构体，不使用编译期 `query!` 宏。
+
+理由：
+
+- 编译期宏需要构建时提供 `DATABASE_URL` 或提交 `.sqlx` 离线缓存，增加本地与 CI 的环境耦合。
+- 现有 repository 已统一使用运行时查询；切换宏是一次大范围改造，没有即时的正确性收益。
+- 通过「SQL 只出现在 repository + 每个 repository 用内存库跑集成测试」控制风险，成本更低。
+
+约定：
+
+- SQL 只写在 `infrastructure/database/repositories/`，application 与 command 不出现 SQL。
+- 参数一律用 `bind`，不拼接字符串。
+- 行结构体字段与 `SELECT` 列一一对应；时间保持 ISO 8601 文本，布尔保持 0/1。
+- 新增或修改 repository 必须补内存库测试，覆盖成功、空结果与约束失败。
+- schema 变更只走 migration，并同时更新测试。
+
+重新评估触发条件：出现因 SQL 与 schema 漂移导致的线上/联调错误、协作人数增加需要编译期保障，或查询数量增长到难以人工核对。

@@ -36,7 +36,7 @@
 
 ## M1：数据库与资料库
 
-> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍、书籍文件与章节仓储的读取/写入/软删除已就绪，`books_get` / `books_update` / `books_delete` / `books_get_chapters` 已接通并有测试覆盖；`book_files` 与章节批量写入等待 M2 导入编排接入。S1-1 EPUB 引擎选型（V1 采用 epub.js，见 [ADR 0006](ADR/0006-epub-engine.md)）与 S1-3 资源协议（见 [ADR 0007](ADR/0007-asset-protocol.md)）已完成，S1-2、S1-4、S1-5 待做。
+> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍、书籍文件与章节仓储的读取/写入/软删除已就绪，`books_get` / `books_update` / `books_delete` / `books_get_chapters` 已接通并有测试覆盖；`book_files` 与章节批量写入等待 M2 导入编排接入。S1-1 EPUB 引擎选型（V1 采用 epub.js，见 [ADR 0006](ADR/0006-epub-engine.md)）、S1-3 资源协议（见 [ADR 0007](ADR/0007-asset-protocol.md)）与 S1-4 SQLx 查询模式（见 [DATABASE.md](DATABASE.md) 第 10 节）已完成，S1-2、S1-5 待做。
 
 - 建立 SQLite 连接池。
 - 配置连接级 PRAGMA。
@@ -49,6 +49,8 @@
 **验收**：数据库初始化稳定，书籍元数据可持久化。
 
 ## M2：书籍导入与阅读
+
+> 进度：M2.1 EPUB 导入闭环已完成——文件对话框、复制/去重/解析/写库、导入进度事件与书库页导入入口均可用，见 [M2.1 验证记录](validation/m2-import-epub/README.md)。下一步是阅读器接入，以及 PDF/TXT/MD 导入。
 
 - 实现文件选择和导入任务。
 - 实现 EPUB、PDF、TXT、Markdown 解析与阅读。

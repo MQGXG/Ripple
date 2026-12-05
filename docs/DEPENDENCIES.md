@@ -39,6 +39,7 @@
 | `vue-router` | ^4 | 路由 | MIT | ✅ | 保留 |
 | `pinia` | ^3 | 状态管理 | MIT | ✅ | 保留 |
 | `@tauri-apps/api` | ^2 | IPC、事件、路径 | MIT OR Apache-2.0 | ✅ | 保留 |
+| `@tauri-apps/plugin-dialog` | ^2 | 选择导入文件 | MIT OR Apache-2.0 | ✅ | 保留，M2.1 导入使用 |
 | `tailwindcss` | ^4 | 样式 | MIT | ✅ | 保留（见 5.2） |
 | `@tailwindcss/vite` | ^4 | Tailwind v4 Vite 插件 | MIT | ✅ | 保留 |
 | `reka-ui` | ^2 | 无样式可访问组件 | MIT | ✅ | 保留 |
@@ -98,8 +99,8 @@
 | `anyhow` | 1 | 边界错误聚合 | MIT OR Apache-2.0 | ✅ | 保留，不进 domain |
 | `tracing` | 0.1 | 结构化日志 | MIT | ✅ | 保留 |
 | `tracing-subscriber` | 0.3 | 日志输出 | MIT | ✅ | 保留 |
-| `zip` | 2 | EPUB 解包 | MIT | ✅ | 保留 |
-| `quick-xml` | 0.37 | OPF / NCX 解析 | MIT | ✅ | 保留 |
+| `zip` | 4.6 | EPUB 解包 | MIT | ✅ | 保留，仅启用 `deflate`；S1-1 / M2.1 验证 |
+| `quick-xml` | 0.39 | OPF / NCX / NAV 解析 | MIT | ✅ | 保留，M2.1 导入使用 |
 | `encoding_rs` | 0.8 | TXT 编码转换 | Apache-2.0 OR MIT | ✅ | 保留 |
 | `chardetng` | 0.1 | 编码检测 | Apache-2.0 OR MIT | ✅ | 保留 |
 | `walkdir` | 2 | 目录遍历 | MIT OR Apache-2.0 | ✅ | 保留 |
@@ -111,7 +112,7 @@
 
 | 插件 | 用途 | 许可证 | 商用 | V1 |
 |---|---|---|---|---|
-| `tauri-plugin-dialog` | 文件对话框 | MIT OR Apache-2.0 | ✅ | 必需 |
+| `tauri-plugin-dialog` | 文件对话框 | MIT OR Apache-2.0 | ✅ | 已接入，capability 仅开放 `dialog:allow-open` |
 | `tauri-plugin-fs` | 受控文件读取 | MIT OR Apache-2.0 | ✅ | 必需 |
 | `tauri-plugin-opener` | 打开外部链接 | MIT OR Apache-2.0 | ✅ | 必需 |
 | `tauri-plugin-log` | 统一日志 | MIT OR Apache-2.0 | ✅ | 必需 |
@@ -220,7 +221,7 @@
 |---|---|---|
 | 中文分词 | `jieba-rs`（MIT）、`lindera`（MIT）、2-gram 自研 | 未定，M1 spike |
 | E2E 测试 | `tauri-driver` + WebdriverIO | 未定，M0 计划 |
-| 后端 EPUB 解析 | `epub` crate 或 `zip` + `quick-xml` | 未定，M1 决定 |
+| 后端 EPUB 解析 | `epub` crate 或 `zip` + `quick-xml` | 已选 `zip 4.6` + `quick-xml 0.39`（均 MIT），M2.1 导入使用；只读容器/OPF/NAV/NCX，并限制条目数与解压体积 |
 
 ## 7. 版本与升级策略
 
@@ -230,6 +231,7 @@
 - 升级前读 changelog，记录 breaking change。
 - 不为「顺手」升级大版本；大版本升级单独开任务。
 - pnpm 12 要求显式允许依赖的构建脚本；`pnpm-workspace.yaml` 的 `allowBuilds` 只列已确认安全项。当前为 `esbuild`、`core-js`、`es5-ext`（后两者是 epubjs 传递依赖，安装脚本仅打印提示信息，不写文件、不联网）。新增条目需说明理由。
+- Rust MSRV 为 **1.94**：由 `tauri 2.13`（1.92）与 `tauri-plugin-dialog 2.9`（1.94）决定。低于该版本不保证可编译。
 
 ## 8. 新增依赖检查清单
 

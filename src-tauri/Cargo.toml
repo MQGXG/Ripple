@@ -2,7 +2,7 @@
 name = "ripple"
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.94"
 
 [lib]
 name = "ripple_lib"
@@ -24,6 +24,9 @@ hex = "0.4"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zip = { version = "4.6", default-features = false, features = ["deflate"] }
+quick-xml = "0.39"
+tauri-plugin-dialog = "2"
 
 [profile.release]
 codegen-units = 1

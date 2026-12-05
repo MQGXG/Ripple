@@ -1,0 +1,74 @@
+{
+  "outcome": {
+    "beforeCount": 0,
+    "taskId": "ebf51a9b-6178-49b9-a9ff-c4a5e620ec71",
+    "imported": {
+      "id": "26ffab86-08b9-4903-88ba-3e84870ae360",
+      "title": "Alices Adventures in Wonderland",
+      "authors": [
+        "Lewis Carroll"
+      ],
+      "format": "epub"
+    },
+    "books": [
+      {
+        "id": "26ffab86-08b9-4903-88ba-3e84870ae360",
+        "title": "Alices Adventures in Wonderland",
+        "format": "epub"
+      }
+    ],
+    "chapterCount": 14,
+    "chapters": [
+      {
+        "title": "Title",
+        "parentId": null,
+        "href": "title.xml",
+        "orderIndex": 0
+      },
+      {
+        "title": "About",
+        "parentId": null,
+        "href": "about.xml",
+        "orderIndex": 1
+      },
+      {
+        "title": "Chapter 1 - Down the Rabbit Hole",
+        "parentId": null,
+        "href": "main0.xml",
+        "orderIndex": 2
+      },
+      {
+        "title": "Chapter 2 - The Pool of Tears",
+        "parentId": null,
+        "href": "main1.xml",
+        "orderIndex": 3
+      },
+      {
+        "title": "Chapter 3 - A Caucus-Race and a Long Tale",
+        "parentId": null,
+        "href": "main2.xml",
+        "orderIndex": 4
+      },
+      {
+        "title": "Chapter 4 - The Rabbit Sends in a Little Bill",
+        "parentId": null,
+        "href": "main3.xml",
+        "orderIndex": 5
+      }
+    ],
+    "duplicate": {
+      "code": "BOOK_ALREADY_IMPORTED",
+      "details": null,
+      "message": "《Alices Adventures in Wonderland》已在书库中"
+    },
+    "tasks": [
+      {
+        "id": "ebf51a9b-6178-49b9-a9ff-c4a5e620ec71",
+        "kind": "book_import",
+        "status": "completed",
+        "processed": 100
+      }
+    ]
+  },
+  "errors": []
+}

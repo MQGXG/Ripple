@@ -23,6 +23,14 @@
 - `books_delete`
 - `books_get_chapters`
 
+`books_import` 约定：
+
+- 入参：`{ path: string }`，由文件对话框返回的绝对路径。
+- 返回：`{ taskId: string, book: BookDetail }`。
+- 事件：`task://progress`、`task://completed`、`task://failed`，`kind = "book_import"`。
+- 错误码：`BOOK_IMPORT_FAILED`、`BOOK_UNSUPPORTED_FORMAT`、`BOOK_PARSE_FAILED`、`BOOK_ALREADY_IMPORTED`。
+- 当前仅支持 EPUB，单文件上限 200 MB。
+
 ### 阅读
 
 - `reader_get_progress`

@@ -65,10 +65,12 @@ AppData/
 
 1. 写入前创建临时文件（`.tmp` 后缀）。
 2. 校验哈希与大小。
-3. 数据库事务写入元数据。
-4. 事务成功后原子重命名到正式路径。
-5. 任一步失败：回滚事务并清理临时文件。
+3. 原子重命名到正式路径。
+4. 数据库事务写入元数据。
+5. 事务失败：删除正式文件；删除失败则写入 `pending_cleanup` 任务。
 6. 删除文件失败：写入 `pending_cleanup` 任务，后台重试。
+
+导入选择「文件先提交、数据库后写」而不是相反，是为了避免数据库记录指向不存在的文件。代价是崩溃时可能留下孤儿文件，但不会产生坏记录，孤儿文件可由清理任务处理。
 
 ## 6. 路径安全
 
@@ -82,9 +84,12 @@ AppData/
 | 位置 | 内容 |
 |---|---|
 | `infrastructure/filesystem/layout.rs` | `StorageLayout`：启动时创建 `database/`、`library/{books,attachments,covers,exports}`、`cache/`、`backups/`、`logs/`；提供 `resolve_in_library` 与 `resolve_in_root` |
-| `infrastructure/filesystem/storage.rs` | `FileStorageService`：SHA-256、临时文件复制、校验后原子重命名、删除失败写入 `pending_cleanup` |
+| `infrastructure/filesystem/storage.rs` | `FileStorageService`：SHA-256、两阶段复制（`stage_import` / `commit_import` / `discard_import`）、删除失败写入 `pending_cleanup` |
+| `infrastructure/parsers/epub.rs` | `parse_epub`：读取 container、OPF、NAV/NCX，返回元数据与多层目录；带 ZIP 条目数、解压体积与 XML 大小上限 |
+| `infrastructure/database/repositories/book_import_repository.rs` | `BookImportRepository::insert_import`：书籍、文件、章节单事务写入 |
 | `infrastructure/database/repositories/book_repository.rs` | `BookRepository`：书籍列表与计数，软删除过滤 |
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
+| `application/import.rs` | `BookImportService`：导入校验、去重、解析、文件提交、写库与失败补偿 |
 | `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
 
 路径规则：
@@ -93,4 +98,4 @@ AppData/
 - `resolve_in_library("../a.epub")`、绝对路径、含盘符路径一律返回 `STORAGE_PATH_ESCAPE`。
 - 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
 
-测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝。
+测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、重复导入拦截、解析失败无残留。

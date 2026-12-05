@@ -52,6 +52,11 @@ export interface BookUpdateInput {
   isFavorite?: boolean
 }
 
+export interface BookImportResult {
+  taskId: string
+  book: BookDetail
+}
+
 export interface BookChapter {
   id: string
   bookId: string

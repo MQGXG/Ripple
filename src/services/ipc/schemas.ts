@@ -43,6 +43,11 @@ export const BookDetailSchema = z.object({
   updatedAt: z.string(),
 })
 
+export const BookImportResultSchema = z.object({
+  taskId: z.string(),
+  book: BookDetailSchema,
+})
+
 export const BookChapterSchema = z.object({
   id: z.string(),
   bookId: z.string(),

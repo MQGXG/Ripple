@@ -75,6 +75,17 @@
 - 正式移动失败：保留可恢复状态并记录错误。
 - 封面生成失败：不导致书籍导入整体失败，后台重试。
 
+### 3.1 已落地实现（M2.1）
+
+- `application/import.rs` 的 `BookImportService`：校验扩展名/大小/可读性 → SHA-256 → 全局去重 → 解析 → 两阶段复制 → 单事务写库。
+- `infrastructure/parsers/epub.rs`：只读容器、OPF、NAV/NCX，不解析正文、不执行脚本；限制条目数、解压总大小与单个 XML 大小。
+- `infrastructure/filesystem/storage.rs`：`stage_import` 复制到 `.tmp` 并校验，`commit_import` 原子重命名，`discard_import` 清理。
+- `infrastructure/database/repositories/book_import_repository.rs`：`books`、`book_files`、`book_chapters` 同一事务写入。
+- 实际顺序为「临时文件 → 提交文件 → 数据库事务」，数据库失败时删除正式文件或写入 `pending_cleanup`。这样数据库不会出现指向缺失文件的记录；崩溃最多留下可清理的孤儿文件。
+- 去重：全局哈希命中且对应书籍未软删除时返回 `BOOK_ALREADY_IMPORTED`；已软删除的书籍允许重新导入。
+- 当前仅支持 EPUB，单文件上限 200 MB；封面提取、PDF/TXT/MD 导入待后续。
+- 封面暂不生成，`cover_path` 为空；封面失败不影响导入的规则已预留。
+
 ## 4. 文档自动保存流程
 
 1. 编辑器内容变化时更新前端临时状态。

@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -13,6 +13,17 @@ use crate::error::AppError;
 #[allow(dead_code)]
 pub struct ImportOutcome {
     pub relative_path: String,
+    pub hash: String,
+    pub size_bytes: u64,
+}
+
+/// 两阶段导入的中间状态：文件已复制到临时位置并完成校验，
+/// 数据库事务成功后再 `commit_import` 原子重命名。
+#[derive(Debug, Clone)]
+pub struct StagedImport {
+    pub relative_path: String,
+    pub temp_path: PathBuf,
+    pub final_path: PathBuf,
     pub hash: String,
     pub size_bytes: u64,
 }
@@ -51,12 +62,12 @@ impl FileStorageService {
         Ok(hex::encode(hasher.finalize()))
     }
 
-    /// 复制到 library 内的临时文件，校验后原子重命名到目标路径。
-    pub fn import_into_library(
+    /// 复制到 library 内的临时文件并校验，返回待提交状态。
+    pub fn stage_import(
         &self,
         source: &Path,
         relative_target: &str,
-    ) -> Result<ImportOutcome, AppError> {
+    ) -> Result<StagedImport, AppError> {
         let target = self.layout.resolve_in_library(relative_target)?;
 
         if let Some(parent) = target.parent() {
@@ -70,21 +81,53 @@ impl FileStorageService {
             return Err(AppError::Io(error));
         }
 
-        let result = Self::hash_file(&temp).and_then(|hash| {
+        match Self::hash_file(&temp).and_then(|hash| {
             let size_bytes = fs::metadata(&temp)?.len();
-            fs::rename(&temp, &target)?;
-            Ok(ImportOutcome {
+            Ok((hash, size_bytes))
+        }) {
+            Ok((hash, size_bytes)) => Ok(StagedImport {
                 relative_path: relative_target.to_string(),
+                temp_path: temp,
+                final_path: target,
                 hash,
                 size_bytes,
-            })
-        });
+            }),
+            Err(error) => {
+                let _ = fs::remove_file(&temp);
+                Err(error)
+            }
+        }
+    }
 
-        if result.is_err() {
-            let _ = fs::remove_file(&temp);
+    /// 把临时文件原子重命名到正式路径。
+    pub fn commit_import(&self, staged: &StagedImport) -> Result<(), AppError> {
+        fs::rename(&staged.temp_path, &staged.final_path)?;
+        Ok(())
+    }
+
+    /// 放弃导入，清理临时文件。
+    pub fn discard_import(&self, staged: &StagedImport) {
+        let _ = fs::remove_file(&staged.temp_path);
+    }
+
+    /// 复制到 library 并立即提交，供不需要数据库编排的场景使用。
+    pub fn import_into_library(
+        &self,
+        source: &Path,
+        relative_target: &str,
+    ) -> Result<ImportOutcome, AppError> {
+        let staged = self.stage_import(source, relative_target)?;
+
+        if let Err(error) = self.commit_import(&staged) {
+            self.discard_import(&staged);
+            return Err(error);
         }
 
-        result
+        Ok(ImportOutcome {
+            relative_path: staged.relative_path,
+            hash: staged.hash,
+            size_bytes: staged.size_bytes,
+        })
     }
 
     /// 删除文件；失败时写入 pending_cleanup，交给后台重试。

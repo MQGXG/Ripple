@@ -5,6 +5,7 @@ export const Commands = {
   systemGetAppInfo: 'system_get_app_info',
   systemGetStorageInfo: 'system_get_storage_info',
   booksList: 'books_list',
+  booksImport: 'books_import',
   booksGet: 'books_get',
   booksGetChapters: 'books_get_chapters',
   booksUpdate: 'books_update',

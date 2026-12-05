@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { open } from '@tauri-apps/plugin-dialog'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import { Commands } from '@/services/ipc/commands'
-import { invokeCommand } from '@/services/ipc/invoke'
+import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
+import { onTaskProgress } from '@/services/ipc/events'
 import {
   AppInfoSchema,
+  BookImportResultSchema,
   BookSummaryListSchema,
   StorageInfoSchema,
   TaskSnapshotListSchema,
@@ -16,6 +20,9 @@ const books = ref<BookSummary[]>([])
 const tasks = ref<TaskSnapshot[]>([])
 const error = ref<string | null>(null)
 const loading = ref(false)
+const importing = ref(false)
+const importStage = ref<string | null>(null)
+let unlistenProgress: UnlistenFn | null = null
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -40,23 +47,77 @@ async function load() {
     books.value = BookSummaryListSchema.parse(rawBooks)
     tasks.value = TaskSnapshotListSchema.parse(rawTasks)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    error.value = toIpcError(cause).message
   } finally {
     loading.value = false
   }
 }
 
-onMounted(load)
+async function importBook() {
+  if (importing.value) return
+
+  importing.value = true
+  importStage.value = null
+  error.value = null
+
+  try {
+    const selected = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'EPUB', extensions: ['epub'] }],
+    })
+    const path = Array.isArray(selected) ? selected[0] : selected
+
+    if (!path) return
+
+    const rawBook = await invokeCommand<unknown>(Commands.booksImport, { path })
+    const result = BookImportResultSchema.parse(rawBook)
+
+    importStage.value = `已导入《${result.book.title}》`
+    await load()
+  } catch (cause) {
+    const ipcError = toIpcError(cause)
+    error.value =
+      ipcError.code === 'BOOK_ALREADY_IMPORTED' ? ipcError.message : `导入失败：${ipcError.message}`
+  } finally {
+    importing.value = false
+  }
+}
+
+onMounted(() => {
+  void load()
+
+  void onTaskProgress((payload) => {
+    if (payload.kind === 'book_import' && payload.message) {
+      importStage.value = payload.message
+    }
+  }).then((unlisten) => {
+    unlistenProgress = unlisten
+  })
+})
+
+onUnmounted(() => {
+  unlistenProgress?.()
+})
 </script>
 
 <template>
   <section class="px-10 py-8">
-    <header class="mb-8">
-      <p class="text-xs tracking-[0.2em] text-teal/80">OVERVIEW</p>
-      <h1 class="mt-2 text-3xl font-semibold">观澜</h1>
-      <p class="mt-2 max-w-xl text-sm text-ink/60">
-        书库总览。这里还很空，导入第一本书，澜自会起。
-      </p>
+    <header class="mb-8 flex items-start justify-between gap-6">
+      <div>
+        <p class="text-xs tracking-[0.2em] text-teal/80">OVERVIEW</p>
+        <h1 class="mt-2 text-3xl font-semibold">观澜</h1>
+        <p class="mt-2 max-w-xl text-sm text-ink/60">书库总览。导入一本书，澜自会起。</p>
+        <p v-if="importStage" class="mt-2 text-sm text-teal">{{ importStage }}</p>
+      </div>
+      <button
+        type="button"
+        class="shrink-0 rounded-md bg-teal px-4 py-2 text-sm font-medium text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        :disabled="importing"
+        @click="importBook"
+      >
+        {{ importing ? '导入中…' : '导入书籍' }}
+      </button>
     </header>
 
     <p
@@ -121,7 +182,11 @@ onMounted(load)
         这里还很空。导入第一本书，澜自会起。
       </p>
       <ul v-else class="mt-3 divide-y divide-stone/40">
-        <li v-for="book in books" :key="book.id" class="flex items-center justify-between py-2 text-sm">
+        <li
+          v-for="book in books"
+          :key="book.id"
+          class="flex items-center justify-between py-2 text-sm"
+        >
           <span>{{ book.title }}</span>
           <span v-if="book.isFavorite" class="text-xs text-teal">已收藏</span>
         </li>

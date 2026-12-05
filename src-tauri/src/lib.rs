@@ -30,6 +30,7 @@ pub fn run() {
     init_tracing();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol(protocol::ASSET_PROTOCOL, |ctx, request| {
             protocol::handle_asset_request(ctx, request)
         })
@@ -52,6 +53,7 @@ pub fn run() {
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
             commands::books::books_list,
+            commands::books::books_import,
             commands::books::books_get,
             commands::books::books_get_chapters,
             commands::books::books_update,

@@ -97,10 +97,12 @@
 
 | 项 | 内容 |
 |---|---|
+| 状态 | 已完成，见 [DATABASE.md](DATABASE.md) 第 10 节 |
 | 目标 | 确定用编译期 `query!` 还是运行时 `query` |
 | 对比 | `DATABASE_URL` 在线校验、`.sqlx` 离线缓存、运行时查询 |
 | 通过标准 | CI 可复现、开发体验可接受、不泄露数据库 |
-| 产出 | 配置方案，更新 [DATABASE.md](DATABASE.md) |
+| 结论 | V1 保持运行时 `query` / `query_as` + `FromRow`；SQL 只出现在 repository，用内存库集成测试兜底；不引入 `DATABASE_URL` / `.sqlx` 离线缓存 |
+| 产出 | 查询模式约定，更新 [DATABASE.md](DATABASE.md) |
 
 ### S1-5 WAL 一致性备份
 

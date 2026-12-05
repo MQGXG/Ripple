@@ -64,6 +64,13 @@ impl From<Book> for BookDetailDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BookImportResultDto {
+    pub task_id: String,
+    pub book: BookDetailDto,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BookChapterDto {
     pub id: String,
     pub book_id: String,

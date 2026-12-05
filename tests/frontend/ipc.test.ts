@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { Commands } from '@/services/ipc/commands'
-import { BookChapterListSchema, BookDetailSchema } from '@/services/ipc/schemas'
+import { toIpcError } from '@/services/ipc/invoke'
+import {
+  BookChapterListSchema,
+  BookDetailSchema,
+  BookImportResultSchema,
+} from '@/services/ipc/schemas'
 
 const validBook = {
   id: 'book-1',
@@ -20,14 +25,33 @@ const validBook = {
 
 describe('IPC contracts', () => {
   it('registers the book CRUD command names', () => {
+    expect(Commands.booksList).toBe('books_list')
+    expect(Commands.booksImport).toBe('books_import')
     expect(Commands.booksGet).toBe('books_get')
     expect(Commands.booksGetChapters).toBe('books_get_chapters')
     expect(Commands.booksUpdate).toBe('books_update')
     expect(Commands.booksDelete).toBe('books_delete')
   })
 
+  it('normalizes Tauri error payloads for the UI', () => {
+    expect(
+      toIpcError({ code: 'BOOK_ALREADY_IMPORTED', message: '已在书库中', details: { id: 'b1' } }),
+    ).toEqual({
+      code: 'BOOK_ALREADY_IMPORTED',
+      message: '已在书库中',
+      details: { id: 'b1' },
+    })
+
+    expect(toIpcError('boom')).toEqual({ code: undefined, message: 'boom' })
+  })
+
   it('accepts a valid book detail payload', () => {
     expect(BookDetailSchema.parse(validBook)).toEqual(validBook)
+  })
+
+  it('accepts a book import result with task id', () => {
+    const payload = { taskId: 'task-1', book: validBook }
+    expect(BookImportResultSchema.parse(payload)).toEqual(payload)
   })
 
   it('rejects a book detail payload without authors', () => {
