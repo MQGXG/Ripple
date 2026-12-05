@@ -50,6 +50,10 @@ export class EpubReaderAdapter implements ReaderAdapter {
     })
     this.rendition = rendition
 
+    rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
+      view.document.addEventListener('contextmenu', (event) => event.preventDefault())
+    })
+
     rendition.on('relocated', (location: EpubLocation) => {
       // locations 未就绪时百分比恒为 0，先不上报，避免覆盖已保存的进度。
       if (!this.locationsReady) return

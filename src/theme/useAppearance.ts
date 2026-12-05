@@ -1,4 +1,5 @@
 import { computed, ref, watchEffect } from 'vue'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { findSkin, skins, type Skin } from './skins'
 
 export type ThemeMode = 'light' | 'dark' | 'auto'
@@ -74,6 +75,14 @@ watchEffect(() => {
   const root = document.documentElement
   root.dataset.theme = effectiveTheme.value
   root.dataset.skin = currentSkin.value.id
+
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    void getCurrentWindow()
+      .setTheme(effectiveTheme.value)
+      .catch(() => {
+        // 标题栏主题同步失败不影响页面主题。
+      })
+  }
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: theme.value, skin: skinId.value }))

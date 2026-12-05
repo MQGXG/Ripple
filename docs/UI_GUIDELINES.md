@@ -133,7 +133,7 @@
 document.documentElement.dataset.theme = 'dark'
 ```
 
-主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；但 EPUB iframe 与 PDF 页面仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
+主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；原生标题栏通过 `getCurrentWindow().setTheme()` 同步。但 EPUB iframe 与 PDF 页面内容仍需要单独注入主题，正式发布深色模式前要补齐阅读器三层表面。
 
 ### 5.5 圆角与阴影
 
@@ -147,6 +147,7 @@ document.documentElement.dataset.theme = 'dark'
 - 当前预设底纹是项目内原创 SVG（`src/assets/skins/`），不使用参考项目素材。
 - 自定义背景图上传尚未接入；接入时需要校验图片、压缩、托管到资料库并支持恢复默认。
 - 皮肤只影响应用界面；EPUB iframe 与 PDF 页面内容尚未跟随。
+- 原生标题栏颜色由 Tauri 窗口主题同步；WebView2 默认右键菜单已拦截，F12 保留在开发模式。
 
 ## 6. 可访问性
 
