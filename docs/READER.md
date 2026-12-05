@@ -147,6 +147,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - PDF：外围背景跟随阅读配色，页面 canvas 默认保持白底，不强制反色。
 - 高亮色从当前阅读配色的 `highlight` 集合取色；切换配色后重新渲染已有高亮。
 - 阅读页底部状态栏显示当前章节 / 页码、字数（文本）、百分比、格式。
+- 顶栏与底栏是覆盖在正文上的浮层；`chromePinned` 控制固定显示或自动隐藏。取消固定后移到窗口顶部/底部边缘出现，隐藏时保留「工具栏」入口。
 - 全屏通过 Tauri `setFullscreen` / `isFullscreen`，需要 `core:window:allow-set-fullscreen` 与 `core:window:allow-is-fullscreen`；离开阅读页时退出全屏。
 - 偏好暂存 `localStorage` 的 `ripple.reader.preferences`；后续迁移到 SQLite `app_settings` 时保持字段兼容。
 

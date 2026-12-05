@@ -184,6 +184,7 @@ describe('reader helpers', () => {
     expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
     expect(normalized.paletteMode).toBe(defaultReaderPreferences.paletteMode)
+    expect(normalized.chromePinned).toBe(defaultReaderPreferences.chromePinned)
   })
 
   it('ships complete reader palettes for both theme sides', () => {
@@ -228,6 +229,8 @@ describe('reader helpers', () => {
       pageWidth: 680,
       paragraphSpacing: 1,
       textAlign: 'justify',
+      topInset: 56,
+      bottomInset: 44,
     })
 
     expect(css).toContain('background-color:')
@@ -235,6 +238,8 @@ describe('reader helpers', () => {
     expect(css).toContain('line-height: 2')
     expect(css).toContain('max-width: 680px')
     expect(css).toContain('text-align: justify')
+    expect(css).toContain('padding-top: 56px')
+    expect(css).toContain('padding-bottom: 44px')
     expect(css).toContain('::selection')
   })
 

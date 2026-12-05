@@ -15,6 +15,7 @@ export interface ReaderPreferences {
   textAlign: ReaderTextAlign
   paletteId: string
   paletteMode: ReaderPaletteMode
+  chromePinned: boolean
 }
 
 export const readerPreferenceLimits = {
@@ -34,6 +35,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   textAlign: 'left',
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
+  chromePinned: true,
 }
 
 const STORAGE_KEY = 'ripple.reader.preferences'
@@ -117,6 +119,10 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
     paletteMode: isPaletteMode(source.paletteMode)
       ? source.paletteMode
       : defaultReaderPreferences.paletteMode,
+    chromePinned:
+      typeof source.chromePinned === 'boolean'
+        ? source.chromePinned
+        : defaultReaderPreferences.chromePinned,
   }
 }
 
@@ -124,9 +130,7 @@ export function loadReaderPreferences(): ReaderPreferences {
   if (typeof localStorage === 'undefined') return { ...defaultReaderPreferences }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw
-      ? normalizeReaderPreferences(JSON.parse(raw))
-      : { ...defaultReaderPreferences }
+    return raw ? normalizeReaderPreferences(JSON.parse(raw)) : { ...defaultReaderPreferences }
   } catch {
     return { ...defaultReaderPreferences }
   }

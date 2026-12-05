@@ -213,6 +213,24 @@ function paletteStyle(id: string) {
       </section>
 
       <section>
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs text-ink/50">顶栏与底栏</p>
+            <p class="mt-1 text-[11px] leading-5 text-ink/35">
+              固定显示，或取消固定后移到窗口边缘再出现。
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="xs"
+            @click="update('chromePinned', !modelValue.chromePinned)"
+          >
+            {{ modelValue.chromePinned ? '已固定' : '自动隐藏' }}
+          </Button>
+        </div>
+      </section>
+
+      <section>
         <div class="flex items-center justify-between">
           <p class="text-xs text-ink/50">阅读配色</p>
           <span class="text-[11px] text-ink/35">{{ currentPaletteName }}</span>

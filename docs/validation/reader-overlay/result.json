@@ -1,0 +1,29 @@
+{
+  "pinned": {
+    "headerPosition": "absolute",
+    "headerOpacity": "1",
+    "headerTop": 0,
+    "footerPosition": "absolute",
+    "footerOpacity": "1",
+    "contentTop": 0,
+    "pinnedButton": true
+  },
+  "unpinnedClicked": true,
+  "hidden": {
+    "headerOpacity": "0",
+    "headerTransform": "none",
+    "footerOpacity": "0",
+    "pillVisible": true
+  },
+  "revealed": {
+    "headerOpacity": "1",
+    "headerTop": 0,
+    "pillVisible": false
+  },
+  "panel": {
+    "headerBottom": 45,
+    "panelTop": 56,
+    "panelVisible": true
+  },
+  "consoleErrors": []
+}

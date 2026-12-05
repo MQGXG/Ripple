@@ -29,6 +29,8 @@ body {
   max-width: ${style.pageWidth}px !important;
   margin-left: auto !important;
   margin-right: auto !important;
+  padding-top: ${style.topInset}px !important;
+  padding-bottom: ${style.bottomInset}px !important;
   padding-left: 1.5rem !important;
   padding-right: 1.5rem !important;
   box-sizing: border-box !important;

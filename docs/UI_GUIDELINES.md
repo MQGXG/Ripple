@@ -165,6 +165,14 @@ document.documentElement.dataset.theme = 'dark'
 - EPUB 由 `ReaderAdapter.setReaderStyle()` 注入 iframe；TXT / Markdown 使用同一套排版值；PDF 外围跟随背景，canvas 页面保持白底。
 - 高亮色跟随阅读配色，不再固定使用一套 hex。
 
+### 5.8 阅读器浮层
+
+- 阅读页顶栏、底栏是正文之上的浮层，不占文档流；默认固定，`chromePinned` 可切换为自动隐藏。
+- 自动隐藏时，顶部/底部保留触发区，并保留「工具栏」入口，避免只能靠悬停发现。
+- 目录、书签、高亮、阅读设置面板在浮层可见时从顶栏下方开始，不能覆盖顶栏。
+- 面板与浮层统一使用 `bg-canvas/95`、`border-line`、`backdrop-blur`，随阅读配色切换。
+- 浮层层级：正文 0，触发区 20，顶栏/底栏 30，工具栏入口 40；不要在每个组件里各自写更大的 `z-index`。
+
 ## 6. 可访问性
 
 - 正文对比度不低于 4.5:1；大字号不低于 3:1。

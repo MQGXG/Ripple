@@ -75,6 +75,8 @@ const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
 const fullscreen = ref(false)
+const chromeVisible = ref(true)
+let chromeHideTimer: number | null = null
 
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
@@ -104,6 +106,12 @@ const readerPalette = computed(() =>
   resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
 )
 const readerThemeVars = computed(() => readerPaletteCssVars(readerPalette.value))
+const chromeTopInset = computed(() => (preferences.value.chromePinned ? 56 : 0))
+const chromeBottomInset = computed(() => (preferences.value.chromePinned ? 44 : 0))
+const panelInsetStyle = computed(() => ({
+  top: chromeVisible.value ? '56px' : '0px',
+  bottom: chromeVisible.value ? '44px' : '0px',
+}))
 const readerContentStyle = computed<ReaderContentStyle>(() => ({
   background: readerPalette.value.background,
   text: readerPalette.value.text,
@@ -116,12 +124,22 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   pageWidth: preferences.value.pageWidth,
   paragraphSpacing: preferences.value.paragraphSpacing,
   textAlign: preferences.value.textAlign,
+  topInset: chromeTopInset.value,
+  bottomInset: chromeBottomInset.value,
 }))
 const readerTextStyle = computed(() => ({
   fontFamily: readerContentStyle.value.fontFamily,
   fontSize: `${readerContentStyle.value.fontSize}px`,
   lineHeight: String(readerContentStyle.value.lineHeight),
   textAlign: readerContentStyle.value.textAlign,
+}))
+const textViewerStyle = computed(() => ({
+  paddingTop: `${chromeTopInset.value + 16}px`,
+  paddingBottom: `${chromeBottomInset.value + 16}px`,
+}))
+const pdfViewerStyle = computed(() => ({
+  paddingTop: `${chromeTopInset.value + 16}px`,
+  paddingBottom: `${chromeBottomInset.value + 16}px`,
 }))
 const readerHighlights = computed(() =>
   highlightColorNames.map((name) => ({ name, hex: readerPalette.value.highlight[name] })),
@@ -350,6 +368,7 @@ function toggleToc() {
     bookmarksOpen.value = false
     highlightsOpen.value = false
     readerSettingsOpen.value = false
+    revealChrome()
   }
 }
 
@@ -360,6 +379,7 @@ function toggleBookmarks() {
     tocOpen.value = false
     highlightsOpen.value = false
     readerSettingsOpen.value = false
+    revealChrome()
   }
 }
 
@@ -370,6 +390,7 @@ function toggleHighlights() {
     tocOpen.value = false
     bookmarksOpen.value = false
     readerSettingsOpen.value = false
+    revealChrome()
   }
 }
 
@@ -380,6 +401,63 @@ function toggleReaderSettings() {
     tocOpen.value = false
     bookmarksOpen.value = false
     highlightsOpen.value = false
+    revealChrome()
+  }
+}
+
+function clearChromeHideTimer() {
+  if (chromeHideTimer !== null) {
+    window.clearTimeout(chromeHideTimer)
+    chromeHideTimer = null
+  }
+}
+
+function hasOpenReaderPanel(): boolean {
+  return readerSettingsOpen.value || tocOpen.value || bookmarksOpen.value || highlightsOpen.value
+}
+
+function hideChrome(): void {
+  if (preferences.value.chromePinned || hasOpenReaderPanel()) return
+  chromeVisible.value = false
+}
+
+function scheduleChromeHide(delay = 500): void {
+  clearChromeHideTimer()
+
+  if (preferences.value.chromePinned) return
+
+  chromeHideTimer = window.setTimeout(() => {
+    chromeHideTimer = null
+    hideChrome()
+  }, delay)
+}
+
+function revealChrome(autoHideDelay = 0): void {
+  clearChromeHideTimer()
+  chromeVisible.value = true
+
+  if (autoHideDelay > 0) {
+    scheduleChromeHide(autoHideDelay)
+  }
+}
+
+function onChromeEnter(): void {
+  clearChromeHideTimer()
+  chromeVisible.value = true
+}
+
+function onChromeLeave(): void {
+  scheduleChromeHide(420)
+}
+
+function toggleChromePin(): void {
+  const next = !preferences.value.chromePinned
+  updatePreferences({ chromePinned: next })
+
+  if (next) {
+    revealChrome()
+  } else {
+    scheduleChromeHide(1000)
   }
 }
 
@@ -796,6 +874,10 @@ function onKeydown(event: KeyboardEvent) {
       bookmarksOpen.value = false
       highlightsOpen.value = false
     }
+
+    if (!preferences.value.chromePinned) {
+      scheduleChromeHide(200)
+    }
     return
   }
 
@@ -828,14 +910,37 @@ watch(readerPalette, () => {
   }
 })
 
+watch([readerSettingsOpen, tocOpen, bookmarksOpen, highlightsOpen], () => {
+  if (hasOpenReaderPanel()) {
+    revealChrome()
+  } else if (!preferences.value.chromePinned) {
+    scheduleChromeHide(500)
+  }
+})
+
+watch(
+  () => preferences.value.chromePinned,
+  (pinned) => {
+    if (pinned) {
+      revealChrome()
+    } else {
+      scheduleChromeHide(1000)
+    }
+  },
+)
+
 onMounted(() => {
   void openReader()
   void syncFullscreen()
+  if (!preferences.value.chromePinned) {
+    scheduleChromeHide(3000)
+  }
   window.addEventListener('keydown', onKeydown)
   document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onUnmounted(() => {
+  clearChromeHideTimer()
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
 
@@ -857,15 +962,44 @@ onUnmounted(() => {
 
 <template>
   <section
-    class="reader-page flex h-full min-h-0 flex-col bg-canvas text-ink"
+    class="reader-page relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink"
     :style="readerThemeVars"
   >
-    <header class="flex items-center gap-3 border-b border-line px-4 py-2">
+    <div
+      v-if="!preferences.chromePinned"
+      class="absolute inset-x-0 top-0 z-20 h-3"
+      aria-hidden="true"
+      @mouseenter="revealChrome(1200)"
+    ></div>
+
+    <div
+      v-if="!chromeVisible && !preferences.chromePinned"
+      class="absolute left-1/2 top-0 z-40 -translate-x-1/2"
+    >
+      <button
+        type="button"
+        class="rounded-b-md border border-t-0 border-line bg-canvas/90 px-3 py-1 text-[11px] text-ink/60 shadow-sm backdrop-blur transition hover:bg-surface-muted hover:text-ink"
+        @click="revealChrome()"
+      >
+        工具栏
+      </button>
+    </div>
+
+    <header
+      class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas/95 px-4 py-2 shadow-sm backdrop-blur transition-all duration-300"
+      :class="
+        chromeVisible
+          ? 'translate-y-0 opacity-100'
+          : 'pointer-events-none -translate-y-full opacity-0'
+      "
+      @mouseenter="onChromeEnter"
+      @mouseleave="onChromeLeave"
+      @focusin="revealChrome()"
+    >
       <RouterLink to="/library" :class="buttonVariants('ghost', 'xs')"> ← 书库 </RouterLink>
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ detail?.title ?? '阅读' }}
       </span>
-      <span class="text-xs tabular-nums text-ink/50">{{ percentLabel }}</span>
       <Button
         v-if="mode !== 'pdf'"
         variant="ghost"
@@ -888,19 +1022,32 @@ onUnmounted(() => {
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
       </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage"> 上一页 </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage"> 下一页 </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        :aria-label="preferences.chromePinned ? '取消固定工具栏' : '固定工具栏'"
+        @click="toggleChromePin"
+      >
+        {{ preferences.chromePinned ? '已固定' : '固定' }}
+      </Button>
     </header>
 
     <div class="relative min-h-0 flex-1">
       <div v-if="mode === 'epub' || mode === null" ref="viewer" class="h-full w-full"></div>
 
-      <div v-else-if="mode === 'pdf'" ref="pdfViewer" class="h-full overflow-auto bg-pdf p-4"></div>
+      <div
+        v-else-if="mode === 'pdf'"
+        ref="pdfViewer"
+        class="h-full overflow-auto bg-pdf px-4"
+        :style="pdfViewerStyle"
+      ></div>
 
       <div
         v-else
         ref="textViewer"
-        class="h-full overflow-y-auto px-6 py-6"
+        class="h-full overflow-y-auto px-6"
+        :style="textViewerStyle"
         @scroll.passive="onTextScroll"
       >
         <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
@@ -925,6 +1072,7 @@ onUnmounted(() => {
         :model-value="preferences"
         :theme-side="readerThemeSide"
         :fullscreen="fullscreen"
+        :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"
         @reset="resetPreferences"
@@ -974,7 +1122,8 @@ onUnmounted(() => {
 
       <aside
         v-if="tocOpen"
-        class="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-line bg-canvas/95 p-3"
+        class="absolute inset-y-0 left-0 z-20 w-72 overflow-y-auto border-r border-line bg-canvas/95 p-3"
+        :style="panelInsetStyle"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">目录</span>
@@ -1004,7 +1153,8 @@ onUnmounted(() => {
 
       <aside
         v-if="bookmarksOpen"
-        class="absolute inset-y-0 right-0 w-80 overflow-y-auto border-l border-line bg-canvas/95 p-3"
+        class="absolute inset-y-0 right-0 z-20 w-80 overflow-y-auto border-l border-line bg-canvas/95 p-3"
+        :style="panelInsetStyle"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">书签</span>
@@ -1051,7 +1201,8 @@ onUnmounted(() => {
 
       <aside
         v-if="highlightsOpen"
-        class="absolute inset-y-0 right-0 w-96 overflow-y-auto border-l border-line bg-canvas/95 p-3"
+        class="absolute inset-y-0 right-0 z-20 w-96 overflow-y-auto border-l border-line bg-canvas/95 p-3"
+        :style="panelInsetStyle"
       >
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs tracking-wide text-ink/50">高亮与批注</span>
@@ -1149,15 +1300,33 @@ onUnmounted(() => {
       </aside>
     </div>
 
+    <div
+      v-if="!preferences.chromePinned"
+      class="absolute inset-x-0 bottom-0 z-20 h-3"
+      aria-hidden="true"
+      @mouseenter="revealChrome(1200)"
+    ></div>
+
     <footer
-      class="flex items-center justify-between gap-4 border-t border-line px-4 py-1 text-[11px] text-ink/40"
+      class="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-line bg-canvas/95 px-4 py-1.5 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
+      :class="
+        chromeVisible
+          ? 'translate-y-0 opacity-100'
+          : 'pointer-events-none translate-y-full opacity-0'
+      "
+      @mouseenter="onChromeEnter"
+      @mouseleave="onChromeLeave"
+      @focusin="revealChrome()"
     >
-      <span class="min-w-0 truncate">{{ currentLabel }}</span>
+      <span class="flex min-w-0 items-center gap-2">
+        <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage">上一页</Button>
+        <span class="min-w-0 truncate">{{ currentLabel }}</span>
+      </span>
       <span class="flex shrink-0 items-center gap-3 tabular-nums">
         <span v-if="mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
         <span>{{ percentLabel }}</span>
         <span>{{ modeLabel }}</span>
-        <span>← / → 翻页</span>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>
       </span>
     </footer>
   </section>

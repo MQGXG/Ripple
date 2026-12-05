@@ -31,6 +31,8 @@ export interface ReaderContentStyle {
   pageWidth: number
   paragraphSpacing: number
   textAlign: 'left' | 'justify'
+  topInset: number
+  bottomInset: number
 }
 
 export interface ReaderTocItem {
