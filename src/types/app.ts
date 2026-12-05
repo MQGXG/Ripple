@@ -52,6 +52,15 @@ export interface BookUpdateInput {
   isFavorite?: boolean
 }
 
+export interface BookChapter {
+  id: string
+  bookId: string
+  parentId: string | null
+  title: string
+  href: string | null
+  orderIndex: number
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

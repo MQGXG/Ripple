@@ -43,6 +43,17 @@ export const BookDetailSchema = z.object({
   updatedAt: z.string(),
 })
 
+export const BookChapterSchema = z.object({
+  id: z.string(),
+  bookId: z.string(),
+  parentId: z.string().nullable(),
+  title: z.string(),
+  href: z.string().nullable(),
+  orderIndex: z.number().int().nonnegative(),
+})
+
+export const BookChapterListSchema = z.array(BookChapterSchema)
+
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({

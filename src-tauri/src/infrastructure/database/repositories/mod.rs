@@ -1,1 +1,3 @@
+pub mod book_chapter_repository;
+pub mod book_file_repository;
 pub mod book_repository;

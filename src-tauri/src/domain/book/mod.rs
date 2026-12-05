@@ -1,3 +1,9 @@
+pub mod chapter;
+pub mod file;
+
+pub use chapter::BookChapter;
+pub use file::BookFile;
+
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub struct Book {

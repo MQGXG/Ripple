@@ -2,7 +2,7 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::books::{BookMetadataUpdate, BookService};
-use crate::dto::book::{BookDetailDto, BookSummaryDto, BookUpdateInput};
+use crate::dto::book::{BookChapterDto, BookDetailDto, BookSummaryDto, BookUpdateInput};
 use crate::error::AppError;
 
 const MAX_ID_CHARS: usize = 64;
@@ -30,6 +30,19 @@ pub async fn books_get(state: State<'_, AppState>, id: String) -> Result<BookDet
     let book = BookService::new(&state.pool).get(id.trim()).await?;
 
     Ok(BookDetailDto::from(book))
+}
+
+#[tauri::command]
+pub async fn books_get_chapters(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<BookChapterDto>, AppError> {
+    validate_id(&id)?;
+    let chapters = BookService::new(&state.pool)
+        .list_chapters(id.trim())
+        .await?;
+
+    Ok(chapters.into_iter().map(BookChapterDto::from).collect())
 }
 
 #[tauri::command]

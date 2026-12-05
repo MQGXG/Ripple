@@ -6,6 +6,7 @@ export const Commands = {
   systemGetStorageInfo: 'system_get_storage_info',
   booksList: 'books_list',
   booksGet: 'books_get',
+  booksGetChapters: 'books_get_chapters',
   booksUpdate: 'books_update',
   booksDelete: 'books_delete',
   tasksList: 'tasks_list',

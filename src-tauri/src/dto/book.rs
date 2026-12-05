@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::book::Book;
+use crate::domain::book::{Book, BookChapter};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +58,30 @@ impl From<Book> for BookDetailDto {
             is_favorite: book.is_favorite,
             created_at: book.created_at,
             updated_at: book.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookChapterDto {
+    pub id: String,
+    pub book_id: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub href: Option<String>,
+    pub order_index: i64,
+}
+
+impl From<BookChapter> for BookChapterDto {
+    fn from(chapter: BookChapter) -> Self {
+        Self {
+            id: chapter.id,
+            book_id: chapter.book_id,
+            parent_id: chapter.parent_id,
+            title: chapter.title,
+            href: chapter.href,
+            order_index: chapter.order_index,
         }
     }
 }

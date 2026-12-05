@@ -36,7 +36,7 @@
 
 ## M1：数据库与资料库
 
-> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍仓储的读取、元数据更新、软删除及对应 IPC（`books_get` / `books_update` / `books_delete`）已完成并有测试覆盖；书籍文件与章节仓储、导入编排见 M2 前置。S1-1 至 S1-5 spike 待做，EPUB 引擎选型（S1-1）优先。
+> 进度：SQLite 连接池与初始 migration 已在 M0 完成。书籍、书籍文件与章节仓储的读取/写入/软删除已就绪，`books_get` / `books_update` / `books_delete` / `books_get_chapters` 已接通并有测试覆盖；`book_files` 与章节批量写入等待 M2 导入编排接入。S1-1 至 S1-5 spike 待做，EPUB 引擎选型（S1-1）优先。
 
 - 建立 SQLite 连接池。
 - 配置连接级 PRAGMA。

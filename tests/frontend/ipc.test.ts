@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Commands } from '@/services/ipc/commands'
-import { BookDetailSchema } from '@/services/ipc/schemas'
+import { BookChapterListSchema, BookDetailSchema } from '@/services/ipc/schemas'
 
 const validBook = {
   id: 'book-1',
@@ -21,6 +21,7 @@ const validBook = {
 describe('IPC contracts', () => {
   it('registers the book CRUD command names', () => {
     expect(Commands.booksGet).toBe('books_get')
+    expect(Commands.booksGetChapters).toBe('books_get_chapters')
     expect(Commands.booksUpdate).toBe('books_update')
     expect(Commands.booksDelete).toBe('books_delete')
   })
@@ -33,5 +34,21 @@ describe('IPC contracts', () => {
     const invalid = { ...validBook } as Record<string, unknown>
     delete invalid.authors
     expect(BookDetailSchema.safeParse(invalid).success).toBe(false)
+  })
+
+  it('accepts chapter lists with nullable parent and href', () => {
+    const chapters = [
+      { id: 'ch-1', bookId: 'book-1', parentId: null, title: '第一章', href: null, orderIndex: 0 },
+      {
+        id: 'ch-2',
+        bookId: 'book-1',
+        parentId: 'ch-1',
+        title: '第一节',
+        href: 'Text/ch-2.xhtml',
+        orderIndex: 1,
+      },
+    ]
+
+    expect(BookChapterListSchema.parse(chapters)).toEqual(chapters)
   })
 })

@@ -1,8 +1,9 @@
 use chrono::Utc;
 use sqlx::SqlitePool;
 
-use crate::domain::book::Book;
+use crate::domain::book::{Book, BookChapter};
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::book_chapter_repository::BookChapterRepository;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 
 /// 书籍元数据更新入参。由 command 层校验并转换后传入，避免 DTO 进入 application。
@@ -41,6 +42,18 @@ impl<'a> BookService<'a> {
             .get(id)
             .await?
             .ok_or_else(book_not_found)
+    }
+
+    pub async fn list_chapters(&self, book_id: &str) -> Result<Vec<BookChapter>, AppError> {
+        // 先确认书籍存在且未软删除，避免为已删除书籍读取目录。
+        BookRepository::new(self.pool)
+            .get(book_id)
+            .await?
+            .ok_or_else(book_not_found)?;
+
+        BookChapterRepository::new(self.pool)
+            .list_by_book(book_id)
+            .await
     }
 
     pub async fn update_metadata(&self, update: BookMetadataUpdate) -> Result<Book, AppError> {
@@ -206,6 +219,37 @@ mod tests {
         service.delete("book-1").await.expect("delete");
 
         let error = service.get("book-1").await.expect_err("should be gone");
+        assert!(matches!(
+            error,
+            AppError::Business {
+                code: "BOOK_NOT_FOUND",
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn lists_empty_chapters_for_existing_book() {
+        let pool = test_pool().await;
+        BookRepository::new(&pool)
+            .create(&seed_book("book-1"))
+            .await
+            .expect("seed book");
+
+        let service = BookService::new(&pool);
+        let chapters = service.list_chapters("book-1").await.expect("chapters");
+        assert!(chapters.is_empty());
+    }
+
+    #[tokio::test]
+    async fn listing_chapters_for_missing_book_reports_not_found() {
+        let pool = test_pool().await;
+        let service = BookService::new(&pool);
+
+        let error = service
+            .list_chapters("missing")
+            .await
+            .expect_err("missing book should fail");
         assert!(matches!(
             error,
             AppError::Business {

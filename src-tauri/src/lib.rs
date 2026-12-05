@@ -53,6 +53,7 @@ pub fn run() {
             commands::system::system_get_storage_info,
             commands::books::books_list,
             commands::books::books_get,
+            commands::books::books_get_chapters,
             commands::books::books_update,
             commands::books::books_delete,
             commands::tasks::tasks_list,
