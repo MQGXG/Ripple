@@ -102,6 +102,26 @@ export interface RecentBook {
   lastReadAt: string
 }
 
+export interface HighlightAnnotation {
+  id: string
+  highlightId: string
+  bookId: string
+  content: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Highlight {
+  id: string
+  bookId: string
+  locatorJson: string
+  selectedText: string
+  color: string | null
+  createdAt: string
+  updatedAt: string
+  annotations: HighlightAnnotation[]
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

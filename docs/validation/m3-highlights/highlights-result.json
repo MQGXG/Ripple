@@ -1,0 +1,84 @@
+{
+  "setup": {
+    "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885"
+  },
+  "selected": "Alice was beginning to g",
+  "created": {
+    "highlights": [
+      {
+        "id": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+        "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+        "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/2,/1:0,/1:24)\"}",
+        "selectedText": "Alice was beginning to g",
+        "color": "yellow",
+        "createdAt": "2026-12-05T08:46:31.638922200+00:00",
+        "updatedAt": "2026-12-05T08:46:31.638922200+00:00",
+        "annotations": []
+      }
+    ],
+    "marked": 0
+  },
+  "withNote": {
+    "highlights": [
+      {
+        "id": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+        "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+        "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/2,/1:0,/1:24)\"}",
+        "selectedText": "Alice was beginning to g",
+        "color": "yellow",
+        "createdAt": "2026-12-05T08:46:31.638922200+00:00",
+        "updatedAt": "2026-12-05T08:46:31.638922200+00:00",
+        "annotations": [
+          {
+            "id": "3e41f744-e958-441b-a363-94c642b41b3f",
+            "highlightId": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+            "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+            "content": "这是一条测试批注",
+            "createdAt": "2026-12-05T08:46:33.784309400+00:00",
+            "updatedAt": "2026-12-05T08:46:33.784309400+00:00"
+          }
+        ]
+      }
+    ],
+    "panel": "Ripple 观澜\n观其澜，起于微\n观澜\n\n无邪、知微、游艺将在后续里程碑接入。"
+  },
+  "afterReload": {
+    "highlights": [
+      {
+        "id": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+        "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+        "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/2,/1:0,/1:24)\"}",
+        "selectedText": "Alice was beginning to g",
+        "color": "yellow",
+        "createdAt": "2026-12-05T08:46:31.638922200+00:00",
+        "updatedAt": "2026-12-05T08:46:31.638922200+00:00",
+        "annotations": [
+          {
+            "id": "3e41f744-e958-441b-a363-94c642b41b3f",
+            "highlightId": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+            "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+            "content": "这是一条测试批注",
+            "createdAt": "2026-12-05T08:46:33.784309400+00:00",
+            "updatedAt": "2026-12-05T08:46:33.784309400+00:00"
+          }
+        ]
+      }
+    ],
+    "panel": "Ripple 观澜\n观其澜，起于微\n观澜\n\n无邪、知微、游艺将在后续里程碑接入。",
+    "marked": 0
+  },
+  "afterDeleteNote": [
+    {
+      "id": "1e5800e2-76a6-41ce-b61e-4544fa750def",
+      "bookId": "08e9fb38-d25f-47df-83f5-1ac29b4a1885",
+      "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/8!/4/2/2[chapter_458]/4/2,/1:0,/1:24)\"}",
+      "selectedText": "Alice was beginning to g",
+      "color": "yellow",
+      "createdAt": "2026-12-05T08:46:31.638922200+00:00",
+      "updatedAt": "2026-12-05T08:46:31.638922200+00:00",
+      "annotations": []
+    }
+  ],
+  "afterDeleteHighlight": [],
+  "consoleErrors": []
+}

@@ -101,6 +101,28 @@ export const RecentBookSchema = z.object({
 
 export const RecentBookListSchema = z.array(RecentBookSchema)
 
+export const HighlightAnnotationSchema = z.object({
+  id: z.string(),
+  highlightId: z.string(),
+  bookId: z.string(),
+  content: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const HighlightSchema = z.object({
+  id: z.string(),
+  bookId: z.string(),
+  locatorJson: z.string(),
+  selectedText: z.string(),
+  color: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  annotations: z.array(HighlightAnnotationSchema),
+})
+
+export const HighlightListSchema = z.array(HighlightSchema)
+
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({

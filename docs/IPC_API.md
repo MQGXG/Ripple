@@ -59,13 +59,25 @@
 - `bookmarks_list`
 - `bookmarks_delete`
 - `bookmarks_update`（未实现）
-- `highlights_create`（未实现）
-- `highlights_list`（未实现）
-- `highlights_update`（未实现）
-- `highlights_delete`（未实现）
-- `annotations_create`（未实现）
-- `annotations_update`（未实现）
-- `annotations_delete`（未实现）
+- `highlights_create`
+- `highlights_list`
+- `highlights_update`
+- `highlights_delete`
+- `annotations_create`
+- `annotations_update`
+- `annotations_delete`
+
+高亮与批注命令约定：
+
+- `highlights_create`：`{ input: { bookId, locatorJson, selectedText, color } }` → `Highlight`。
+- `highlights_list`：`{ bookId }` → `Highlight[]`，每条包含 `annotations`。
+- `highlights_update`：`{ input: { bookId, highlightId, color } }` → `Highlight`。
+- `highlights_delete`：`{ bookId, highlightId }` → `void`，同时软删除其批注。
+- `annotations_create`：`{ input: { bookId, highlightId, content } }` → `Annotation`。
+- `annotations_update`：`{ input: { bookId, annotationId, content } }` → `Annotation`。
+- `annotations_delete`：`{ bookId, annotationId }` → `void`。
+- 颜色仅允许 `yellow` / `green` / `blue` / `pink`；选中文本与批注均 ≤ 10,000 字符。
+- 错误码：`ANNOTATION_BOOK_NOT_FOUND`、`ANNOTATION_HIGHLIGHT_NOT_FOUND`、`ANNOTATION_NOT_FOUND`、`ANNOTATION_INVALID_INPUT`。
 
 书签命令约定：
 

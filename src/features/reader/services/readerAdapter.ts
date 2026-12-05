@@ -1,11 +1,30 @@
 import ePub from 'epubjs'
-import type { Book, Rendition } from 'epubjs'
+import type { Book, Contents, Rendition } from 'epubjs'
 import type { Location as EpubLocation } from 'epubjs'
-import type { ReaderAdapter, ReaderLocation, ReaderLocator, ReaderTocItem } from './readerTypes'
+import type {
+  ReaderAdapter,
+  ReaderLocation,
+  ReaderLocator,
+  ReaderSelection,
+  ReaderTocItem,
+} from './readerTypes'
 import { flattenToc, toReaderLocation } from './readerUtils'
 
-export type { ReaderAdapter, ReaderLocation, ReaderLocator, ReaderTocItem } from './readerTypes'
+export type {
+  ReaderAdapter,
+  ReaderLocation,
+  ReaderLocator,
+  ReaderSelection,
+  ReaderTocItem,
+} from './readerTypes'
 export { clampPercentage, flattenToc } from './readerUtils'
+
+const HIGHLIGHT_COLORS: Record<string, string> = {
+  yellow: '#f6d365',
+  green: '#9fd8a0',
+  blue: '#9ec9f0',
+  pink: '#f3a6c0',
+}
 
 /**
  * epub.js 的唯一接入点。页面与业务层只依赖 ReaderAdapter，
@@ -125,6 +144,50 @@ export class EpubReaderAdapter implements ReaderAdapter {
       if (this.handler === handler) {
         this.handler = null
       }
+    }
+  }
+
+  onSelected(handler: (selection: ReaderSelection) => void): () => void {
+    const rendition = this.rendition
+
+    if (!rendition) return () => {}
+
+    const listener = (cfiRange: string, contents: Contents) => {
+      const text = contents.window.getSelection()?.toString().trim() ?? ''
+
+      if (text) {
+        handler({ cfiRange, text })
+      }
+    }
+
+    rendition.on('selected', listener)
+
+    return () => {
+      rendition.off('selected', listener)
+    }
+  }
+
+  addHighlight(cfiRange: string, color: string, onClick?: () => void): void {
+    this.rendition?.annotations.highlight(cfiRange, {}, onClick, 'ripple-highlight', {
+      fill: HIGHLIGHT_COLORS[color] ?? HIGHLIGHT_COLORS.yellow,
+      'fill-opacity': '0.35',
+      'mix-blend-mode': 'multiply',
+    })
+  }
+
+  removeHighlight(cfiRange: string): void {
+    this.rendition?.annotations.remove(cfiRange, 'highlight')
+  }
+
+  clearSelection(): void {
+    const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
+
+    if (!contents) return
+
+    const list = Array.isArray(contents) ? contents : [contents]
+
+    for (const item of list) {
+      item.window.getSelection()?.removeAllRanges()
     }
   }
 

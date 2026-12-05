@@ -34,6 +34,13 @@ describe('IPC contracts', () => {
     expect(Commands.bookmarksCreate).toBe('bookmarks_create')
     expect(Commands.bookmarksList).toBe('bookmarks_list')
     expect(Commands.bookmarksDelete).toBe('bookmarks_delete')
+    expect(Commands.highlightsCreate).toBe('highlights_create')
+    expect(Commands.highlightsList).toBe('highlights_list')
+    expect(Commands.highlightsUpdate).toBe('highlights_update')
+    expect(Commands.highlightsDelete).toBe('highlights_delete')
+    expect(Commands.annotationsCreate).toBe('annotations_create')
+    expect(Commands.annotationsUpdate).toBe('annotations_update')
+    expect(Commands.annotationsDelete).toBe('annotations_delete')
     expect(Commands.readerGetRecent).toBe('reader_get_recent')
   })
 

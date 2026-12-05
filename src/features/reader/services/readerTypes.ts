@@ -26,6 +26,11 @@ export interface ReaderTocItem {
   level: number
 }
 
+export interface ReaderSelection {
+  cfiRange: string
+  text: string
+}
+
 export interface ReaderAdapter {
   open(url: string, container: HTMLElement): Promise<void>
   getToc(): ReaderTocItem[]
@@ -35,5 +40,9 @@ export interface ReaderAdapter {
   prev(): Promise<void>
   currentLocation(): ReaderLocation | null
   onLocationChange(handler: (location: ReaderLocation) => void): () => void
+  onSelected(handler: (selection: ReaderSelection) => void): () => void
+  addHighlight(cfiRange: string, color: string, onClick?: () => void): void
+  removeHighlight(cfiRange: string): void
+  clearSelection(): void
   destroy(): void
 }

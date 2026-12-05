@@ -13,6 +13,8 @@ import {
 import {
   BookFileSchema,
   BookmarkSchema,
+  HighlightListSchema,
+  HighlightSchema,
   ReadingProgressSchema,
   RecentBookSchema,
 } from '@/services/ipc/schemas'
@@ -120,6 +122,31 @@ describe('reader helpers', () => {
     expect(BookmarkSchema.parse(bookmark)).toEqual(bookmark)
     expect(RecentBookSchema.parse(recent)).toEqual(recent)
     expect(RecentBookSchema.safeParse({ ...recent, progressPercent: -0.1 }).success).toBe(false)
+  })
+
+  it('accepts highlight and annotation payloads', () => {
+    const annotation = {
+      id: 'annotation-1',
+      highlightId: 'highlight-1',
+      bookId: 'book-1',
+      content: '我的批注',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+    const highlight = {
+      id: 'highlight-1',
+      bookId: 'book-1',
+      locatorJson: '{"type":"epub","cfi":"epubcfi(/6/2!/4/2,/1:0,/1:8)"}',
+      selectedText: '被选中的文字',
+      color: 'yellow',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      annotations: [annotation],
+    }
+
+    expect(HighlightSchema.parse(highlight)).toEqual(highlight)
+    expect(HighlightListSchema.parse([highlight])).toEqual([highlight])
+    expect(HighlightSchema.safeParse({ ...highlight, selectedText: '' }).success).toBe(true)
   })
 
   it('parses epub, text and pdf locators', () => {

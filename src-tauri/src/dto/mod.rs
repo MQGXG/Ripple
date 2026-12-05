@@ -1,3 +1,4 @@
+pub mod annotation;
 pub mod app;
 pub mod book;
 pub mod bookmark;

@@ -10,17 +10,34 @@ import {
   EpubReaderAdapter,
   type ReaderLocation,
   type ReaderLocator,
+  type ReaderSelection,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
 import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
+  createAnnotation,
+  createHighlight,
+  deleteAnnotation,
+  deleteHighlight,
+  listHighlights,
+  updateAnnotation,
+  updateHighlightColor,
+} from '@/features/reader/services/annotations'
+import {
   splitTextChapters,
   textProgress,
   type TextChapter,
 } from '@/features/reader/services/textReader'
-import type { BookDetail, Bookmark } from '@/types/app'
+import type { BookDetail, Bookmark, Highlight, HighlightAnnotation } from '@/types/app'
+
+const highlightColors = [
+  { name: 'yellow', hex: '#f6d365' },
+  { name: 'green', hex: '#9fd8a0' },
+  { name: 'blue', hex: '#9ec9f0' },
+  { name: 'pink', hex: '#f3a6c0' },
+]
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
@@ -45,10 +62,18 @@ const bookmarksOpen = ref(false)
 const bookmarkBusy = ref(false)
 const bookmarkError = ref<string | null>(null)
 const hasLocation = ref(false)
+const highlights = ref<Highlight[]>([])
+const highlightsOpen = ref(false)
+const highlightBusy = ref(false)
+const highlightError = ref<string | null>(null)
+const selection = ref<ReaderSelection | null>(null)
+const editingHighlightId = ref<string | null>(null)
+const annotationDraft = ref('')
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
 let unsubscribe: (() => void) | null = null
+let unsubscribeSelection: (() => void) | null = null
 let saveTimer: number | null = null
 let lastLocation: ReaderLocation | null = null
 
@@ -124,6 +149,13 @@ async function openReader() {
     } catch {
       bookmarks.value = []
     }
+
+    try {
+      highlights.value = await listHighlights(bookId.value)
+      renderHighlights()
+    } catch {
+      highlights.value = []
+    }
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -142,6 +174,9 @@ async function openEpub(relativePath: string) {
   await adapter.open(libraryAssetUrl(relativePath), viewer.value)
   toc.value = adapter.getToc()
   unsubscribe = adapter.onLocationChange(handleEpubLocation)
+  unsubscribeSelection = adapter.onSelected((selected) => {
+    selection.value = selected
+  })
 }
 
 async function openText(relativePath: string) {
@@ -267,6 +302,7 @@ function toggleToc() {
 
   if (tocOpen.value) {
     bookmarksOpen.value = false
+    highlightsOpen.value = false
   }
 }
 
@@ -275,6 +311,16 @@ function toggleBookmarks() {
 
   if (bookmarksOpen.value) {
     tocOpen.value = false
+    highlightsOpen.value = false
+  }
+}
+
+function toggleHighlights() {
+  highlightsOpen.value = !highlightsOpen.value
+
+  if (highlightsOpen.value) {
+    tocOpen.value = false
+    bookmarksOpen.value = false
   }
 }
 
@@ -335,6 +381,166 @@ async function openBookmark(bookmark: Bookmark) {
 
   bookmarksOpen.value = false
   await applyLocator(locator)
+}
+
+function highlightCfi(highlight: Highlight): string | null {
+  const locator = parseReaderLocator(highlight.locatorJson)
+  return locator?.type === 'epub' ? locator.cfi : null
+}
+
+function renderHighlights() {
+  if (mode.value !== 'epub') return
+
+  for (const highlight of highlights.value) {
+    const cfi = highlightCfi(highlight)
+
+    if (cfi) {
+      adapter.addHighlight(cfi, highlight.color ?? 'yellow', () => openHighlightById(highlight.id))
+    }
+  }
+}
+
+function openHighlightById(id: string) {
+  const highlight = highlights.value.find((item) => item.id === id)
+
+  if (!highlight) return
+
+  highlightsOpen.value = true
+  bookmarksOpen.value = false
+  tocOpen.value = false
+  editingHighlightId.value = highlight.id
+  annotationDraft.value = highlight.annotations[0]?.content ?? ''
+}
+
+async function addHighlight(color: string) {
+  const selected = selection.value
+
+  if (!selected || highlightBusy.value) return
+
+  highlightBusy.value = true
+  highlightError.value = null
+
+  try {
+    const saved = await createHighlight(
+      bookId.value,
+      JSON.stringify({ type: 'epub', cfi: selected.cfiRange }),
+      selected.text,
+      color,
+    )
+
+    highlights.value = [...highlights.value, saved]
+    adapter.addHighlight(selected.cfiRange, color, () => openHighlightById(saved.id))
+    selection.value = null
+    adapter.clearSelection()
+  } catch (cause) {
+    highlightError.value = toIpcError(cause).message
+  } finally {
+    highlightBusy.value = false
+  }
+}
+
+async function changeHighlightColor(highlight: Highlight, color: string) {
+  if (highlightBusy.value) return
+
+  highlightBusy.value = true
+  highlightError.value = null
+
+  try {
+    const saved = await updateHighlightColor(bookId.value, highlight.id, color)
+
+    highlights.value = highlights.value.map((item) =>
+      item.id === saved.id ? { ...item, color: saved.color } : item,
+    )
+
+    const cfi = highlightCfi(highlight)
+
+    if (cfi) {
+      adapter.removeHighlight(cfi)
+      adapter.addHighlight(cfi, color, () => openHighlightById(highlight.id))
+    }
+  } catch (cause) {
+    highlightError.value = toIpcError(cause).message
+  } finally {
+    highlightBusy.value = false
+  }
+}
+
+async function removeHighlight(highlight: Highlight) {
+  highlightError.value = null
+
+  try {
+    await deleteHighlight(bookId.value, highlight.id)
+
+    const cfi = highlightCfi(highlight)
+
+    if (cfi) {
+      adapter.removeHighlight(cfi)
+    }
+
+    highlights.value = highlights.value.filter((item) => item.id !== highlight.id)
+
+    if (editingHighlightId.value === highlight.id) {
+      editingHighlightId.value = null
+      annotationDraft.value = ''
+    }
+  } catch (cause) {
+    highlightError.value = toIpcError(cause).message
+  }
+}
+
+async function saveAnnotation(highlight: Highlight) {
+  const content = annotationDraft.value.trim()
+
+  if (!content || highlightBusy.value) return
+
+  highlightBusy.value = true
+  highlightError.value = null
+
+  try {
+    const existing = highlight.annotations[0]
+    const saved = existing
+      ? await updateAnnotation(bookId.value, existing.id, content)
+      : await createAnnotation(bookId.value, highlight.id, content)
+
+    highlights.value = highlights.value.map((item) =>
+      item.id !== highlight.id
+        ? item
+        : {
+            ...item,
+            annotations: existing
+              ? item.annotations.map((annotation) =>
+                  annotation.id === saved.id ? saved : annotation,
+                )
+              : [...item.annotations, saved],
+          },
+    )
+  } catch (cause) {
+    highlightError.value = toIpcError(cause).message
+  } finally {
+    highlightBusy.value = false
+  }
+}
+
+async function removeAnnotation(highlight: Highlight, annotation: HighlightAnnotation) {
+  highlightError.value = null
+
+  try {
+    await deleteAnnotation(bookId.value, annotation.id)
+    highlights.value = highlights.value.map((item) =>
+      item.id === highlight.id
+        ? {
+            ...item,
+            annotations: item.annotations.filter((entry) => entry.id !== annotation.id),
+          }
+        : item,
+    )
+
+    if (editingHighlightId.value === highlight.id) {
+      annotationDraft.value = ''
+    }
+  } catch (cause) {
+    highlightError.value = toIpcError(cause).message
+  }
 }
 
 function updateTextProgress() {
@@ -468,6 +674,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   flushProgress()
   unsubscribe?.()
+  unsubscribeSelection?.()
   adapter.destroy()
   pdfAdapter.destroy()
 })
@@ -502,6 +709,15 @@ onUnmounted(() => {
         @click="toggleBookmarks"
       >
         书签
+      </button>
+      <button
+        v-if="mode === 'epub'"
+        type="button"
+        class="rounded px-2 py-1 text-sm text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
+        :disabled="loading"
+        @click="toggleHighlights"
+      >
+        高亮
       </button>
       <button
         type="button"
@@ -544,6 +760,35 @@ onUnmounted(() => {
             {{ currentTextChapter }}
           </div>
         </article>
+      </div>
+
+      <div
+        v-if="selection"
+        class="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-stone/60 bg-ivory/95 p-2 shadow-lg"
+      >
+        <div class="flex items-center gap-2">
+          <span class="px-1 text-xs text-ink/50">高亮</span>
+          <button
+            v-for="color in highlightColors"
+            :key="color.name"
+            type="button"
+            class="h-6 w-6 rounded-full border border-ink/10 transition hover:scale-110 disabled:opacity-40"
+            :style="{ backgroundColor: color.hex }"
+            :title="color.name"
+            :disabled="highlightBusy"
+            @click="addHighlight(color.name)"
+          ></button>
+          <button
+            type="button"
+            class="px-2 text-xs text-ink/50 transition hover:text-ink"
+            @click="
+              selection = null
+              adapter.clearSelection()
+            "
+          >
+            取消
+          </button>
+        </div>
       </div>
 
       <div
@@ -639,6 +884,106 @@ onUnmounted(() => {
             >
               删除
             </button>
+          </li>
+        </ul>
+      </aside>
+
+      <aside
+        v-if="highlightsOpen"
+        class="absolute inset-y-0 right-0 w-96 overflow-y-auto border-l border-stone/60 bg-ivory/95 p-3"
+      >
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs tracking-wide text-ink/50">高亮与批注</span>
+          <button
+            type="button"
+            class="text-xs text-ink/50 transition hover:text-ink"
+            @click="highlightsOpen = false"
+          >
+            关闭
+          </button>
+        </div>
+
+        <p v-if="highlightError" class="mb-2 text-xs text-red-700">{{ highlightError }}</p>
+
+        <p v-if="highlights.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
+          选中正文文字即可添加高亮。
+        </p>
+
+        <ul v-else class="space-y-3">
+          <li
+            v-for="highlight in highlights"
+            :key="highlight.id"
+            class="rounded-md border border-stone/50 p-2"
+          >
+            <div class="flex items-start gap-2">
+              <button
+                type="button"
+                class="min-w-0 flex-1 text-left"
+                @click="openHighlightById(highlight.id)"
+              >
+                <span class="block text-[11px] uppercase tracking-wide text-ink/35">
+                  {{ highlight.color ?? 'yellow' }}
+                </span>
+                <span class="block text-sm leading-6 text-ink/75">
+                  {{ highlight.selectedText }}
+                </span>
+              </button>
+              <button
+                type="button"
+                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-red-700"
+                @click="removeHighlight(highlight)"
+              >
+                删除
+              </button>
+            </div>
+
+            <div v-if="highlight.annotations.length" class="mt-2 space-y-1">
+              <p
+                v-for="annotation in highlight.annotations"
+                :key="annotation.id"
+                class="rounded bg-mist/60 px-2 py-1 text-xs text-ink/60"
+              >
+                {{ annotation.content }}
+                <button
+                  type="button"
+                  class="ml-1 text-ink/30 transition hover:text-red-700"
+                  @click="removeAnnotation(highlight, annotation)"
+                >
+                  ×
+                </button>
+              </p>
+            </div>
+
+            <div v-if="editingHighlightId === highlight.id" class="mt-2 space-y-2">
+              <textarea
+                v-model="annotationDraft"
+                rows="3"
+                class="w-full rounded border border-stone/60 bg-white/70 px-2 py-1 text-sm outline-none focus:border-teal"
+                placeholder="写批注…"
+              ></textarea>
+              <div class="flex items-center justify-between">
+                <div class="flex gap-1">
+                  <button
+                    v-for="color in highlightColors"
+                    :key="color.name"
+                    type="button"
+                    class="h-5 w-5 rounded-full border"
+                    :class="highlight.color === color.name ? 'border-ink/50' : 'border-transparent'"
+                    :style="{ backgroundColor: color.hex }"
+                    :title="color.name"
+                    @click="changeHighlightColor(highlight, color.name)"
+                  ></button>
+                </div>
+                <button
+                  type="button"
+                  class="rounded bg-teal px-2 py-1 text-xs text-ivory transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  :disabled="highlightBusy || !annotationDraft.trim()"
+                  @click="saveAnnotation(highlight)"
+                >
+                  保存批注
+                </button>
+              </div>
+            </div>
           </li>
         </ul>
       </aside>
