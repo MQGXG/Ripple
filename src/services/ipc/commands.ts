@@ -5,6 +5,9 @@ export const Commands = {
   systemGetAppInfo: 'system_get_app_info',
   systemGetStorageInfo: 'system_get_storage_info',
   booksList: 'books_list',
+  booksGet: 'books_get',
+  booksUpdate: 'books_update',
+  booksDelete: 'books_delete',
   tasksList: 'tasks_list',
 } as const
 

@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::domain::book::Book;
 
@@ -22,4 +22,61 @@ impl From<Book> for BookSummaryDto {
             is_favorite: book.is_favorite,
         }
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookDetailDto {
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub authors: Vec<String>,
+    pub publisher: Option<String>,
+    pub published_at: Option<String>,
+    pub language: Option<String>,
+    pub description: Option<String>,
+    pub cover_path: Option<String>,
+    pub format: String,
+    pub is_favorite: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<Book> for BookDetailDto {
+    fn from(book: Book) -> Self {
+        Self {
+            id: book.id,
+            title: book.title,
+            subtitle: book.subtitle,
+            authors: serde_json::from_str(&book.authors_json).unwrap_or_default(),
+            publisher: book.publisher,
+            published_at: book.published_at,
+            language: book.language,
+            description: book.description,
+            cover_path: book.cover_path,
+            format: book.source_format,
+            is_favorite: book.is_favorite,
+            created_at: book.created_at,
+            updated_at: book.updated_at,
+        }
+    }
+}
+
+/// 书籍元数据编辑入参。字段由 command 层校验后转换为
+/// `application::books::BookMetadataUpdate`。
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookUpdateInput {
+    pub id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    #[serde(default)]
+    pub authors: Vec<String>,
+    pub publisher: Option<String>,
+    pub published_at: Option<String>,
+    pub language: Option<String>,
+    pub description: Option<String>,
+    pub cover_path: Option<String>,
+    #[serde(default)]
+    pub is_favorite: bool,
 }

@@ -23,6 +23,35 @@ export interface BookSummary {
   isFavorite: boolean
 }
 
+export interface BookDetail {
+  id: string
+  title: string
+  subtitle: string | null
+  authors: string[]
+  publisher: string | null
+  publishedAt: string | null
+  language: string | null
+  description: string | null
+  coverPath: string | null
+  format: string
+  isFavorite: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BookUpdateInput {
+  id: string
+  title: string
+  subtitle?: string | null
+  authors?: string[]
+  publisher?: string | null
+  publishedAt?: string | null
+  language?: string | null
+  description?: string | null
+  coverPath?: string | null
+  isFavorite?: boolean
+}
+
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {

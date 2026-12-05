@@ -13,6 +13,9 @@ pub enum AppError {
     #[error("文件系统错误：{0}")]
     Io(#[from] std::io::Error),
 
+    #[error("数据序列化错误：{0}")]
+    Serialization(#[from] serde_json::Error),
+
     #[error("{message}")]
     #[allow(dead_code)]
     Business { code: &'static str, message: String },
@@ -32,6 +35,7 @@ impl AppError {
             AppError::Database(_) => "SYSTEM_DATABASE_ERROR",
             AppError::Migration(_) => "SYSTEM_MIGRATION_ERROR",
             AppError::Io(_) => "SYSTEM_IO_ERROR",
+            AppError::Serialization(_) => "SYSTEM_SERIALIZATION_ERROR",
             AppError::Business { code, .. } => code,
         }
     }

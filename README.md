@@ -75,14 +75,95 @@
 
 ## 快速开始
 
-环境要求：Node 20+、pnpm 10+、Rust 1.77+、Visual Studio C++ 生成工具。
+### 环境要求
+
+| 依赖 | 要求 |
+|---|---|
+| 操作系统 | Windows 10/11 |
+| Node.js | 20+ |
+| pnpm | 10+ |
+| Rust | 1.77+，使用 MSVC toolchain |
+| Visual Studio | C++ 生成工具与 Windows SDK |
+| WebView2 | Windows 11 自带；Windows 10 需安装 |
+
+首次配置可参考：
+
+```powershell
+winget install Rustlang.Rustup
+rustup default stable-x86_64-pc-windows-msvc
+winget install Microsoft.VisualStudio.2022.BuildTools
+winget install Microsoft.EdgeWebView2Runtime
+corepack enable
+```
+
+Visual Studio Build Tools 安装时需勾选 **Desktop development with C++** 和 Windows SDK。
+
+### 安装依赖
 
 ```powershell
 pnpm install
+```
+
+### 开发运行
+
+完整桌面应用（推荐）：
+
+```powershell
 pnpm tauri dev
 ```
 
-当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位，`system_get_app_info`、`system_get_storage_info`、`books_list`、`tasks_list` 四个 IPC 可运行。
+该命令会启动 Vite（`http://localhost:1420`）、编译 Rust 后端并打开 **Ripple 观澜** 窗口。首次运行需要从零编译 Tauri / SQLx 依赖，可能耗时 5–15 分钟；后续启动会明显加快。
+
+仅调试前端：
+
+```powershell
+pnpm dev
+```
+
+浏览器打开 `http://localhost:1420`。此模式没有 Tauri 运行时，`invoke` 相关 IPC 会失败，页面出现错误提示属于正常现象。
+
+应用数据默认写入：
+
+```text
+%APPDATA%\app.guanlan.ripple\
+```
+
+### 质量检查
+
+提交前运行：
+
+```powershell
+pnpm typecheck
+pnpm lint
+pnpm test
+
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+### 构建安装包
+
+```powershell
+pnpm tauri build
+```
+
+Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同样需要较长时间。
+
+### 常见问题
+
+- **卡在 `Blocking waiting for file lock on package cache`**：关闭 VS Code / rust-analyzer 或其他正在运行的 Cargo 任务后重试；确认无活跃编译时，可结束残留的 `cargo` / `rustup` 进程。
+- **端口 1420 被占用**：Vite 使用 `strictPort: true`，先释放端口，或同时修改 `vite.config.ts` 的 `server.port` 与 `src-tauri/tauri.conf.json` 的 `build.devUrl`。
+- **`link.exe` 找不到或 MSVC 链接失败**：确认已安装 Visual Studio C++ 生成工具与 Windows SDK。
+- **窗口白屏**：确认 `pnpm tauri dev` 正在运行，且 `http://localhost:1420` 可访问；不要直接打开 `index.html`。
+- **页面提示 IPC 错误**：确认使用的是 `pnpm tauri dev`，而不是浏览器中的 `pnpm dev`。
+
+### 当前进度
+
+当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位。
+
+书籍仓储已进入 M1：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除；连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 7 个 IPC 可运行。EPUB 引擎选型（S1-1）正在进行，见 [docs/validation/s1-1-epub-engines/](docs/validation/s1-1-epub-engines/)。
 
 ## 许可证
 

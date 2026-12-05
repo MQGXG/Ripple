@@ -52,6 +52,9 @@ pub fn run() {
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
             commands::books::books_list,
+            commands::books::books_get,
+            commands::books::books_update,
+            commands::books::books_delete,
             commands::tasks::tasks_list,
         ])
         .run(tauri::generate_context!())

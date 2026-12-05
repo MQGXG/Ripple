@@ -27,13 +27,23 @@ export const BookSummarySchema = z.object({
 
 export const BookSummaryListSchema = z.array(BookSummarySchema)
 
-export const TaskStatusSchema = z.enum([
-  'pending',
-  'running',
-  'completed',
-  'failed',
-  'cancelled',
-])
+export const BookDetailSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  subtitle: z.string().nullable(),
+  authors: z.array(z.string()),
+  publisher: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+  language: z.string().nullable(),
+  description: z.string().nullable(),
+  coverPath: z.string().nullable(),
+  format: z.string(),
+  isFavorite: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 
 export const TaskSnapshotSchema = z.object({
   id: z.string(),
