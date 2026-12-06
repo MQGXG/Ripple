@@ -20,5 +20,10 @@
   "cleanup": {
     "backgroundFiles": 0,
     "settingRows": 0
+  },
+  "bookDeletionCleanup": {
+    "removesSettingsRow": true,
+    "removesLightImage": true,
+    "removesDarkImage": true
   }
 }

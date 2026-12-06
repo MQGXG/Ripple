@@ -17,7 +17,7 @@ use crate::infrastructure::filesystem::storage::FileStorageService;
 
 pub const READER_BACKGROUND_SETTINGS_KEY: &str = "reader.background";
 
-const BOOK_SETTINGS_PREFIX: &str = "reader.background.book.";
+pub const READER_BACKGROUND_BOOK_PREFIX: &str = "reader.background.book.";
 const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_BOOK_ID_CHARS: usize = 64;
 const MIN_OPACITY: f64 = 0.05;
@@ -187,7 +187,7 @@ impl<'a> ReaderBackgroundService<'a> {
             ));
         }
 
-        Ok(Some(format!("{BOOK_SETTINGS_PREFIX}{book_id}")))
+        Ok(Some(format!("{READER_BACKGROUND_BOOK_PREFIX}{book_id}")))
     }
 
     async fn read_pair(&self, key: &str) -> Result<Option<ReaderBackground>, AppError> {
