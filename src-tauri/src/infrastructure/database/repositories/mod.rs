@@ -2,6 +2,7 @@ pub mod annotation_repository;
 pub mod app_settings_repository;
 pub mod book_chapter_repository;
 pub mod book_file_repository;
+pub mod book_group_repository;
 pub mod book_import_repository;
 pub mod book_repository;
 pub mod bookmark_repository;

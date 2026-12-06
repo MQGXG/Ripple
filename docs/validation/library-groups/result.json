@@ -1,0 +1,36 @@
+{
+  "views": [
+    "grid",
+    "list"
+  ],
+  "groups": {
+    "created": "我的书架",
+    "renamed": "测试分组",
+    "deleted": true,
+    "bookMoved": true,
+    "bookReturnedToUngrouped": true
+  },
+  "detailOverlay": true,
+  "search": true,
+  "sortOptions": [
+    "updatedDesc",
+    "updatedAsc",
+    "createdDesc",
+    "title",
+    "sizeDesc"
+  ],
+  "dragDrop": {
+    "event": "tauri://drag-drop",
+    "formats": [
+      "epub",
+      "pdf",
+      "txt",
+      "md"
+    ],
+    "nativeDragAutomated": false
+  },
+  "tests": {
+    "frontend": 52,
+    "rust": 117
+  }
+}

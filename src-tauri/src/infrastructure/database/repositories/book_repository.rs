@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::domain::book::Book;
+use crate::domain::book::{Book, BookListEntry};
 use crate::error::AppError;
 
 #[derive(sqlx::FromRow)]
@@ -16,6 +16,7 @@ struct BookRow {
     cover_path: Option<String>,
     source_format: String,
     is_favorite: bool,
+    group_id: Option<String>,
     created_at: String,
     updated_at: String,
     deleted_at: Option<String>,
@@ -35,9 +36,59 @@ impl From<BookRow> for Book {
             cover_path: row.cover_path,
             source_format: row.source_format,
             is_favorite: row.is_favorite,
+            group_id: row.group_id,
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct BookListRow {
+    id: String,
+    title: String,
+    subtitle: Option<String>,
+    authors_json: String,
+    publisher: Option<String>,
+    published_at: Option<String>,
+    language: Option<String>,
+    description: Option<String>,
+    cover_path: Option<String>,
+    source_format: String,
+    is_favorite: bool,
+    group_id: Option<String>,
+    created_at: String,
+    updated_at: String,
+    deleted_at: Option<String>,
+    progress_percent: f64,
+    last_read_at: Option<String>,
+    file_size: i64,
+}
+
+impl From<BookListRow> for BookListEntry {
+    fn from(row: BookListRow) -> Self {
+        Self {
+            book: Book {
+                id: row.id,
+                title: row.title,
+                subtitle: row.subtitle,
+                authors_json: row.authors_json,
+                publisher: row.publisher,
+                published_at: row.published_at,
+                language: row.language,
+                description: row.description,
+                cover_path: row.cover_path,
+                source_format: row.source_format,
+                is_favorite: row.is_favorite,
+                group_id: row.group_id,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+                deleted_at: row.deleted_at,
+            },
+            progress_percent: row.progress_percent,
+            last_read_at: row.last_read_at,
+            file_size: row.file_size,
         }
     }
 }
@@ -51,10 +102,11 @@ impl<'a> BookRepository<'a> {
         Self { pool }
     }
 
+    #[allow(dead_code)]
     pub async fn list(&self, limit: i64) -> Result<Vec<Book>, AppError> {
         let rows: Vec<BookRow> = sqlx::query_as(
             "SELECT id, title, subtitle, authors_json, publisher, published_at, language,
-                    description, cover_path, source_format, is_favorite, created_at, updated_at, deleted_at
+                    description, cover_path, source_format, is_favorite, group_id, created_at, updated_at, deleted_at
              FROM books
              WHERE deleted_at IS NULL
              ORDER BY updated_at DESC
@@ -67,10 +119,35 @@ impl<'a> BookRepository<'a> {
         Ok(rows.into_iter().map(Book::from).collect())
     }
 
+    pub async fn list_entries(&self, limit: i64) -> Result<Vec<BookListEntry>, AppError> {
+        let rows: Vec<BookListRow> = sqlx::query_as(
+            "SELECT b.id, b.title, b.subtitle, b.authors_json, b.publisher, b.published_at,
+                    b.language, b.description, b.cover_path, b.source_format, b.is_favorite,
+                    b.group_id, b.created_at, b.updated_at, b.deleted_at,
+                    COALESCE(p.progress_percent, 0) AS progress_percent,
+                    p.last_read_at AS last_read_at,
+                    COALESCE(
+                        (SELECT f.file_size FROM book_files f WHERE f.book_id = b.id
+                         ORDER BY f.imported_at LIMIT 1),
+                        0
+                    ) AS file_size
+             FROM books b
+             LEFT JOIN reading_progress p ON p.book_id = b.id
+             WHERE b.deleted_at IS NULL
+             ORDER BY b.updated_at DESC
+             LIMIT ?",
+        )
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(BookListEntry::from).collect())
+    }
+
     pub async fn get(&self, id: &str) -> Result<Option<Book>, AppError> {
         let row: Option<BookRow> = sqlx::query_as(
             "SELECT id, title, subtitle, authors_json, publisher, published_at, language,
-                    description, cover_path, source_format, is_favorite, created_at, updated_at, deleted_at
+                    description, cover_path, source_format, is_favorite, group_id, created_at, updated_at, deleted_at
              FROM books
              WHERE id = ? AND deleted_at IS NULL",
         )
@@ -87,8 +164,8 @@ impl<'a> BookRepository<'a> {
         sqlx::query(
             "INSERT INTO books
              (id, title, subtitle, authors_json, publisher, published_at, language,
-              description, cover_path, source_format, is_favorite, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              description, cover_path, source_format, is_favorite, group_id, created_at, updated_at, deleted_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&book.id)
         .bind(&book.title)
@@ -101,6 +178,7 @@ impl<'a> BookRepository<'a> {
         .bind(&book.cover_path)
         .bind(&book.source_format)
         .bind(book.is_favorite)
+        .bind(&book.group_id)
         .bind(&book.created_at)
         .bind(&book.updated_at)
         .bind(&book.deleted_at)
@@ -138,6 +216,33 @@ impl<'a> BookRepository<'a> {
 
     /// 软删除书籍。文件清理由 M2 的导入/删除编排负责，不在仓储层处理。
     /// 返回 `false` 表示记录不存在或已软删除。
+    pub async fn assign_group(
+        &self,
+        book_id: &str,
+        group_id: Option<&str>,
+    ) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE books
+             SET group_id = ?
+             WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(group_id)
+        .bind(book_id)
+        .execute(self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn clear_group(&self, group_id: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE books SET group_id = NULL WHERE group_id = ?")
+            .bind(group_id)
+            .execute(self.pool)
+            .await?;
+
+        Ok(())
+    }
+
     pub async fn soft_delete(&self, id: &str, deleted_at: &str) -> Result<bool, AppError> {
         let result = sqlx::query(
             "UPDATE books
@@ -196,6 +301,7 @@ mod tests {
             cover_path: None,
             source_format: "epub".to_string(),
             is_favorite: false,
+            group_id: None,
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,

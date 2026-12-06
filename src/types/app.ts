@@ -20,8 +20,26 @@ export interface BookSummary {
   title: string
   authors: string[]
   format: string
+  coverPath: string | null
+  groupId: string | null
+  createdAt: string
   updatedAt: string
   isFavorite: boolean
+  progressPercent: number
+  lastReadAt: string | null
+  fileSize: number
+}
+
+export interface BookGroup {
+  id: string
+  name: string
+  sortOrder: number
+  bookCount: number
+}
+
+export interface BookGroups {
+  groups: BookGroup[]
+  ungroupedCount: number
 }
 
 export interface BookDetail {

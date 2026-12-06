@@ -123,6 +123,7 @@ mod tests {
                 cover_path: None,
                 source_format: "epub".to_string(),
                 is_favorite: false,
+                group_id: None,
                 created_at: "2026-01-01T00:00:00Z".to_string(),
                 updated_at: "2026-01-01T00:00:00Z".to_string(),
                 deleted_at: None,

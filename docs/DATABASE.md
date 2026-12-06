@@ -21,7 +21,8 @@
 |---|---|---|
 | 系统 | `app_settings` | 应用设置（键值 JSON；背景图全局 `reader.background`，按书覆盖 `reader.background.book.<bookId>`） |
 | 系统 | `schema_metadata` | 数据库与数据格式版本元信息 |
-| 书库 | `books` | 书籍元数据 |
+| 书库 | `books` | 书籍元数据；`group_id` 关联自定义分组，未分组为 `NULL` |
+| 书库 | `book_groups` | 书库自定义分组（名称、排序、时间） |
 | 书库 | `book_files` | 书籍文件及托管路径 |
 | 书库 | `book_chapters` | 章节目录与章节信息 |
 | 阅读 | `reading_progress` | 阅读进度 |

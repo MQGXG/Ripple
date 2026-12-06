@@ -16,28 +16,30 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
   const error = ref<string | null>(null)
   let unlistenProgress: UnlistenFn | null = null
 
-  async function importBook() {
-    if (importing.value) return
+  async function importPaths(paths: string[]) {
+    if (importing.value || paths.length === 0) return
 
     importing.value = true
     importStage.value = null
     error.value = null
+    let importedAny = false
 
     try {
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        filters: [{ name: '书籍', extensions: ['epub', 'pdf', 'txt', 'md'] }],
-      })
-      const path = Array.isArray(selected) ? selected[0] : selected
+      for (const [index, path] of paths.entries()) {
+        importStage.value =
+          paths.length > 1
+            ? `正在导入 ${index + 1} / ${paths.length}…`
+            : '正在导入…'
 
-      if (!path) return
+        const rawBook = await invokeCommand<unknown>(Commands.booksImport, { path })
+        const result = BookImportResultSchema.parse(rawBook)
+        importedAny = true
 
-      const rawBook = await invokeCommand<unknown>(Commands.booksImport, { path })
-      const result = BookImportResultSchema.parse(rawBook)
-
-      importStage.value = `已导入《${result.book.title}》`
-      await onImported?.()
+        importStage.value =
+          paths.length > 1
+            ? `已导入 ${index + 1} / ${paths.length}：《${result.book.title}》`
+            : `已导入《${result.book.title}》`
+      }
     } catch (cause) {
       const ipcError = toIpcError(cause)
       error.value =
@@ -45,8 +47,26 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
           ? ipcError.message
           : `导入失败：${ipcError.message}`
     } finally {
+      if (importedAny) await onImported?.()
       importing.value = false
     }
+  }
+
+  async function importBook() {
+    if (importing.value) return
+
+    const selected = await open({
+      multiple: true,
+      directory: false,
+      filters: [{ name: '书籍', extensions: ['epub', 'pdf', 'txt', 'md'] }],
+    })
+    const paths = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(
+      (path): path is string => Boolean(path),
+    )
+
+    if (paths.length === 0) return
+
+    await importPaths(paths)
   }
 
   onMounted(() => {
@@ -63,5 +83,5 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
     unlistenProgress?.()
   })
 
-  return { importing, importStage, error, importBook }
+  return { importing, importStage, error, importBook, importPaths }
 }

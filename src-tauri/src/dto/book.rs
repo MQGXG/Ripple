@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::book::{Book, BookChapter, BookFile};
+use crate::domain::book::{
+    Book, BookChapter, BookFile, BookGroup, BookGroupSummary, BookListEntry,
+};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -9,8 +11,14 @@ pub struct BookSummaryDto {
     pub title: String,
     pub authors: Vec<String>,
     pub format: String,
+    pub cover_path: Option<String>,
+    pub group_id: Option<String>,
+    pub created_at: String,
     pub updated_at: String,
     pub is_favorite: bool,
+    pub progress_percent: f64,
+    pub last_read_at: Option<String>,
+    pub file_size: i64,
 }
 
 impl From<Book> for BookSummaryDto {
@@ -20,8 +28,33 @@ impl From<Book> for BookSummaryDto {
             title: book.title,
             authors: serde_json::from_str(&book.authors_json).unwrap_or_default(),
             format: book.source_format,
+            cover_path: book.cover_path,
+            group_id: book.group_id,
+            created_at: book.created_at,
             updated_at: book.updated_at,
             is_favorite: book.is_favorite,
+            progress_percent: 0.0,
+            last_read_at: None,
+            file_size: 0,
+        }
+    }
+}
+
+impl From<BookListEntry> for BookSummaryDto {
+    fn from(entry: BookListEntry) -> Self {
+        Self {
+            id: entry.book.id,
+            title: entry.book.title,
+            authors: serde_json::from_str(&entry.book.authors_json).unwrap_or_default(),
+            format: entry.book.source_format,
+            cover_path: entry.book.cover_path,
+            group_id: entry.book.group_id,
+            created_at: entry.book.created_at,
+            updated_at: entry.book.updated_at,
+            is_favorite: entry.book.is_favorite,
+            progress_percent: entry.progress_percent,
+            last_read_at: entry.last_read_at,
+            file_size: entry.file_size,
         }
     }
 }
@@ -69,6 +102,44 @@ impl From<Book> for BookDetailDto {
 pub struct BookImportResultDto {
     pub task_id: String,
     pub book: BookDetailDto,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookGroupDto {
+    pub id: String,
+    pub name: String,
+    pub sort_order: i64,
+    pub book_count: i64,
+}
+
+impl From<BookGroupSummary> for BookGroupDto {
+    fn from(summary: BookGroupSummary) -> Self {
+        Self {
+            id: summary.group.id,
+            name: summary.group.name,
+            sort_order: summary.group.sort_order,
+            book_count: summary.book_count,
+        }
+    }
+}
+
+impl From<BookGroup> for BookGroupDto {
+    fn from(group: BookGroup) -> Self {
+        Self {
+            id: group.id,
+            name: group.name,
+            sort_order: group.sort_order,
+            book_count: 0,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookGroupsDto {
+    pub groups: Vec<BookGroupDto>,
+    pub ungrouped_count: i64,
 }
 
 #[derive(Serialize)]

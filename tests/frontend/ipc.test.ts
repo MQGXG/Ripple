@@ -4,6 +4,7 @@ import { toIpcError } from '@/services/ipc/invoke'
 import {
   BookChapterListSchema,
   BookDetailSchema,
+  BookGroupsSchema,
   BookImportResultSchema,
   BookSummarySchema,
 } from '@/services/ipc/schemas'
@@ -32,6 +33,11 @@ describe('IPC contracts', () => {
     expect(Commands.booksGetChapters).toBe('books_get_chapters')
     expect(Commands.booksUpdate).toBe('books_update')
     expect(Commands.booksDelete).toBe('books_delete')
+    expect(Commands.bookGroupsList).toBe('book_groups_list')
+    expect(Commands.bookGroupsCreate).toBe('book_groups_create')
+    expect(Commands.bookGroupsRename).toBe('book_groups_rename')
+    expect(Commands.bookGroupsDelete).toBe('book_groups_delete')
+    expect(Commands.booksAssignGroup).toBe('books_assign_group')
     expect(Commands.bookmarksCreate).toBe('bookmarks_create')
     expect(Commands.bookmarksList).toBe('bookmarks_list')
     expect(Commands.bookmarksDelete).toBe('bookmarks_delete')
@@ -72,11 +78,28 @@ describe('IPC contracts', () => {
       title: '观澜',
       authors: ['张三', '李四'],
       format: 'epub',
+      coverPath: null,
+      groupId: null,
+      createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
       isFavorite: false,
+      progressPercent: 0.25,
+      lastReadAt: null,
+      fileSize: 1024,
     }
 
     expect(BookSummarySchema.parse(summary)).toEqual(summary)
+  })
+
+  it('accepts book groups with counts', () => {
+    const payload = {
+      groups: [
+        { id: 'group-1', name: '待读', sortOrder: 0, bookCount: 2 },
+      ],
+      ungroupedCount: 3,
+    }
+
+    expect(BookGroupsSchema.parse(payload)).toEqual(payload)
   })
 
   it('rejects a book detail payload without authors', () => {

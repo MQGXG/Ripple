@@ -10,6 +10,7 @@
 | 服务 | 职责 |
 |---|---|
 | `BookService` | 书籍导入、元数据、列表、删除 |
+| `BookGroupService` | 书库分组创建、重命名、删除与书籍移动 |
 | `BookImportService` | 文件校验、解析、复制、导入事务编排 |
 | `ReaderService` | 阅读进度、定位、最近阅读 |
 | `BookmarkService` | 书签 CRUD |

@@ -1,7 +1,7 @@
 use chrono::Utc;
 use sqlx::SqlitePool;
 
-use crate::domain::book::{Book, BookChapter, BookFile};
+use crate::domain::book::{Book, BookChapter, BookFile, BookListEntry};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_chapter_repository::BookChapterRepository;
 use crate::infrastructure::database::repositories::book_file_repository::BookFileRepository;
@@ -30,8 +30,13 @@ impl<'a> BookService<'a> {
         Self { pool }
     }
 
+    #[allow(dead_code)]
     pub async fn list(&self, limit: i64) -> Result<Vec<Book>, AppError> {
         BookRepository::new(self.pool).list(limit).await
+    }
+
+    pub async fn list_entries(&self, limit: i64) -> Result<Vec<BookListEntry>, AppError> {
+        BookRepository::new(self.pool).list_entries(limit).await
     }
 
     pub async fn count(&self) -> Result<i64, AppError> {
@@ -131,6 +136,7 @@ mod tests {
             cover_path: None,
             source_format: "epub".to_string(),
             is_favorite: false,
+            group_id: None,
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,

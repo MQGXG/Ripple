@@ -22,8 +22,26 @@ export const BookSummarySchema = z.object({
   title: z.string(),
   authors: z.array(z.string()),
   format: z.string(),
+  coverPath: z.string().nullable(),
+  groupId: z.string().nullable(),
+  createdAt: z.string(),
   updatedAt: z.string(),
   isFavorite: z.boolean(),
+  progressPercent: z.number(),
+  lastReadAt: z.string().nullable(),
+  fileSize: z.number().int().nonnegative(),
+})
+
+export const BookGroupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  bookCount: z.number().int().nonnegative(),
+})
+
+export const BookGroupsSchema = z.object({
+  groups: z.array(BookGroupSchema),
+  ungroupedCount: z.number().int().nonnegative(),
 })
 
 export const BookSummaryListSchema = z.array(BookSummarySchema)
