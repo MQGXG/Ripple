@@ -121,10 +121,30 @@ export interface RecentReading {
   lastReadAt: string
 }
 
+export interface ReadingGoal {
+  period: string
+  targetSeconds: number
+}
+
+export interface HourlyReading {
+  hour: number
+  seconds: number
+}
+
+export interface FormatReadingStat {
+  format: string
+  seconds: number
+  characters: number
+  pages: number
+  sessions: number
+  readingSpeed: number
+}
+
 export interface ReadingStats {
   totalSeconds: number
   todaySeconds: number
   weekSeconds: number
+  monthSeconds: number
   activeDays: number
   streakDays: number
   longestStreakDays: number
@@ -136,6 +156,9 @@ export interface ReadingStats {
   todayCharacters: number
   todayReadingSpeed: number
   totalSessions: number
+  goals: ReadingGoal[]
+  hourly: HourlyReading[]
+  formatStats: FormatReadingStat[]
   counts: ContentCounts
   daily: DailyReading[]
   bookStats: BookReadingStat[]

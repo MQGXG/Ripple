@@ -41,6 +41,7 @@
 - `reader_get_recent`
 - `reading_session_record`
 - `reading_stats_get`
+- `reading_goals_set`
 - `reader_update_last_read`（未实现）
 
 `reader_get_progress` / `reader_save_progress` 约定：
@@ -63,9 +64,10 @@
   - 时间使用 RFC3339；`durationSeconds` 为 1–86,400，且不能超过起止时间跨度 60 秒以上。
   - 书籍不存在或已删除返回 `BOOK_NOT_FOUND`；参数错误返回 `READING_STATS_INVALID_INPUT`。
 - `reading_stats_get`：无入参 → `ReadingStats`。
-  - 字段：`totalSeconds`、`todaySeconds`、`weekSeconds`、`activeDays`、`streakDays`、`longestStreakDays`、`averagePerActiveDaySeconds`、`bestDay`、`totalCharacters`、`totalPages`、`readingSpeed`、`todayCharacters`、`todayReadingSpeed`、`totalSessions`、`counts`、`daily`、`bookStats`、`recentBooks`。
-  - `daily` 为最近 365 天（含今日）的 `{ date, seconds }`；`bookStats` 最多 50 本；`recentBooks` 为最近阅读的 5 本。
+  - 字段：`totalSeconds`、`todaySeconds`、`weekSeconds`、`monthSeconds`、`activeDays`、`streakDays`、`longestStreakDays`、`averagePerActiveDaySeconds`、`bestDay`、`totalCharacters`、`totalPages`、`readingSpeed`、`todayCharacters`、`todayReadingSpeed`、`totalSessions`、`goals`、`hourly`、`formatStats`、`counts`、`daily`、`bookStats`、`recentBooks`。
+  - `daily` 为最近 365 天（含今日）的 `{ date, seconds }`；`hourly` 为近 30 天 24 小时分布；`formatStats` 按 `txt` / `epub` / `pdf` 聚合；`bookStats` 最多 50 本。
   - 阅读速度单位为「字/分钟」，只统计 `charactersRead > 0` 的会话。
+- `reading_goals_set`：`{ input: { goals: { period, targetSeconds }[] } }` → `ReadingGoal[]`；`period` 为 `day` / `week` / `month`，0 表示不设置。
   - 统计数据只读，按本地日期聚合。
 
 ### 书签与标注

@@ -2,8 +2,8 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use crate::domain::stats::{
-    BookReadingStat, ContentCounts, NewReadingSession, ReadingSessionRow, ReadingTotals,
-    RecentReading,
+    BookReadingStat, ContentCounts, FormatReadingStat, NewReadingSession, ReadingGoal,
+    ReadingSessionRow, ReadingTotals, RecentReading,
 };
 use crate::error::AppError;
 
@@ -44,6 +44,22 @@ struct RecentRow {
     title: String,
     progress_percent: f64,
     last_read_at: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct GoalRow {
+    period: String,
+    target_seconds: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct FormatRow {
+    format: String,
+    seconds: i64,
+    characters: i64,
+    pages: i64,
+    sessions: i64,
+    reading_speed: f64,
 }
 
 pub struct ReadingStatsRepository<'a> {
@@ -196,6 +212,79 @@ impl<'a> ReadingStatsRepository<'a> {
                 pages: row.pages,
                 progress_percent: row.progress_percent,
                 last_read_at: row.last_read_at,
+            })
+            .collect())
+    }
+
+    pub async fn goals(&self) -> Result<Vec<ReadingGoal>, AppError> {
+        let rows = sqlx::query_as::<_, GoalRow>(
+            "SELECT period, target_seconds FROM reading_goals ORDER BY period ASC",
+        )
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| ReadingGoal {
+                period: row.period,
+                target_seconds: row.target_seconds,
+            })
+            .collect())
+    }
+
+    pub async fn set_goals(&self, goals: &[ReadingGoal], updated_at: &str) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await?;
+
+        for goal in goals {
+            sqlx::query(
+                "INSERT INTO reading_goals (period, target_seconds, updated_at)
+                 VALUES (?, ?, ?)
+                 ON CONFLICT(period) DO UPDATE SET
+                   target_seconds = excluded.target_seconds,
+                   updated_at = excluded.updated_at",
+            )
+            .bind(&goal.period)
+            .bind(goal.target_seconds)
+            .bind(updated_at)
+            .execute(&mut *transaction)
+            .await?;
+        }
+
+        transaction.commit().await?;
+
+        Ok(())
+    }
+
+    pub async fn format_stats(&self) -> Result<Vec<FormatReadingStat>, AppError> {
+        let rows = sqlx::query_as::<_, FormatRow>(
+            "SELECT b.source_format AS format,
+                    SUM(s.duration_seconds) AS seconds,
+                    SUM(s.characters_read) AS characters,
+                    SUM(s.pages_read) AS pages,
+                    COUNT(*) AS sessions,
+                    CASE
+                      WHEN SUM(CASE WHEN s.characters_read > 0 THEN s.duration_seconds ELSE 0 END) > 0
+                      THEN SUM(s.characters_read) * 60.0
+                           / SUM(CASE WHEN s.characters_read > 0 THEN s.duration_seconds ELSE 0 END)
+                      ELSE 0.0
+                    END AS reading_speed
+             FROM reading_sessions s
+             JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
+             GROUP BY b.source_format
+             ORDER BY seconds DESC",
+        )
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| FormatReadingStat {
+                format: row.format,
+                seconds: row.seconds,
+                characters: row.characters,
+                pages: row.pages,
+                sessions: row.sessions,
+                reading_speed: row.reading_speed,
             })
             .collect())
     }

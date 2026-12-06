@@ -136,10 +136,30 @@ export const RecentReadingSchema = z.object({
   lastReadAt: z.string(),
 })
 
+export const ReadingGoalSchema = z.object({
+  period: z.string(),
+  targetSeconds: z.number().int().nonnegative(),
+})
+
+export const HourlyReadingSchema = z.object({
+  hour: z.number().int().min(0).max(23),
+  seconds: z.number().int().nonnegative(),
+})
+
+export const FormatReadingStatSchema = z.object({
+  format: z.string(),
+  seconds: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative(),
+  pages: z.number().int().nonnegative(),
+  sessions: z.number().int().nonnegative(),
+  readingSpeed: z.number().nonnegative(),
+})
+
 export const ReadingStatsSchema = z.object({
   totalSeconds: z.number().int().nonnegative(),
   todaySeconds: z.number().int().nonnegative(),
   weekSeconds: z.number().int().nonnegative(),
+  monthSeconds: z.number().int().nonnegative(),
   activeDays: z.number().int().nonnegative(),
   streakDays: z.number().int().nonnegative(),
   longestStreakDays: z.number().int().nonnegative(),
@@ -151,6 +171,9 @@ export const ReadingStatsSchema = z.object({
   todayCharacters: z.number().int().nonnegative(),
   todayReadingSpeed: z.number().nonnegative(),
   totalSessions: z.number().int().nonnegative(),
+  goals: z.array(ReadingGoalSchema),
+  hourly: z.array(HourlyReadingSchema),
+  formatStats: z.array(FormatReadingStatSchema),
   counts: ContentCountsSchema,
   daily: z.array(DailyReadingSchema),
   bookStats: z.array(BookReadingStatSchema),

@@ -62,10 +62,33 @@ pub struct ReadingTotals {
 }
 
 #[derive(Debug, Clone)]
+pub struct ReadingGoal {
+    pub period: String,
+    pub target_seconds: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct HourlyReading {
+    pub hour: i32,
+    pub seconds: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct FormatReadingStat {
+    pub format: String,
+    pub seconds: i64,
+    pub characters: i64,
+    pub pages: i64,
+    pub sessions: i64,
+    pub reading_speed: f64,
+}
+
+#[derive(Debug, Clone)]
 pub struct ReadingStats {
     pub total_seconds: i64,
     pub today_seconds: i64,
     pub week_seconds: i64,
+    pub month_seconds: i64,
     pub active_days: i64,
     pub streak_days: i64,
     pub longest_streak_days: i64,
@@ -77,6 +100,9 @@ pub struct ReadingStats {
     pub today_characters: i64,
     pub today_reading_speed: f64,
     pub total_sessions: i64,
+    pub goals: Vec<ReadingGoal>,
+    pub hourly: Vec<HourlyReading>,
+    pub format_stats: Vec<FormatReadingStat>,
     pub counts: ContentCounts,
     pub daily: Vec<DailyReading>,
     pub book_stats: Vec<BookReadingStat>,

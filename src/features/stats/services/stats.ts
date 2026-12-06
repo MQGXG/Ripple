@@ -21,3 +21,12 @@ export async function getReadingStats(): Promise<ReadingStats> {
 
   return ReadingStatsSchema.parse(raw)
 }
+
+export interface ReadingGoalInput {
+  period: 'day' | 'week' | 'month'
+  targetSeconds: number
+}
+
+export async function setReadingGoals(goals: ReadingGoalInput[]): Promise<void> {
+  await invokeCommand<unknown>(Commands.readingGoalsSet, { input: { goals } })
+}

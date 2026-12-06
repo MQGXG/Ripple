@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, HashSet};
 
-use chrono::{DateTime, Duration, Local, NaiveDate};
+use chrono::{DateTime, Duration, Local, NaiveDate, Timelike, Utc};
 use sqlx::SqlitePool;
 
-use crate::domain::stats::{DailyReading, NewReadingSession, ReadingStats};
+use crate::domain::stats::{
+    DailyReading, HourlyReading, NewReadingSession, ReadingGoal, ReadingStats,
+};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::reading_stats_repository::ReadingStatsRepository;
 
@@ -13,6 +15,8 @@ const MAX_CHARACTERS_PER_SESSION: i64 = 10_000_000;
 const MAX_PAGES_PER_SESSION: i64 = 100_000;
 const STREAK_WINDOW_DAYS: i64 = 400;
 const DAILY_WINDOW_DAYS: i64 = 365;
+const HOURLY_WINDOW_DAYS: i64 = 30;
+const GOAL_PERIODS: [&str; 3] = ["day", "week", "month"];
 
 pub struct RecordReadingSessionInput {
     pub book_id: String,
@@ -84,19 +88,66 @@ impl<'a> ReadingStatsService<'a> {
             .await
     }
 
+    pub async fn set_goals(&self, goals: Vec<(String, i64)>) -> Result<Vec<ReadingGoal>, AppError> {
+        if goals.is_empty() {
+            return Err(invalid("至少需要一个阅读目标"));
+        }
+
+        let mut normalized: Vec<ReadingGoal> = Vec::new();
+
+        for (period, target_seconds) in goals {
+            let period = period.trim().to_lowercase();
+
+            if !GOAL_PERIODS.contains(&period.as_str()) {
+                return Err(invalid("阅读目标周期无效"));
+            }
+
+            let max_seconds = match period.as_str() {
+                "day" => 24 * 60 * 60,
+                "week" => 7 * 24 * 60 * 60,
+                _ => 31 * 24 * 60 * 60,
+            };
+
+            if target_seconds < 0 || target_seconds > max_seconds {
+                return Err(invalid("阅读目标时长超出允许范围"));
+            }
+
+            if let Some(existing) = normalized.iter_mut().find(|goal| goal.period == period) {
+                existing.target_seconds = target_seconds;
+            } else {
+                normalized.push(ReadingGoal {
+                    period,
+                    target_seconds,
+                });
+            }
+        }
+
+        let repository = ReadingStatsRepository::new(self.pool);
+        repository
+            .set_goals(&normalized, &Utc::now().to_rfc3339())
+            .await?;
+
+        repository.goals().await
+    }
+
     pub async fn get(&self) -> Result<ReadingStats, AppError> {
         let repository = ReadingStatsRepository::new(self.pool);
         let now = Local::now();
         let today = now.date_naive();
         let since = (now - Duration::days(STREAK_WINDOW_DAYS)).to_rfc3339();
+        let hourly_cutoff = now - Duration::days(HOURLY_WINDOW_DAYS);
         let sessions = repository.sessions_since(&since).await?;
         let totals = repository.totals().await?;
         let counts = repository.content_counts().await?;
         let book_stats = repository.book_stats(50).await?;
         let recent_books = repository.recent_books(5).await?;
+        let goals = repository.goals().await?;
+        let format_stats = repository.format_stats().await?;
 
         let mut by_day: BTreeMap<String, i64> = BTreeMap::new();
+        let mut by_hour = [0_i64; 24];
         let today_key = today.to_string();
+        let month_prefix = today.format("%Y-%m").to_string();
         let mut today_characters = 0;
         let mut speed_characters = 0;
         let mut speed_seconds = 0;
@@ -123,6 +174,13 @@ impl<'a> ReadingStatsService<'a> {
                     }
                 }
             }
+
+            if let Ok(started) = DateTime::parse_from_rfc3339(&session.started_at) {
+                if started >= hourly_cutoff {
+                    let hour = started.with_timezone(&Local).hour() as usize;
+                    by_hour[hour] += session.duration_seconds;
+                }
+            }
         }
 
         let today_seconds = by_day.get(&today_key).copied().unwrap_or(0);
@@ -131,6 +189,11 @@ impl<'a> ReadingStatsService<'a> {
                 let date = (today - Duration::days(offset)).to_string();
                 by_day.get(&date).copied().unwrap_or(0)
             })
+            .sum();
+        let month_seconds = by_day
+            .iter()
+            .filter(|(date, _)| date.starts_with(&month_prefix))
+            .map(|(_, seconds)| *seconds)
             .sum();
         let active_days = by_day.len() as i64;
         let streak_days = current_streak(&by_day, today);
@@ -160,6 +223,7 @@ impl<'a> ReadingStatsService<'a> {
             total_seconds: totals.seconds,
             today_seconds,
             week_seconds,
+            month_seconds,
             active_days,
             streak_days,
             longest_streak_days,
@@ -171,6 +235,14 @@ impl<'a> ReadingStatsService<'a> {
             today_characters,
             today_reading_speed: speed_per_minute(today_speed_characters, today_speed_seconds),
             total_sessions: totals.sessions,
+            goals,
+            hourly: (0..24)
+                .map(|hour| HourlyReading {
+                    hour,
+                    seconds: by_hour[hour as usize],
+                })
+                .collect(),
+            format_stats,
             counts,
             daily,
             book_stats,
@@ -318,6 +390,52 @@ mod tests {
         assert_eq!(stats.today_reading_speed, 600.0);
         assert!(stats.longest_streak_days >= 1);
         assert!(stats.best_day.is_some());
+        assert_eq!(stats.hourly.len(), 24);
+        assert_eq!(
+            stats.hourly.iter().map(|hour| hour.seconds).sum::<i64>(),
+            900
+        );
+        assert_eq!(stats.format_stats.len(), 1);
+        assert_eq!(stats.format_stats[0].format, "txt");
+        assert_eq!(stats.format_stats[0].reading_speed, 600.0);
+        assert!(stats.month_seconds >= 900);
+    }
+
+    #[tokio::test]
+    async fn sets_and_reads_reading_goals() {
+        let pool = test_pool().await;
+        let service = ReadingStatsService::new(&pool);
+
+        let goals = service
+            .set_goals(vec![
+                ("day".to_string(), 1800),
+                ("week".to_string(), 7200),
+                ("month".to_string(), 0),
+            ])
+            .await
+            .expect("set goals");
+        assert_eq!(goals.len(), 3);
+        assert!(goals
+            .iter()
+            .any(|goal| goal.period == "day" && goal.target_seconds == 1800));
+        assert!(goals
+            .iter()
+            .any(|goal| goal.period == "month" && goal.target_seconds == 0));
+
+        let stats = service.get().await.expect("stats");
+        assert_eq!(stats.goals.len(), 3);
+
+        let error = service
+            .set_goals(vec![("year".to_string(), 3600)])
+            .await
+            .expect_err("invalid period");
+        assert_eq!(error.code(), "READING_STATS_INVALID_INPUT");
+
+        let error = service
+            .set_goals(vec![("day".to_string(), 25 * 60 * 60)])
+            .await
+            .expect_err("too long");
+        assert_eq!(error.code(), "READING_STATS_INVALID_INPUT");
     }
 
     #[tokio::test]

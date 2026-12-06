@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import { getReadingStats } from '@/features/stats/services/stats'
+import { getReadingStats, setReadingGoals, type ReadingGoalInput } from '@/features/stats/services/stats'
 import {
   addDays,
   dateKey,
@@ -33,6 +33,50 @@ const dailyMap = computed(() => {
   }
 
   return map
+})
+
+const goalDrafts = reactive({ day: '', week: '', month: '' })
+const goalSaving = ref(false)
+const goalError = ref<string | null>(null)
+
+const goalItems = computed(() => {
+  const values = stats.value
+  const targets = new Map((values?.goals ?? []).map((goal) => [goal.period, goal.targetSeconds]))
+
+  return [
+    {
+      key: 'day' as const,
+      label: '每日目标',
+      seconds: values?.todaySeconds ?? 0,
+      target: targets.get('day') ?? 0,
+    },
+    {
+      key: 'week' as const,
+      label: '近 7 天目标',
+      seconds: values?.weekSeconds ?? 0,
+      target: targets.get('week') ?? 0,
+    },
+    {
+      key: 'month' as const,
+      label: '本月目标',
+      seconds: values?.monthSeconds ?? 0,
+      target: targets.get('month') ?? 0,
+    },
+  ]
+})
+
+const hourlyMax = computed(() =>
+  Math.max(1, ...(stats.value?.hourly.map((item) => item.seconds) ?? [])),
+)
+const peakHour = computed(() => {
+  const items = stats.value?.hourly ?? []
+  let best = items[0]
+
+  for (const item of items) {
+    if (!best || item.seconds > best.seconds) best = item
+  }
+
+  return best && best.seconds > 0 ? best.hour : null
 })
 
 const minDate = computed(() => stats.value?.daily[0]?.date ?? dateKey(new Date()))
@@ -310,12 +354,54 @@ function formatDateTime(value: string): string {
   return value.slice(0, 16).replace('T', ' ')
 }
 
+function goalPercent(seconds: number, target: number): number {
+  if (target <= 0) return 0
+  return Math.min(1, seconds / target)
+}
+
+function syncGoalDrafts() {
+  for (const item of goalItems.value) {
+    goalDrafts[item.key] = item.target > 0 ? String(Math.round(item.target / 60)) : ''
+  }
+}
+
+function formatLabel(format: string): string {
+  return format.toUpperCase()
+}
+
+async function saveGoals() {
+  if (goalSaving.value) return
+
+  const parse = (value: string): number => {
+    const minutes = Number.parseInt(value, 10)
+    return Number.isFinite(minutes) && minutes > 0 ? minutes * 60 : 0
+  }
+  const goals: ReadingGoalInput[] = [
+    { period: 'day', targetSeconds: parse(goalDrafts.day) },
+    { period: 'week', targetSeconds: parse(goalDrafts.week) },
+    { period: 'month', targetSeconds: parse(goalDrafts.month) },
+  ]
+
+  goalSaving.value = true
+  goalError.value = null
+
+  try {
+    await setReadingGoals(goals)
+    await load()
+  } catch (cause) {
+    goalError.value = toIpcError(cause).message
+  } finally {
+    goalSaving.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = null
 
   try {
     stats.value = await getReadingStats()
+    syncGoalDrafts()
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -436,6 +522,106 @@ onMounted(() => {
           </div>
         </div>
       </section>
+
+      <div class="grid gap-6 lg:grid-cols-2">
+        <section class="rounded-xl border border-line bg-surface/60 p-5">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-sm font-medium">阅读目标</h2>
+            <span class="text-[11px] text-ink/35">0 或留空表示不设置</span>
+          </div>
+
+          <div class="mt-4 space-y-3">
+            <div v-for="item in goalItems" :key="item.key">
+              <div class="flex items-center justify-between gap-3 text-xs">
+                <span class="text-ink/55">{{ item.label }}</span>
+                <span class="tabular-nums text-ink/45">
+                  {{ formatReadingDuration(item.seconds) }}
+                  <span v-if="item.target > 0"> / {{ formatReadingDuration(item.target) }}</span>
+                </span>
+              </div>
+              <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-muted">
+                <div
+                  class="h-full rounded-full bg-accent/70"
+                  :style="{ width: `${goalPercent(item.seconds, item.target) * 100}%` }"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-3 gap-2">
+            <label class="text-[11px] text-ink/45">
+              日（分钟）
+              <input
+                v-model="goalDrafts.day"
+                type="number"
+                min="0"
+                step="5"
+                class="mt-1 w-full rounded-md border border-line bg-surface px-2 py-1 text-xs tabular-nums outline-none focus:border-accent"
+              />
+            </label>
+            <label class="text-[11px] text-ink/45">
+              周（分钟）
+              <input
+                v-model="goalDrafts.week"
+                type="number"
+                min="0"
+                step="10"
+                class="mt-1 w-full rounded-md border border-line bg-surface px-2 py-1 text-xs tabular-nums outline-none focus:border-accent"
+              />
+            </label>
+            <label class="text-[11px] text-ink/45">
+              月（分钟）
+              <input
+                v-model="goalDrafts.month"
+                type="number"
+                min="0"
+                step="30"
+                class="mt-1 w-full rounded-md border border-line bg-surface px-2 py-1 text-xs tabular-nums outline-none focus:border-accent"
+              />
+            </label>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <span v-if="goalError" class="text-[11px] text-danger">{{ goalError }}</span>
+            <span v-else class="text-[11px] text-ink/30">按本地日期统计</span>
+            <button
+              type="button"
+              class="rounded-md bg-accent px-3 py-1 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:opacity-50"
+              :disabled="goalSaving"
+              @click="saveGoals"
+            >
+              {{ goalSaving ? '保存中…' : '保存目标' }}
+            </button>
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-line bg-surface/60 p-5">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-sm font-medium">阅读时段</h2>
+            <span class="text-[11px] text-ink/35">
+              {{ peakHour !== null ? `最常在 ${peakHour}:00 阅读` : '近 30 天暂无记录' }}
+            </span>
+          </div>
+          <div class="mt-5 flex h-36 items-end gap-1">
+            <div
+              v-for="item in stats.hourly"
+              :key="item.hour"
+              class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+            >
+              <div
+                class="w-full rounded-t bg-accent/60"
+                :style="{
+                  height: `${Math.max(item.seconds > 0 ? 4 : 1, (item.seconds / hourlyMax) * 112)}px`,
+                }"
+                :title="`${item.hour}:00 ${formatReadingDuration(item.seconds)}`"
+              ></div>
+              <span class="text-[9px] tabular-nums text-ink/30">
+                {{ item.hour % 3 === 0 ? item.hour : '' }}
+              </span>
+            </div>
+          </div>
+          <p class="mt-2 text-[11px] text-ink/35">按会话开始时间归入小时，近 30 天数据。</p>
+        </section>
+      </div>
 
       <section class="rounded-xl border border-line bg-surface/60 p-5">
         <div class="flex items-baseline justify-between gap-3">
@@ -596,6 +782,30 @@ onMounted(() => {
           </div>
         </section>
       </div>
+
+      <section class="rounded-xl border border-line bg-surface/60 p-5">
+        <h2 class="text-sm font-medium">分格式统计</h2>
+        <div v-if="stats.formatStats.length === 0" class="mt-3 text-xs text-ink/40">
+          还没有阅读时长记录。
+        </div>
+        <div v-else class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            v-for="item in stats.formatStats"
+            :key="item.format"
+            class="rounded-lg border border-line bg-canvas/50 px-3 py-3"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium">{{ formatLabel(item.format) }}</span>
+              <span class="text-[11px] tabular-nums text-ink/40">{{ item.sessions }} 次</span>
+            </div>
+            <p class="mt-2 text-lg font-semibold tabular-nums">{{ formatReadingDuration(item.seconds) }}</p>
+            <p class="mt-1 text-[11px] text-ink/35">
+              {{ formatReadingSpeed(item.readingSpeed) }}
+              <span v-if="item.pages > 0"> · {{ item.pages }} 页</span>
+            </p>
+          </div>
+        </div>
+      </section>
 
       <section class="rounded-xl border border-line bg-surface/60 p-5">
         <h2 class="text-sm font-medium">内容积累</h2>

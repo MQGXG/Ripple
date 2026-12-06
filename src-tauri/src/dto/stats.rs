@@ -15,6 +15,19 @@ pub struct RecordReadingSessionInputDto {
     pub pages_read: i64,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingGoalInputDto {
+    pub period: String,
+    pub target_seconds: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetReadingGoalsInputDto {
+    pub goals: Vec<ReadingGoalInputDto>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DailyReadingDto {
@@ -59,10 +72,36 @@ pub struct RecentReadingDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ReadingGoalDto {
+    pub period: String,
+    pub target_seconds: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HourlyReadingDto {
+    pub hour: i32,
+    pub seconds: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormatReadingStatDto {
+    pub format: String,
+    pub seconds: i64,
+    pub characters: i64,
+    pub pages: i64,
+    pub sessions: i64,
+    pub reading_speed: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReadingStatsDto {
     pub total_seconds: i64,
     pub today_seconds: i64,
     pub week_seconds: i64,
+    pub month_seconds: i64,
     pub active_days: i64,
     pub streak_days: i64,
     pub longest_streak_days: i64,
@@ -74,6 +113,9 @@ pub struct ReadingStatsDto {
     pub today_characters: i64,
     pub today_reading_speed: f64,
     pub total_sessions: i64,
+    pub goals: Vec<ReadingGoalDto>,
+    pub hourly: Vec<HourlyReadingDto>,
+    pub format_stats: Vec<FormatReadingStatDto>,
     pub counts: ContentCountsDto,
     pub daily: Vec<DailyReadingDto>,
     pub book_stats: Vec<BookReadingStatDto>,
@@ -86,6 +128,7 @@ impl From<ReadingStats> for ReadingStatsDto {
             total_seconds: stats.total_seconds,
             today_seconds: stats.today_seconds,
             week_seconds: stats.week_seconds,
+            month_seconds: stats.month_seconds,
             active_days: stats.active_days,
             streak_days: stats.streak_days,
             longest_streak_days: stats.longest_streak_days,
@@ -100,6 +143,34 @@ impl From<ReadingStats> for ReadingStatsDto {
             today_characters: stats.today_characters,
             today_reading_speed: stats.today_reading_speed,
             total_sessions: stats.total_sessions,
+            goals: stats
+                .goals
+                .into_iter()
+                .map(|goal| ReadingGoalDto {
+                    period: goal.period,
+                    target_seconds: goal.target_seconds,
+                })
+                .collect(),
+            hourly: stats
+                .hourly
+                .into_iter()
+                .map(|item| HourlyReadingDto {
+                    hour: item.hour,
+                    seconds: item.seconds,
+                })
+                .collect(),
+            format_stats: stats
+                .format_stats
+                .into_iter()
+                .map(|item| FormatReadingStatDto {
+                    format: item.format,
+                    seconds: item.seconds,
+                    characters: item.characters,
+                    pages: item.pages,
+                    sessions: item.sessions,
+                    reading_speed: item.reading_speed,
+                })
+                .collect(),
             counts: ContentCountsDto {
                 books: stats.counts.books,
                 books_started: stats.counts.books_started,

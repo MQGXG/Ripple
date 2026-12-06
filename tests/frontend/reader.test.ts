@@ -282,6 +282,7 @@ describe('reader helpers', () => {
       totalSeconds: 3720,
       todaySeconds: 600,
       weekSeconds: 1800,
+      monthSeconds: 2400,
       activeDays: 3,
       streakDays: 2,
       longestStreakDays: 4,
@@ -293,6 +294,26 @@ describe('reader helpers', () => {
       todayCharacters: 3000,
       todayReadingSpeed: 650,
       totalSessions: 8,
+      goals: [
+        { period: 'day', targetSeconds: 1800 },
+        { period: 'week', targetSeconds: 7200 },
+        { period: 'month', targetSeconds: 0 },
+      ],
+      hourly: [
+        { hour: 0, seconds: 0 },
+        { hour: 9, seconds: 600 },
+        { hour: 23, seconds: 0 },
+      ],
+      formatStats: [
+        {
+          format: 'txt',
+          seconds: 3600,
+          characters: 12000,
+          pages: 0,
+          sessions: 6,
+          readingSpeed: 600,
+        },
+      ],
       counts: {
         books: 4,
         booksStarted: 2,

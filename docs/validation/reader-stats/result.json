@@ -1,61 +1,70 @@
 {
   "seededSessions": [
-    { "daysAgo": 0, "seconds": 600, "characters": 6000, "pages": 4 },
-    { "daysAgo": 0, "seconds": 300, "characters": 3000, "pages": 2 },
-    { "daysAgo": 1, "seconds": 900, "characters": 9000, "pages": 6 },
-    { "daysAgo": 5, "seconds": 1200, "characters": 12000, "pages": 8 },
-    { "daysAgo": 40, "seconds": 1800, "characters": 18000, "pages": 10 },
-    { "daysAgo": 100, "seconds": 600, "characters": 3000, "pages": 0 }
+    { "book": "龙族", "daysAgo": 0, "hour": 9, "seconds": 600, "characters": 6000, "pages": 0 },
+    { "book": "龙族", "daysAgo": 1, "hour": 22, "seconds": 900, "characters": 9000, "pages": 0 },
+    { "book": "format-test", "daysAgo": 0, "hour": 20, "seconds": 300, "characters": 3000, "pages": 2 },
+    { "book": "format-test", "daysAgo": 5, "hour": 7, "seconds": 600, "characters": 6000, "pages": 4 }
   ],
   "stats": {
-    "totalSeconds": 5400,
+    "totalSeconds": 2400,
     "todaySeconds": 900,
-    "weekSeconds": 3000,
-    "activeDays": 5,
+    "weekSeconds": 2400,
+    "monthSeconds": 2400,
+    "activeDays": 3,
     "streakDays": 2,
     "longestStreakDays": 2,
-    "totalCharacters": 51000,
-    "totalPages": 30,
-    "readingSpeed": 567,
+    "totalCharacters": 24000,
+    "totalPages": 6,
+    "readingSpeed": 600,
     "todayCharacters": 9000,
     "todayReadingSpeed": 600,
-    "totalSessions": 6
+    "totalSessions": 4
   },
   "weekView": {
     "range": "2026-11-30 – 2026-12-06",
-    "totalSeconds": 3000,
-    "periodAverageSeconds": 428,
-    "bestDay": { "date": "2026-12-01", "seconds": 1200 }
+    "totalSeconds": 2400,
+    "periodAverageSeconds": 343,
+    "bestDay": { "date": "2026-12-06", "seconds": 900 }
   },
   "monthView": {
     "label": "2026 年 12 月",
-    "totalSeconds": 3000,
+    "totalSeconds": 2400,
     "buckets": 31
   },
   "yearView": {
     "label": "2026 年",
-    "totalSeconds": 5400,
+    "totalSeconds": 2400,
     "buckets": 12
   },
+  "goals": {
+    "initial": { "day": 1800, "week": 7200, "month": 18000 },
+    "afterUiSave": { "day": 2700, "week": 7200, "month": 18000 }
+  },
+  "hourly": {
+    "peakHour": 22,
+    "sessionsByHour": [7, 9, 20, 22]
+  },
+  "formatStats": [
+    { "format": "txt", "seconds": 1500, "characters": 15000, "pages": 0, "sessions": 2, "readingSpeed": 600 },
+    { "format": "pdf", "seconds": 900, "characters": 9000, "pages": 6, "sessions": 2, "readingSpeed": 600 }
+  ],
+  "bookStats": [
+    { "title": "龙族", "seconds": 1500, "sessions": 2, "characters": 15000, "pages": 0 },
+    { "title": "format-test", "seconds": 900, "sessions": 2, "characters": 9000, "pages": 6 }
+  ],
   "heatmap": {
     "weeks": 53,
-    "totalSeconds": 5400
+    "totalSeconds": 2400
   },
   "calendar": {
     "month": "2026-12",
-    "totalSeconds": 3000
+    "totalSeconds": 2400
   },
-  "bookStats": [
-    {
-      "title": "龙族",
-      "seconds": 5400,
-      "sessions": 6,
-      "characters": 51000,
-      "pages": 30
-    }
-  ],
   "appearance": {
-    "light": "stats-light.png / stats-light-bottom.png",
+    "light": "stats-light.png",
+    "bottom": "stats-light-bottom.png",
+    "goals": "stats-goals.png",
+    "format": "stats-format.png",
     "month": "stats-month.png",
     "year": "stats-year.png",
     "dark": "stats-dark.png",
@@ -63,6 +72,7 @@
   },
   "cleanup": {
     "remainingSessions": 0,
+    "goalsReset": true,
     "books": ["龙族"],
     "readingProgressRestored": {
       "locatorJson": "{\"type\":\"text\",\"chapter\":1,\"offset\":1132}",
