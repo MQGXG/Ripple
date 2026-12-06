@@ -1,42 +1,100 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
+import AppNavIcon from '@/components/ui/AppNavIcon.vue'
 import { useAppearance } from '@/theme/useAppearance'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
 
+type SidebarState = 'expanded' | 'collapsed' | 'hidden'
+
+const STORAGE_KEY = 'ripple.shell.sidebar'
+
+function loadSidebarState(): SidebarState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw === 'expanded' || raw === 'collapsed' || raw === 'hidden') return raw
+  } catch {
+    // 读取失败时使用默认值。
+  }
+
+  return 'expanded'
+}
+
+const sidebarState = ref<SidebarState>(loadSidebarState())
+const collapsed = computed(() => sidebarState.value === 'collapsed')
+const hidden = computed(() => sidebarState.value === 'hidden')
+
+watch(sidebarState, (value) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, value)
+  } catch {
+    // 持久化失败不影响布局。
+  }
+})
+
 const navigation = [
-  { to: '/', label: '观澜' },
-  { to: '/library', label: '阅读' },
-  { to: '/writer', label: '写作' },
+  { to: '/', label: '观澜', icon: 'home' as const },
+  { to: '/library', label: '阅读', icon: 'read' as const },
+  { to: '/writer', label: '写作', icon: 'write' as const },
 ]
 
 const utilities = [
-  { to: '/stats', label: '统计' },
-  { to: '/tasks', label: '任务' },
-  { to: '/settings', label: '设置' },
+  { to: '/stats', label: '统计', icon: 'stats' as const },
+  { to: '/tasks', label: '任务', icon: 'tasks' as const },
+  { to: '/settings', label: '设置', icon: 'settings' as const },
 ]
 </script>
 
 <template>
   <div class="flex h-screen overflow-hidden bg-canvas text-ink" :style="backgroundStyle">
+    <button
+      v-if="hidden"
+      type="button"
+      class="fixed left-0 top-1/2 z-40 -translate-y-1/2 rounded-r-md border border-l-0 border-line bg-canvas px-1.5 py-3 text-ink/45 shadow-sm transition hover:bg-surface-muted hover:text-ink"
+      title="显示侧栏"
+      aria-label="显示侧栏"
+      @click="sidebarState = 'expanded'"
+    >
+      <AppNavIcon name="show" />
+    </button>
+
     <aside
-      class="h-full w-56 shrink-0 overflow-y-auto border-r border-line bg-sidebar px-3 py-4"
+      v-if="!hidden"
+      class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-200"
+      :class="collapsed ? 'w-16 px-2' : 'w-56 px-3'"
       :style="sidebarStyle"
     >
-      <div class="mb-6 px-2">
-        <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
-        <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
-      </div>
+      <RouterLink
+        to="/"
+        class="mb-6 block rounded-md transition hover:bg-surface-muted"
+        :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'px-2 py-1'"
+        title="Ripple 观澜"
+      >
+        <span
+          v-if="collapsed"
+          class="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-sm font-semibold text-on-accent"
+        >
+          澜
+        </span>
+        <template v-else>
+          <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
+          <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
+        </template>
+      </RouterLink>
 
       <nav class="space-y-1">
         <RouterLink
           v-for="item in navigation"
           :key="item.to"
           :to="item.to"
-          class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+          :title="item.label"
+          class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+          :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
           exact-active-class="bg-surface-muted text-ink"
         >
-          {{ item.label }}
+          <AppNavIcon :name="item.icon" />
+          <span v-if="!collapsed">{{ item.label }}</span>
         </RouterLink>
       </nav>
 
@@ -46,20 +104,63 @@ const utilities = [
             v-for="item in utilities"
             :key="item.to"
             :to="item.to"
-            class="block rounded-md px-3 py-2 text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+            :title="item.label"
+            class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+            :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
             exact-active-class="bg-surface-muted text-ink"
           >
-            {{ item.label }}
+            <AppNavIcon :name="item.icon" />
+            <span v-if="!collapsed">{{ item.label }}</span>
           </RouterLink>
         </nav>
       </div>
 
       <RouterLink
         to="/zhiwei"
-        class="mt-8 block rounded-md px-2 py-2 text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        :title="collapsed ? '知微' : undefined"
+        class="mt-8 rounded-md text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'block px-2 py-2'"
       >
-        知微 · 精读与笔记 →
+        <template v-if="collapsed">
+          <AppNavIcon name="zhiwei" />
+        </template>
+        <template v-else>知微 · 精读与笔记 →</template>
       </RouterLink>
+
+      <div
+        class="mt-auto flex items-center gap-1 border-t border-line pt-3"
+        :class="collapsed ? 'justify-center' : 'justify-end'"
+      >
+        <button
+          v-if="collapsed"
+          type="button"
+          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+          title="展开侧栏"
+          aria-label="展开侧栏"
+          @click="sidebarState = 'expanded'"
+        >
+          <AppNavIcon name="expand" />
+        </button>
+        <button
+          v-else
+          type="button"
+          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+          title="收起为图标"
+          aria-label="收起为图标"
+          @click="sidebarState = 'collapsed'"
+        >
+          <AppNavIcon name="collapse" />
+        </button>
+        <button
+          type="button"
+          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+          title="隐藏侧栏"
+          aria-label="隐藏侧栏"
+          @click="sidebarState = 'hidden'"
+        >
+          <AppNavIcon name="hide" />
+        </button>
+      </div>
     </aside>
 
     <main class="min-w-0 flex-1 overflow-y-auto">

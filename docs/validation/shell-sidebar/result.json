@@ -1,0 +1,16 @@
+{
+  "states": {
+    "expanded": { "width": 224 },
+    "collapsed": { "width": 64 },
+    "hidden": { "aside": false, "floatingShowButton": true }
+  },
+  "persistence": {
+    "key": "ripple.shell.sidebar",
+    "afterReload": "expanded",
+    "widthAfterReload": 224
+  },
+  "icons": ["home", "read", "write", "stats", "tasks", "settings", "zhiwei", "expand", "collapse", "hide", "show"],
+  "cleanup": {
+    "localStorageRestored": "expanded"
+  }
+}
