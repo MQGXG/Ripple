@@ -30,6 +30,8 @@ export interface ReaderContentStyle {
   selection: string
   fontFamily: string
   fontSize: number
+  fontWeight: number
+  overrideBookFont: boolean
   letterSpacing: number
   lineHeight: number
   pageWidth: number
@@ -40,6 +42,7 @@ export interface ReaderContentStyle {
   wordSpacing: number
   textAlign: 'left' | 'justify'
   cjkWrapOptimize: boolean
+  hideScrollbar: boolean
   topInset: number
   bottomInset: number
 }
@@ -85,6 +88,7 @@ export interface ReaderAdapter {
   onLocationChange(handler: (location: ReaderLocation) => void): () => void
   onSelected(handler: (selection: ReaderSelection) => void): () => void
   setReaderStyle(style: ReaderContentStyle): void
+  setCursorHidden?(hidden: boolean): void
   addHighlight(cfiRange: string, fill: string, onClick?: () => void): void
   removeHighlight(cfiRange: string): void
   clearSelection(): void

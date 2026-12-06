@@ -1,8 +1,9 @@
 import type { ReaderContentStyle } from './readerTypes'
 
 const FONT_STACKS = {
-  sans: "'Segoe UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif",
+  sans: "'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif",
   serif: "'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', SimSun, serif",
+  mono: "'Cascadia Code', 'JetBrains Mono', Consolas, 'Noto Sans Mono CJK SC', monospace",
 } as const
 
 export type ReaderFontFamily = keyof typeof FONT_STACKS
@@ -20,10 +21,12 @@ export function buildEpubReaderCss(style: ReaderContentStyle): string {
 html, body {
   background-color: ${style.background} !important;
   color: ${style.text} !important;
+  ${style.hideScrollbar ? 'scrollbar-width: none !important;' : ''}
 }
 body {
-  font-family: ${style.fontFamily} !important;
+  ${style.overrideBookFont ? `font-family: ${style.fontFamily} !important;` : ''}
   font-size: ${style.fontSize}px !important;
+  font-weight: ${style.fontWeight} !important;
   letter-spacing: ${style.letterSpacing}px !important;
   word-spacing: ${style.wordSpacing}px !important;
   line-height: ${style.lineHeight} !important;
@@ -58,5 +61,6 @@ img, svg, video {
   max-width: 100% !important;
   height: auto !important;
 }
+${style.hideScrollbar ? '::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }' : ''}
 `.trim()
 }

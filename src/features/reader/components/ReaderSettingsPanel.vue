@@ -40,6 +40,20 @@ const paletteModeOptions: Array<{ value: ReaderPaletteMode; label: string }> = [
 const fontOptions = [
   { value: 'sans', label: '系统黑体' },
   { value: 'serif', label: '宋体' },
+  { value: 'mono', label: '等宽' },
+] as const
+
+const fontWeightOptions = [
+  { value: 400, label: '常规' },
+  { value: 500, label: '中等' },
+  { value: 600, label: '半粗' },
+] as const
+
+const behaviorToggles = [
+  { key: 'hideScrollbar', label: '隐藏滚动条' },
+  { key: 'autoHideCursor', label: '自动隐藏光标' },
+  { key: 'reverseWheel', label: '反转鼠标滚轮' },
+  { key: 'copyWithCitation', label: '复制时附带引用来源' },
 ] as const
 
 const alignOptions = [
@@ -112,6 +126,12 @@ function toggleSelectionAction(action: ReaderSelectionAction) {
     ? current.filter((item) => item !== action)
     : [...current, action]
   emit('update:modelValue', { ...props.modelValue, selectionActions: next })
+}
+
+function toggleBehavior(
+  key: 'hideScrollbar' | 'autoHideCursor' | 'reverseWheel' | 'copyWithCitation',
+) {
+  emit('update:modelValue', { ...props.modelValue, [key]: !props.modelValue[key] })
 }
 </script>
 
@@ -369,7 +389,7 @@ function toggleSelectionAction(action: ReaderSelectionAction) {
 
       <section>
         <p class="text-xs text-ink/50">字体</p>
-        <div class="mt-2 inline-flex rounded-md border border-line p-1">
+        <div class="mt-2 inline-flex flex-wrap rounded-md border border-line p-1">
           <button
             v-for="option in fontOptions"
             :key="option.value"
@@ -384,6 +404,40 @@ function toggleSelectionAction(action: ReaderSelectionAction) {
           >
             {{ option.label }}
           </button>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">字重</span>
+          <div class="inline-flex rounded-md border border-line p-1">
+            <button
+              v-for="option in fontWeightOptions"
+              :key="option.value"
+              type="button"
+              class="rounded px-2.5 py-1 text-xs transition"
+              :class="
+                modelValue.fontWeight === option.value
+                  ? 'bg-accent text-on-accent'
+                  : 'text-ink/60 hover:bg-surface-muted'
+              "
+              @click="update('fontWeight', option.value)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs text-ink/50">覆盖书籍字体</p>
+            <p class="mt-1 text-[11px] leading-5 text-ink/30">关闭后 EPUB 使用出版方字体。</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="xs"
+            @click="update('overrideBookFont', !modelValue.overrideBookFont)"
+          >
+            {{ modelValue.overrideBookFont ? '已开启' : '已关闭' }}
+          </Button>
         </div>
       </section>
 
@@ -422,6 +476,22 @@ function toggleSelectionAction(action: ReaderSelectionAction) {
           >
             {{ modelValue.chromePinned ? '已固定' : '自动隐藏' }}
           </Button>
+        </div>
+      </section>
+
+      <section>
+        <p class="text-xs text-ink/50">阅读行为</p>
+        <div class="mt-2 space-y-2">
+          <div
+            v-for="toggle in behaviorToggles"
+            :key="toggle.key"
+            class="flex items-center justify-between gap-2"
+          >
+            <span class="text-xs text-ink/50">{{ toggle.label }}</span>
+            <Button variant="secondary" size="xs" @click="toggleBehavior(toggle.key)">
+              {{ modelValue[toggle.key] ? '已开启' : '已关闭' }}
+            </Button>
+          </div>
         </div>
       </section>
 

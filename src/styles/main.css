@@ -112,3 +112,11 @@ body {
   opacity: 0.55;
   outline: 1px solid var(--ripple-accent);
 }
+
+.reader-hide-scrollbar {
+  scrollbar-width: none;
+}
+
+.reader-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}

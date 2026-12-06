@@ -636,6 +636,14 @@ describe('reader helpers', () => {
     ).toBe(defaultReaderPreferences.customBackgroundColor)
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
+    expect(normalizeReaderPreferences({ fontFamily: 'mono' }).fontFamily).toBe('mono')
+    expect(normalizeReaderPreferences({ fontWeight: 600 }).fontWeight).toBe(600)
+    expect(normalizeReaderPreferences({ fontWeight: 700 }).fontWeight).toBe(400)
+    expect(normalizeReaderPreferences({ overrideBookFont: false }).overrideBookFont).toBe(false)
+    expect(normalizeReaderPreferences({ hideScrollbar: true }).hideScrollbar).toBe(true)
+    expect(normalizeReaderPreferences({ autoHideCursor: true }).autoHideCursor).toBe(true)
+    expect(normalizeReaderPreferences({ reverseWheel: true }).reverseWheel).toBe(true)
+    expect(normalizeReaderPreferences({ copyWithCitation: true }).copyWithCitation).toBe(true)
     expect(normalizeReaderPreferences({}).selectionActions).toEqual(defaultSelectionActions)
     expect(
       normalizeReaderPreferences({ selectionActions: ['note', 'copy', 'unknown'] }).selectionActions,
@@ -692,6 +700,8 @@ describe('reader helpers', () => {
       selection: colors.selection,
       fontFamily: readerFontStack('serif'),
       fontSize: 20,
+      fontWeight: 500,
+      overrideBookFont: true,
       letterSpacing: 0.5,
       wordSpacing: 1.5,
       lineHeight: 2,
@@ -702,12 +712,17 @@ describe('reader helpers', () => {
       firstLineIndent: 2,
       textAlign: 'justify',
       cjkWrapOptimize: true,
+      hideScrollbar: true,
       topInset: 56,
       bottomInset: 44,
     })
 
     expect(css).toContain('background-color:')
     expect(css).toContain('font-size: 20px')
+    expect(css).toContain('font-weight: 500')
+    expect(css).toContain('font-family:')
+    expect(css).toContain('scrollbar-width: none')
+    expect(css).toContain('::-webkit-scrollbar')
     expect(css).toContain('letter-spacing: 0.5px')
     expect(css).toContain('word-spacing: 1.5px')
     expect(css).toContain('text-indent: 2em')
@@ -719,6 +734,38 @@ describe('reader helpers', () => {
     expect(css).toContain('padding-bottom: 44px')
     expect(css).toContain('line-break: strict')
     expect(css).toContain('::selection')
+  })
+
+  it('omits book font and scrollbar rules when disabled', () => {
+    const colors = resolveReaderPalette('paper', 'light')
+    const css = buildEpubReaderCss({
+      background: colors.background,
+      text: colors.text,
+      heading: colors.heading,
+      accent: colors.accent,
+      selection: colors.selection,
+      fontFamily: readerFontStack('mono'),
+      fontSize: 18,
+      fontWeight: 400,
+      overrideBookFont: false,
+      letterSpacing: 0,
+      wordSpacing: 0,
+      lineHeight: 1.8,
+      pageWidth: 700,
+      horizontalInset: 24,
+      verticalInset: 0,
+      paragraphSpacing: 0.8,
+      firstLineIndent: 0,
+      textAlign: 'left',
+      cjkWrapOptimize: false,
+      hideScrollbar: false,
+      topInset: 56,
+      bottomInset: 44,
+    })
+
+    expect(css).not.toContain('font-family:')
+    expect(css).not.toContain('scrollbar-width')
+    expect(css).not.toContain('::-webkit-scrollbar')
   })
 
   it('finds text matches case-insensitively with source offsets', () => {

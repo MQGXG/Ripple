@@ -218,6 +218,41 @@ const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 const { chapterRules } = useReaderChapterRules()
 
+const CURSOR_IDLE_DELAY = 1500
+const cursorIdle = ref(false)
+let cursorIdleTimer: number | null = null
+
+function resetCursorIdle() {
+  if (cursorIdleTimer !== null) {
+    window.clearTimeout(cursorIdleTimer)
+    cursorIdleTimer = null
+  }
+  cursorIdle.value = false
+}
+
+function markPointerActive() {
+  resetCursorIdle()
+  if (!preferences.value.autoHideCursor) return
+  cursorIdleTimer = window.setTimeout(() => {
+    cursorIdleTimer = null
+    cursorIdle.value = true
+  }, CURSOR_IDLE_DELAY)
+}
+
+watch(
+  () => preferences.value.autoHideCursor,
+  (enabled) => {
+    if (enabled) markPointerActive()
+    else resetCursorIdle()
+  },
+)
+
+watch(cursorIdle, (hidden) => {
+  if (mode.value === 'epub') {
+    adapter.setCursorHidden?.(hidden)
+  }
+})
+
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
 let unsubscribe: (() => void) | null = null
@@ -375,6 +410,8 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   selection: readerPalette.value.selection,
   fontFamily: readerFontStack(preferences.value.fontFamily),
   fontSize: preferences.value.fontSize,
+  fontWeight: preferences.value.fontWeight,
+  overrideBookFont: preferences.value.overrideBookFont,
   letterSpacing: preferences.value.letterSpacing,
   lineHeight: preferences.value.lineHeight,
   pageWidth: preferences.value.pageWidth,
@@ -385,12 +422,14 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   wordSpacing: preferences.value.wordSpacing,
   textAlign: preferences.value.textAlign,
   cjkWrapOptimize: preferences.value.cjkWrapOptimize,
+  hideScrollbar: preferences.value.hideScrollbar,
   topInset: chromeTopInset.value + preferences.value.verticalInset,
   bottomInset: chromeBottomInset.value + preferences.value.verticalInset,
 }))
 const readerTextStyle = computed(() => ({
   fontFamily: readerContentStyle.value.fontFamily,
   fontSize: `${readerContentStyle.value.fontSize}px`,
+  fontWeight: String(readerContentStyle.value.fontWeight),
   letterSpacing: `${readerContentStyle.value.letterSpacing}px`,
   wordSpacing: `${readerContentStyle.value.wordSpacing}px`,
   lineHeight: String(readerContentStyle.value.lineHeight),
@@ -1474,6 +1513,16 @@ function hideRuler() {
   rulerVisible.value = false
 }
 
+function handleReaderPointerMove(event: PointerEvent) {
+  markPointerActive()
+  handleRulerPointerMove(event)
+}
+
+function handleReaderPointerLeave() {
+  resetCursorIdle()
+  hideRuler()
+}
+
 watch(
   () => preferences.value.readingRuler,
   (enabled) => {
@@ -2222,16 +2271,29 @@ async function saveExcerptNote(excerpt: Excerpt) {
   }
 }
 
+function selectionCitation(selected: ReaderSelection): string {
+  const title = detail.value?.title?.trim() || '未知书籍'
+  const locator = selectionLocator(selected)
+  const label = locator ? locatorLabel(locator) : currentLabel.value
+  return formatCitation(selected.text, title, label)
+}
+
 async function copySelection() {
-  if (!selection.value) return
+  const selected = selection.value
+
+  if (!selected) return
+
+  const withCitation = preferences.value.copyWithCitation
+  const text = withCitation ? selectionCitation(selected) : selected.text
 
   try {
-    await navigator.clipboard.writeText(selection.value.text)
+    await navigator.clipboard.writeText(text)
   } catch {
     // 剪贴板不可用时保留选区，不打断阅读。
     return
   }
 
+  showNotice(withCitation ? '已复制引用' : '已复制')
   cancelSelection()
 }
 
@@ -2268,10 +2330,7 @@ async function copyCitation() {
 
   if (!selected) return
 
-  const title = detail.value?.title?.trim() || '未知书籍'
-  const locator = selectionLocator(selected)
-  const label = locator ? locatorLabel(locator) : currentLabel.value
-  const citation = formatCitation(selected.text, title, label)
+  const citation = selectionCitation(selected)
 
   try {
     await navigator.clipboard.writeText(citation)
@@ -2423,6 +2482,16 @@ function onPdfScroll() {
   if (selection.value?.locator?.type === 'pdf') {
     selection.value = null
   }
+}
+
+function handleReverseWheel(event: WheelEvent) {
+  if (!preferences.value.reverseWheel || event.ctrlKey) return
+  const target = event.currentTarget as HTMLElement | null
+
+  if (!target) return
+
+  event.preventDefault()
+  target.scrollTop -= event.deltaY
 }
 
 async function setTextChapter(index: number, offset: number) {
@@ -2835,11 +2904,14 @@ onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('visibilitychange', onReadingVisibilityChange)
   window.addEventListener('ripple-reader-pointermove', handleIframeRulerMove)
+  window.addEventListener('ripple-reader-pointermove', markPointerActive)
   window.addEventListener('ripple-reader-pointerleave', hideRuler)
+  window.addEventListener('ripple-reader-pointerleave', resetCursorIdle)
 })
 
 onUnmounted(() => {
   clearChromeHideTimer()
+  resetCursorIdle()
   if (noticeTimer !== null) {
     window.clearTimeout(noticeTimer)
     noticeTimer = null
@@ -2848,7 +2920,9 @@ onUnmounted(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('visibilitychange', onReadingVisibilityChange)
   window.removeEventListener('ripple-reader-pointermove', handleIframeRulerMove)
+  window.removeEventListener('ripple-reader-pointermove', markPointerActive)
   window.removeEventListener('ripple-reader-pointerleave', hideRuler)
+  window.removeEventListener('ripple-reader-pointerleave', resetCursorIdle)
 
   if (isTauriRuntime()) {
     void getCurrentWindow()
@@ -2870,9 +2944,10 @@ onUnmounted(() => {
   <section
     ref="pageRef"
     class="reader-page relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink"
+    :class="{ 'cursor-none': preferences.autoHideCursor && cursorIdle }"
     :style="readerThemeVars"
-    @pointermove="handleRulerPointerMove"
-    @pointerleave="hideRuler"
+    @pointermove="handleReaderPointerMove"
+    @pointerleave="handleReaderPointerLeave"
   >
     <div
       v-if="preferences.readingRuler && rulerVisible"
@@ -3046,8 +3121,10 @@ onUnmounted(() => {
         v-else-if="mode === 'pdf'"
         ref="pdfViewer"
         class="h-full overflow-auto bg-pdf px-4"
+        :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
         :style="pdfViewerStyle"
         @scroll.passive="onPdfScroll"
+        @wheel="handleReverseWheel"
         @mouseup="capturePdfSelection"
         @keyup="capturePdfSelection"
       ></div>
@@ -3079,8 +3156,10 @@ onUnmounted(() => {
         <div
           ref="textViewer"
           class="min-h-0 flex-1 overflow-y-auto"
+          :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
           :style="textViewerStyle"
           @scroll.passive="onTextScroll"
+          @wheel="handleReverseWheel"
           @mouseup="captureTextSelection"
           @keyup="captureTextSelection"
         >

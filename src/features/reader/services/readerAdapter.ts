@@ -360,6 +360,20 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.rendition.themes.update(theme)
   }
 
+  setCursorHidden(hidden: boolean): void {
+    const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
+
+    if (!contents) return
+
+    const list = Array.isArray(contents) ? contents : [contents]
+
+    for (const item of list) {
+      if (item.document?.body) {
+        item.document.body.style.cursor = hidden ? 'none' : ''
+      }
+    }
+  }
+
   addHighlight(cfiRange: string, fill: string, onClick?: () => void): void {
     this.rendition?.annotations.highlight(cfiRange, {}, onClick, 'ripple-highlight', {
       fill,

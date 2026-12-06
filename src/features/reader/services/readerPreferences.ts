@@ -10,6 +10,7 @@ import type { ReaderFontFamily } from './readerStyles'
 
 export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
 export type ReaderTextAlign = 'left' | 'justify'
+export type ReaderFontWeight = 400 | 500 | 600
 
 const defaultPalette =
   readerPalettes.find((palette) => palette.id === defaultReaderPaletteId) ?? readerPalettes[0]
@@ -19,6 +20,8 @@ export interface ReaderPreferences {
   version: 1
   fontFamily: ReaderFontFamily
   fontSize: number
+  fontWeight: ReaderFontWeight
+  overrideBookFont: boolean
   letterSpacing: number
   lineHeight: number
   pageWidth: number
@@ -29,6 +32,10 @@ export interface ReaderPreferences {
   wordSpacing: number
   textAlign: ReaderTextAlign
   cjkWrapOptimize: boolean
+  hideScrollbar: boolean
+  autoHideCursor: boolean
+  reverseWheel: boolean
+  copyWithCitation: boolean
   stickyChapterTitle: boolean
   readingRuler: boolean
   paletteId: string
@@ -58,6 +65,8 @@ export const defaultReaderPreferences: ReaderPreferences = {
   version: 1,
   fontFamily: 'sans',
   fontSize: 17,
+  fontWeight: 400,
+  overrideBookFont: true,
   letterSpacing: 0,
   lineHeight: 1.9,
   pageWidth: 720,
@@ -68,6 +77,10 @@ export const defaultReaderPreferences: ReaderPreferences = {
   wordSpacing: 0,
   textAlign: 'left',
   cjkWrapOptimize: true,
+  hideScrollbar: false,
+  autoHideCursor: false,
+  reverseWheel: false,
+  copyWithCitation: false,
   stickyChapterTitle: true,
   readingRuler: false,
   paletteId: defaultReaderPaletteId,
@@ -92,7 +105,11 @@ function round(value: number, step: number): number {
 }
 
 function isFontFamily(value: unknown): value is ReaderFontFamily {
-  return value === 'sans' || value === 'serif'
+  return value === 'sans' || value === 'serif' || value === 'mono'
+}
+
+function isFontWeight(value: unknown): value is ReaderFontWeight {
+  return value === 400 || value === 500 || value === 600
 }
 
 function isPaletteMode(value: unknown): value is ReaderPaletteMode {
@@ -122,6 +139,13 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
     fontFamily: isFontFamily(source.fontFamily)
       ? source.fontFamily
       : defaultReaderPreferences.fontFamily,
+    fontWeight: isFontWeight(source.fontWeight)
+      ? source.fontWeight
+      : defaultReaderPreferences.fontWeight,
+    overrideBookFont:
+      typeof source.overrideBookFont === 'boolean'
+        ? source.overrideBookFont
+        : defaultReaderPreferences.overrideBookFont,
     fontSize: round(
       clamp(
         typeof source.fontSize === 'number' ? source.fontSize : defaultReaderPreferences.fontSize,
@@ -217,6 +241,22 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.cjkWrapOptimize === 'boolean'
         ? source.cjkWrapOptimize
         : defaultReaderPreferences.cjkWrapOptimize,
+    hideScrollbar:
+      typeof source.hideScrollbar === 'boolean'
+        ? source.hideScrollbar
+        : defaultReaderPreferences.hideScrollbar,
+    autoHideCursor:
+      typeof source.autoHideCursor === 'boolean'
+        ? source.autoHideCursor
+        : defaultReaderPreferences.autoHideCursor,
+    reverseWheel:
+      typeof source.reverseWheel === 'boolean'
+        ? source.reverseWheel
+        : defaultReaderPreferences.reverseWheel,
+    copyWithCitation:
+      typeof source.copyWithCitation === 'boolean'
+        ? source.copyWithCitation
+        : defaultReaderPreferences.copyWithCitation,
     stickyChapterTitle:
       typeof source.stickyChapterTitle === 'boolean'
         ? source.stickyChapterTitle

@@ -1,0 +1,21 @@
+{
+  "book": "龙族",
+  "chapter": "第2章 序幕：白帝城",
+  "settings": {
+    "fontFamily": "mono",
+    "fontWeight": 600,
+    "overrideBookFont": true,
+    "hideScrollbar": true,
+    "autoHideCursor": true,
+    "reverseWheel": true,
+    "copyWithCitation": true
+  },
+  "computed": {
+    "fontFamily": "\"Cascadia Code\", \"JetBrains Mono\", Consolas, \"Noto Sans Mono CJK SC\", monospace",
+    "fontWeight": "600",
+    "viewerScrollbarWidth": "none",
+    "viewerHasHideClass": true
+  },
+  "reverseWheel": { "before": 240, "after": 140 },
+  "cursor": { "activeClass": false, "idleClass": true }
+}
