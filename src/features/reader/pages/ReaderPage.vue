@@ -260,23 +260,20 @@ const searchActiveIndex = ref(0)
 const searchBusy = ref(false)
 const searchError = ref<string | null>(null)
 const rulerTop = ref(0)
-const rulerDragging = ref(false)
-const rulerAltSelect = ref(false)
-let rulerDragStartY = 0
-let rulerDragStartTop = 0
-let rulerDragMoved = false
+let rulerWheelAccumulator = 0
+let rulerWheelTarget: number | null = null
+let rulerWheelResetTimer: number | null = null
+let rulerChapterSwitchAt = 0
 
+const RULER_WHEEL_PIXELS_PER_LINE = 120
 const rulerHeight = computed(() =>
   Math.max(
     18,
     preferences.value.fontSize * preferences.value.lineHeight * preferences.value.rulerFocusLines,
   ),
 )
-const rulerClickModeActive = computed(
-  () =>
-    preferences.value.readingRuler &&
-    preferences.value.rulerClickMode &&
-    !rulerAltSelect.value,
+const rulerLineHeight = computed(() =>
+  Math.max(1, preferences.value.fontSize * preferences.value.lineHeight),
 )
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
@@ -973,7 +970,7 @@ function handleBookChange(next: string, previous: string) {
   exitParagraphMode()
   stopReadingSession()
   closeSearch()
-  rulerAltSelect.value = false
+  resetRulerWheelState()
   if (preferences.value.readingRuler) void nextTick(centerRuler)
   flushProgress()
   unsubscribe?.()
@@ -1768,99 +1765,144 @@ function centerRuler() {
   setRulerTop(contentTop + (contentBottom - contentTop - rulerHeight.value) / 2)
 }
 
-function onRulerPointerDown(event: PointerEvent) {
-  if (!rulerClickModeActive.value) return
+function resetRulerWheelState() {
+  rulerWheelAccumulator = 0
+  rulerWheelTarget = null
 
-  event.preventDefault()
-  rulerDragging.value = true
-  rulerDragStartY = event.clientY
-  rulerDragStartTop = rulerTop.value
-  rulerDragMoved = false
-
-  const target = event.currentTarget as HTMLElement | null
-  target?.setPointerCapture?.(event.pointerId)
+  if (rulerWheelResetTimer !== null) {
+    window.clearTimeout(rulerWheelResetTimer)
+    rulerWheelResetTimer = null
+  }
 }
 
-function onRulerPointerMove(event: PointerEvent) {
-  if (!rulerDragging.value) return
+function scheduleRulerWheelReset() {
+  if (rulerWheelResetTimer !== null) window.clearTimeout(rulerWheelResetTimer)
 
-  const delta = event.clientY - rulerDragStartY
-
-  if (Math.abs(delta) > 3) rulerDragMoved = true
-
-  setRulerTop(rulerDragStartTop + delta)
+  rulerWheelResetTimer = window.setTimeout(() => {
+    rulerWheelResetTimer = null
+    rulerWheelAccumulator = 0
+    rulerWheelTarget = null
+  }, 220)
 }
 
-function onRulerPointerUp(event: PointerEvent) {
-  if (!rulerDragging.value) return
+/** 阅读尺开启时，滚轮按整行推进正文，聚焦带保持居中。 */
+function handleRulerWheel(element: HTMLElement, event: WheelEvent): boolean {
+  if (!preferences.value.readingRuler) return false
 
-  rulerDragging.value = false
+  if (Date.now() - rulerChapterSwitchAt < 600) {
+    scheduleRulerWheelReset()
+    return true
+  }
 
-  const target = event.currentTarget as HTMLElement | null
-  target?.releasePointerCapture?.(event.pointerId)
+  const lineHeight = rulerLineHeight.value
+  let wheelDelta =
+    event.deltaMode === 1
+      ? event.deltaY * RULER_WHEEL_PIXELS_PER_LINE
+      : event.deltaMode === 2
+        ? event.deltaY * Math.max(1, element.clientHeight)
+        : event.deltaY
 
-  if (rulerDragMoved) return
+  if (preferences.value.reverseWheel && !event.ctrlKey) wheelDelta = -wheelDelta
 
-  if (event.button === 2) setRulerTop(rulerTop.value - rulerHeight.value)
-  else if (event.button === 0) setRulerTop(rulerTop.value + rulerHeight.value)
-}
+  if (
+    (rulerWheelAccumulator > 0 && wheelDelta < 0) ||
+    (rulerWheelAccumulator < 0 && wheelDelta > 0)
+  ) {
+    rulerWheelAccumulator = 0
+  }
 
-function onRulerContextMenu(event: MouseEvent) {
-  if (rulerClickModeActive.value) event.preventDefault()
-}
+  let wheelLines = 0
 
-function onRulerWheel(event: WheelEvent) {
-  if (!rulerClickModeActive.value) return
+  if (Math.abs(wheelDelta) >= RULER_WHEEL_PIXELS_PER_LINE * 0.5) {
+    const steps = Math.round(Math.abs(wheelDelta) / RULER_WHEEL_PIXELS_PER_LINE)
 
-  const element =
-    mode.value === 'text'
-      ? textViewer.value
-      : mode.value === 'pdf'
-        ? pdfViewer.value
-        : mode.value === 'epub' && preferences.value.readerFlow === 'scrolled'
-          ? adapter.scrollElement()
-          : null
+    if (steps >= 1) {
+      rulerWheelAccumulator = 0
+      wheelLines = Math.sign(wheelDelta) * steps
+    }
+  } else {
+    rulerWheelAccumulator += wheelDelta
+    wheelLines = Math.trunc(rulerWheelAccumulator / RULER_WHEEL_PIXELS_PER_LINE)
+    rulerWheelAccumulator -= wheelLines * RULER_WHEEL_PIXELS_PER_LINE
+  }
 
-  if (!element) return
+  if (wheelLines === 0) {
+    scheduleRulerWheelReset()
+    return true
+  }
 
-  event.preventDefault()
-  pauseAutoScrollOnInteraction()
-
-  const delta = preferences.value.reverseWheel && !event.ctrlKey ? -event.deltaY : event.deltaY
+  const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight)
+  const base = rulerWheelTarget ?? element.scrollTop
+  const desired = base + wheelLines * lineHeight
 
   if (mode.value === 'text' && preferences.value.autoNextChapter) {
-    const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
-    const atTop = element.scrollTop <= 4
+    if (desired > maxScroll + 1 && textChapterIndex.value < textChapters.value.length - 1) {
+      const switched = accumulateTextWheel(desired - maxScroll, 1)
 
-    if (delta > 0 && atBottom && textChapterIndex.value < textChapters.value.length - 1) {
-      accumulateTextWheel(delta, 1)
-      return
+      rulerWheelTarget = maxScroll
+      element.scrollTo({ top: maxScroll, behavior: 'smooth' })
+
+      if (switched) {
+        rulerChapterSwitchAt = Date.now()
+        resetRulerWheelState()
+      }
+
+      scheduleRulerWheelReset()
+      return true
     }
 
-    if (delta < 0 && atTop && textChapterIndex.value > 0) {
-      accumulateTextWheel(-delta, -1)
-      return
+    if (desired < -1 && textChapterIndex.value > 0) {
+      const switched = accumulateTextWheel(-desired, -1)
+
+      rulerWheelTarget = 0
+      element.scrollTo({ top: 0, behavior: 'smooth' })
+
+      if (switched) {
+        rulerChapterSwitchAt = Date.now()
+        resetRulerWheelState()
+      }
+
+      scheduleRulerWheelReset()
+      return true
     }
 
     resetTextWheelAccumulator()
   }
 
-  const factor =
-    event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
+  const target = Math.min(maxScroll, Math.max(0, desired))
 
-  element.scrollTop += delta * factor
+  rulerWheelTarget = target
+  element.scrollTo({ top: target, behavior: 'smooth' })
+  scheduleRulerWheelReset()
+  return true
 }
 
-function handleRulerKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Alt' && preferences.value.readingRuler) rulerAltSelect.value = true
-}
+function stepRulerByLines(element: HTMLElement | null, lines: number): boolean {
+  if (!preferences.value.readingRuler || !element) return false
 
-function handleRulerKeyUp(event: KeyboardEvent) {
-  if (event.key === 'Alt') rulerAltSelect.value = false
-}
+  const lineHeight = rulerLineHeight.value
+  const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight)
+  const base = rulerWheelTarget ?? element.scrollTop
+  const desired = base + lines * lineHeight
 
-function handleRulerWindowBlur() {
-  rulerAltSelect.value = false
+  if (mode.value === 'text' && preferences.value.autoNextChapter) {
+    if (desired > maxScroll + 1 && textChapterIndex.value < textChapters.value.length - 1) {
+      void setTextChapter(textChapterIndex.value + 1, 0)
+      return true
+    }
+
+    if (desired < -1 && textChapterIndex.value > 0) {
+      void setTextChapter(textChapterIndex.value - 1, Number.MAX_SAFE_INTEGER)
+      return true
+    }
+  }
+
+  const target = Math.min(maxScroll, Math.max(0, desired))
+
+  rulerWheelTarget = target
+  element.scrollTo({ top: target, behavior: 'smooth' })
+  scheduleRulerWheelReset()
+  return true
 }
 
 function handleReaderPointerMove() {
@@ -1880,8 +1922,7 @@ function handleReaderPointerEnter() {
 watch(
   () => preferences.value.readingRuler,
   (enabled) => {
-    rulerAltSelect.value = false
-    rulerDragging.value = false
+    resetRulerWheelState()
 
     if (enabled) void nextTick(centerRuler)
   },
@@ -2875,7 +2916,7 @@ function resetTextWheelAccumulator() {
   }
 }
 
-function accumulateTextWheel(delta: number, direction: 1 | -1) {
+function accumulateTextWheel(delta: number, direction: 1 | -1): boolean {
   textWheelAccumulator += delta
 
   if (textWheelAccumulator >= 120) {
@@ -2884,7 +2925,7 @@ function accumulateTextWheel(delta: number, direction: 1 | -1) {
     if (direction > 0) void setTextChapter(textChapterIndex.value + 1, 0)
     else void setTextChapter(textChapterIndex.value - 1, Number.MAX_SAFE_INTEGER)
 
-    return
+    return true
   }
 
   if (textWheelResetTimer !== null) window.clearTimeout(textWheelResetTimer)
@@ -2893,10 +2934,20 @@ function accumulateTextWheel(delta: number, direction: 1 | -1) {
     textWheelResetTimer = null
     textWheelAccumulator = 0
   }, 400)
+
+  return false
 }
 
 function onTextViewerWheel(event: WheelEvent) {
   pauseAutoScrollOnInteraction()
+
+  const rulerTarget = textViewer.value
+
+  if (rulerTarget && handleRulerWheel(rulerTarget, event)) {
+    event.preventDefault()
+    return
+  }
+
   handleReverseWheel(event)
 
   if (mode.value !== 'text' || !preferences.value.autoNextChapter) return
@@ -2924,12 +2975,21 @@ function onTextViewerWheel(event: WheelEvent) {
 
 function onPdfViewerWheel(event: WheelEvent) {
   pauseAutoScrollOnInteraction()
+
+  const rulerTarget = pdfViewer.value
+
+  if (rulerTarget && handleRulerWheel(rulerTarget, event)) {
+    event.preventDefault()
+    return
+  }
+
   handleReverseWheel(event)
 }
 
 async function setTextChapter(index: number, offset: number) {
   if (textChapters.value.length === 0) return
 
+  resetRulerWheelState()
   selection.value = null
   textChapterIndex.value = Math.min(textChapters.value.length - 1, Math.max(0, index))
   await nextTick()
@@ -3407,12 +3467,18 @@ async function goTo(item: ReaderTocItem) {
 }
 
 function nextPage() {
+  const rulerLines = Math.max(1, preferences.value.rulerFocusLines)
+
   if (mode.value === 'pdf') {
+    if (stepRulerByLines(pdfViewer.value, rulerLines)) return
+
     void pdfAdapter.next().catch(() => {})
     return
   }
 
   if (mode.value === 'text') {
+    if (stepRulerByLines(textViewer.value, rulerLines)) return
+
     scrollText(1)
     return
   }
@@ -3421,12 +3487,18 @@ function nextPage() {
 }
 
 function prevPage() {
+  const rulerLines = Math.max(1, preferences.value.rulerFocusLines)
+
   if (mode.value === 'pdf') {
+    if (stepRulerByLines(pdfViewer.value, -rulerLines)) return
+
     void pdfAdapter.prev().catch(() => {})
     return
   }
 
   if (mode.value === 'text') {
+    if (stepRulerByLines(textViewer.value, -rulerLines)) return
+
     scrollText(-1)
     return
   }
@@ -3911,10 +3983,16 @@ onMounted(() => {
   window.addEventListener('ripple-reader-pointerleave', resetCursorIdle)
   window.addEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
   window.addEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
-  window.addEventListener('keydown', handleRulerKeyDown)
-  window.addEventListener('keyup', handleRulerKeyUp)
-  window.addEventListener('blur', handleRulerWindowBlur)
   window.addEventListener('resize', clampRuler)
+  adapter.setWheelInterceptor((event) => {
+    if (!preferences.value.readingRuler || preferences.value.readerFlow !== 'scrolled') {
+      return false
+    }
+
+    const element = adapter.scrollElement()
+
+    return element ? handleRulerWheel(element, event) : false
+  })
   if (preferences.value.readingRuler) void nextTick(centerRuler)
 })
 
@@ -3936,10 +4014,9 @@ onUnmounted(() => {
   window.removeEventListener('ripple-reader-pointerleave', resetCursorIdle)
   window.removeEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
   window.removeEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
-  window.removeEventListener('keydown', handleRulerKeyDown)
-  window.removeEventListener('keyup', handleRulerKeyUp)
-  window.removeEventListener('blur', handleRulerWindowBlur)
   window.removeEventListener('resize', clampRuler)
+  adapter.setWheelInterceptor(null)
+  resetRulerWheelState()
 
   if (isTauriRuntime()) {
     void getCurrentWindow()
@@ -4016,18 +4093,6 @@ onUnmounted(() => {
           transition: preferences.rulerTransitionEnabled ? 'top 180ms ease' : undefined,
         }"
         aria-hidden="true"
-      ></div>
-      <div
-        data-ruler-interaction
-        :data-ruler-mode="rulerClickModeActive ? 'click' : 'select'"
-        class="absolute inset-0 z-[14]"
-        :class="rulerClickModeActive ? 'cursor-ns-resize' : 'pointer-events-none'"
-        @pointerdown="onRulerPointerDown"
-        @pointermove="onRulerPointerMove"
-        @pointerup="onRulerPointerUp"
-        @pointercancel="onRulerPointerUp"
-        @contextmenu="onRulerContextMenu"
-        @wheel="onRulerWheel"
       ></div>
     </template>
     <div

@@ -1,60 +1,49 @@
 {
-  "ruler": {
-    "initial": {
-      "top": 389.84375,
-      "height": 32.296875,
-      "width": 1056,
-      "mode": "click",
-      "pointerEvents": "auto"
-    },
-    "afterLeft": {
-      "top": 422.140625,
-      "height": 32.296875,
-      "mode": "click",
-      "pointerEvents": "auto"
-    },
-    "afterRight": {
-      "top": 389.84375,
-      "mode": "click",
-      "pointerEvents": "auto"
-    },
-    "afterDrag": {
-      "top": 489.84375,
-      "mode": "click",
-      "pointerEvents": "auto"
-    },
-    "altMode": {
-      "mode": "select",
-      "pointerEvents": "none"
-    },
-    "altReleased": {
-      "mode": "click",
-      "pointerEvents": "auto"
-    },
-    "threeLines": {
-      "height": 96.890625,
-      "mode": "click"
-    },
-    "selectMode": {
-      "mode": "select",
-      "pointerEvents": "none"
-    },
-    "selectionLength": 8,
-    "scrollBefore": 0,
-    "scrollAfter": 220,
-    "disabled": true
+  "initial": {
+    "bandTop": 389.84375,
+    "bandHeight": 32.296875,
+    "scrollTop": 300,
+    "scrollHeight": 7155,
+    "clientHeight": 699,
+    "interactionLayer": false,
+    "chapter": "第3章 卡塞尔之门（1）"
   },
-  "preferences": {
-    "readingRuler": false,
-    "rulerFocusLines": 1,
-    "rulerDimOpacity": 0.2,
-    "rulerDimStickyTitle": true,
-    "rulerTransitionEnabled": true,
-    "rulerClickMode": true
+  "arrowDown": {
+    "scrollTop": 332,
+    "bandTop": 389.84375
   },
-  "themes": {
-    "light": "ruler-light.png",
-    "dark": "ruler-dark.png",
-    "skin": "bamboo (ruler-skin.png)"
+  "arrowUp": {
+    "scrollTop": 300,
+    "bandTop": 389.84375
+  },
+  "wheelDown": {
+    "deltaY": 120,
+    "scrollTop": 332,
+    "bandTop": 389.84375
+  },
+  "wheelUp": {
+    "deltaY": -120,
+    "scrollTop": 300,
+    "bandTop": 389.84375
+  },
+  "wheelSmall": {
+    "events": [40, 40, 40],
+    "scrollTop": 332,
+    "bandTop": 389.84375
+  },
+  "wheelBig": {
+    "deltaY": 600,
+    "scrollTop": 494,
+    "bandTop": 389.84375
+  },
+  "selectionLength": 8,
+  "chapterEnd": {
+    "maxScroll": 6456,
+    "chapter": "第4章 卡塞尔之门（2）",
+    "scrollTop": 0
+  },
+  "freeScroll": {
+    "before": 0,
+    "after": 120
   }
 }

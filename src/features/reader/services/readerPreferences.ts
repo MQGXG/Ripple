@@ -51,7 +51,6 @@ export interface ReaderPreferences {
   rulerDimOpacity: number
   rulerDimStickyTitle: boolean
   rulerTransitionEnabled: boolean
-  rulerClickMode: boolean
   paletteId: string
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
@@ -113,7 +112,6 @@ export const defaultReaderPreferences: ReaderPreferences = {
   rulerDimOpacity: 0.2,
   rulerDimStickyTitle: true,
   rulerTransitionEnabled: true,
-  rulerClickMode: true,
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
   chromePinned: true,
@@ -357,10 +355,6 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.rulerTransitionEnabled === 'boolean'
         ? source.rulerTransitionEnabled
         : defaultReaderPreferences.rulerTransitionEnabled,
-    rulerClickMode:
-      typeof source.rulerClickMode === 'boolean'
-        ? source.rulerClickMode
-        : defaultReaderPreferences.rulerClickMode,
     paletteId,
     paletteMode: isPaletteMode(source.paletteMode)
       ? source.paletteMode

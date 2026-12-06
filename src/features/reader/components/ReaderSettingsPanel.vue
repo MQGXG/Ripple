@@ -434,41 +434,8 @@ function toggleBehavior(
             </Button>
           </div>
 
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <span class="text-xs text-ink/50">操作模式</span>
-            <div class="inline-flex rounded-md border border-line p-1">
-              <button
-                type="button"
-                class="rounded px-2.5 py-1 text-xs transition"
-                :class="
-                  modelValue.rulerClickMode
-                    ? 'bg-accent text-on-accent'
-                    : 'text-ink/60 hover:bg-surface-muted'
-                "
-                @click="update('rulerClickMode', true)"
-              >
-                点击
-              </button>
-              <button
-                type="button"
-                class="rounded px-2.5 py-1 text-xs transition"
-                :class="
-                  !modelValue.rulerClickMode
-                    ? 'bg-accent text-on-accent'
-                    : 'text-ink/60 hover:bg-surface-muted'
-                "
-                @click="update('rulerClickMode', false)"
-              >
-                可选
-              </button>
-            </div>
-          </div>
-          <p class="mt-2 text-[11px] leading-5 text-ink/35">
-            {{
-              modelValue.rulerClickMode
-                ? '左键下移、右键上移、拖动调整；按住 Alt 临时切换为可选模式。'
-                : '可直接选中并标记文本；按住 Alt 临时切换为点击模式。'
-            }}
+          <p class="mt-3 text-[11px] leading-5 text-ink/35">
+            开启后滚轮与翻页键按内容行移动聚焦带，正文自动跟随；文本选择不受影响。
           </p>
         </template>
       </section>

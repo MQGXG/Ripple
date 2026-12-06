@@ -78,6 +78,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private searchHighlight: string | null = null
   private termHighlights: TermHighlight[] = []
   private contentColorSettings: ContentColorSettings = defaultContentColorSettings
+  private wheelInterceptor: ((event: WheelEvent) => boolean) | null = null
 
   async open(
     url: string,
@@ -177,10 +178,12 @@ export class EpubReaderAdapter implements ReaderAdapter {
       })
       view.document.addEventListener(
         'wheel',
-        () => {
+        (event) => {
           window.dispatchEvent(new CustomEvent('ripple-reader-wheel'))
+
+          if (this.wheelInterceptor?.(event)) event.preventDefault()
         },
-        { passive: true },
+        { passive: false },
       )
       this.applyReaderStyle()
     })
@@ -302,6 +305,10 @@ export class EpubReaderAdapter implements ReaderAdapter {
       index,
       label: this.labelForHref(item.href ?? '') || `第 ${index + 1} 节`,
     }))
+  }
+
+  setWheelInterceptor(interceptor: ((event: WheelEvent) => boolean) | null): void {
+    this.wheelInterceptor = interceptor
   }
 
   private async loadSection(sectionIndex: number): Promise<EpubSearchSection | null> {
