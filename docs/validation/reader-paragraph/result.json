@@ -1,0 +1,21 @@
+{
+  "txt": {
+    "book": "龙族",
+    "first": { "index": 28, "total": 35, "text": "他推开了门，炽烈的光照在他的白衣上……" },
+    "next": { "index": 29, "total": 35 },
+    "prev": { "index": 28, "total": 35 },
+    "crossChapter": {
+      "from": "第2章 序幕：白帝城",
+      "to": "第3章 卡塞尔之门（1）",
+      "index": 1,
+      "total": 86
+    },
+    "escapeCloses": true
+  },
+  "epub": {
+    "book": "段落模式测试（临时）",
+    "first": "第一章 第 1 段：这是用于验证段落模式逐段阅读与跨章切换的正文。",
+    "crossSection": "第二章 第 1 段：这是用于验证段落模式逐段阅读与跨章切换的正文。",
+    "counter": { "index": 1, "total": 10 }
+  }
+}

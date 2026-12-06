@@ -667,3 +667,24 @@ IPC：
 | `src/features/reader/pages/ReaderPage.vue` | 启动、暂停交互、TXT 续章、Esc 退出 |
 
 验证记录见 [自动滚动验证](validation/reader-autoscroll/README.md)。
+
+## 23. 段落模式（P5）
+
+- 阅读页「更多 → 段落模式」进入逐段阅读；PDF 暂不支持。
+- 浮动段落卡显示当前段落全文，底部：上一段 / 下一段 / 退出。
+- 当前段落自动滚动到可视区域中心。
+- TXT / Markdown 段末自动进入下一章，章首上一段回到上一章。
+- EPUB 读取当前 section 的段落与 CFI，通过 `display(cfi)` 定位，段末跨 section。
+- 段落卡是独立浮层，不修改正文 DOM，不影响选区、标注与内容上色。
+- 段落模式与自动滚动互斥；切换书籍或阅读流时自动退出。
+- `Esc` 退出段落模式。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/features/reader/services/readerAdapter.ts` | section 段落读取、CFI 生成与定位 |
+| `src/features/reader/components/ReaderParagraphBar.vue` | 段落卡与控制 |
+| `src/features/reader/pages/ReaderPage.vue` | 段落导航、跨章/跨节、互斥 |
+
+验证记录见 [段落模式验证](validation/reader-paragraph/README.md)。

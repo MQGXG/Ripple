@@ -1,3 +1,10 @@
+export interface ReaderParagraph {
+  id: string
+  text: string
+  cfi?: string
+  start?: number
+}
+
 export type ReaderFlow = 'paginated' | 'scrolled'
 
 export interface ReaderOpenOptions {
@@ -96,6 +103,9 @@ export interface ReaderAdapter {
   currentSectionIndex?(): number
   nextSection?(): Promise<boolean>
   prevSection?(): Promise<boolean>
+  sectionCount?(): number
+  listParagraphs?(sectionIndex: number): Promise<ReaderParagraph[]>
+  displayCfi?(cfi: string): Promise<void>
   currentLocation(): ReaderLocation | null
   onLocationChange(handler: (location: ReaderLocation) => void): () => void
   onSelected(handler: (selection: ReaderSelection) => void): () => void

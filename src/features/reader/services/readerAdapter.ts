@@ -8,6 +8,7 @@ import type {
   ReaderLocation,
   ReaderLocator,
   ReaderOpenOptions,
+  ReaderParagraph,
   ReaderSearchMatch,
   ReaderSelection,
   ReaderTocItem,
@@ -30,6 +31,7 @@ export type {
   ReaderContentStyle,
   ReaderLocation,
   ReaderLocator,
+  ReaderParagraph,
   ReaderSearchMatch,
   ReaderSelection,
   ReaderSelectionRect,
@@ -289,6 +291,58 @@ export class EpubReaderAdapter implements ReaderAdapter {
     await this.rendition.display(previous.href)
 
     return true
+  }
+
+  sectionCount(): number {
+    return this.spineItems().length
+  }
+
+  async listParagraphs(sectionIndex: number): Promise<ReaderParagraph[]> {
+    const book = this.book
+    const section = this.spineItems()[sectionIndex]
+
+    if (!book || !section) return []
+
+    try {
+      await section.load(book.load.bind(book) as () => Promise<unknown>)
+    } catch {
+      return []
+    }
+
+    const document = section.document
+
+    if (!document?.body) return []
+
+    const paragraphs: ReaderParagraph[] = []
+    const elements = document.body.querySelectorAll('p, blockquote, li, dd')
+
+    elements.forEach((element) => {
+      const text = element.textContent?.trim()
+
+      if (!text) return
+
+      let cfi: string | undefined
+
+      try {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        cfi = section.cfiFromRange(range)
+      } catch {
+        cfi = undefined
+      }
+
+      paragraphs.push({
+        id: `epub-${sectionIndex}-${paragraphs.length}`,
+        text,
+        cfi,
+      })
+    })
+
+    return paragraphs
+  }
+
+  async displayCfi(cfi: string): Promise<void> {
+    await this.rendition?.display(cfi)
   }
 
   private spineItems(): EpubSearchSection[] {
