@@ -264,6 +264,7 @@ const rulerMaskVersion = ref(0)
 let rulerWheelAccumulator = 0
 let rulerWheelTarget: number | null = null
 let rulerWheelResetTimer: number | null = null
+let rulerSnapTimer: number | null = null
 let rulerChapterSwitchAt = 0
 
 const RULER_WHEEL_PIXELS_PER_LINE = 120
@@ -347,6 +348,53 @@ const textRulerMaskStyle = computed<Record<string, string> | undefined>(() => {
     WebkitMaskImage: gradient,
   }
 })
+
+function cancelRulerLineSnap() {
+  if (rulerSnapTimer !== null) {
+    window.clearTimeout(rulerSnapTimer)
+    rulerSnapTimer = null
+  }
+}
+
+/** 滚动停止后把最近的真实行盒吸附到聚焦带中心。 */
+function snapRulerToLine() {
+  if (!preferences.value.readingRuler || mode.value !== 'text') return
+
+  const viewer = textViewer.value
+  const page = pageRef.value
+
+  if (!viewer || !page) return
+
+  const line = nearestTextLineRect()
+
+  if (!line) return
+
+  const pageRect = page.getBoundingClientRect()
+  const bandCenter = pageRect.top + rulerTop.value + rulerHeight.value / 2
+  const lineCenter = (line.top + line.bottom) / 2
+  const delta = lineCenter - bandCenter
+
+  if (Math.abs(delta) < 1) return
+
+  const maxScroll = Math.max(0, viewer.scrollHeight - viewer.clientHeight)
+  const target = Math.min(maxScroll, Math.max(0, viewer.scrollTop + delta))
+
+  if (Math.abs(target - viewer.scrollTop) < 1) return
+
+  viewer.scrollTop = target
+  rulerMaskVersion.value += 1
+}
+
+function scheduleRulerLineSnap() {
+  if (!preferences.value.readingRuler || mode.value !== 'text') return
+
+  cancelRulerLineSnap()
+  rulerSnapTimer = window.setTimeout(() => {
+    rulerSnapTimer = null
+    snapRulerToLine()
+  }, 140)
+}
+
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -1841,6 +1889,7 @@ function centerRuler() {
 function resetRulerWheelState() {
   rulerWheelAccumulator = 0
   rulerWheelTarget = null
+  cancelRulerLineSnap()
 
   if (rulerWheelResetTimer !== null) {
     window.clearTimeout(rulerWheelResetTimer)
@@ -2968,6 +3017,7 @@ function onTextScroll() {
     selection.value = null
   }
   updateTextProgress()
+  scheduleRulerLineSnap()
 }
 
 function onPdfScroll() {

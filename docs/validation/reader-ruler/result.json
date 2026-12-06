@@ -62,5 +62,26 @@
     "method": "view-line opacity",
     "background": "#f4ead7",
     "text": "#000000"
+  },
+  "lineSnap": {
+    "aligned": {
+      "scrollTop": 296,
+      "bandCenter": 405.9921875,
+      "lineCenter": 406.390625,
+      "delta": 0.3984375
+    },
+    "afterWheel": {
+      "scrollTop": 342,
+      "delta": 0.2890625
+    },
+    "afterWheel2": {
+      "scrollTop": 420,
+      "delta": 0.4765625
+    },
+    "afterNativeScroll": {
+      "from": 333,
+      "to": 342,
+      "delta": 0.2890625
+    }
   }
 }

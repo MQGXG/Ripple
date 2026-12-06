@@ -23,6 +23,7 @@
 - 文本选择、标注、链接点击不受影响，不再有全屏点击层。
 - TXT / Markdown 用 `mask-image` 对正文容器做文本遮罩：背景与背景图保持原样，只淡化文字。
 - 聚焦行吸附到中心附近的真实文本行盒，避免遮罩切在半行上。
+- 滚动停止后自动把最近行盒吸附到聚焦带中心；滚轮、方向键、PageUp/PageDown 和拖动滚动条都会吸附。
 - 默认非聚焦行透明度 20%，与 ColorTxt 默认值一致。
 - EPUB 滚动流在 iframe 内拦截 `wheel`；分页流不接管。PDF 使用相同步进；两者仍用画布遮罩。
 - 可关闭「淡化章节标题」与「切换过渡」。
@@ -45,6 +46,8 @@
 | 点击层                 | `[data-ruler-interaction]` 不存在                          | `result.json`      |
 | 文本遮罩               | `mask-image` 为 `rgba(0,0,0,0.2)`，聚焦行 alpha 为 1       | `result.json`      |
 | 真实行吸附             | 遮罩清晰带 `top 282.20px`、`height 32.30px`，不再切半行    | `result.json`      |
+| 滚动后自动吸附         | 行中心与聚焦带中心误差 `0.29–0.48px`                       | `result.json`      |
+| 原生滚动吸附           | 手动 `scrollTop 333` 后自动回到 `342`，行中心误差 `0.29px` | `result.json`      |
 | 背景                   | 聚焦带外背景保持暖纸色，不被画布遮罩压暗                   | `ruler-light.png`  |
 | ColorTxt 对照          | 运行 ColorTxt 3.8.14，阅读尺 `--reader-ruler-dim: 0.2`     | 源码与运行截图     |
 | 浅色主题               | 背景不变，文字淡化                                         | `ruler-light.png`  |
