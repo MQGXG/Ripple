@@ -159,6 +159,10 @@ const readingSession = {
   startedAt: 0,
   lastTick: 0,
   accumulatedMs: 0,
+  charactersRead: 0,
+  pagesRead: 0,
+  lastTextOffset: 0,
+  lastPdfPage: 1,
   timer: null as number | null,
 }
 
@@ -460,7 +464,55 @@ function beginReadingSession(bookId: string) {
   readingSession.startedAt = now
   readingSession.lastTick = now
   readingSession.accumulatedMs = 0
+  readingSession.charactersRead = 0
+  readingSession.pagesRead = 0
+  readingSession.lastTextOffset = currentTextCharOffset()
+  readingSession.lastPdfPage = pdfAdapter.getPage()
   readingSession.timer = window.setInterval(flushReadingSession, 120_000)
+}
+
+function currentTextCharOffset(): number {
+  if (mode.value !== 'text' || !textViewer.value) return 0
+
+  const chapterStart = textChapters.value
+    .slice(0, textChapterIndex.value)
+    .reduce((sum, chapter) => sum + chapter.content.length, 0)
+  const elements = [
+    ...textViewer.value.querySelectorAll<HTMLElement>('[data-text-start]'),
+  ]
+  const scrollTop = textViewer.value.scrollTop
+  const visible = elements.find(
+    (element) => element.offsetTop + element.offsetHeight >= scrollTop,
+  )
+
+  if (!visible) return chapterStart
+
+  return chapterStart + (Number(visible.dataset.textStart) || 0)
+}
+
+function collectReadingMetrics() {
+  if (mode.value === 'text') {
+    const offset = currentTextCharOffset()
+
+    if (offset > readingSession.lastTextOffset) {
+      readingSession.charactersRead += offset - readingSession.lastTextOffset
+    }
+
+    readingSession.lastTextOffset = offset
+    return
+  }
+
+  if (mode.value === 'pdf') {
+    const page = pdfAdapter.getPage()
+
+    if (page > readingSession.lastPdfPage) {
+      const pages = page - readingSession.lastPdfPage
+      readingSession.pagesRead += pages
+      readingSession.charactersRead += pdfAdapter.estimatePageCharacters(pages)
+    }
+
+    readingSession.lastPdfPage = page
+  }
 }
 
 function flushReadingSession() {
@@ -473,6 +525,7 @@ function flushReadingSession() {
   }
 
   readingSession.lastTick = now
+  collectReadingMetrics()
 
   const seconds = Math.floor(readingSession.accumulatedMs / 1000)
 
@@ -480,15 +533,21 @@ function flushReadingSession() {
     const bookId = readingSession.bookId
     const startedAt = new Date(readingSession.startedAt).toISOString()
     const endedAt = new Date(now).toISOString()
+    const charactersRead = readingSession.charactersRead
+    const pagesRead = readingSession.pagesRead
 
     readingSession.startedAt = now
     readingSession.accumulatedMs = 0
+    readingSession.charactersRead = 0
+    readingSession.pagesRead = 0
 
     void recordReadingSession({
       bookId,
       startedAt,
       endedAt,
       durationSeconds: seconds,
+      charactersRead,
+      pagesRead,
     }).catch(() => {
       // 统计失败不阻断阅读。
     })

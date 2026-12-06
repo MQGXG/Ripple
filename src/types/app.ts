@@ -96,6 +96,11 @@ export interface BookReadingStat {
   bookId: string
   title: string
   seconds: number
+  sessions: number
+  characters: number
+  pages: number
+  progressPercent: number
+  lastReadAt: string | null
 }
 
 export interface ContentCounts {
@@ -122,9 +127,18 @@ export interface ReadingStats {
   weekSeconds: number
   activeDays: number
   streakDays: number
+  longestStreakDays: number
+  averagePerActiveDaySeconds: number
+  bestDay: DailyReading | null
+  totalCharacters: number
+  totalPages: number
+  readingSpeed: number
+  todayCharacters: number
+  todayReadingSpeed: number
+  totalSessions: number
   counts: ContentCounts
   daily: DailyReading[]
-  topBooks: BookReadingStat[]
+  bookStats: BookReadingStat[]
   recentBooks: RecentReading[]
 }
 

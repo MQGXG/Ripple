@@ -111,6 +111,11 @@ export const BookReadingStatSchema = z.object({
   bookId: z.string(),
   title: z.string(),
   seconds: z.number().int().nonnegative(),
+  sessions: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative(),
+  pages: z.number().int().nonnegative(),
+  progressPercent: z.number().min(0).max(1),
+  lastReadAt: z.string().nullable(),
 })
 
 export const ContentCountsSchema = z.object({
@@ -137,9 +142,18 @@ export const ReadingStatsSchema = z.object({
   weekSeconds: z.number().int().nonnegative(),
   activeDays: z.number().int().nonnegative(),
   streakDays: z.number().int().nonnegative(),
+  longestStreakDays: z.number().int().nonnegative(),
+  averagePerActiveDaySeconds: z.number().int().nonnegative(),
+  bestDay: DailyReadingSchema.nullable(),
+  totalCharacters: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+  readingSpeed: z.number().nonnegative(),
+  todayCharacters: z.number().int().nonnegative(),
+  todayReadingSpeed: z.number().nonnegative(),
+  totalSessions: z.number().int().nonnegative(),
   counts: ContentCountsSchema,
   daily: z.array(DailyReadingSchema),
-  topBooks: z.array(BookReadingStatSchema),
+  bookStats: z.array(BookReadingStatSchema),
   recentBooks: z.array(RecentReadingSchema),
 })
 

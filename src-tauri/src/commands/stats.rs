@@ -16,6 +16,8 @@ pub async fn reading_session_record(
             started_at: input.started_at,
             ended_at: input.ended_at,
             duration_seconds: input.duration_seconds,
+            characters_read: input.characters_read,
+            pages_read: input.pages_read,
         })
         .await
 }

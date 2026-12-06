@@ -69,9 +69,9 @@
 
 ### `reading_sessions`
 
-`id`、`book_id`、`started_at`、`ended_at`、`duration_seconds`、`created_at`
+`id`、`book_id`、`started_at`、`ended_at`、`duration_seconds`、`characters_read`、`pages_read`、`created_at`
 
-阅读器按可见窗口累计时长，每 2 分钟或离开阅读器时写入一条会话。`duration_seconds` 只统计可见时间，隐藏窗口不计时；统计按本地日期聚合，不修改 `reading_progress`。
+阅读器按可见窗口累计时长，每 2 分钟或离开阅读器时写入一条会话。`duration_seconds` 只统计可见时间，隐藏窗口不计时；`characters_read` / `pages_read` 用于阅读速度与页数统计，TXT / PDF 按可见段落或翻页估算。统计按本地日期聚合，不修改 `reading_progress`。
 
 ### `term_highlights`
 

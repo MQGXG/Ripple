@@ -4,12 +4,15 @@ pub struct NewReadingSession {
     pub started_at: String,
     pub ended_at: String,
     pub duration_seconds: i64,
+    pub characters_read: i64,
+    pub pages_read: i64,
 }
 
 #[derive(Debug, Clone)]
 pub struct ReadingSessionRow {
     pub started_at: String,
     pub duration_seconds: i64,
+    pub characters_read: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -23,6 +26,11 @@ pub struct BookReadingStat {
     pub book_id: String,
     pub title: String,
     pub seconds: i64,
+    pub sessions: i64,
+    pub characters: i64,
+    pub pages: i64,
+    pub progress_percent: f64,
+    pub last_read_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -46,14 +54,31 @@ pub struct RecentReading {
 }
 
 #[derive(Debug, Clone)]
+pub struct ReadingTotals {
+    pub seconds: i64,
+    pub characters: i64,
+    pub pages: i64,
+    pub sessions: i64,
+}
+
+#[derive(Debug, Clone)]
 pub struct ReadingStats {
     pub total_seconds: i64,
     pub today_seconds: i64,
     pub week_seconds: i64,
     pub active_days: i64,
     pub streak_days: i64,
+    pub longest_streak_days: i64,
+    pub average_per_active_day_seconds: i64,
+    pub best_day: Option<DailyReading>,
+    pub total_characters: i64,
+    pub total_pages: i64,
+    pub reading_speed: f64,
+    pub today_characters: i64,
+    pub today_reading_speed: f64,
+    pub total_sessions: i64,
     pub counts: ContentCounts,
     pub daily: Vec<DailyReading>,
-    pub top_books: Vec<BookReadingStat>,
+    pub book_stats: Vec<BookReadingStat>,
     pub recent_books: Vec<RecentReading>,
 }

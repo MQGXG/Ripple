@@ -99,6 +99,15 @@ export class PdfReaderAdapter {
     return this.rotation
   }
 
+  estimatePageCharacters(pages: number): number {
+    if (pages <= 0) return 0
+
+    const current = this.textLayer?.textContent?.length ?? 0
+    const average = current > 0 ? current : 800
+
+    return pages * average
+  }
+
   setRotation(rotation: number): void {
     const next = ((Math.round(rotation / 90) * 90) % 360 + 360) % 360
 

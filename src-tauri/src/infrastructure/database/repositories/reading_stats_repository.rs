@@ -2,7 +2,8 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use crate::domain::stats::{
-    BookReadingStat, ContentCounts, NewReadingSession, ReadingSessionRow, RecentReading,
+    BookReadingStat, ContentCounts, NewReadingSession, ReadingSessionRow, ReadingTotals,
+    RecentReading,
 };
 use crate::error::AppError;
 
@@ -10,6 +11,7 @@ use crate::error::AppError;
 struct SessionRow {
     started_at: String,
     duration_seconds: i64,
+    characters_read: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -29,6 +31,11 @@ struct TopBookRow {
     book_id: String,
     title: String,
     seconds: i64,
+    sessions: i64,
+    characters: i64,
+    pages: i64,
+    progress_percent: f64,
+    last_read_at: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -62,14 +69,16 @@ impl<'a> ReadingStatsRepository<'a> {
     pub async fn insert_session(&self, session: &NewReadingSession) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO reading_sessions
-             (id, book_id, started_at, ended_at, duration_seconds, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)",
+             (id, book_id, started_at, ended_at, duration_seconds, characters_read, pages_read, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(Uuid::new_v4().to_string())
         .bind(&session.book_id)
         .bind(&session.started_at)
         .bind(&session.ended_at)
         .bind(session.duration_seconds)
+        .bind(session.characters_read)
+        .bind(session.pages_read)
         .bind(&session.started_at)
         .execute(self.pool)
         .await?;
@@ -79,7 +88,7 @@ impl<'a> ReadingStatsRepository<'a> {
 
     pub async fn sessions_since(&self, since: &str) -> Result<Vec<ReadingSessionRow>, AppError> {
         let rows = sqlx::query_as::<_, SessionRow>(
-            "SELECT started_at, duration_seconds
+            "SELECT started_at, duration_seconds, characters_read
              FROM reading_sessions
              WHERE started_at >= ?
              ORDER BY started_at ASC",
@@ -93,18 +102,9 @@ impl<'a> ReadingStatsRepository<'a> {
             .map(|row| ReadingSessionRow {
                 started_at: row.started_at,
                 duration_seconds: row.duration_seconds,
+                characters_read: row.characters_read,
             })
             .collect())
-    }
-
-    pub async fn total_seconds(&self) -> Result<i64, AppError> {
-        let total = sqlx::query_scalar::<_, i64>(
-            "SELECT COALESCE(SUM(duration_seconds), 0) FROM reading_sessions",
-        )
-        .fetch_one(self.pool)
-        .await?;
-
-        Ok(total)
     }
 
     pub async fn content_counts(&self) -> Result<ContentCounts, AppError> {
@@ -145,12 +145,39 @@ impl<'a> ReadingStatsRepository<'a> {
         })
     }
 
-    pub async fn top_books(&self, limit: i64) -> Result<Vec<BookReadingStat>, AppError> {
+    pub async fn totals(&self) -> Result<ReadingTotals, AppError> {
+        let row = sqlx::query_as::<_, (i64, i64, i64, i64)>(
+            "SELECT COALESCE(SUM(duration_seconds), 0),
+                    COALESCE(SUM(characters_read), 0),
+                    COALESCE(SUM(pages_read), 0),
+                    COUNT(*)
+             FROM reading_sessions",
+        )
+        .fetch_one(self.pool)
+        .await?;
+
+        Ok(ReadingTotals {
+            seconds: row.0,
+            characters: row.1,
+            pages: row.2,
+            sessions: row.3,
+        })
+    }
+
+    pub async fn book_stats(&self, limit: i64) -> Result<Vec<BookReadingStat>, AppError> {
         let rows = sqlx::query_as::<_, TopBookRow>(
-            "SELECT s.book_id, b.title, SUM(s.duration_seconds) AS seconds
+            "SELECT s.book_id,
+                    b.title,
+                    SUM(s.duration_seconds) AS seconds,
+                    COUNT(*) AS sessions,
+                    SUM(s.characters_read) AS characters,
+                    SUM(s.pages_read) AS pages,
+                    COALESCE(rp.progress_percent, 0.0) AS progress_percent,
+                    rp.last_read_at AS last_read_at
              FROM reading_sessions s
              JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
-             GROUP BY s.book_id, b.title
+             LEFT JOIN reading_progress rp ON rp.book_id = s.book_id
+             GROUP BY s.book_id, b.title, rp.progress_percent, rp.last_read_at
              ORDER BY seconds DESC, b.title ASC
              LIMIT ?",
         )
@@ -164,6 +191,11 @@ impl<'a> ReadingStatsRepository<'a> {
                 book_id: row.book_id,
                 title: row.title,
                 seconds: row.seconds,
+                sessions: row.sessions,
+                characters: row.characters,
+                pages: row.pages,
+                progress_percent: row.progress_percent,
+                last_read_at: row.last_read_at,
             })
             .collect())
     }

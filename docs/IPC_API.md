@@ -59,12 +59,13 @@
 
 阅读统计约定：
 
-- `reading_session_record`：`{ input: { bookId, startedAt, endedAt, durationSeconds } }` → `void`。
+- `reading_session_record`：`{ input: { bookId, startedAt, endedAt, durationSeconds, charactersRead?, pagesRead? } }` → `void`。
   - 时间使用 RFC3339；`durationSeconds` 为 1–86,400，且不能超过起止时间跨度 60 秒以上。
   - 书籍不存在或已删除返回 `BOOK_NOT_FOUND`；参数错误返回 `READING_STATS_INVALID_INPUT`。
 - `reading_stats_get`：无入参 → `ReadingStats`。
-  - 字段：`totalSeconds`、`todaySeconds`、`weekSeconds`、`activeDays`、`streakDays`、`counts`、`daily`、`topBooks`、`recentBooks`。
-  - `daily` 为最近 7 天（含今日）的 `{ date, seconds }`；`topBooks` 为阅读时长前 5 本；`recentBooks` 为最近阅读的 5 本。
+  - 字段：`totalSeconds`、`todaySeconds`、`weekSeconds`、`activeDays`、`streakDays`、`longestStreakDays`、`averagePerActiveDaySeconds`、`bestDay`、`totalCharacters`、`totalPages`、`readingSpeed`、`todayCharacters`、`todayReadingSpeed`、`totalSessions`、`counts`、`daily`、`bookStats`、`recentBooks`。
+  - `daily` 为最近 365 天（含今日）的 `{ date, seconds }`；`bookStats` 最多 50 本；`recentBooks` 为最近阅读的 5 本。
+  - 阅读速度单位为「字/分钟」，只统计 `charactersRead > 0` 的会话。
   - 统计数据只读，按本地日期聚合。
 
 ### 书签与标注

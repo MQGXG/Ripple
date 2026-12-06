@@ -1,37 +1,73 @@
 {
   "seededSessions": [
-    { "bookTitle": "stats-test", "startedDaysAgo": 0, "durationSeconds": 600 },
-    { "bookTitle": "stats-test", "startedDaysAgo": 1, "durationSeconds": 300 }
+    { "daysAgo": 0, "seconds": 600, "characters": 6000, "pages": 4 },
+    { "daysAgo": 0, "seconds": 300, "characters": 3000, "pages": 2 },
+    { "daysAgo": 1, "seconds": 900, "characters": 9000, "pages": 6 },
+    { "daysAgo": 5, "seconds": 1200, "characters": 12000, "pages": 8 },
+    { "daysAgo": 40, "seconds": 1800, "characters": 18000, "pages": 10 },
+    { "daysAgo": 100, "seconds": 600, "characters": 3000, "pages": 0 }
   ],
-  "statsAfterSeed": {
-    "totalSeconds": 900,
-    "todaySeconds": 600,
-    "weekSeconds": 900,
+  "stats": {
+    "totalSeconds": 5400,
+    "todaySeconds": 900,
+    "weekSeconds": 3000,
+    "activeDays": 5,
     "streakDays": 2,
-    "activeDays": 2,
-    "topBookSeconds": 900,
-    "books": 2,
-    "booksStarted": 1,
-    "excerpts": 0,
-    "notes": 0,
-    "tags": 0,
-    "highlights": 0,
-    "bookmarks": 0
+    "longestStreakDays": 2,
+    "totalCharacters": 51000,
+    "totalPages": 30,
+    "readingSpeed": 567,
+    "todayCharacters": 9000,
+    "todayReadingSpeed": 600,
+    "totalSessions": 6
   },
-  "realReaderSession": {
-    "durationSecondsDelta": 7,
-    "note": "打开测试 PDF 约 8 秒后离开阅读器，统计增加 7 秒"
+  "weekView": {
+    "range": "2026-11-30 – 2026-12-06",
+    "totalSeconds": 3000,
+    "periodAverageSeconds": 428,
+    "bestDay": { "date": "2026-12-01", "seconds": 1200 }
   },
+  "monthView": {
+    "label": "2026 年 12 月",
+    "totalSeconds": 3000,
+    "buckets": 31
+  },
+  "yearView": {
+    "label": "2026 年",
+    "totalSeconds": 5400,
+    "buckets": 12
+  },
+  "heatmap": {
+    "weeks": 53,
+    "totalSeconds": 5400
+  },
+  "calendar": {
+    "month": "2026-12",
+    "totalSeconds": 3000
+  },
+  "bookStats": [
+    {
+      "title": "龙族",
+      "seconds": 5400,
+      "sessions": 6,
+      "characters": 51000,
+      "pages": 30
+    }
+  ],
   "appearance": {
-    "light": "stats-light.png",
+    "light": "stats-light.png / stats-light-bottom.png",
+    "month": "stats-month.png",
+    "year": "stats-year.png",
     "dark": "stats-dark.png",
-    "skin": "bamboo"
+    "skin": "stats-skin.png"
   },
   "cleanup": {
     "remainingSessions": 0,
-    "remainingTags": 0,
-    "remainingEntityTags": 0,
     "books": ["龙族"],
+    "readingProgressRestored": {
+      "locatorJson": "{\"type\":\"text\",\"chapter\":1,\"offset\":1132}",
+      "progressPercent": 0.004045118972794707
+    },
     "appearanceRestored": "light / mountains"
   }
 }

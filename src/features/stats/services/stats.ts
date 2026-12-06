@@ -8,6 +8,8 @@ export interface ReadingSessionInput {
   startedAt: string
   endedAt: string
   durationSeconds: number
+  charactersRead?: number
+  pagesRead?: number
 }
 
 export async function recordReadingSession(input: ReadingSessionInput): Promise<void> {

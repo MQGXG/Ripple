@@ -52,9 +52,14 @@ import {
   TagUsageListSchema,
 } from '@/services/ipc/schemas'
 import {
+  addDays,
+  dateKey,
+  formatNumber,
   formatReadingDuration,
+  formatReadingSpeed,
   formatStatsDate,
   formatStatsPercent,
+  parseDateKey,
   statsWeekdayLabel,
 } from '@/features/stats/services/statsFormat'
 import { applyTermHighlights } from '@/features/reader/services/termHighlights'
@@ -279,6 +284,15 @@ describe('reader helpers', () => {
       weekSeconds: 1800,
       activeDays: 3,
       streakDays: 2,
+      longestStreakDays: 4,
+      averagePerActiveDaySeconds: 1240,
+      bestDay: { date: '2026-12-06', seconds: 1200 },
+      totalCharacters: 12000,
+      totalPages: 19,
+      readingSpeed: 600.5,
+      todayCharacters: 3000,
+      todayReadingSpeed: 650,
+      totalSessions: 8,
       counts: {
         books: 4,
         booksStarted: 2,
@@ -293,7 +307,18 @@ describe('reader helpers', () => {
         { date: '2026-12-05', seconds: 600 },
         { date: '2026-12-06', seconds: 1200 },
       ],
-      topBooks: [{ bookId: 'book-1', title: '观澜', seconds: 3600 }],
+      bookStats: [
+        {
+          bookId: 'book-1',
+          title: '观澜',
+          seconds: 3600,
+          sessions: 6,
+          characters: 12000,
+          pages: 19,
+          progressPercent: 0.42,
+          lastReadAt: '2026-12-06T00:00:00Z',
+        },
+      ],
       recentBooks: [
         {
           bookId: 'book-1',
@@ -317,6 +342,11 @@ describe('reader helpers', () => {
     expect(statsWeekdayLabel('2026-12-06')).toBe('日')
     expect(formatStatsPercent(0.426)).toBe('43%')
     expect(formatStatsPercent(2)).toBe('100%')
+    expect(formatReadingSpeed(0)).toBe('—')
+    expect(formatReadingSpeed(600)).toBe('600 字/分钟')
+    expect(formatNumber(12345)).toBe('12,345')
+    expect(dateKey(new Date(2026, 11, 6))).toBe('2026-12-06')
+    expect(dateKey(addDays(parseDateKey('2026-12-31'), 1))).toBe('2027-01-01')
   })
 
   it('applies term highlights with book scope taking precedence', () => {

@@ -6,64 +6,73 @@
 
 ## 目标
 
-验证阅读时长的采集与统计页：今日 / 近 7 天 / 累计时长、连续阅读、内容积累、最近阅读，以及浅色、深色和皮肤外观。
+参考阅读 / 码字类产品的统计页，验证阅读统计的完整形态：周 / 月 / 年时间范围、年度热力图、读书日历、连续天数、阅读速度、页数 / 字数、按书统计。
 
 ## 落地
 
-- 数据：新增 migration `0002_reading_sessions.sql`，创建 `reading_sessions`。
-  - `book_id`、`started_at`、`ended_at`、`duration_seconds`、`created_at`。
-  - 不修改 `reading_progress`，阅读进度与阅读时长分开。
-- 采集：
-  - 阅读器按可见窗口累计时长，每 2 分钟写入一次。
-  - 离开阅读器或窗口隐藏时立即结算；隐藏期间不计时。
-  - 每次会话至少 5 秒才写入，避免频繁碎片记录。
-- 后端：
-  - `reading_session_record` 校验书籍存在、时间格式、时长范围与时间跨度。
-  - `reading_stats_get` 聚合累计 / 今日 / 近 7 天 / 连续天数、内容计数、每日柱状数据、时长排行与最近阅读。
-  - 标签计数只统计仍关联有效摘录或笔记的标签，忽略孤儿标签。
-  - 删除摘录时同步清理 `entity_tags` 与无引用标签，修复此前摘录删除后标签残留的问题。
-- 前端：
-  - 顶部导航新增「统计」，路由 `/stats`。
-  - 统计页展示四张概览卡、近 7 天柱状图、内容积累、时长排行和最近阅读。
-  - 全部使用现有语义 token 与共享样式，不写死颜色。
+- 数据：新增 migration `0004_reading_metrics.sql`，为 `reading_sessions` 增加 `characters_read` 与 `pages_read`。
+  - TXT / Markdown 按可见段落偏移估算已读字数。
+  - PDF 按翻页数估算页数，并按当前页文本层长度估算字数。
+  - EPUB 暂不估算字数，阅读速度只统计能估算的格式。
+- 后端 `reading_stats_get` 扩展：
+  - 返回最近 365 天每日数据，支持周 / 月 / 年切换与热力图；
+  - 新增 `longestStreakDays`、`averagePerActiveDaySeconds`、`bestDay`；
+  - 新增 `totalCharacters`、`totalPages`、`readingSpeed`、`todayCharacters`、`todayReadingSpeed`、`totalSessions`；
+  - 新增 `bookStats`，按书籍返回时长、会话数、字数、页数、进度与最后阅读时间。
+- 统计页：
+  - 周 / 月 / 年页签与上一 / 下一时间段；
+  - 本期阅读、日均、单日最多；
+  - 柱状图（周 / 月按天，年按月）；
+  - 年度活动热力图（53 周，5 档强度）；
+  - 读书日历（月视图、每日分钟、本月合计）；
+  - 今天、今日速度、当前连续、最长连续；
+  - 全部时间：时长、速度、字数、页数、会话数、活跃天数；
+  - 内容积累、按书籍统计、最近阅读。
+- 参考码字统计中可平移的指标：日均、单日最多、最长连续、累计时长、累计字数 / 页数、按书统计；阅读目标与写作目标暂未引入。
 
 ## 验证结果
 
-| 检查项             | 结果                                             | 证据                            |
-| ------------------ | ------------------------------------------------ | ------------------------------- |
-| 今日 / 近 7 天时长 | 写入 600s + 300s 后显示 10 / 15 分钟             | `stats-light.png`、`result.json` |
-| 连续阅读           | 今日与昨日均有记录，显示 2 天                    | `stats-light.png`、`result.json` |
-| 每日柱状图         | 12-05 与 12-06 两根柱，高度按比例                | `stats-light.png`                |
-| 内容积累           | 书籍、开始阅读、摘录、笔记、标签、高亮、书签正确 | `stats-light.png`、`result.json` |
-| 最近阅读           | 显示《龙族》与最近阅读时间                       | `stats-light.png`                |
-| 真实阅读采集       | 打开测试 PDF 约 8 秒后离开，累计增加 7 秒        | `result.json`                    |
-| 孤儿标签           | 仅关联已删除实体的标签不计入统计                 | `cargo test`                     |
-| 删除摘录清理标签   | 删除后 `tags` 与 `entity_tags` 为空              | `cargo test`                     |
-| 深色模式           | `data-theme="dark"`，卡片与柱状图可读            | `stats-dark.png`                 |
-| 皮肤模式           | `data-skin="bamboo"`，背景与卡片可读             | `stats-skin.png`                 |
-| Rust 测试          | 98 passed                                        | `cargo test`                     |
-| 前端测试           | 41 passed                                        | `pnpm test`                      |
-| `clippy` / `fmt`   | 通过                                             | 命令输出                         |
-| `typecheck` / `lint` / `build` | 通过                                | 命令输出                         |
-| `check:theme`      | 通过                                             | 命令输出                         |
+| 检查项             | 结果                                             | 证据                                    |
+| ------------------ | ------------------------------------------------ | --------------------------------------- |
+| 周视图             | 11/30–12/6，共 50 分钟，日均 7 分钟，单日最多 20 分钟 | `stats-light.png`、`result.json`        |
+| 月视图             | 2026 年 12 月，31 个日柱，共 50 分钟             | `stats-month.png`、`result.json`        |
+| 年视图             | 2026 年，12 个月柱，共 1 小时 30 分              | `stats-year.png`、`result.json`         |
+| 年度热力图         | 53 周，近一年共 1 小时 30 分                     | `stats-light.png`、`result.json`        |
+| 读书日历           | 12 月每日分钟与本月合计                          | `stats-light-bottom.png`、`result.json` |
+| 连续天数           | 当前 2 天，最长 2 天                             | `stats-light-bottom.png`                |
+| 阅读速度           | 全部 567 字/分钟，今日 600 字/分钟               | `stats-light-bottom.png`、`result.json` |
+| 字数 / 页数        | 51,000 字、30 页                                 | `stats-light-bottom.png`、`result.json` |
+| 按书籍统计         | 龙族：1 小时 30 分、6 次、51,000 字、30 页       | `stats-light-bottom.png`、`result.json` |
+| 深色模式           | `data-theme="dark"`，图表与热力图可读            | `stats-dark.png`                        |
+| 皮肤模式           | `data-skin="bamboo"`，背景与卡片可读             | `stats-skin.png`                        |
+| Rust 测试          | 101 passed                                       | `cargo test`                            |
+| 前端测试           | 42 passed                                        | `pnpm test`                             |
+| `clippy` / `fmt`   | 通过                                             | 命令输出                                |
+| `typecheck` / `lint` / `build` | 通过                                | 命令输出                                |
+| `check:theme`      | 通过                                             | 命令输出                                |
 
 ## 截图
 
-- `stats-light.png`：浅色模式下的统计页与近 7 天柱状图。
+- `stats-light.png`：周视图、统计卡、柱状图与年度热力图。
+- `stats-light-bottom.png`：读书日历、连续天数、全部时间、内容积累与按书统计。
+- `stats-month.png`：月视图，31 个日柱。
+- `stats-year.png`：年视图，12 个月柱。
 - `stats-dark.png`：深色模式。
 - `stats-skin.png`：竹影清风皮肤。
 
 ## 已知边界
 
-- 阅读时长按可见窗口计时，不做鼠标 / 键盘空闲检测；长时间停在阅读页仍会计时。
-- 每 2 分钟落一次盘，异常退出最多丢失约 2 分钟。
+- 阅读速度是估算值：TXT 按可见段落偏移，PDF 按页数与当前页文本长度；EPUB 暂不参与速度计算。
+- 热力图、日历与分页统计保留最近 365 天每日数据；更早数据只进入累计值。
+- 阅读目标、番茄钟、按小时分布暂未引入。
 - 统计按本地日期聚合；修改系统时区后历史日期归属不会重算。
-- `activeDays` 使用近一年窗口，不是全部历史。
-- 统计页只读，不提供手动补录或清除记录。
+- 阅读时长在阅读器中按可见窗口累计，每 2 分钟或离开时写入；异常退出最多丢失约 2 分钟。
 
 ## 验证后清理
 
-- 测试书籍、阅读会话、孤儿标签与 `entity_tags` 已清理，资料库仍保留《龙族》。
+- 验证创建的 6 条阅读会话已删除，`reading_sessions` 为空。
+- 测试未导入新书籍，资料库仍保留《龙族》。
+- 阅读进度已恢复为验证前的第 2 章 offset 1132。
 - 外观恢复为验证前的 `light / mountains`。
-- 临时 PDF、CDP 脚本与截图在 `build/stats-verify/`，验证后删除。
+- 临时 CDP 脚本与截图在 `build/stats2-verify/`，验证后删除。
 - `tauri.conf.json` 的临时远程调试参数在验证后移除。
