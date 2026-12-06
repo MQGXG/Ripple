@@ -1,0 +1,57 @@
+{
+  "originalAppearance": "{\"theme\":\"light\",\"skin\":\"mountains\"}",
+  "seededExcerpts": [
+    "验证引用摘录甲：路明非抬起头。",
+    "验证引用摘录乙：雨夜里的车站。"
+  ],
+  "createdNote": {
+    "title": "引用验证笔记",
+    "content": "这条笔记引用了两条摘录，用来验证来源回溯。",
+    "tags": ["引用验证"],
+    "citationCount": 2
+  },
+  "noteCard": {
+    "hasCitationCount": true,
+    "hasFirstExcerpt": true,
+    "hasSecondExcerpt": true,
+    "hasBookLabel": true
+  },
+  "picker": {
+    "searchesExcerpts": true,
+    "showsSelectedState": true,
+    "selectedCount": 2
+  },
+  "editReload": {
+    "citationsLoaded": 2,
+    "title": "引用验证笔记"
+  },
+  "openCitation": {
+    "hash": "#/read/d4dc0a3f-27b0-48e4-b439-79390f9e6382?locator={\"type\":\"text\",\"chapter\":0,\"offset\":0,\"length\":10}",
+    "readerRendered": true
+  },
+  "reverseLookup": {
+    "hasCitedBy": true,
+    "noteTitle": "引用验证笔记"
+  },
+  "persistedAfterReload": {
+    "note": true,
+    "citationCount": true,
+    "firstExcerpt": true,
+    "secondExcerpt": true
+  },
+  "darkTheme": "dark",
+  "skinTheme": "bamboo",
+  "consoleErrors": [],
+  "devAsset404": ["/favicon.ico 开发服务器首次加载；刷新后无失败请求"],
+  "cleanup": {
+    "remainingNotes": 0,
+    "remainingExcerpts": 0,
+    "excerptCitationsAfterNoteDelete": [],
+    "books": ["龙族"],
+    "readingProgressRestored": {
+      "locatorJson": "{\"type\":\"text\",\"chapter\":1,\"offset\":1132}",
+      "progressPercent": 0.004045118972794707
+    },
+    "appearanceRestored": "light / mountains"
+  }
+}

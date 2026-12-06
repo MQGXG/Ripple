@@ -136,6 +136,11 @@ export const TagUsageSchema = TagSchema.extend({
 
 export const TagUsageListSchema = z.array(TagUsageSchema)
 
+export const CitedNoteSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+})
+
 export const ExcerptSchema = z.object({
   id: z.string(),
   bookId: z.string().nullable(),
@@ -149,9 +154,19 @@ export const ExcerptSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   tags: z.array(TagSchema),
+  citedBy: z.array(CitedNoteSchema),
 })
 
 export const ExcerptListSchema = z.array(ExcerptSchema)
+
+export const CitedExcerptSchema = z.object({
+  id: z.string(),
+  bookId: z.string().nullable(),
+  locatorJson: z.string().nullable(),
+  content: z.string(),
+  bookTitle: z.string().nullable(),
+  bookFormat: z.string().nullable(),
+})
 
 export const NoteSchema = z.object({
   id: z.string(),
@@ -160,6 +175,7 @@ export const NoteSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   tags: z.array(TagSchema),
+  citations: z.array(CitedExcerptSchema),
 })
 
 export const NoteListSchema = z.array(NoteSchema)

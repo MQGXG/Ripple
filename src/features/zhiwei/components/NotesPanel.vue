@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   createNote,
   deleteNote,
@@ -7,10 +8,16 @@ import {
   updateNote,
   type NoteDraft,
 } from '@/features/zhiwei/services/notes'
+import { listExcerpts } from '@/features/reader/services/excerpts'
+import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { listTags } from '@/features/zhiwei/services/tags'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { Note, TagUsage } from '@/types/app'
+import type { CitedExcerpt, Excerpt, Note, TagUsage } from '@/types/app'
 
+const MAX_CITATIONS = 50
+
+const route = useRoute()
+const router = useRouter()
 const notes = ref<Note[]>([])
 const tags = ref<TagUsage[]>([])
 const loading = ref(true)
@@ -18,7 +25,10 @@ const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const saving = ref(false)
 const deletingId = ref<string | null>(null)
-const filters = reactive({ tagId: '', query: '' })
+const filters = reactive({
+  tagId: '',
+  query: typeof route.query.q === 'string' ? route.query.q : '',
+})
 
 const draft = reactive({
   open: false,
@@ -27,14 +37,23 @@ const draft = reactive({
   content: '',
   tags: '',
 })
+const draftCitations = ref<CitedExcerpt[]>([])
+const citationPicker = reactive({
+  open: false,
+  query: '',
+  loading: false,
+  results: [] as Excerpt[],
+})
 const draftError = ref<string | null>(null)
 
 const hasFilters = computed(() => Boolean(filters.tagId || filters.query.trim()))
 const editing = computed(() => Boolean(draft.id))
 const characterCount = computed(() => [...draft.content].length)
+const citedIds = computed(() => new Set(draftCitations.value.map((item) => item.id)))
 
 let loadToken = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+let citationTimer: ReturnType<typeof setTimeout> | undefined
 
 async function loadNotes() {
   const token = ++loadToken
@@ -87,6 +106,85 @@ function noteTitle(note: Note): string {
   return note.title?.trim() || '无标题笔记'
 }
 
+function toCitedExcerpt(excerpt: Excerpt): CitedExcerpt {
+  return {
+    id: excerpt.id,
+    bookId: excerpt.bookId,
+    locatorJson: excerpt.locatorJson,
+    content: excerpt.content,
+    bookTitle: excerpt.bookTitle,
+    bookFormat: excerpt.bookFormat,
+  }
+}
+
+function citationLabel(citation: CitedExcerpt): string {
+  const title = citation.bookTitle ?? '未知书籍'
+  const format = citation.bookFormat?.toUpperCase()
+  return format ? `${title} · ${format}` : title
+}
+
+function canOpenCitation(citation: CitedExcerpt): boolean {
+  return Boolean(citation.bookId && citation.locatorJson && parseReaderLocator(citation.locatorJson))
+}
+
+function openCitation(citation: CitedExcerpt) {
+  if (!citation.bookId || !citation.locatorJson || !canOpenCitation(citation)) return
+
+  void router.push({
+    name: 'reader',
+    params: { id: citation.bookId },
+    query: { locator: citation.locatorJson },
+  })
+}
+
+function toggleCitation(excerpt: Excerpt) {
+  if (citedIds.value.has(excerpt.id)) {
+    draftCitations.value = draftCitations.value.filter((item) => item.id !== excerpt.id)
+    return
+  }
+
+  if (draftCitations.value.length >= MAX_CITATIONS) {
+    draftError.value = `单篇笔记最多引用 ${MAX_CITATIONS} 条摘录。`
+    return
+  }
+
+  draftCitations.value = [...draftCitations.value, toCitedExcerpt(excerpt)]
+}
+
+function removeCitation(id: string) {
+  draftCitations.value = draftCitations.value.filter((item) => item.id !== id)
+}
+
+async function searchCitations() {
+  citationPicker.loading = true
+
+  try {
+    citationPicker.results = await listExcerpts({
+      query: citationPicker.query.trim() || undefined,
+      limit: 20,
+    })
+  } catch (cause) {
+    draftError.value = toIpcError(cause).message
+  } finally {
+    citationPicker.loading = false
+  }
+}
+
+function toggleCitationPicker() {
+  citationPicker.open = !citationPicker.open
+
+  if (citationPicker.open && citationPicker.results.length === 0) {
+    void searchCitations()
+  }
+}
+
+function onCitationQueryInput() {
+  clearTimeout(citationTimer)
+  citationTimer = setTimeout(() => {
+    void searchCitations()
+  }, 250)
+}
+
 function parseTags(raw: string): string[] {
   const names: string[] = []
 
@@ -109,6 +207,10 @@ function openCreate() {
   draft.title = ''
   draft.content = ''
   draft.tags = ''
+  draftCitations.value = []
+  citationPicker.open = false
+  citationPicker.query = ''
+  citationPicker.results = []
   draftError.value = null
   actionError.value = null
 }
@@ -119,6 +221,10 @@ function openEdit(note: Note) {
   draft.title = note.title ?? ''
   draft.content = note.content
   draft.tags = note.tags.map((tag) => tag.name).join(', ')
+  draftCitations.value = [...note.citations]
+  citationPicker.open = false
+  citationPicker.query = ''
+  citationPicker.results = []
   draftError.value = null
   actionError.value = null
 }
@@ -161,6 +267,7 @@ async function saveDraft() {
     title: draft.title.trim() || null,
     content: draft.content,
     tags: parseTags(draft.tags),
+    citationExcerptIds: draftCitations.value.map((item) => item.id),
   }
 
   try {
@@ -224,6 +331,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)
+  clearTimeout(citationTimer)
 })
 </script>
 
@@ -327,6 +435,83 @@ onBeforeUnmount(() => {
         class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
       />
 
+      <div class="space-y-2 rounded-md border border-line bg-surface-muted/30 p-3">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs text-ink/55">
+            引用摘录
+            <span class="ml-1 tabular-nums text-ink/35">{{ draftCitations.length }}</span>
+          </span>
+          <button
+            type="button"
+            class="rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
+            @click="toggleCitationPicker"
+          >
+            {{ citationPicker.open ? '收起' : '选择摘录' }}
+          </button>
+        </div>
+
+        <div v-if="draftCitations.length > 0" class="space-y-1.5">
+          <div
+            v-for="citation in draftCitations"
+            :key="citation.id"
+            class="flex items-start gap-2 rounded border border-line bg-surface/70 px-2 py-1.5"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="text-[11px] text-ink/40">{{ citationLabel(citation) }}</p>
+              <p class="line-clamp-2 text-xs leading-5 text-ink/65">{{ citation.content }}</p>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
+              :aria-label="`移除引用 ${citation.content.slice(0, 12)}`"
+              @click="removeCitation(citation.id)"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+        <p v-else class="text-[11px] text-ink/35">还没有引用摘录。</p>
+
+        <div v-if="citationPicker.open" class="space-y-2 border-t border-line pt-2">
+          <input
+            v-model="citationPicker.query"
+            type="search"
+            placeholder="搜索摘录内容…"
+            aria-label="搜索要引用的摘录"
+            class="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs outline-none focus:border-accent"
+            @input="onCitationQueryInput"
+          />
+          <p v-if="citationPicker.loading" class="py-3 text-center text-[11px] text-ink/40">
+            正在搜索摘录…
+          </p>
+          <p v-else-if="citationPicker.results.length === 0" class="py-3 text-center text-[11px] text-ink/35">
+            没有找到摘录。
+          </p>
+          <ul v-else class="max-h-56 space-y-1 overflow-y-auto">
+            <li v-for="excerpt in citationPicker.results" :key="excerpt.id">
+              <button
+                type="button"
+                class="w-full rounded border px-2 py-1.5 text-left transition"
+                :class="
+                  citedIds.has(excerpt.id)
+                    ? 'border-accent/40 bg-accent/10'
+                    : 'border-transparent hover:border-line hover:bg-surface-muted/50'
+                "
+                @click="toggleCitation(excerpt)"
+              >
+                <span class="flex items-center justify-between gap-2 text-[11px] text-ink/40">
+                  <span class="truncate">{{ excerpt.bookTitle ?? '未知书籍' }}</span>
+                  <span class="shrink-0 text-accent">{{ citedIds.has(excerpt.id) ? '已引用' : '引用' }}</span>
+                </span>
+                <span class="mt-0.5 line-clamp-2 block text-xs leading-5 text-ink/70">
+                  {{ excerpt.content }}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
       <p v-if="draftError" class="text-xs text-danger">{{ draftError }}</p>
 
       <div class="flex items-center justify-between gap-3">
@@ -402,6 +587,26 @@ onBeforeUnmount(() => {
             {{ tag.name }}
           </span>
           <span v-if="note.tags.length === 0" class="text-[11px] text-ink/30">无标签</span>
+        </div>
+
+        <div v-if="note.citations.length > 0" class="mt-3 space-y-1.5">
+          <p class="text-[11px] text-ink/40">引用摘录 {{ note.citations.length }} 条</p>
+          <div
+            v-for="citation in note.citations"
+            :key="citation.id"
+            class="rounded border border-line bg-surface-muted/30 px-3 py-2"
+          >
+            <p class="text-[11px] text-ink/40">{{ citationLabel(citation) }}</p>
+            <p class="mt-0.5 line-clamp-2 text-xs leading-5 text-ink/65">{{ citation.content }}</p>
+            <button
+              type="button"
+              class="mt-1 rounded px-1 py-0.5 text-[11px] text-accent transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+              :disabled="!canOpenCitation(citation)"
+              @click="openCitation(citation)"
+            >
+              回到原文 →
+            </button>
+          </div>
         </div>
 
         <div class="mt-3 flex justify-end gap-2">

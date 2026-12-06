@@ -212,6 +212,7 @@ describe('reader helpers', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
       tags: [tag],
+      citedBy: [{ id: 'note-1', title: '阅读方法' }],
     }
 
     expect(TagSchema.parse(tag)).toEqual(tag)
@@ -220,6 +221,7 @@ describe('reader helpers', () => {
     expect(ExcerptSchema.safeParse({ ...excerpt, content: '' }).success).toBe(true)
     expect(ExcerptSchema.safeParse({ ...excerpt, locatorJson: null }).success).toBe(true)
     expect(ExcerptSchema.safeParse({ ...excerpt, tags: undefined }).success).toBe(false)
+    expect(ExcerptSchema.safeParse({ ...excerpt, citedBy: undefined }).success).toBe(false)
 
     const usage = { ...tag, count: 2 }
     expect(TagUsageListSchema.parse([usage])).toEqual([usage])
@@ -235,6 +237,16 @@ describe('reader helpers', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-02T00:00:00Z',
       tags: [tag],
+      citations: [
+        {
+          id: 'excerpt-1',
+          bookId: 'book-1',
+          locatorJson: '{"type":"text","chapter":0,"offset":1,"length":4}',
+          content: '一段摘录',
+          bookTitle: '观澜',
+          bookFormat: 'txt',
+        },
+      ],
     }
 
     expect(NoteSchema.parse(note)).toEqual(note)
@@ -242,6 +254,7 @@ describe('reader helpers', () => {
     expect(NoteSchema.safeParse({ ...note, title: null }).success).toBe(true)
     expect(NoteSchema.safeParse({ ...note, content: '' }).success).toBe(true)
     expect(NoteSchema.safeParse({ ...note, tags: undefined }).success).toBe(false)
+    expect(NoteSchema.safeParse({ ...note, citations: undefined }).success).toBe(false)
     expect(NoteSchema.safeParse({ ...note, updatedAt: undefined }).success).toBe(false)
   })
 

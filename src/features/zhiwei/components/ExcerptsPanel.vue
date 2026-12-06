@@ -99,6 +99,13 @@ function sourceLabel(excerpt: Excerpt): string {
   return format ? `${title} · ${format}` : title
 }
 
+function openCitedNote(title: string | null) {
+  void router.push({
+    name: 'zhiwei',
+    query: { tab: 'notes', q: title ?? undefined },
+  })
+}
+
 function formatDate(value: string): string {
   return value.slice(0, 16).replace('T', ' ')
 }
@@ -341,6 +348,22 @@ onBeforeUnmount(() => {
             @input="onTagInput(excerpt, $event)"
             @keydown="onTagKeydown(excerpt, $event)"
           />
+        </div>
+
+        <div
+          v-if="excerpt.citedBy.length > 0"
+          class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/40"
+        >
+          <span>被引用于</span>
+          <button
+            v-for="note in excerpt.citedBy"
+            :key="note.id"
+            type="button"
+            class="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink/55 transition hover:border-accent/30 hover:text-ink"
+            @click="openCitedNote(note.title)"
+          >
+            {{ note.title?.trim() || '无标题笔记' }}
+          </button>
         </div>
 
         <div class="mt-3 flex justify-end">

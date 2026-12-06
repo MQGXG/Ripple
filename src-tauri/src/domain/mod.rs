@@ -1,6 +1,7 @@
 pub mod annotation;
 pub mod book;
 pub mod bookmark;
+pub mod citation;
 pub mod excerpt;
 pub mod highlight;
 pub mod note;

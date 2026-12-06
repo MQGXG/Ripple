@@ -76,6 +76,7 @@ impl<'a> ExcerptService<'a> {
             updated_at: now,
             deleted_at: None,
             tags: Vec::new(),
+            cited_by: Vec::new(),
         };
 
         ExcerptRepository::new(self.pool).create(&excerpt).await?;
@@ -190,7 +191,11 @@ impl<'a> ExcerptService<'a> {
             ));
         }
 
-        Ok(())
+        crate::infrastructure::database::repositories::citation_repository::CitationRepository::new(
+            self.pool,
+        )
+        .delete_for_excerpt(excerpt_id)
+        .await
     }
 }
 

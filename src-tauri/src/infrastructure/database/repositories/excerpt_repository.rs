@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 
 use crate::domain::excerpt::Excerpt;
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::citation_repository::CitationRepository;
 use crate::infrastructure::database::repositories::tag_repository::TagRepository;
 
 #[derive(sqlx::FromRow)]
@@ -36,6 +37,7 @@ impl From<ExcerptRow> for Excerpt {
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
             tags: Vec::new(),
+            cited_by: Vec::new(),
         }
     }
 }
@@ -126,7 +128,7 @@ impl<'a> ExcerptRepository<'a> {
 
         let rows = query.fetch_all(self.pool).await?;
         let mut excerpts: Vec<Excerpt> = rows.into_iter().map(Excerpt::from).collect();
-        self.attach_tags(&mut excerpts).await?;
+        self.attach_relations(&mut excerpts).await?;
 
         Ok(excerpts)
     }
@@ -146,23 +148,27 @@ impl<'a> ExcerptRepository<'a> {
         };
 
         let mut excerpts = vec![Excerpt::from(row)];
-        self.attach_tags(&mut excerpts).await?;
+        self.attach_relations(&mut excerpts).await?;
 
         Ok(excerpts.pop())
     }
 
-    async fn attach_tags(&self, excerpts: &mut [Excerpt]) -> Result<(), AppError> {
+    async fn attach_relations(&self, excerpts: &mut [Excerpt]) -> Result<(), AppError> {
         if excerpts.is_empty() {
             return Ok(());
         }
 
         let ids: Vec<String> = excerpts.iter().map(|excerpt| excerpt.id.clone()).collect();
-        let mut grouped = TagRepository::new(self.pool)
+        let mut tags = TagRepository::new(self.pool)
             .tags_for_entities("excerpt", &ids)
+            .await?;
+        let mut cited_by = CitationRepository::new(self.pool)
+            .cited_notes_for_excerpts(&ids)
             .await?;
 
         for excerpt in excerpts {
-            excerpt.tags = grouped.remove(&excerpt.id).unwrap_or_default();
+            excerpt.tags = tags.remove(&excerpt.id).unwrap_or_default();
+            excerpt.cited_by = cited_by.remove(&excerpt.id).unwrap_or_default();
         }
 
         Ok(())
@@ -269,6 +275,7 @@ mod tests {
             updated_at: created_at.to_string(),
             deleted_at: None,
             tags: Vec::new(),
+            cited_by: Vec::new(),
         }
     }
 

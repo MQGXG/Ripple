@@ -1,3 +1,5 @@
+use crate::domain::citation::CitedNote;
+
 #[derive(Debug, Clone)]
 pub struct Excerpt {
     pub id: String,
@@ -13,4 +15,5 @@ pub struct Excerpt {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub tags: Vec<crate::domain::tag::Tag>,
+    pub cited_by: Vec<CitedNote>,
 }

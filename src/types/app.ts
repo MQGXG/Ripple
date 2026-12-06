@@ -123,6 +123,11 @@ export interface Highlight {
   annotations: HighlightAnnotation[]
 }
 
+export interface CitedNote {
+  id: string
+  title: string | null
+}
+
 export interface Excerpt {
   id: string
   bookId: string | null
@@ -136,6 +141,7 @@ export interface Excerpt {
   createdAt: string
   updatedAt: string
   tags: Tag[]
+  citedBy: CitedNote[]
 }
 
 export interface Tag {
@@ -148,6 +154,15 @@ export interface TagUsage extends Tag {
   count: number
 }
 
+export interface CitedExcerpt {
+  id: string
+  bookId: string | null
+  locatorJson: string | null
+  content: string
+  bookTitle: string | null
+  bookFormat: string | null
+}
+
 export interface Note {
   id: string
   title: string | null
@@ -155,6 +170,7 @@ export interface Note {
   createdAt: string
   updatedAt: string
   tags: Tag[]
+  citations: CitedExcerpt[]
 }
 
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'

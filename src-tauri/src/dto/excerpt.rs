@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::excerpt::Excerpt;
+use crate::dto::citation::CitedNoteDto;
 use crate::dto::tag::TagDto;
 
 #[derive(Serialize)]
@@ -18,6 +19,7 @@ pub struct ExcerptDto {
     pub created_at: String,
     pub updated_at: String,
     pub tags: Vec<TagDto>,
+    pub cited_by: Vec<CitedNoteDto>,
 }
 
 impl From<Excerpt> for ExcerptDto {
@@ -35,6 +37,11 @@ impl From<Excerpt> for ExcerptDto {
             created_at: excerpt.created_at,
             updated_at: excerpt.updated_at,
             tags: excerpt.tags.into_iter().map(TagDto::from).collect(),
+            cited_by: excerpt
+                .cited_by
+                .into_iter()
+                .map(CitedNoteDto::from)
+                .collect(),
         }
     }
 }

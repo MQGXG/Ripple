@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 
 use crate::domain::note::Note;
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::citation_repository::CitationRepository;
 use crate::infrastructure::database::repositories::tag_repository::TagRepository;
 
 const ENTITY_TYPE: &str = "note";
@@ -26,6 +27,7 @@ impl From<NoteRow> for Note {
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
             tags: Vec::new(),
+            citations: Vec::new(),
         }
     }
 }
@@ -101,7 +103,7 @@ impl<'a> NoteRepository<'a> {
 
         let rows = query.fetch_all(self.pool).await?;
         let mut notes: Vec<Note> = rows.into_iter().map(Note::from).collect();
-        self.attach_tags(&mut notes).await?;
+        self.attach_relations(&mut notes).await?;
 
         Ok(notes)
     }
@@ -119,7 +121,7 @@ impl<'a> NoteRepository<'a> {
         };
 
         let mut notes = vec![Note::from(row)];
-        self.attach_tags(&mut notes).await?;
+        self.attach_relations(&mut notes).await?;
 
         Ok(notes.pop())
     }
@@ -170,18 +172,22 @@ impl<'a> NoteRepository<'a> {
         Ok(())
     }
 
-    async fn attach_tags(&self, notes: &mut [Note]) -> Result<(), AppError> {
+    async fn attach_relations(&self, notes: &mut [Note]) -> Result<(), AppError> {
         if notes.is_empty() {
             return Ok(());
         }
 
         let ids: Vec<String> = notes.iter().map(|note| note.id.clone()).collect();
-        let mut grouped = TagRepository::new(self.pool)
+        let mut tags = TagRepository::new(self.pool)
             .tags_for_entities(ENTITY_TYPE, &ids)
+            .await?;
+        let mut citations = CitationRepository::new(self.pool)
+            .cited_excerpts_for_notes(&ids)
             .await?;
 
         for note in notes {
-            note.tags = grouped.remove(&note.id).unwrap_or_default();
+            note.tags = tags.remove(&note.id).unwrap_or_default();
+            note.citations = citations.remove(&note.id).unwrap_or_default();
         }
 
         Ok(())
@@ -230,6 +236,7 @@ mod tests {
             updated_at: updated_at.to_string(),
             deleted_at: None,
             tags: Vec::new(),
+            citations: Vec::new(),
         }
     }
 

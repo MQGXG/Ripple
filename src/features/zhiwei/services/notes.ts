@@ -13,6 +13,7 @@ export interface NoteDraft {
   title?: string | null
   content: string
   tags?: string[]
+  citationExcerptIds?: string[]
 }
 
 export async function listNotes(filters: NoteFilters = {}): Promise<Note[]> {
@@ -31,6 +32,7 @@ export async function createNote(draft: NoteDraft): Promise<Note> {
       title: draft.title ?? null,
       content: draft.content,
       tags: draft.tags ?? [],
+      citationExcerptIds: draft.citationExcerptIds ?? [],
     },
   })
 
@@ -44,6 +46,7 @@ export async function updateNote(id: string, draft: NoteDraft): Promise<Note> {
       title: draft.title ?? null,
       content: draft.content,
       tags: draft.tags ?? [],
+      citationExcerptIds: draft.citationExcerptIds ?? [],
     },
   })
 

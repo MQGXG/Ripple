@@ -32,6 +32,7 @@ pub async fn notes_create(
             title: input.title,
             content: input.content,
             tags: input.tags,
+            citation_excerpt_ids: input.citation_excerpt_ids,
         })
         .await?;
 
@@ -49,6 +50,7 @@ pub async fn notes_update(
             title: input.title,
             content: input.content,
             tags: input.tags,
+            citation_excerpt_ids: input.citation_excerpt_ids,
         })
         .await?;
 
