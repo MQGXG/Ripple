@@ -98,6 +98,7 @@ pub fn run() {
             commands::reader_background::reader_background_set_image,
             commands::reader_background::reader_background_clear_image,
             commands::reader_background::reader_background_reset,
+            commands::reader_window::reader_window_open,
             commands::reader_notes::reader_notes_list,
             commands::reader_notes::reader_notes_create,
             commands::reader_notes::reader_notes_update,

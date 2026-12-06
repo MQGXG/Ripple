@@ -114,6 +114,11 @@ export const ReaderNoteSchema = z.object({
 
 export const ReaderNoteListSchema = z.array(ReaderNoteSchema)
 
+export const ReaderWindowOpenedSchema = z.object({
+  label: z.string(),
+  created: z.boolean(),
+})
+
 export const ReaderBackgroundSlotSchema = z.object({
   relativePath: z.string().nullable(),
   opacity: z.number().min(0).max(1),

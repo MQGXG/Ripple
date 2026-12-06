@@ -582,3 +582,25 @@ IPC：
 | `src/features/reader/components/ReaderNoteComposer.vue`                 | 选区浮动笔记框     |
 
 验证记录见 [阅读笔记验证](validation/reader-notes-anchored/README.md)。
+
+## 19. 独立阅读窗（P1）
+
+- 阅读页「更多 → 独立阅读窗」把当前书打开为一个独立窗口。
+- 同一本书只允许一个独立窗，重复打开时聚焦已有窗口；全局最多 3 个独立窗。
+- 独立窗隐藏应用主侧栏，保留阅读器工具栏；路由为 `#/read/<bookId>?detached=1&locator=...`。
+- 「收回主窗」：向主窗口发送 `reader-window-docked`，主窗口恢复并对齐同一 locator，独立窗关闭。
+- 窗口位置与尺寸保存在 `localStorage` 的 `ripple.reader.windowBounds`，按 bookId 记忆。
+- 窗口由 Rust `reader_window_open` 创建，复用主窗口的 `additionalBrowserArgs`，避免 WebView2 数据目录参数不一致导致创建失败。
+- 权限：`capabilities/reader-window.json` 只授权 `reader-*` 窗口必要的窗口与对话框能力。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src-tauri/src/commands/reader_window.rs` | 独立窗创建、单例与上限 |
+| `src/features/reader/services/readerWindows.ts` | 打开、收回、位置记忆 |
+| `src/App.vue` | 独立窗隐藏主侧栏、主窗收回事件 |
+| `src/features/reader/pages/ReaderPage.vue` | 独立窗入口、locator 同步 |
+| `src-tauri/capabilities/reader-window.json` | 独立窗能力 |
+
+验证记录见 [独立阅读窗验证](validation/reader-window/README.md)。

@@ -1,10 +1,46 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import AppNavIcon from '@/components/ui/AppNavIcon.vue'
 import { useAppearance } from '@/theme/useAppearance'
+import {
+  isDetachedReaderWindow,
+  isTauriRuntime,
+} from '@/features/reader/services/readerWindows'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
+const router = useRouter()
+const detached = isDetachedReaderWindow()
+
+let unlistenDocked: UnlistenFn | null = null
+
+onMounted(async () => {
+  if (detached || !isTauriRuntime()) return
+
+  unlistenDocked = await listen<{ bookId?: string; locatorJson?: string | null }>(
+    'reader-window-docked',
+    async (event) => {
+      const bookId = event.payload?.bookId
+
+      if (!bookId) return
+
+      const current = getCurrentWindow()
+      await current.unminimize().catch(() => {})
+      await current.show().catch(() => {})
+      await current.setFocus().catch(() => {})
+
+      const query = event.payload?.locatorJson ? { locator: event.payload.locatorJson } : {}
+      await router.push({ name: 'reader', params: { id: bookId }, query })
+    },
+  )
+})
+
+onUnmounted(() => {
+  unlistenDocked?.()
+  unlistenDocked = null
+})
 
 type SidebarState = 'expanded' | 'collapsed' | 'hidden'
 
@@ -49,7 +85,7 @@ const utilities = [
 <template>
   <div class="flex h-screen overflow-hidden bg-canvas text-ink" :style="backgroundStyle">
     <button
-      v-if="hidden"
+      v-if="!detached && hidden"
       type="button"
       class="fixed left-0 top-1/2 z-40 -translate-y-1/2 rounded-r-md border border-l-0 border-line bg-canvas px-1.5 py-3 text-ink/45 shadow-sm transition hover:bg-surface-muted hover:text-ink"
       title="显示侧栏"
@@ -60,7 +96,7 @@ const utilities = [
     </button>
 
     <aside
-      v-if="!hidden"
+      v-if="!detached && !hidden"
       class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-200"
       :class="collapsed ? 'w-16 px-2' : 'w-56 px-3'"
       :style="sidebarStyle"

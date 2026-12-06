@@ -51,6 +51,13 @@ import {
   useReaderBackground,
 } from '@/features/reader/services/readerBackground'
 import {
+  dockReaderWindow,
+  isDetachedReaderWindow,
+  openReaderWindow,
+  restoreReaderWindowBounds,
+  trackReaderWindowBounds,
+} from '@/features/reader/services/readerWindows'
+import {
   splitTextChaptersWithRules,
   useReaderChapterRules,
 } from '@/features/reader/services/chapterRules'
@@ -123,6 +130,7 @@ import { buttonVariants } from '@/components/ui/buttonStyles'
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
+const detached = isDetachedReaderWindow()
 const detail = ref<BookDetail | null>(null)
 const activeFile = ref<BookFile | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
@@ -264,6 +272,7 @@ let unsubscribe: (() => void) | null = null
 let unsubscribeSelection: (() => void) | null = null
 let saveTimer: number | null = null
 let lastLocation: ReaderLocation | null = null
+let windowBoundsCleanup: (() => void) | null = null
 
 const displayPercent = computed(() =>
   mode.value === 'text' ? textPercent.value : percentage.value,
@@ -1313,6 +1322,17 @@ async function applyLocator(locator: ReaderLocator) {
   }
 }
 
+watch(
+  () => route.query.locator,
+  (value) => {
+    if (typeof value !== 'string' || !value) return
+
+    const locator = parseReaderLocator(value)
+
+    if (locator) void applyLocator(locator)
+  },
+)
+
 function scrollTextToOffset(offset: number) {
   const container = textViewer.value
 
@@ -1394,6 +1414,32 @@ function flushProgress() {
 
   if (lastLocation) {
     void persist(lastLocation)
+  }
+}
+
+function currentLocatorJson(): string | null {
+  return lastLocation ? JSON.stringify(lastLocation.locator) : null
+}
+
+async function openDetachedWindow() {
+  if (!isTauriRuntime()) return
+
+  try {
+    await openReaderWindow(bookId.value, currentLocatorJson())
+  } catch (cause) {
+    showNotice(toIpcError(cause).message)
+  }
+}
+
+async function dockToMainWindow() {
+  if (!isTauriRuntime()) return
+
+  flushProgress()
+
+  try {
+    await dockReaderWindow(bookId.value, currentLocatorJson())
+  } catch (cause) {
+    showNotice(toIpcError(cause).message)
   }
 }
 
@@ -2729,6 +2775,24 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleChromePin,
   },
   {
+    id: 'reader.openWindow',
+    label: '独立阅读窗',
+    keys: [],
+    when: () => !detached && mode.value !== null,
+    run: () => {
+      void openDetachedWindow()
+    },
+  },
+  {
+    id: 'reader.dockWindow',
+    label: '收回主窗',
+    keys: [],
+    when: () => detached,
+    run: () => {
+      void dockToMainWindow()
+    },
+  },
+  {
     id: 'reader.escape',
     label: '关闭浮层',
     keys: ['Escape'],
@@ -2754,6 +2818,8 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfRotate',
     'reader.pdfInfo',
     'reader.termHighlights',
+    'reader.openWindow',
+    'reader.dockWindow',
     'reader.toggleFullscreen',
     'reader.toggleChromePin',
   ]
@@ -2911,6 +2977,14 @@ onMounted(() => {
   void openReader()
   void loadBackground(bookId.value)
   void syncFullscreen()
+
+  if (detached) {
+    void (async () => {
+      await restoreReaderWindowBounds(bookId.value)
+      windowBoundsCleanup = trackReaderWindowBounds(bookId.value)
+    })()
+  }
+
   if (!preferences.value.chromePinned) {
     scheduleChromeHide(3000)
   }
@@ -2925,6 +2999,8 @@ onMounted(() => {
 onUnmounted(() => {
   clearChromeHideTimer()
   resetCursorIdle()
+  windowBoundsCleanup?.()
+  windowBoundsCleanup = null
   if (noticeTimer !== null) {
     window.clearTimeout(noticeTimer)
     noticeTimer = null
@@ -3013,7 +3089,12 @@ onUnmounted(() => {
       @mouseleave="onChromeLeave"
       @focusin="revealChrome()"
     >
-      <RouterLink to="/library" :class="buttonVariants('ghost', 'xs')"> ← 书库 </RouterLink>
+      <RouterLink v-if="!detached" to="/library" :class="buttonVariants('ghost', 'xs')">
+        ← 书库
+      </RouterLink>
+      <Button v-else variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">
+        收回主窗
+      </Button>
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ detail?.title ?? '阅读' }}
       </span>

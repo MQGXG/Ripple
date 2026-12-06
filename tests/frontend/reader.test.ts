@@ -21,6 +21,11 @@ import {
   normalizeSelectionActions,
   readerSelectionActions,
 } from '@/features/reader/services/selectionToolbar'
+import {
+  MAX_READER_WINDOWS,
+  parseWindowBounds,
+  readerWindowLabel,
+} from '@/features/reader/services/readerWindows'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
@@ -655,6 +660,22 @@ describe('reader helpers', () => {
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
     expect(normalized.paletteMode).toBe(defaultReaderPreferences.paletteMode)
     expect(normalized.chromePinned).toBe(defaultReaderPreferences.chromePinned)
+  })
+
+  it('builds reader window labels and validates window bounds', () => {
+    expect(readerWindowLabel('abc-123')).toBe('reader-abc-123')
+    expect(() => readerWindowLabel('../escape')).toThrow()
+
+    const bounds = parseWindowBounds({
+      'abc-123': { x: -100, y: 20, width: 900, height: 700 },
+      bad: { x: 'x', y: 0, width: 900, height: 700 },
+      tiny: { x: 0, y: 0, width: 10, height: 10 },
+    })
+
+    expect(bounds).toEqual({
+      'abc-123': { x: -100, y: 20, width: 900, height: 700 },
+    })
+    expect(MAX_READER_WINDOWS).toBe(3)
   })
 
   it('validates reader background settings', () => {

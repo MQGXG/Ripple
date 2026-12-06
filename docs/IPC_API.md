@@ -39,6 +39,7 @@
 - `reader_get_progress`
 - `reader_save_progress`
 - `reader_get_recent`
+- `reader_window_open`
 - `reader_background_get`
 - `reader_background_save`
 - `reader_background_set_image`
@@ -61,6 +62,14 @@
 - 返回：`{ bookId, locatorJson, progressPercent, lastReadAt, updatedAt }`。
 - 错误码：`READER_BOOK_NOT_FOUND`、`READER_INVALID_PROGRESS`、`READER_INVALID_INPUT`。
 - 阅读器通过 `books_get_files` 取得 `relativePath`，再拼 `asset` URL。
+
+独立阅读窗约定：
+
+- `reader_window_open`：`{ bookId, locatorJson? }` → `{ label, created }`。
+- 同一本书 label 固定为 `reader-<bookId>`；已存在时聚焦并返回 `created: false`。
+- 全局最多 3 个 `reader-*` 窗口；超出返回 `READER_WINDOW_LIMIT`。
+- `bookId` 只允许字母、数字与 `-`，且必须存在；`locatorJson` ≤ 8 KB。
+- 错误码：`READER_WINDOW_INVALID_INPUT`、`READER_WINDOW_BOOK_NOT_FOUND`、`READER_WINDOW_LIMIT`、`READER_WINDOW_CREATE_FAILED`。
 
 阅读器背景图约定：
 

@@ -1,0 +1,20 @@
+{
+  "book": "龙族",
+  "detachedUrl": "http://localhost:1420/index.html#/read/d4dc0a3f-27b0-48e4-b439-79390f9e6382?detached=1&locator={\"type\":\"text\",\"chapter\":1,\"offset\":1432}",
+  "detached": {
+    "hasDockButton": true,
+    "hasAppSidebar": false
+  },
+  "maxReaderWindows": 3,
+  "secondOpenCreatesAnother": false,
+  "afterDock": {
+    "detachedWindowCount": 0,
+    "mainHash": "#/read/d4dc0a3f-27b0-48e4-b439-79390f9e6382?locator={\"type\":\"text\",\"chapter\":1,\"offset\":1512}"
+  },
+  "bounds": {
+    "saved": { "x": 140, "y": 90, "width": 880, "height": 660 },
+    "restoredInnerSize": { "width": 880, "height": 660 },
+    "restoredOuterSize": { "width": 896, "height": 699 },
+    "restoredPosition": { "x": 140, "y": 90 }
+  }
+}

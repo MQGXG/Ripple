@@ -8,6 +8,7 @@ pub mod note;
 pub mod reader;
 pub mod reader_background;
 pub mod reader_note;
+pub mod reader_window;
 pub mod stats;
 pub mod system;
 pub mod tag;

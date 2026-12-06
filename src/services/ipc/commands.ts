@@ -45,6 +45,7 @@ export const Commands = {
   readerGetProgress: 'reader_get_progress',
   readerSaveProgress: 'reader_save_progress',
   readerGetRecent: 'reader_get_recent',
+  readerWindowOpen: 'reader_window_open',
   readerBackgroundGet: 'reader_background_get',
   readerBackgroundSave: 'reader_background_save',
   readerBackgroundSetImage: 'reader_background_set_image',
