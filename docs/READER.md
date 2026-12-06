@@ -688,3 +688,25 @@ IPC：
 | `src/features/reader/pages/ReaderPage.vue` | 段落导航、跨章/跨节、互斥 |
 
 验证记录见 [段落模式验证](validation/reader-paragraph/README.md)。
+
+## 24. 快读 RSVP（P6）
+
+- 阅读页「更多 → 快读」进入全屏逐词闪示；PDF 暂不支持。
+- 中文优先使用 `Intl.Segmenter` 分词，英文按单词；每个词保留字符偏移与 ORP 枢轴。
+- 中间大字以枢轴对齐，枢轴字符使用强调色。
+- WPM 100–1200，步进 25，写入 `rsvpWpm`。
+- 空格暂停 / 继续，←/→ 跳 10 词，↑/↓ 调速，`Esc` 退出；浮层阻止按键冒泡，避免触发翻页。
+- TXT 词表结束自动进入下一章；EPUB 加载下一 section。
+- 退出时把阅读器定位到当前词：TXT 用 `{ chapter, offset }`，EPUB 用 `cfiAtTextOffset` 生成 CFI 后 `display(cfi)`。
+- 与自动滚动、段落模式互斥；切换书籍 / 阅读流时退出。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/features/reader/services/rsvp.ts` | 分词、ORP、WPM 时长 |
+| `src/features/reader/components/ReaderRsvpOverlay.vue` | 全屏快读浮层与键盘控制 |
+| `src/features/reader/pages/ReaderPage.vue` | 快读调度、跨章 / 跨节、退出定位 |
+| `src/features/reader/services/readerAdapter.ts` | section 文本、标题与字符偏移转 CFI |
+
+验证记录见 [快读验证](validation/reader-rsvp/README.md)。

@@ -105,6 +105,9 @@ export interface ReaderAdapter {
   prevSection?(): Promise<boolean>
   sectionCount?(): number
   listParagraphs?(sectionIndex: number): Promise<ReaderParagraph[]>
+  sectionText?(sectionIndex: number): Promise<string | null>
+  sectionLabel?(sectionIndex: number): Promise<string | null>
+  cfiAtTextOffset?(sectionIndex: number, offset: number, length?: number): Promise<string | null>
   displayCfi?(cfi: string): Promise<void>
   currentLocation(): ReaderLocation | null
   onLocationChange(handler: (location: ReaderLocation) => void): () => void

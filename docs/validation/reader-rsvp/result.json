@@ -1,0 +1,19 @@
+{
+  "txt": {
+    "book": "龙族",
+    "start": { "word": "这", "index": 741, "total": 761 },
+    "after900ms": { "word": "提醒", "index": 746 },
+    "paused": { "word": "提醒", "index": 746 },
+    "resumed": { "word": "一切", "index": 750 },
+    "skipped": { "word": "人世", "index": 761 },
+    "wpmAfterPlus": 500,
+    "escapeCloses": true
+  },
+  "epub": {
+    "book": "快读测试（临时）",
+    "first": { "word": "第一章", "index": 1, "total": 186, "label": "第一章 起点" },
+    "crossSection": { "word": "第二章", "index": 1, "total": 186, "label": "第二章 继续" },
+    "readerAfterExit": "第二章 继续"
+  },
+  "wpm": { "min": 100, "max": 1200, "step": 25, "default": 300 }
+}

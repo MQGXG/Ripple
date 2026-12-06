@@ -297,17 +297,101 @@ export class EpubReaderAdapter implements ReaderAdapter {
     return this.spineItems().length
   }
 
-  async listParagraphs(sectionIndex: number): Promise<ReaderParagraph[]> {
+  private async loadSection(sectionIndex: number): Promise<EpubSearchSection | null> {
     const book = this.book
     const section = this.spineItems()[sectionIndex]
 
-    if (!book || !section) return []
+    if (!book || !section) return null
 
     try {
       await section.load(book.load.bind(book) as () => Promise<unknown>)
     } catch {
-      return []
+      return null
     }
+
+    return section
+  }
+
+  async sectionText(sectionIndex: number): Promise<string | null> {
+    const section = await this.loadSection(sectionIndex)
+
+    return section?.document?.body?.textContent ?? null
+  }
+
+  async sectionLabel(sectionIndex: number): Promise<string | null> {
+    const section = await this.loadSection(sectionIndex)
+    const document = section?.document
+    const body = document?.body
+
+    if (!body) return null
+
+    const heading = body.querySelector('h1, h2, h3')?.textContent?.trim()
+
+    return heading || document?.title?.trim() || null
+  }
+
+  async cfiAtTextOffset(
+    sectionIndex: number,
+    offset: number,
+    length = 1,
+  ): Promise<string | null> {
+    const section = await this.loadSection(sectionIndex)
+    const document = section?.document
+
+    if (!section || !document?.body) return null
+
+    const nodes: Text[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode() as Text | null
+
+    while (node) {
+      nodes.push(node)
+      node = walker.nextNode() as Text | null
+    }
+
+    let remaining = Math.max(0, offset)
+    let nodeIndex = -1
+
+    for (let index = 0; index < nodes.length; index += 1) {
+      const data = nodes[index].data
+
+      if (remaining <= data.length) {
+        nodeIndex = index
+        break
+      }
+
+      remaining -= data.length
+    }
+
+    if (nodeIndex < 0) return null
+
+    const startNode = nodes[nodeIndex]
+    const startOffset = remaining
+    let endNode = startNode
+    let endOffset = startOffset + Math.max(1, length)
+
+    while (endOffset > endNode.data.length && nodeIndex + 1 < nodes.length) {
+      endOffset -= endNode.data.length
+      nodeIndex += 1
+      endNode = nodes[nodeIndex]
+    }
+
+    endOffset = Math.min(endOffset, endNode.data.length)
+
+    try {
+      const range = document.createRange()
+      range.setStart(startNode, startOffset)
+      range.setEnd(endNode, endOffset)
+      return section.cfiFromRange(range)
+    } catch {
+      return null
+    }
+  }
+
+  async listParagraphs(sectionIndex: number): Promise<ReaderParagraph[]> {
+    const section = await this.loadSection(sectionIndex)
+
+    if (!section) return []
 
     const document = section.document
 

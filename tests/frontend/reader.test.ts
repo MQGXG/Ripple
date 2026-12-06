@@ -27,6 +27,7 @@ import {
   readerWindowLabel,
 } from '@/features/reader/services/readerWindows'
 import { normalizeAutoScrollSpeed } from '@/features/reader/services/autoScroll'
+import { normalizeRsvpWpm, splitRsvpWords } from '@/features/reader/services/rsvp'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
@@ -652,6 +653,16 @@ describe('reader helpers', () => {
     expect(normalizeReaderPreferences({ autoScrollSpeed: 0.1 }).autoScrollSpeed).toBe(0.5)
     expect(normalizeReaderPreferences({ autoScrollSpeed: 1.2 }).autoScrollSpeed).toBe(1)
     expect(normalizeAutoScrollSpeed(undefined)).toBe(1)
+    expect(normalizeRsvpWpm(99)).toBe(100)
+    expect(normalizeRsvpWpm(1210)).toBe(1200)
+    expect(normalizeRsvpWpm(undefined)).toBe(300)
+    expect(normalizeReaderPreferences({ rsvpWpm: 9999 }).rsvpWpm).toBe(1200)
+    expect(normalizeReaderPreferences({ rsvpWpm: 'fast' }).rsvpWpm).toBe(300)
+
+    const words = splitRsvpWords('路明非走进卡塞尔学院。Hello world!')
+    expect(words.length).toBeGreaterThan(3)
+    expect(words.every((word) => word.start >= 0 && word.end > word.start)).toBe(true)
+    expect(words.map((word) => word.text).join('')).toContain('路明非')
     expect(normalizeReaderPreferences({ fontFamily: 'mono' }).fontFamily).toBe('mono')
     expect(normalizeReaderPreferences({ fontWeight: 600 }).fontWeight).toBe(600)
     expect(normalizeReaderPreferences({ fontWeight: 700 }).fontWeight).toBe(400)
