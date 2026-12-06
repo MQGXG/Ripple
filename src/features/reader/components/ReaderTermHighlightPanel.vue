@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import ColorPalette from '@/features/reader/components/ColorPalette.vue'
 import {
   createTermHighlight,
   deleteTermHighlight,
@@ -276,21 +277,7 @@ onMounted(() => {
           ></textarea>
 
           <div class="flex flex-wrap items-center gap-3">
-            <div class="flex items-center gap-1.5" role="radiogroup" aria-label="上色颜色">
-              <button
-                v-for="color in termColors"
-                :key="color.key"
-                type="button"
-                role="radio"
-                :aria-checked="form.color === color.key"
-                :aria-label="color.label"
-                :title="color.label"
-                class="h-6 w-6 rounded-full border transition hover:scale-110"
-                :class="form.color === color.key ? 'border-ink/60 ring-2 ring-accent/40' : 'border-line'"
-                :style="{ backgroundColor: `var(${termColorVar(color.key)})` }"
-                @click="form.color = color.key"
-              ></button>
-            </div>
+            <ColorPalette v-model="form.color" />
 
             <select
               v-model="form.scope"

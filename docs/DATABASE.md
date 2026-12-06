@@ -84,7 +84,7 @@
 ### `term_highlights`
 `id`、`book_id`、`color`、`terms_json`、`created_at`、`updated_at`
 
-内容上色的术语组。`book_id` 为空表示全局，否则只作用于对应书籍；`color` 只允许 8 个预设键（cinnabar / amber / olive / jade / teal / azure / indigo / plum），前端映射到语义 token。`terms_json` 保存去重后的术语数组。上色只改变渲染颜色，不修改原文。
+内容上色的术语组。`book_id` 为空表示全局，否则只作用于对应书籍；`color` 只允许 10 个预设键（cinnabar / amber / olive / jade / teal / azure / indigo / plum / gold / rose），前端映射到语义 token。`terms_json` 保存去重后的术语数组。上色只改变渲染颜色，不修改原文。
 
 ### `content_color_settings`
 

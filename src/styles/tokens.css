@@ -37,6 +37,8 @@
   --ripple-term-azure: #2f5f9e;
   --ripple-term-indigo: #5a4c9e;
   --ripple-term-plum: #8a3f6f;
+  --ripple-term-gold: #8c6a10;
+  --ripple-term-rose: #a33a6a;
 }
 
 [data-theme='dark'] {
@@ -69,6 +71,8 @@
   --ripple-term-azure: #8ab8f0;
   --ripple-term-indigo: #b3a6f0;
   --ripple-term-plum: #e39bc9;
+  --ripple-term-gold: #f0d06a;
+  --ripple-term-rose: #f09ac6;
 }
 
 ::highlight(ripple-term-cinnabar) {
@@ -94,4 +98,10 @@
 }
 ::highlight(ripple-term-plum) {
   color: var(--ripple-term-plum);
+}
+::highlight(ripple-term-gold) {
+  color: var(--ripple-term-gold);
+}
+::highlight(ripple-term-rose) {
+  color: var(--ripple-term-rose);
 }

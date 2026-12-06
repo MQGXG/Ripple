@@ -170,7 +170,7 @@
 - `content_color_settings_get`：无入参 → `{ enabled, quote, bracket, punctuation, number, english, marker }`；未保存时返回默认值（总开关关闭，分类开启）。
 - `content_color_settings_set`：`{ settings: { enabled, quote, bracket, punctuation, number, english, marker } }` → 保存后的设置。
 - 返回字段：`id`、`bookId`、`color`、`terms`、`createdAt`、`updatedAt`；`bookId` 为空表示全局。
-- `color` 只允许 `cinnabar` / `amber` / `olive` / `jade` / `teal` / `azure` / `indigo` / `plum`；每组最多 30 个术语，单个术语 ≤ 50 字符。
+- `color` 只允许 `cinnabar` / `amber` / `olive` / `jade` / `teal` / `azure` / `indigo` / `plum` / `gold` / `rose`；每组最多 30 个术语，单个术语 ≤ 50 字符。
 - 渲染优先级：自定义术语 > 标点 / 数字 / 字母 / 特殊标记 > 引号 / 括号内文字。
 - 每组作用域最多 100 个分组；书籍不存在返回 `TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
 - 错误码：`TERM_HIGHLIGHT_INVALID_INPUT`、`TERM_HIGHLIGHT_NOT_FOUND`、`TERM_HIGHLIGHT_BOOK_NOT_FOUND`。

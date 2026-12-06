@@ -2,9 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
-import type { Bookmark, Excerpt, Highlight, HighlightAnnotation } from '@/types/app'
+import type { Bookmark, Excerpt, Highlight, HighlightAnnotation, TermHighlight } from '@/types/app'
 import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
 import type { ReaderExcerptItem, ReaderSidebarTab } from './readerSidebarTypes'
+import { termColorVar } from '@/theme/termColors'
 
 interface HighlightGroup {
   key: string
@@ -19,6 +20,10 @@ const props = defineProps<{
   bookmarks: Bookmark[]
   highlightGroups: HighlightGroup[]
   excerptItems: ReaderExcerptItem[]
+  termGroups: TermHighlight[]
+  contentColorEnabled: boolean
+  termBusy: boolean
+  termError: string | null
   highlightColors: Array<{ name: string; hex: string }>
   bookmarkBusy: boolean
   canBookmark: boolean
@@ -51,9 +56,24 @@ const emit = defineEmits<{
   saveExcerptNote: [excerpt: Excerpt]
   removeAnnotation: [highlight: Highlight, annotation: HighlightAnnotation]
   updateHighlightColor: [highlight: Highlight, color: string]
+  createTermGroup: []
+  editTermGroup: [group: TermHighlight]
+  deleteTermGroup: [group: TermHighlight]
+  toggleContentColor: []
 }>()
 
 const listRef = ref<HTMLElement | null>(null)
+const termQuery = ref('')
+
+const filteredTermGroups = computed(() => {
+  const query = termQuery.value.trim().toLowerCase()
+
+  if (!query) return props.termGroups
+
+  return props.termGroups.filter((group) =>
+    group.terms.some((term) => term.toLowerCase().includes(query)),
+  )
+})
 
 const tabs = computed(() => [
   { id: 'toc' as const, label: '目录', count: props.tocItems.length },
@@ -64,6 +84,7 @@ const tabs = computed(() => [
     count: props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
   },
   { id: 'excerpts' as const, label: '摘录', count: props.excerptItems.length },
+  { id: 'terms' as const, label: '高亮词', count: props.termGroups.length },
 ])
 
 const totalHighlights = computed(() =>
@@ -76,6 +97,10 @@ function highlightHex(name: string | null): string {
     props.highlightColors[0]?.hex ??
     ''
   )
+}
+
+function termScopeLabel(group: TermHighlight): string {
+  return group.bookId ? '本书' : '全局'
 }
 
 function onAnnotationInput(event: Event) {
@@ -113,7 +138,7 @@ watch(
 
 <template>
   <aside class="absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-canvas">
-    <header class="flex items-center gap-1 border-b border-line p-2">
+    <header class="flex flex-wrap items-center gap-1 border-b border-line p-2">
       <button
         v-for="item in tabs"
         :key="item.id"
@@ -273,6 +298,90 @@ watch(
         </div>
       </template>
 
+      <template v-else-if="tab === 'terms'">
+        <div class="space-y-3">
+          <p v-if="termError" class="text-xs text-danger">{{ termError }}</p>
+          <div class="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs transition"
+              :class="
+                contentColorEnabled
+                  ? 'border-accent/40 bg-accent/10 text-accent'
+                  : 'border-line text-ink/50 hover:text-ink'
+              "
+              :disabled="termBusy"
+              :aria-pressed="contentColorEnabled"
+              @click="emit('toggleContentColor')"
+            >
+              <span
+                class="h-2.5 w-2.5 rounded-full"
+                :class="contentColorEnabled ? 'bg-accent' : 'bg-ink/20'"
+              ></span>
+              {{ contentColorEnabled ? '内容上色已开启' : '内容上色已关闭' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-on-accent transition hover:opacity-90"
+              :disabled="termBusy"
+              @click="emit('createTermGroup')"
+            >
+              新建
+            </button>
+          </div>
+
+          <input
+            v-model="termQuery"
+            type="search"
+            placeholder="搜索高亮词…"
+            aria-label="搜索高亮词"
+            class="w-full rounded-md border border-line bg-surface/70 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+          />
+
+          <p
+            v-if="filteredTermGroups.length === 0"
+            class="px-2 py-8 text-center text-sm text-ink/45"
+          >
+            {{ termQuery.trim() ? '没有匹配的高亮词。' : '还没有高亮词。' }}
+          </p>
+          <ul v-else class="space-y-1.5">
+            <li
+              v-for="group in filteredTermGroups"
+              :key="group.id"
+              class="flex items-start gap-2 rounded-md border border-line p-2"
+            >
+              <span
+                class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                :style="{ backgroundColor: `var(${termColorVar(group.color)})` }"
+              ></span>
+              <button
+                type="button"
+                class="min-w-0 flex-1 text-left"
+                @click="emit('editTermGroup', group)"
+              >
+                <span class="block truncate text-sm text-ink/75">
+                  {{ group.terms.slice(0, 3).join('、') }}
+                  <span v-if="group.terms.length > 3" class="text-ink/40">
+                    +{{ group.terms.length - 3 }}
+                  </span>
+                </span>
+                <span class="mt-0.5 block text-[10px] text-ink/35">
+                  {{ termScopeLabel(group) }} · {{ group.terms.length }} 个词
+                </span>
+              </button>
+              <button
+                type="button"
+                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger disabled:opacity-40"
+                :disabled="termBusy"
+                @click="emit('deleteTermGroup', group)"
+              >
+                删除
+              </button>
+            </li>
+          </ul>
+        </div>
+      </template>
+
       <template v-else>
         <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
         <p v-if="totalHighlights === 0" class="px-2 py-8 text-center text-sm text-ink/45">
@@ -378,6 +487,7 @@ watch(
         <template v-if="tab === 'toc'">共 {{ tocItems.length }} 章</template>
         <template v-else-if="tab === 'bookmarks'">共 {{ bookmarks.length }} 条书签</template>
         <template v-else-if="tab === 'excerpts'">共 {{ excerptItems.length }} 条摘录</template>
+        <template v-else-if="tab === 'terms'">共 {{ termGroups.length }} 个高亮词</template>
         <template v-else>共 {{ totalHighlights }} 条标注</template>
       </span>
       <button

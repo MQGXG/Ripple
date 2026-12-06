@@ -7,8 +7,8 @@ use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::database::repositories::term_highlight_repository::TermHighlightRepository;
 
-pub const TERM_COLORS: [&str; 8] = [
-    "cinnabar", "amber", "olive", "jade", "teal", "azure", "indigo", "plum",
+pub const TERM_COLORS: [&str; 10] = [
+    "cinnabar", "amber", "olive", "jade", "teal", "azure", "indigo", "plum", "gold", "rose",
 ];
 
 const MAX_TERMS: usize = 30;

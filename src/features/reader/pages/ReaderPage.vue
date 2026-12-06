@@ -32,6 +32,7 @@ import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelection
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
 import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHighlightPanel.vue'
+import TermHighlightEditDialog from '@/features/reader/components/TermHighlightEditDialog.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
@@ -59,6 +60,7 @@ import { recordReadingSession } from '@/features/stats/services/stats'
 import {
   applyContentColors,
   defaultContentColorSettings,
+  deleteTermHighlight,
   getContentColorSettings,
   listTermHighlights,
   saveContentColorSettings,
@@ -120,6 +122,11 @@ const pdfInfoOpen = ref(false)
 const termHighlights = ref<TermHighlight[]>([])
 const termHighlightsOpen = ref(false)
 const termInitialTerms = ref('')
+const termEditOpen = ref(false)
+const termEditGroup = ref<TermHighlight | null>(null)
+const termEditInitialTerms = ref('')
+const termGroupBusy = ref(false)
+const termGroupError = ref<string | null>(null)
 const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -857,9 +864,57 @@ function openTermHighlightsFromSelection() {
 
   if (!text) return
 
-  termInitialTerms.value = text.slice(0, 50)
-  termHighlightsOpen.value = true
+  termEditGroup.value = null
+  termEditInitialTerms.value = text.slice(0, 50)
+  termEditOpen.value = true
   cancelSelection()
+}
+
+async function reloadTermHighlights() {
+  termHighlights.value = await listTermHighlights(bookId.value)
+  applyTermColoring()
+}
+
+function openCreateTermGroup() {
+  termGroupError.value = null
+  termEditGroup.value = null
+  termEditInitialTerms.value = ''
+  termEditOpen.value = true
+}
+
+function openEditTermGroup(group: TermHighlight) {
+  termGroupError.value = null
+  termEditGroup.value = group
+  termEditInitialTerms.value = ''
+  termEditOpen.value = true
+}
+
+async function deleteTermGroup(group: TermHighlight) {
+  if (termGroupBusy.value) return
+
+  if (!window.confirm(`删除高亮词「${group.terms.join('、')}」？`)) return
+
+  termGroupBusy.value = true
+  termGroupError.value = null
+
+  try {
+    await deleteTermHighlight(group.id)
+    await reloadTermHighlights()
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  } finally {
+    termGroupBusy.value = false
+  }
+}
+
+async function onTermGroupSaved() {
+  termGroupError.value = null
+
+  try {
+    await reloadTermHighlights()
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  }
 }
 
 function onTermHighlightsChanged(groups: TermHighlight[]) {
@@ -2498,6 +2553,10 @@ onUnmounted(() => {
       :bookmarks="bookmarks"
       :highlight-groups="highlightGroups"
       :excerpt-items="excerptItems"
+      :term-groups="termHighlights"
+      :content-color-enabled="contentColorSettings.enabled"
+      :term-busy="termGroupBusy"
+      :term-error="termGroupError"
       :highlight-colors="readerHighlights"
       :bookmark-busy="bookmarkBusy"
       :can-bookmark="hasLocation"
@@ -2526,6 +2585,10 @@ onUnmounted(() => {
       @update:excerpt-note-draft="excerptNoteDraft = $event"
       @save-annotation="saveAnnotation"
       @save-excerpt-note="saveExcerptNote"
+      @create-term-group="openCreateTermGroup"
+      @edit-term-group="openEditTermGroup"
+      @delete-term-group="deleteTermGroup"
+      @toggle-content-color="toggleContentColoring"
       @remove-annotation="removeAnnotation"
       @update-highlight-color="changeHighlightColor"
     />
@@ -2654,6 +2717,17 @@ onUnmounted(() => {
         @close="termHighlightsOpen = false"
         @change="onTermHighlightsChanged"
         @settings-change="onContentColorSettingsChanged"
+      />
+
+      <TermHighlightEditDialog
+        v-if="termEditOpen && mode"
+        :key="termEditGroup?.id ?? termEditInitialTerms"
+        :book-id="bookId"
+        :book-title="detail?.title ?? '当前书籍'"
+        :group="termEditGroup"
+        :initial-terms="termEditInitialTerms"
+        @close="termEditOpen = false"
+        @saved="onTermGroupSaved"
       />
 
       <ReaderSelectionToolbar

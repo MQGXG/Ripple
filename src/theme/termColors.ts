@@ -7,6 +7,8 @@ export type TermColor =
   | 'azure'
   | 'indigo'
   | 'plum'
+  | 'gold'
+  | 'rose'
 
 export interface TermColorOption {
   key: TermColor
@@ -22,6 +24,8 @@ export const termColors: TermColorOption[] = [
   { key: 'azure', label: '天青' },
   { key: 'indigo', label: '靛蓝' },
   { key: 'plum', label: '紫梅' },
+  { key: 'gold', label: '秋金' },
+  { key: 'rose', label: '玫红' },
 ]
 
 export function termColorVar(color: string): string {

@@ -28,9 +28,10 @@
   - 分类颜色映射到 8 个语义 token，浅色 / 深色 / 皮肤共用。
 - 交互：
   - 阅读器顶栏新增「上色」按钮，一键开关，开启时高亮。
-  - More 菜单「内容上色」打开管理面板。
-  - 面板顶部总开关 + 6 个分类开关；下方继续管理自定义术语组。
-  - 选区浮条「上色」把选中文字带入新建表单。
+  - 阅读侧栏新增「高亮词」页签：总开关、搜索、新建、分组列表、编辑与删除。
+  - 点击分组打开「编辑高亮词」对话框，使用共享 10 色调色板改色。
+  - More 菜单「内容上色」打开完整面板，包含总开关、6 个分类开关与术语组管理。
+  - 选区浮条「上色」把选中文字带入新建对话框。
   - 设置持久化，刷新后保留。
 
 ## 验证结果
@@ -42,6 +43,9 @@
 | 总开关             | 顶栏「上色」关闭后 `CSS.highlights` 清空         | `content-color-off.png`、`result.json`  |
 | 分类开关           | 关闭标点后 teal 高亮消失，重新开启恢复           | `result.json`                           |
 | 设置面板           | 总开关 + 6 个分类开关 + 术语组管理               | `content-color-panel.png`               |
+| 侧栏高亮词         | 目录 / 书签 / 标注 / 摘录 / 高亮词五个页签       | `term-sidebar.png`                      |
+| 编辑高亮词         | 10 色调色板、术语输入与作用范围                  | `term-edit-dialog.png`                  |
+| 调色板改色         | 由 azure 改为 rose，正文与列表颜色同步           | `term-sidebar-rose.png`、`result.json`  |
 | 刷新持久化         | 刷新后总开关与分类设置恢复，颜色重新应用         | `result.json`                           |
 | TXT 上色           | 路明非 cinnabar、门 jade，本书优先于全局 azure   | `term-txt.png`、`result.json`           |
 | PDF 上色           | Ripple amber、PDF teal                           | `term-pdf.png`、`result.json`           |
@@ -59,6 +63,9 @@
 - `content-color-rich.png`：TXT 正文的引号、括号、标点、数字、字母、标记与自定义术语同时上色。
 - `content-color-panel.png`：总开关、6 个分类开关与自定义术语组。
 - `content-color-off.png`：顶栏「上色」关闭后的纯正文。
+- `term-sidebar.png`：阅读侧栏「高亮词」页签与分组列表。
+- `term-edit-dialog.png`：编辑高亮词对话框与 10 色调色板。
+- `term-sidebar-rose.png`：使用调色板改为玫红后的列表与正文。
 - `term-txt.png`：TXT 自定义术语（路明非 / 门）。
 - `term-pdf.png`：PDF 文本层术语上色。
 - `term-epub.png`：EPUB iframe 内术语上色。

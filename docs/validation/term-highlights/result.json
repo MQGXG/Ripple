@@ -19,6 +19,19 @@
     ],
     "customTermPrecedence": "路明非 使用自定义 azure，覆盖引号内 cinnabar"
   },
+  "sidebarHighlightWords": {
+    "tabs": ["目录", "书签", "标注", "摘录", "高亮词"],
+    "group": { "color": "azure", "terms": ["路明非", "楚子航"], "scope": "本书" },
+    "search": true,
+    "paletteColors": 10,
+    "changedTo": "rose",
+    "highlightsAfterColor": [
+      { "key": "ripple-term-rose", "size": 4 },
+      { "key": "ripple-term-teal", "size": 7 },
+      { "key": "ripple-term-cinnabar", "size": 1 }
+    ],
+    "persistedAfterReload": { "color": "rose", "terms": ["路明非", "楚子航"] }
+  },
   "categoryToggle": {
     "punctuationOffRemovedTeal": true,
     "punctuationOnRestored": true

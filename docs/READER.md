@@ -519,8 +519,10 @@ IPC：
   - 括号内文字：`（）`、`()`、`【】`、`[]`、`《》`、`〈〉`、`{}`；
   - 标点、数字、拉丁字母、特殊标记。
 - 渲染优先级：自定义术语 > 标点 / 数字 / 字母 / 特殊标记 > 引号 / 括号内文字；引号和括号只填充剩余文字。
-- 阅读器顶栏新增「上色」按钮，一键开关；More 菜单「内容上色」打开管理面板。
-- 面板提供总开关、6 个分类开关，以及术语组的新建 / 编辑 / 删除；选区浮条「上色」把选中文字带入新建表单。
+- 阅读器顶栏新增「上色」按钮，一键开关；More 菜单「内容上色」打开完整面板。
+- 阅读侧栏新增「高亮词」页签：总开关、搜索、新建、分组列表、编辑与删除；点击分组打开「编辑高亮词」对话框。
+- 共享 10 色调色板组件用于编辑分组与完整面板；颜色键扩展为朱砂、琥珀、橄榄、青玉、青碧、天青、靛蓝、紫梅、秋金、玫红。
+- 面板提供总开关、6 个分类开关，以及术语组的新建 / 编辑 / 删除；选区浮条「上色」把选中文字带入新建对话框。
 - 总开关与分类开关保存在 `content_color_settings`，刷新后保留。
 - 渲染使用 CSS Custom Highlight API：
   - TXT / Markdown 直接作用于正文容器；
@@ -536,6 +538,8 @@ IPC：
 | `src-tauri/src/infrastructure/database/repositories/term_highlight_repository.rs` | 上色分组持久化 |
 | `src/features/reader/services/termHighlights.ts`                        | 术语 / 语义匹配、Range 与高亮应用 |
 | `src/features/reader/components/ReaderTermHighlightPanel.vue`           | 内容上色管理面板     |
+| `src/features/reader/components/TermHighlightEditDialog.vue`            | 高亮词编辑对话框     |
+| `src/features/reader/components/ColorPalette.vue`                       | 共享 10 色调色板     |
 | `src/theme/termColors.ts`                                               | 颜色键与中文名       |
 | `src/styles/tokens.css`                                                 | 上色 token 与 `::highlight` 规则 |
 
