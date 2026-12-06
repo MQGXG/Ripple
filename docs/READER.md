@@ -714,22 +714,62 @@ IPC：
 
 ## 24. 快读 RSVP（P6）
 
-- 阅读页「更多 → 快读」进入全屏逐词闪示；PDF 暂不支持。
+阅读页「更多 → 快读」进入全屏逐词闪示；PDF 暂不支持。
+
+### 24.1 布局
+
+- 顶栏：
+  - 左侧关闭。
+  - 中间章节选择：TXT 列出全部章节；EPUB 列出 section 标题。
+  - 右侧 WPM 胶囊，点开后提供加减、滑块与预设速度。
+- 上下文：
+  - 默认展开，展示当前词前后约 70 / 40 个词对应的原文。
+  - 保留标点、空格和换行；当前词用强调色与浅底标记。
+  - 可折叠，状态写入 `ripple.reader.rsvp.contextOpen`。
+- 主区域：
+  - 上下两条竖线引导，枢轴字符对齐中心。
+  - 枢轴使用强调色，前后文使用弱化文字色。
+  - 字号 2–6rem，步进 0.25，写入 `rsvpFontSize`。
+- 底栏：
+  - 「章节进度」、`当前 / 总词数`、剩余时间。
+  - 可拖动进度条，点击或拖动立即跳词。
+  - 控制：后退 15 词、减速、上一个词、播放 / 暂停、下一个词、加速、前进 15 词、设置。
+  - 设置：字号、标点停顿 0–200ms、上下文开关。
+
+### 24.2 行为
+
 - 中文优先使用 `Intl.Segmenter` 分词，英文按单词；每个词保留字符偏移与 ORP 枢轴。
-- 中间大字以枢轴对齐，枢轴字符使用强调色。
-- WPM 100–1200，步进 25，写入 `rsvpWpm`。
-- 空格暂停 / 继续，←/→ 跳 10 词，↑/↓ 调速，`Esc` 退出；浮层阻止按键冒泡，避免触发翻页。
+- WPM 100–1200，步进 25，写入 `rsvpWpm`；剩余时间按当前 WPM 估算，不含标点停顿。
+- 标点停顿：句末使用完整停顿，逗号等使用一半；写入 `rsvpPunctuationPause`。
+- 键盘：
+  - `Space` 暂停 / 继续。
+  - `←` / `→` 上一个 / 下一个词；`Shift+←` / `Shift+→` 后退 / 前进 15 词。
+  - `↑` / `↓` 加速 / 减速 25 WPM。
+  - `,` / `.` 上一个 / 下一个词。
+  - `Esc` 优先关闭菜单与设置，再退出快读。
 - TXT 词表结束自动进入下一章；EPUB 加载下一 section。
+- 切换章节：
+  - TXT 切换 `rsvpChapter` 并重新分词。
+  - EPUB 切换 `rsvpSection`，异步读取 section 文本与标题。
 - 退出时把阅读器定位到当前词：TXT 用 `{ chapter, offset }`，EPUB 用 `cfiAtTextOffset` 生成 CFI 后 `display(cfi)`。
 - 与自动滚动、段落模式互斥；切换书籍 / 阅读流时退出。
+
+边界：
+
+- 每次只闪示 1 个词，未做多词分块。
+- 未接入 TTS / 朗读时钟，因此没有音频同步状态。
+- 剩余时间是按 WPM 的线性估算，标点停顿与长词补偿不计入。
+- EPUB 章节下拉使用 spine 顺序与 TOC 标签，未单独重新导入 EPUB 做本轮回归。
 
 相关文件：
 
 | 位置 | 内容 |
 | --- | --- |
-| `src/features/reader/services/rsvp.ts` | 分词、ORP、WPM 时长 |
-| `src/features/reader/components/ReaderRsvpOverlay.vue` | 全屏快读浮层与键盘控制 |
-| `src/features/reader/pages/ReaderPage.vue` | 快读调度、跨章 / 跨节、退出定位 |
-| `src/features/reader/services/readerAdapter.ts` | section 文本、标题与字符偏移转 CFI |
+| `src/features/reader/services/rsvp.ts` | 分词、ORP、WPM 时长、标点停顿 |
+| `src/features/reader/components/ReaderRsvpOverlay.vue` | 全屏快读浮层、上下文、进度与控制 |
+| `src/features/reader/components/ReaderRsvpIcon.vue` | 快读浮层线性图标 |
+| `src/features/reader/pages/ReaderPage.vue` | 快读调度、章节切换、退出定位 |
+| `src/features/reader/services/readerAdapter.ts` | section 文本、标题、spine 列表与字符偏移转 CFI |
+| `src/features/reader/services/readerPreferences.ts` | `rsvpWpm` / `rsvpFontSize` / `rsvpPunctuationPause` |
 
 验证记录见 [快读验证](validation/reader-rsvp/README.md)。

@@ -1,19 +1,60 @@
 {
-  "txt": {
-    "book": "龙族",
-    "start": { "word": "这", "index": 741, "total": 761 },
-    "after900ms": { "word": "提醒", "index": 746 },
-    "paused": { "word": "提醒", "index": 746 },
-    "resumed": { "word": "一切", "index": 750 },
-    "skipped": { "word": "人世", "index": 761 },
-    "wpmAfterPlus": 500,
-    "escapeCloses": true
+  "initial": {
+    "index": 3443,
+    "total": 3451,
+    "chapter": "第3章 卡塞尔之门（1）",
+    "wpm": "300 WPM",
+    "word": "想",
+    "progressLabel": "3,444 / 3,451 词 · 剩余 1s",
+    "progressNow": "100",
+    "fontSize": "56px",
+    "toggle": "暂停"
   },
-  "epub": {
-    "book": "快读测试（临时）",
-    "first": { "word": "第一章", "index": 1, "total": 186, "label": "第一章 起点" },
-    "crossSection": { "word": "第二章", "index": 1, "total": 186, "label": "第二章 继续" },
-    "readerAfterExit": "第二章 继续"
+  "chapterCount": 419,
+  "afterChapter": {
+    "index": 4,
+    "total": 761,
+    "chapter": "第2章 序幕：白帝城",
+    "progressLabel": "5 / 761 词 · 剩余 2m 31s"
   },
-  "wpm": { "min": 100, "max": 1200, "step": 25, "default": 300 }
+  "afterWpm": {
+    "wpm": "400 WPM",
+    "remaining": "1m 53s"
+  },
+  "afterSeek": {
+    "index": 383,
+    "total": 761,
+    "progressNow": "50",
+    "progressLabel": "384 / 761 词 · 剩余 57s"
+  },
+  "afterSkip": {
+    "index": 400,
+    "progressNow": "53"
+  },
+  "afterPause": {
+    "index": 400,
+    "toggle": "继续"
+  },
+  "afterRight": {
+    "index": 401
+  },
+  "afterShiftRight": {
+    "index": 416
+  },
+  "afterUp": {
+    "wpm": "425 WPM"
+  },
+  "context": {
+    "collapsed": true,
+    "expanded": true
+  },
+  "afterFont": {
+    "fontSize": "64px"
+  },
+  "punctuationPause": 160,
+  "close": {
+    "firstEscapeClosesSettings": true,
+    "overlayStillOpen": true,
+    "secondEscapeClosesOverlay": true
+  }
 }

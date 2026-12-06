@@ -35,7 +35,6 @@ import ReaderParagraphBar from '@/features/reader/components/ReaderParagraphBar.
 import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vue'
 import {
   normalizeRsvpWpm,
-  rsvpLimits,
   rsvpWordDuration,
   splitRsvpWords,
   type RsvpWord,
@@ -195,8 +194,10 @@ const rsvpActive = ref(false)
 const rsvpPaused = ref(false)
 const rsvpLoading = ref(false)
 const rsvpWords = ref<RsvpWord[]>([])
+const rsvpText = ref('')
 const rsvpIndex = ref(0)
 const rsvpSection = ref(0)
+const rsvpEpubChapters = ref<{ value: number; label: string }[]>([])
 const rsvpChapter = ref(0)
 const rsvpTitle = ref('')
 const textPercent = ref(0)
@@ -531,6 +532,15 @@ const rsvpLabel = computed(() => {
   }
 
   return '快读'
+})
+const rsvpChapters = computed(() => {
+  if (mode.value === 'epub') return rsvpEpubChapters.value
+  if (mode.value !== 'text') return []
+
+  return textChapters.value.map((chapter, index) => ({
+    value: index,
+    label: chapter.title || `第 ${index + 1} 章`,
+  }))
 })
 
 const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
@@ -3109,6 +3119,7 @@ function clearRsvpTimer() {
 }
 
 function loadRsvpWords(text: string, startOffset: number) {
+  rsvpText.value = text
   rsvpWords.value = splitRsvpWords(text)
 
   const index = rsvpWords.value.findIndex((word) => word.end > startOffset)
@@ -3127,7 +3138,7 @@ function scheduleRsvpNext() {
   rsvpTimer = window.setTimeout(() => {
     rsvpTimer = null
     advanceRsvp(1)
-  }, rsvpWordDuration(word, preferences.value.rsvpWpm))
+  }, rsvpWordDuration(word, preferences.value.rsvpWpm, preferences.value.rsvpPunctuationPause))
 }
 
 function advanceRsvp(delta: number) {
@@ -3144,15 +3155,70 @@ function advanceRsvp(delta: number) {
   scheduleRsvpNext()
 }
 
-function skipRsvp(delta: number) {
+function seekRsvp(index: number) {
   if (!rsvpActive.value) return
 
   rsvpIndex.value = Math.min(
     Math.max(0, rsvpWords.value.length - 1),
-    Math.max(0, rsvpIndex.value + delta),
+    Math.max(0, Math.round(index)),
   )
 
   if (!rsvpPaused.value) scheduleRsvpNext()
+}
+
+function setRsvpWpm(value: number) {
+  updatePreferences({ rsvpWpm: normalizeRsvpWpm(value) })
+
+  if (!rsvpPaused.value) scheduleRsvpNext()
+}
+
+function setRsvpFontSize(value: number) {
+  updatePreferences({ rsvpFontSize: value })
+}
+
+function setRsvpPunctuationPause(value: number) {
+  updatePreferences({ rsvpPunctuationPause: value })
+
+  if (!rsvpPaused.value) scheduleRsvpNext()
+}
+
+async function selectRsvpChapter(index: number) {
+  if (!rsvpActive.value) return
+
+  if (mode.value === 'text') {
+    if (index < 0 || index >= textChapters.value.length) return
+
+    rsvpChapter.value = index
+    loadRsvpWords(textChapters.value[index]?.content ?? '', 0)
+
+    if (!rsvpPaused.value) scheduleRsvpNext()
+    return
+  }
+
+  if (mode.value !== 'epub' || index < 0 || index >= adapter.sectionCount()) return
+
+  rsvpSection.value = index
+  rsvpLoading.value = true
+
+  try {
+    const text = await adapter.sectionText(index)
+
+    if (!text) {
+      rsvpPaused.value = true
+      showNotice('当前章节没有可快读的文字')
+      return
+    }
+
+    loadRsvpWords(text, 0)
+    rsvpTitle.value = (await adapter.sectionLabel(index)) ?? ''
+
+    if (!rsvpPaused.value) scheduleRsvpNext()
+  } catch (cause) {
+    rsvpPaused.value = true
+    showNotice(toIpcError(cause).message)
+  } finally {
+    rsvpLoading.value = false
+  }
 }
 
 function toggleRsvpPause() {
@@ -3162,14 +3228,6 @@ function toggleRsvpPause() {
 
   if (rsvpPaused.value) clearRsvpTimer()
   else scheduleRsvpNext()
-}
-
-function adjustRsvpWpm(direction: 1 | -1) {
-  const next = normalizeRsvpWpm(preferences.value.rsvpWpm + direction * rsvpLimits.step)
-
-  updatePreferences({ rsvpWpm: next })
-
-  if (!rsvpPaused.value) scheduleRsvpNext()
 }
 
 async function startRsvp() {
@@ -3202,6 +3260,10 @@ async function startRsvp() {
     } else if (mode.value === 'epub') {
       const section = adapter.currentSectionIndex()
       rsvpSection.value = section >= 0 ? section : 0
+      rsvpEpubChapters.value = adapter.sectionItems().map((item) => ({
+        value: item.index,
+        label: item.label,
+      }))
 
       const text = await adapter.sectionText(rsvpSection.value)
 
@@ -3286,6 +3348,8 @@ function exitRsvp(persistPosition = true) {
   rsvpPaused.value = false
   rsvpLoading.value = false
   rsvpWords.value = []
+  rsvpText.value = ''
+  rsvpEpubChapters.value = []
   rsvpIndex.value = 0
   rsvpTitle.value = ''
 
@@ -4423,18 +4487,25 @@ onUnmounted(() => {
     <ReaderRsvpOverlay
       v-if="rsvpActive"
       :word="rsvpCurrentWord"
+      :words="rsvpWords"
+      :text="rsvpText"
       :index="rsvpIndex"
       :total="rsvpTotal"
       :wpm="preferences.rsvpWpm"
+      :font-size="preferences.rsvpFontSize"
+      :punctuation-pause="preferences.rsvpPunctuationPause"
       :paused="rsvpPaused"
       :loading="rsvpLoading"
       :label="rsvpLabel"
+      :chapters="rsvpChapters"
+      :chapter-index="rsvpChapter"
       @toggle="toggleRsvpPause"
-      @slower="adjustRsvpWpm(-1)"
-      @faster="adjustRsvpWpm(1)"
-      @prev="skipRsvp(-10)"
-      @next="skipRsvp(10)"
       @close="exitRsvp()"
+      @seek="seekRsvp"
+      @set-wpm="setRsvpWpm"
+      @set-font-size="setRsvpFontSize"
+      @set-punctuation-pause="setRsvpPunctuationPause"
+      @select-chapter="selectRsvpChapter"
     />
 
     <div

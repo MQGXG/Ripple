@@ -90,12 +90,17 @@ export function splitRsvpWords(text: string): RsvpWord[] {
 }
 
 /** 单个词的基础时长：WPM + 标点停顿 + 长词补偿。 */
-export function rsvpWordDuration(word: RsvpWord, wpm: number): number {
+export function rsvpWordDuration(
+  word: RsvpWord,
+  wpm: number,
+  punctuationPauseMs = 80,
+): number {
   const safeWpm = Math.max(rsvpLimits.min, wpm)
+  const pause = Math.max(0, punctuationPauseMs)
   let duration = 60000 / safeWpm
 
-  if (/[。！？!?.;；]$/.test(word.text)) duration += 80
-  else if (/[，,、：:]$/.test(word.text)) duration += 40
+  if (/[。！？!?.;；]$/.test(word.text)) duration += pause
+  else if (/[，,、：:]$/.test(word.text)) duration += Math.round(pause / 2)
 
   const length = Array.from(word.text.replace(/\s/g, '')).length
 

@@ -27,7 +27,11 @@ import {
   readerWindowLabel,
 } from '@/features/reader/services/readerWindows'
 import { normalizeAutoScrollSpeed } from '@/features/reader/services/autoScroll'
-import { normalizeRsvpWpm, splitRsvpWords } from '@/features/reader/services/rsvp'
+import {
+  normalizeRsvpWpm,
+  rsvpWordDuration,
+  splitRsvpWords,
+} from '@/features/reader/services/rsvp'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
@@ -658,6 +662,15 @@ describe('reader helpers', () => {
     expect(normalizeRsvpWpm(undefined)).toBe(300)
     expect(normalizeReaderPreferences({ rsvpWpm: 9999 }).rsvpWpm).toBe(1200)
     expect(normalizeReaderPreferences({ rsvpWpm: 'fast' }).rsvpWpm).toBe(300)
+    expect(normalizeReaderPreferences({ rsvpFontSize: 9 }).rsvpFontSize).toBe(6)
+    expect(normalizeReaderPreferences({ rsvpFontSize: 1 }).rsvpFontSize).toBe(2)
+    expect(normalizeReaderPreferences({ rsvpPunctuationPause: 500 }).rsvpPunctuationPause).toBe(
+      200,
+    )
+
+    const sentenceWord = { text: '你好。', start: 0, end: 3, pivot: 0 }
+    expect(rsvpWordDuration(sentenceWord, 300, 0)).toBe(200)
+    expect(rsvpWordDuration(sentenceWord, 300, 100)).toBe(300)
 
     const words = splitRsvpWords('路明非走进卡塞尔学院。Hello world!')
     expect(words.length).toBeGreaterThan(3)

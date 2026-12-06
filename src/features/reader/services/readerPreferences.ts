@@ -40,6 +40,8 @@ export interface ReaderPreferences {
   autoNextChapter: boolean
   autoScrollSpeed: number
   rsvpWpm: number
+  rsvpFontSize: number
+  rsvpPunctuationPause: number
   autoHideCursor: boolean
   reverseWheel: boolean
   copyWithCitation: boolean
@@ -74,6 +76,8 @@ export const readerPreferenceLimits = {
   rulerDimOpacity: { min: 0, max: 1, step: 0.05 },
   autoScrollSpeed: autoScrollLimits,
   rsvpWpm: rsvpLimits,
+  rsvpFontSize: { min: 2, max: 6, step: 0.25 },
+  rsvpPunctuationPause: { min: 0, max: 200, step: 20 },
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
 } as const
 
@@ -98,6 +102,8 @@ export const defaultReaderPreferences: ReaderPreferences = {
   autoNextChapter: true,
   autoScrollSpeed: 1,
   rsvpWpm: 300,
+  rsvpFontSize: 3.5,
+  rsvpPunctuationPause: 80,
   autoHideCursor: false,
   reverseWheel: false,
   copyWithCitation: false,
@@ -283,6 +289,26 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
         : defaultReaderPreferences.autoNextChapter,
     autoScrollSpeed: normalizeAutoScrollSpeed(source.autoScrollSpeed),
     rsvpWpm: normalizeRsvpWpm(source.rsvpWpm),
+    rsvpFontSize: round(
+      clamp(
+        typeof source.rsvpFontSize === 'number'
+          ? source.rsvpFontSize
+          : defaultReaderPreferences.rsvpFontSize,
+        readerPreferenceLimits.rsvpFontSize.min,
+        readerPreferenceLimits.rsvpFontSize.max,
+      ),
+      readerPreferenceLimits.rsvpFontSize.step,
+    ),
+    rsvpPunctuationPause: round(
+      clamp(
+        typeof source.rsvpPunctuationPause === 'number'
+          ? source.rsvpPunctuationPause
+          : defaultReaderPreferences.rsvpPunctuationPause,
+        readerPreferenceLimits.rsvpPunctuationPause.min,
+        readerPreferenceLimits.rsvpPunctuationPause.max,
+      ),
+      readerPreferenceLimits.rsvpPunctuationPause.step,
+    ),
     autoHideCursor:
       typeof source.autoHideCursor === 'boolean'
         ? source.autoHideCursor

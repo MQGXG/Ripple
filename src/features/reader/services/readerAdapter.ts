@@ -297,6 +297,13 @@ export class EpubReaderAdapter implements ReaderAdapter {
     return this.spineItems().length
   }
 
+  sectionItems(): { index: number; label: string }[] {
+    return this.spineItems().map((item, index) => ({
+      index,
+      label: this.labelForHref(item.href ?? '') || `第 ${index + 1} 节`,
+    }))
+  }
+
   private async loadSection(sectionIndex: number): Promise<EpubSearchSection | null> {
     const book = this.book
     const section = this.spineItems()[sectionIndex]
