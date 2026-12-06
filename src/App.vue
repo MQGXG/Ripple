@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { isRegistered, register, unregister } from '@tauri-apps/plugin-global-shortcut'
 import AppNavIcon from '@/components/ui/AppNavIcon.vue'
+import logoUrl from '@/assets/logo.svg'
 import { useAppearance } from '@/theme/useAppearance'
 import {
   COMPANION_WINDOW_LABEL,
@@ -190,16 +191,19 @@ const utilities = [
         :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'px-2 py-1'"
         title="Ripple 观澜"
       >
-        <span
+        <img
           v-if="collapsed"
-          class="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-sm font-semibold text-on-accent"
-        >
-          澜
-        </span>
-        <template v-else>
-          <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
-          <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
-        </template>
+          :src="logoUrl"
+          alt="Ripple 观澜"
+          class="h-8 w-8 rounded-md object-cover"
+        />
+        <div v-else class="flex items-center gap-2">
+          <img :src="logoUrl" alt="" class="h-8 w-8 shrink-0 rounded-md object-cover" />
+          <div class="min-w-0">
+            <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
+            <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
+          </div>
+        </div>
       </RouterLink>
 
       <nav class="space-y-1">

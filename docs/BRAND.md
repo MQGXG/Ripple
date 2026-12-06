@@ -137,22 +137,25 @@
 
 > 强调色是原品牌方案缺失项；澜青为低饱和青灰，呼应「水」，不破坏克制感。
 
-## 7. Logo 概念
+## 7. Logo
 
-方向：**一条水平基线 + 几道由密到疏的弧**。既是水纹（澜），也是书页边缘，也是涟漪的同心。
+当前采用用户提供的 **彩色 R 形丝带** 图标，暖宣纸底，橙 / 红 / 蓝 / 青四色交织。
 
-- 不使用具象书本、钢笔、羽毛。
-- 单色可识别，16×16 仍成立。
-- 圆角方形容器内视觉居中。
-- 深色版：墨底，宣白主体。
+| 用途 | 文件 |
+| --- | --- |
+| 原始 SVG | `docs/images/app-icon.svg`（1147×860） |
+| 方形裁切 SVG | `docs/images/app-icon-square.svg` |
+| 应用内 Logo | `src/assets/logo.svg` |
+| 1024 母版 PNG | `docs/images/app-icon.png` |
+| Tauri 图标集 | `src-tauri/icons/`（ICO / ICNS / PNG） |
 
-### 当前图标
-
-`docs/images/app-icon.png` 为占位图标（宣白底 + 澜青弧线），用于打通 Tauri 打包链路，不是最终 Logo。正式 Logo 定稿后替换源文件并重新生成：
+重新生成：
 
 ```powershell
-pnpm tauri icon docs/images/app-icon.png
+pnpm tauri icon docs/images/app-icon-square.svg -o src-tauri/icons
 ```
+
+应用内 Logo 用于侧栏展开态与收起态，使用方形裁切版本，圆角容器内显示。
 
 ## 8. 字体
 
@@ -168,5 +171,5 @@ pnpm tauri icon docs/images/app-icon.png
 | 中文「观澜」商标 | 待查。注意深圳观澜地名及大量楼盘撞车 |
 | 域名 | `ripple.com` 不可得；评估 `ripple.app` / `getripple.com` |
 | 四词商标 | 作内部模式名风险较低，仍需第 9/41 类核查 |
-| Logo | 待设计 |
+| Logo | 图标已提供，待商标核查 |
 | 字体授权 | 待确认 |
