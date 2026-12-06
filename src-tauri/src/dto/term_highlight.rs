@@ -53,6 +53,31 @@ pub struct ContentColorSettingsDto {
     pub number: bool,
     pub english: bool,
     pub marker: bool,
+    pub quote_color: String,
+    pub bracket_color: String,
+    pub punctuation_color: String,
+    pub number_color: String,
+    pub english_color: String,
+    pub marker_color: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TermHighlightTransferInputDto {
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TermHighlightExportResultDto {
+    pub count: usize,
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TermHighlightImportResultDto {
+    pub imported: usize,
 }
 
 impl From<ContentColorSettings> for ContentColorSettingsDto {
@@ -65,6 +90,12 @@ impl From<ContentColorSettings> for ContentColorSettingsDto {
             number: settings.number,
             english: settings.english,
             marker: settings.marker,
+            quote_color: settings.quote_color,
+            bracket_color: settings.bracket_color,
+            punctuation_color: settings.punctuation_color,
+            number_color: settings.number_color,
+            english_color: settings.english_color,
+            marker_color: settings.marker_color,
         }
     }
 }
@@ -79,6 +110,12 @@ impl From<ContentColorSettingsDto> for ContentColorSettings {
             number: settings.number,
             english: settings.english,
             marker: settings.marker,
+            quote_color: settings.quote_color,
+            bracket_color: settings.bracket_color,
+            punctuation_color: settings.punctuation_color,
+            number_color: settings.number_color,
+            english_color: settings.english_color,
+            marker_color: settings.marker_color,
         }
     }
 }

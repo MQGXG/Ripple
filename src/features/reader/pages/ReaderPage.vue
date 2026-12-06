@@ -59,11 +59,15 @@ import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader
 import { recordReadingSession } from '@/features/stats/services/stats'
 import {
   applyContentColors,
+  createTermHighlight,
   defaultContentColorSettings,
   deleteTermHighlight,
+  exportTermHighlights,
   getContentColorSettings,
+  importTermHighlights,
   listTermHighlights,
   saveContentColorSettings,
+  updateTermHighlight,
 } from '@/features/reader/services/termHighlights'
 import {
   createAnnotation,
@@ -127,6 +131,7 @@ const termEditGroup = ref<TermHighlight | null>(null)
 const termEditInitialTerms = ref('')
 const termGroupBusy = ref(false)
 const termGroupError = ref<string | null>(null)
+const termGroupNotice = ref<string | null>(null)
 const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -907,6 +912,129 @@ async function deleteTermGroup(group: TermHighlight) {
   }
 }
 
+async function mergeTermGroups() {  if (termGroupBusy.value) return
+
+  const buckets = new Map<string, TermHighlight[]>()
+
+  for (const group of termHighlights.value) {
+    const key = `${group.color}|${group.bookId ?? 'global'}`
+    const bucket = buckets.get(key) ?? []
+    bucket.push(group)
+    buckets.set(key, bucket)
+  }
+
+  const merges = [...buckets.values()].filter((bucket) => bucket.length > 1)
+
+  if (merges.length === 0) {
+    termGroupError.value = '没有同色同作用域的高亮词需要合并。'
+    return
+  }
+
+  if (!window.confirm(`将 ${merges.length} 组同色高亮词合并？`)) return
+
+  termGroupBusy.value = true
+  termGroupError.value = null
+
+  try {
+    for (const bucket of merges) {
+      const [first, ...rest] = bucket
+      if (!first) continue
+      const terms: string[] = []
+
+      for (const group of bucket) {
+        for (const term of group.terms) {
+          if (!terms.some((existing) => existing.toLowerCase() === term.toLowerCase())) {
+            terms.push(term)
+          }
+        }
+      }
+
+      await updateTermHighlight(first.id, {
+        bookId: first.bookId,
+        color: first.color,
+        terms,
+      })
+
+      for (const group of rest) {
+        await deleteTermHighlight(group.id)
+      }
+    }
+
+    await reloadTermHighlights()
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  } finally {
+    termGroupBusy.value = false
+  }
+}
+
+async function splitTermGroup(group: TermHighlight) {
+  if (termGroupBusy.value) return
+
+  if (!window.confirm(`把「${group.terms.join('、')}」按词拆分为独立分组？`)) return
+
+  termGroupBusy.value = true
+  termGroupError.value = null
+
+  try {
+    for (const term of group.terms) {
+      await createTermHighlight({
+        bookId: group.bookId,
+        color: group.color,
+        terms: [term],
+      })
+    }
+
+    await deleteTermHighlight(group.id)
+    await reloadTermHighlights()
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  } finally {
+    termGroupBusy.value = false
+  }
+}
+
+async function exportTermGroups() {
+  if (termGroupBusy.value) return
+
+  termGroupBusy.value = true
+  termGroupError.value = null
+  termGroupNotice.value = null
+
+  try {
+    const result = await exportTermHighlights()
+
+    if (result) {
+      termGroupNotice.value = `已导出 ${result.count} 组高亮词。`
+    }
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  } finally {
+    termGroupBusy.value = false
+  }
+}
+
+async function importTermGroups() {
+  if (termGroupBusy.value) return
+
+  termGroupBusy.value = true
+  termGroupError.value = null
+  termGroupNotice.value = null
+
+  try {
+    const imported = await importTermHighlights()
+
+    if (imported !== null) {
+      await reloadTermHighlights()
+      termGroupNotice.value = `已导入 ${imported} 组高亮词。`
+    }
+  } catch (cause) {
+    termGroupError.value = toIpcError(cause).message
+  } finally {
+    termGroupBusy.value = false
+  }
+}
+
 async function onTermGroupSaved() {
   termGroupError.value = null
 
@@ -914,6 +1042,79 @@ async function onTermGroupSaved() {
     await reloadTermHighlights()
   } catch (cause) {
     termGroupError.value = toIpcError(cause).message
+  }
+}
+
+function locateTermInText(term: string): boolean {
+  const root = textViewer.value
+
+  if (!root) return false
+
+  const needle = term.trim().toLowerCase()
+
+  if (!needle) return false
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let node = walker.nextNode()
+
+  while (node) {
+    const text = node.textContent ?? ''
+    const index = text.toLowerCase().indexOf(needle)
+
+    if (index >= 0) {
+      const range = document.createRange()
+      range.setStart(node, index)
+      range.setEnd(node, index + needle.length)
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+      const rect = range.getBoundingClientRect()
+      const rootRect = root.getBoundingClientRect()
+      root.scrollTop += rect.top - rootRect.top - root.clientHeight / 3
+      return true
+    }
+
+    node = walker.nextNode()
+  }
+
+  return false
+}
+
+async function locateTermGroup(group: TermHighlight) {
+  const term = group.terms[0]
+
+  if (!term) return
+
+  if (!contentColorSettings.value.enabled) {
+    await toggleContentColoring()
+  }
+
+  if (mode.value === 'text') {
+    locateTermInText(term)
+    return
+  }
+
+  if (mode.value === 'epub') {
+    adapter.locateTerm(term)
+    return
+  }
+
+  if (mode.value === 'pdf') {
+    const matches = await pdfAdapter.search(term, 1)
+    const match = matches[0]
+
+    if (!match) return
+
+    await applyLocator(match.locator)
+
+    if (match.locator.type === 'pdf') {
+      pdfAdapter.setSearchHighlight({
+        page: match.locator.page,
+        start: match.locator.start ?? 0,
+        length: match.locator.length ?? 0,
+        fill: readerPalette.value.accent,
+      })
+    }
   }
 }
 
@@ -2557,6 +2758,7 @@ onUnmounted(() => {
       :content-color-enabled="contentColorSettings.enabled"
       :term-busy="termGroupBusy"
       :term-error="termGroupError"
+      :term-notice="termGroupNotice"
       :highlight-colors="readerHighlights"
       :bookmark-busy="bookmarkBusy"
       :can-bookmark="hasLocation"
@@ -2588,6 +2790,10 @@ onUnmounted(() => {
       @create-term-group="openCreateTermGroup"
       @edit-term-group="openEditTermGroup"
       @delete-term-group="deleteTermGroup"
+      @select-term-group="locateTermGroup"
+      @merge-term-groups="mergeTermGroups"
+      @import-term-groups="importTermGroups"
+      @export-term-groups="exportTermGroups"
       @toggle-content-color="toggleContentColoring"
       @remove-annotation="removeAnnotation"
       @update-highlight-color="changeHighlightColor"
@@ -2728,6 +2934,7 @@ onUnmounted(() => {
         :initial-terms="termEditInitialTerms"
         @close="termEditOpen = false"
         @saved="onTermGroupSaved"
+        @split="splitTermGroup"
       />
 
       <ReaderSelectionToolbar

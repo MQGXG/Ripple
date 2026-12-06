@@ -32,6 +32,38 @@
     ],
     "persistedAfterReload": { "color": "rose", "terms": ["路明非", "楚子航"] }
   },
+  "categoryColorCustomization": {
+    "punctuationChangedFrom": "teal",
+    "punctuationChangedTo": "rose",
+    "highlightsAfter": [
+      { "key": "ripple-term-azure", "size": 4 },
+      { "key": "ripple-term-rose", "size": 7 },
+      { "key": "ripple-term-cinnabar", "size": 1 }
+    ]
+  },
+  "sidebarLocate": {
+    "clickedTerm": "路明非",
+    "selection": "路明非"
+  },
+  "mergeSplit": {
+    "before": [
+      { "color": "azure", "terms": ["路明非"] },
+      { "color": "azure", "terms": ["楚子航"] }
+    ],
+    "afterMerge": [{ "color": "azure", "terms": ["路明非", "楚子航"] }],
+    "afterSplit": [
+      { "color": "azure", "terms": ["路明非"] },
+      { "color": "azure", "terms": ["楚子航"] }
+    ]
+  },
+  "transfer": {
+    "exported": 2,
+    "importedAfterClear": 2
+  },
+  "crossNodeQuote": {
+    "input": "<span>“你</span><span>好”</span>",
+    "matched": "你好"
+  },
   "categoryToggle": {
     "punctuationOffRemovedTeal": true,
     "punctuationOnRestored": true
@@ -78,7 +110,13 @@
       "punctuation": true,
       "number": true,
       "english": true,
-      "marker": true
+      "marker": true,
+      "quoteColor": "cinnabar",
+      "bracketColor": "azure",
+      "punctuationColor": "teal",
+      "numberColor": "amber",
+      "englishColor": "indigo",
+      "markerColor": "plum"
     },
     "remainingReadingSessions": 0,
     "books": ["龙族"],

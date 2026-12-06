@@ -390,6 +390,47 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.applyContentColorsToContents()
   }
 
+  locateTerm(term: string): boolean {
+    const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
+
+    if (!contents) return false
+
+    const list = Array.isArray(contents) ? contents : [contents]
+    const needle = term.trim().toLowerCase()
+
+    if (!needle) return false
+
+    for (const item of list) {
+      const doc = item.document
+
+      if (!doc?.body) continue
+
+      const walker = doc.createTreeWalker(doc.body, 4)
+      let node = walker.nextNode()
+
+      while (node) {
+        const text = node.textContent ?? ''
+        const index = text.toLowerCase().indexOf(needle)
+
+        if (index >= 0) {
+          const range = doc.createRange()
+          range.setStart(node, index)
+          range.setEnd(node, index + needle.length)
+          const selection = item.window.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+          const element = node.parentElement
+          element?.scrollIntoView({ block: 'center' })
+          return true
+        }
+
+        node = walker.nextNode()
+      }
+    }
+
+    return false
+  }
+
   private applyContentColorsToContents(): void {
     const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
 

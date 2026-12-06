@@ -22,6 +22,12 @@ struct ContentColorSettingsRow {
     number: i64,
     english: i64,
     marker: i64,
+    quote_color: String,
+    bracket_color: String,
+    punctuation_color: String,
+    number_color: String,
+    english_color: String,
+    marker_color: String,
 }
 
 impl TryFrom<TermHighlightRow> for TermHighlight {
@@ -52,6 +58,19 @@ pub struct TermHighlightRepository<'a> {
 impl<'a> TermHighlightRepository<'a> {
     pub fn new(pool: &'a SqlitePool) -> Self {
         Self { pool }
+    }
+
+    pub async fn list_all(&self) -> Result<Vec<TermHighlight>, AppError> {
+        let rows = sqlx::query_as::<_, TermHighlightRow>(
+            "SELECT id, book_id, color, terms_json, created_at, updated_at
+             FROM term_highlights ORDER BY created_at ASC, id ASC",
+        )
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(TermHighlight::try_from)
+            .collect::<Result<Vec<_>, _>>()
     }
 
     pub async fn list(&self, book_id: Option<&str>) -> Result<Vec<TermHighlight>, AppError> {
@@ -169,7 +188,8 @@ impl<'a> TermHighlightRepository<'a> {
 
     pub async fn content_color_settings(&self) -> Result<ContentColorSettings, AppError> {
         let row = sqlx::query_as::<_, ContentColorSettingsRow>(
-            "SELECT enabled, quote, bracket, punctuation, number, english, marker
+            "SELECT enabled, quote, bracket, punctuation, number, english, marker,
+                    quote_color, bracket_color, punctuation_color, number_color, english_color, marker_color
              FROM content_color_settings WHERE id = 'default'",
         )
         .fetch_optional(self.pool)
@@ -184,6 +204,12 @@ impl<'a> TermHighlightRepository<'a> {
                 number: row.number != 0,
                 english: row.english != 0,
                 marker: row.marker != 0,
+                quote_color: row.quote_color,
+                bracket_color: row.bracket_color,
+                punctuation_color: row.punctuation_color,
+                number_color: row.number_color,
+                english_color: row.english_color,
+                marker_color: row.marker_color,
             })
             .unwrap_or_default())
     }
@@ -195,8 +221,9 @@ impl<'a> TermHighlightRepository<'a> {
     ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO content_color_settings
-             (id, enabled, quote, bracket, punctuation, number, english, marker, updated_at)
-             VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?)
+             (id, enabled, quote, bracket, punctuation, number, english, marker,
+              quote_color, bracket_color, punctuation_color, number_color, english_color, marker_color, updated_at)
+             VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
                enabled = excluded.enabled,
                quote = excluded.quote,
@@ -205,6 +232,12 @@ impl<'a> TermHighlightRepository<'a> {
                number = excluded.number,
                english = excluded.english,
                marker = excluded.marker,
+               quote_color = excluded.quote_color,
+               bracket_color = excluded.bracket_color,
+               punctuation_color = excluded.punctuation_color,
+               number_color = excluded.number_color,
+               english_color = excluded.english_color,
+               marker_color = excluded.marker_color,
                updated_at = excluded.updated_at",
         )
         .bind(i64::from(settings.enabled))
@@ -214,6 +247,12 @@ impl<'a> TermHighlightRepository<'a> {
         .bind(i64::from(settings.number))
         .bind(i64::from(settings.english))
         .bind(i64::from(settings.marker))
+        .bind(&settings.quote_color)
+        .bind(&settings.bracket_color)
+        .bind(&settings.punctuation_color)
+        .bind(&settings.number_color)
+        .bind(&settings.english_color)
+        .bind(&settings.marker_color)
         .bind(updated_at)
         .execute(self.pool)
         .await?;

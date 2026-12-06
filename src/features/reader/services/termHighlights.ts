@@ -1,7 +1,14 @@
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { ContentColorSettingsSchema, TermHighlightListSchema, TermHighlightSchema } from '@/services/ipc/schemas'
+import {
+  ContentColorSettingsSchema,
+  TermHighlightExportResultSchema,
+  TermHighlightImportResultSchema,
+  TermHighlightListSchema,
+  TermHighlightSchema,
+} from '@/services/ipc/schemas'
 
 interface HighlightRegistryLike {
   set: (name: string, highlight: unknown) => void
@@ -30,6 +37,12 @@ const DEFAULT_SETTINGS: ContentColorSettings = {
   number: true,
   english: true,
   marker: true,
+  quoteColor: 'cinnabar',
+  bracketColor: 'azure',
+  punctuationColor: 'teal',
+  numberColor: 'amber',
+  englishColor: 'indigo',
+  markerColor: 'plum',
 }
 
 export const defaultContentColorSettings: ContentColorSettings = DEFAULT_SETTINGS
@@ -41,6 +54,15 @@ const CATEGORY_COLORS: Record<string, string> = {
   number: 'amber',
   english: 'indigo',
   marker: 'plum',
+}
+
+const CATEGORY_COLOR_KEYS: Record<string, keyof ContentColorSettings> = {
+  quote: 'quoteColor',
+  bracket: 'bracketColor',
+  punctuation: 'punctuationColor',
+  number: 'numberColor',
+  english: 'englishColor',
+  marker: 'markerColor',
 }
 
 const QUOTE_PAIRS: Array<[string, string]> = [
@@ -157,6 +179,82 @@ function shouldSkip(parent: HTMLElement | null): boolean {
 function resolveDocument(target: Document | HTMLElement): Document | null {
   if (target.nodeType === 9) return target as Document
   return target.ownerDocument
+}
+
+function addCrossNodeDelimitedRanges(
+  doc: Document,
+  target: Document | HTMLElement,
+  settings: ContentColorSettings,
+  buckets: Map<string, Range[]>,
+): number {
+  if (!settings.quote && !settings.bracket) return 0
+
+  const nodes: Text[] = []
+  const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT)
+  let node = walker.nextNode()
+
+  while (node) {
+    if (node.nodeType === 3 && !shouldSkip(node.parentElement) && (node.textContent?.length ?? 0) > 0) {
+      nodes.push(node as Text)
+    }
+
+    node = walker.nextNode()
+  }
+
+  if (nodes.length < 2) return 0
+
+  const offsets: Array<{ node: Text; start: number; end: number }> = []
+  let text = ''
+  let cursor = 0
+
+  for (const textNode of nodes) {
+    const length = textNode.textContent?.length ?? 0
+    offsets.push({ node: textNode, start: cursor, end: cursor + length })
+    text += textNode.textContent ?? ''
+    cursor += length
+  }
+
+  const locate = (offset: number): { node: Text; offset: number } | null => {
+    for (const item of offsets) {
+      if (offset <= item.end) {
+        return { node: item.node, offset: Math.max(0, offset - item.start) }
+      }
+    }
+
+    return null
+  }
+
+  let added = 0
+  const categories: Array<[boolean, Array<[string, string]>, string]> = [
+    [settings.quote, QUOTE_PAIRS, settings.quoteColor],
+    [settings.bracket, BRACKET_PAIRS, settings.bracketColor],
+  ]
+
+  for (const [enabled, pairs, color] of categories) {
+    if (!enabled) continue
+
+    for (const [start, end] of findPairs(text, pairs)) {
+      if (end - start > 500) continue
+
+      const startPoint = locate(start)
+      const endPoint = locate(end)
+
+      if (!startPoint || !endPoint || startPoint.node === endPoint.node) continue
+
+      const range = doc.createRange()
+      range.setStart(startPoint.node, startPoint.offset)
+      range.setEnd(endPoint.node, endPoint.offset)
+      const bucket = buckets.get(color) ?? []
+
+      if (bucket.length < MAX_RANGES_PER_COLOR) {
+        bucket.push(range)
+        buckets.set(color, bucket)
+        added += 1
+      }
+    }
+  }
+
+  return added
 }
 
 function addRange(
@@ -319,9 +417,12 @@ export function applyContentColors(
   )
   const buckets = new Map<string, Range[]>()
   const categories: Record<string, number> = {}
+  let totalRanges = addCrossNodeDelimitedRanges(doc, target, settings, buckets)
+  if (totalRanges > 0) {
+    categories.quote = totalRanges
+  }
   const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
-  let totalRanges = 0
 
   while (node) {
     const parent = node.parentElement
@@ -386,7 +487,10 @@ export function applyContentColors(
 
       for (const [category, enabled, matches] of semantic) {
         if (!enabled || matches.length === 0) continue
-        const color = CATEGORY_COLORS[category] ?? 'teal'
+        const colorKey = CATEGORY_COLOR_KEYS[category]
+        const color = colorKey
+          ? String(settings[colorKey] ?? CATEGORY_COLORS[category] ?? 'teal')
+          : CATEGORY_COLORS[category] ?? 'teal'
         let added = 0
 
         for (const [start, end] of matches) {
@@ -499,4 +603,35 @@ export async function saveContentColorSettings(
   const raw = await invokeCommand<unknown>(Commands.contentColorSettingsSet, { settings })
 
   return ContentColorSettingsSchema.parse(raw)
+}
+
+export async function exportTermHighlights(): Promise<{ count: number; path: string } | null> {
+  const date = new Date().toISOString().slice(0, 10)
+  const path = await save({
+    defaultPath: `观澜高亮词-${date}.json`,
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+  })
+
+  if (!path) return null
+
+  const raw = await invokeCommand<unknown>(Commands.termHighlightsExport, {
+    input: { path },
+  })
+
+  return TermHighlightExportResultSchema.parse(raw)
+}
+
+export async function importTermHighlights(): Promise<number | null> {
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+  })
+
+  if (!selected || Array.isArray(selected)) return null
+
+  const raw = await invokeCommand<unknown>(Commands.termHighlightsImport, {
+    input: { path: selected },
+  })
+
+  return TermHighlightImportResultSchema.parse(raw).imported
 }

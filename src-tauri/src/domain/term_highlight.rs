@@ -17,6 +17,12 @@ pub struct ContentColorSettings {
     pub number: bool,
     pub english: bool,
     pub marker: bool,
+    pub quote_color: String,
+    pub bracket_color: String,
+    pub punctuation_color: String,
+    pub number_color: String,
+    pub english_color: String,
+    pub marker_color: String,
 }
 
 impl Default for ContentColorSettings {
@@ -29,6 +35,12 @@ impl Default for ContentColorSettings {
             number: true,
             english: true,
             marker: true,
+            quote_color: "cinnabar".to_string(),
+            bracket_color: "azure".to_string(),
+            punctuation_color: "teal".to_string(),
+            number_color: "amber".to_string(),
+            english_color: "indigo".to_string(),
+            marker_color: "plum".to_string(),
         }
     }
 }

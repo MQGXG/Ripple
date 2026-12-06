@@ -1,5 +1,6 @@
 use chrono::Utc;
 use sqlx::SqlitePool;
+use std::path::Path;
 use uuid::Uuid;
 
 use crate::domain::term_highlight::{ContentColorSettings, TermHighlight};
@@ -27,6 +28,11 @@ pub struct UpdateTermHighlightInput {
     pub book_id: Option<String>,
     pub color: String,
     pub terms: Vec<String>,
+}
+
+pub struct TermHighlightExportResult {
+    pub count: usize,
+    pub path: String,
 }
 
 pub struct TermHighlightService<'a> {
@@ -142,6 +148,100 @@ impl<'a> TermHighlightService<'a> {
             .await?;
         repository.content_color_settings().await
     }
+
+    pub async fn export(&self, path: &str) -> Result<TermHighlightExportResult, AppError> {
+        let path = validate_export_path(path)?;
+        let groups = TermHighlightRepository::new(self.pool).list_all().await?;
+        let items = groups
+            .iter()
+            .map(|group| {
+                serde_json::json!({
+                    "bookId": group.book_id,
+                    "color": group.color,
+                    "terms": group.terms,
+                })
+            })
+            .collect::<Vec<_>>();
+        let content = serde_json::to_string_pretty(&serde_json::json!({
+            "version": 1,
+            "exportedAt": Utc::now().to_rfc3339(),
+            "groups": items,
+        }))
+        .map_err(|_| invalid("生成高亮词导出内容失败"))?;
+
+        std::fs::write(&path, content)
+            .map_err(|_| AppError::business("TERM_HIGHLIGHT_EXPORT_FAILED", "写入导出文件失败"))?;
+
+        Ok(TermHighlightExportResult {
+            count: groups.len(),
+            path: path.to_string_lossy().to_string(),
+        })
+    }
+
+    pub async fn import(&self, path: &str) -> Result<usize, AppError> {
+        let path = validate_import_path(path)?;
+        let content = std::fs::read_to_string(&path)
+            .map_err(|_| AppError::business("TERM_HIGHLIGHT_IMPORT_FAILED", "读取导入文件失败"))?;
+        let value: serde_json::Value = serde_json::from_str(&content).map_err(|_| {
+            AppError::business("TERM_HIGHLIGHT_IMPORT_FAILED", "导入文件不是合法 JSON")
+        })?;
+        let groups = value
+            .get("groups")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| invalid("导入文件缺少 groups 数组"))?;
+        let repository = TermHighlightRepository::new(self.pool);
+        let existing = repository.list_all().await?;
+        let mut keys: std::collections::HashSet<String> = existing
+            .iter()
+            .map(|group| group_key(group.book_id.as_deref(), &group.color, &group.terms))
+            .collect();
+        let mut imported = 0;
+
+        for item in groups {
+            let book_id = item
+                .get("bookId")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string);
+            let color = item
+                .get("color")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| invalid("高亮词缺少 color"))?;
+            let terms = item
+                .get("terms")
+                .and_then(serde_json::Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
+                })
+                .ok_or_else(|| invalid("高亮词缺少 terms"))?;
+            let normalized_color = normalize_color(color)?;
+            let normalized_terms = normalize_terms(terms)?;
+            let book_id = normalize_book_id(book_id)?;
+
+            if let Some(book_id) = book_id.as_deref() {
+                ensure_book_exists(self.pool, book_id).await?;
+            }
+
+            let key = group_key(book_id.as_deref(), &normalized_color, &normalized_terms);
+
+            if !keys.insert(key) {
+                continue;
+            }
+
+            self.create(CreateTermHighlightInput {
+                book_id,
+                color: normalized_color,
+                terms: normalized_terms,
+            })
+            .await?;
+            imported += 1;
+        }
+
+        Ok(imported)
+    }
 }
 
 fn normalize_book_id(book_id: Option<String>) -> Result<Option<String>, AppError> {
@@ -218,6 +318,64 @@ fn normalize_terms(terms: Vec<String>) -> Result<Vec<String>, AppError> {
 
 fn invalid(message: impl Into<String>) -> AppError {
     AppError::business("TERM_HIGHLIGHT_INVALID_INPUT", message)
+}
+
+fn validate_export_path(path: &str) -> Result<std::path::PathBuf, AppError> {
+    let path = path.trim();
+
+    if path.is_empty() || path.chars().count() > 4_096 {
+        return Err(invalid("导出路径为空或过长"));
+    }
+
+    let target = Path::new(path);
+
+    if target.is_dir() {
+        return Err(invalid("导出路径不能是目录"));
+    }
+
+    let parent = target
+        .parent()
+        .ok_or_else(|| invalid("导出路径缺少父目录"))?;
+
+    if !parent.exists() {
+        return Err(invalid("导出目录不存在"));
+    }
+
+    Ok(target.to_path_buf())
+}
+
+fn validate_import_path(path: &str) -> Result<std::path::PathBuf, AppError> {
+    let path = path.trim();
+
+    if path.is_empty() || path.chars().count() > 4_096 {
+        return Err(invalid("导入路径为空或过长"));
+    }
+
+    let target = Path::new(path);
+
+    if !target.is_file() {
+        return Err(AppError::business(
+            "TERM_HIGHLIGHT_IMPORT_FAILED",
+            "导入文件不存在",
+        ));
+    }
+
+    Ok(target.to_path_buf())
+}
+
+fn group_key(book_id: Option<&str>, color: &str, terms: &[String]) -> String {
+    let mut terms = terms
+        .iter()
+        .map(|term| term.to_lowercase())
+        .collect::<Vec<_>>();
+    terms.sort();
+
+    format!(
+        "{}|{}|{}",
+        book_id.unwrap_or("global"),
+        color,
+        terms.join("\u{1}")
+    )
 }
 
 fn not_found() -> AppError {
@@ -330,6 +488,12 @@ mod tests {
                 number: false,
                 english: true,
                 marker: false,
+                quote_color: "cinnabar".to_string(),
+                bracket_color: "azure".to_string(),
+                punctuation_color: "teal".to_string(),
+                number_color: "amber".to_string(),
+                english_color: "indigo".to_string(),
+                marker_color: "plum".to_string(),
             })
             .await
             .expect("save");
@@ -340,6 +504,58 @@ mod tests {
 
         let loaded = service.content_color_settings().await.expect("loaded");
         assert_eq!(loaded, saved);
+    }
+
+    #[tokio::test]
+    async fn exports_and_imports_groups() {
+        let pool = test_pool().await;
+        let service = TermHighlightService::new(&pool);
+
+        service
+            .create(input(None, "cinnabar", &["路明非"]))
+            .await
+            .expect("global");
+        service
+            .create(input(Some("book-1"), "azure", &["卡塞尔学院"]))
+            .await
+            .expect("book");
+
+        let dir = std::env::temp_dir().join(format!("ripple-term-export-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("terms.json");
+        let path_string = path.to_string_lossy().to_string();
+
+        let exported = service.export(&path_string).await.expect("export");
+        assert_eq!(exported.count, 2);
+
+        let all = service
+            .list(Some("book-1".to_string()))
+            .await
+            .expect("list");
+        for group in all {
+            service.delete(&group.id).await.expect("delete");
+        }
+        assert!(service
+            .list(Some("book-1".to_string()))
+            .await
+            .expect("empty")
+            .is_empty());
+
+        let imported = service.import(&path_string).await.expect("import");
+        assert_eq!(imported, 2);
+        assert_eq!(
+            service
+                .list(Some("book-1".to_string()))
+                .await
+                .expect("list")
+                .len(),
+            2
+        );
+
+        let duplicate = service.import(&path_string).await.expect("import again");
+        assert_eq!(duplicate, 0);
+
+        std::fs::remove_dir_all(dir).expect("cleanup");
     }
 
     #[tokio::test]

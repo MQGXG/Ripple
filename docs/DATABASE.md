@@ -88,9 +88,9 @@
 
 ### `content_color_settings`
 
-`id`（固定 `default`）、`enabled`、`quote`、`bracket`、`punctuation`、`number`、`english`、`marker`、`updated_at`
+`id`（固定 `default`）、`enabled`、`quote`、`bracket`、`punctuation`、`number`、`english`、`marker`、`quote_color`、`bracket_color`、`punctuation_color`、`number_color`、`english_color`、`marker_color`、`updated_at`
 
-内容上色总开关与 6 个语义分类开关。关闭总开关后不绘制任何上色；分类关闭时对应 token 回退为正文色。
+内容上色总开关、6 个语义分类开关与分类颜色。关闭总开关后不绘制任何上色；分类关闭时对应 token 回退为正文色；分类颜色只保存颜色键。
 
 ### `documents`
 

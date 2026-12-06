@@ -88,6 +88,8 @@ pub fn run() {
             commands::term_highlights::term_highlights_delete,
             commands::term_highlights::content_color_settings_get,
             commands::term_highlights::content_color_settings_set,
+            commands::term_highlights::term_highlights_export,
+            commands::term_highlights::term_highlights_import,
             commands::reader::reader_get_progress,
             commands::reader::reader_save_progress,
             commands::reader::reader_get_recent,

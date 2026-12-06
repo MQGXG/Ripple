@@ -24,6 +24,7 @@ const props = defineProps<{
   contentColorEnabled: boolean
   termBusy: boolean
   termError: string | null
+  termNotice: string | null
   highlightColors: Array<{ name: string; hex: string }>
   bookmarkBusy: boolean
   canBookmark: boolean
@@ -59,6 +60,10 @@ const emit = defineEmits<{
   createTermGroup: []
   editTermGroup: [group: TermHighlight]
   deleteTermGroup: [group: TermHighlight]
+  selectTermGroup: [group: TermHighlight]
+  mergeTermGroups: []
+  importTermGroups: []
+  exportTermGroups: []
   toggleContentColor: []
 }>()
 
@@ -301,6 +306,7 @@ watch(
       <template v-else-if="tab === 'terms'">
         <div class="space-y-3">
           <p v-if="termError" class="text-xs text-danger">{{ termError }}</p>
+          <p v-if="termNotice" class="text-xs text-accent">{{ termNotice }}</p>
           <div class="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -338,6 +344,36 @@ watch(
             class="w-full rounded-md border border-line bg-surface/70 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
           />
 
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-ink/30">点击词条定位，编辑按钮改色</span>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                :disabled="termBusy"
+                @click="emit('importTermGroups')"
+              >
+                导入
+              </button>
+              <button
+                type="button"
+                class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                :disabled="termBusy"
+                @click="emit('exportTermGroups')"
+              >
+                导出
+              </button>
+              <button
+                type="button"
+                class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                :disabled="termBusy"
+                @click="emit('mergeTermGroups')"
+              >
+                合并同色
+              </button>
+            </div>
+          </div>
+
           <p
             v-if="filteredTermGroups.length === 0"
             class="px-2 py-8 text-center text-sm text-ink/45"
@@ -357,7 +393,7 @@ watch(
               <button
                 type="button"
                 class="min-w-0 flex-1 text-left"
-                @click="emit('editTermGroup', group)"
+                @click="emit('selectTermGroup', group)"
               >
                 <span class="block truncate text-sm text-ink/75">
                   {{ group.terms.slice(0, 3).join('、') }}
@@ -368,6 +404,14 @@ watch(
                 <span class="mt-0.5 block text-[10px] text-ink/35">
                   {{ termScopeLabel(group) }} · {{ group.terms.length }} 个词
                 </span>
+              </button>
+              <button
+                type="button"
+                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-accent disabled:opacity-40"
+                :disabled="termBusy"
+                @click="emit('editTermGroup', group)"
+              >
+                编辑
               </button>
               <button
                 type="button"

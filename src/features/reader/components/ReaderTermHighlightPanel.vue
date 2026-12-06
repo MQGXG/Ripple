@@ -44,14 +44,55 @@ const editing = computed(() => Boolean(form.id))
 const globalGroups = computed(() => groups.value.filter((group) => !group.bookId))
 const bookGroups = computed(() => groups.value.filter((group) => group.bookId))
 
-const categoryOptions = [
-  { key: 'quote' as const, label: '引号内文字', color: 'cinnabar' },
-  { key: 'bracket' as const, label: '括号内文字', color: 'azure' },
-  { key: 'punctuation' as const, label: '标点', color: 'teal' },
-  { key: 'number' as const, label: '数字', color: 'amber' },
-  { key: 'english' as const, label: '字母', color: 'indigo' },
-  { key: 'marker' as const, label: '特殊标记', color: 'plum' },
-] as const
+const categoryOptions = computed(() => [
+  { key: 'quote' as const, label: '引号内文字', color: props.settings.quoteColor },
+  { key: 'bracket' as const, label: '括号内文字', color: props.settings.bracketColor },
+  { key: 'punctuation' as const, label: '标点', color: props.settings.punctuationColor },
+  { key: 'number' as const, label: '数字', color: props.settings.numberColor },
+  { key: 'english' as const, label: '字母', color: props.settings.englishColor },
+  { key: 'marker' as const, label: '特殊标记', color: props.settings.markerColor },
+])
+
+const categoryColorOptions = computed(() => [
+  { key: 'quoteColor' as const, label: '引号' },
+  { key: 'bracketColor' as const, label: '括号' },
+  { key: 'punctuationColor' as const, label: '标点' },
+  { key: 'numberColor' as const, label: '数字' },
+  { key: 'englishColor' as const, label: '字母' },
+  { key: 'markerColor' as const, label: '标记' },
+])
+
+const colorEditingKey = ref<keyof ContentColorSettings | null>(null)
+const editingColorValue = computed(() =>
+  colorEditingKey.value ? String(props.settings[colorEditingKey.value]) : '',
+)
+
+function applyCategoryColor(color: string) {
+  if (!colorEditingKey.value) return
+  void updateCategoryColor(colorEditingKey.value, color)
+}
+
+async function updateCategoryColor(
+  key: keyof ContentColorSettings,
+  color: string,
+) {
+  if (settingsSaving.value) return
+
+  settingsSaving.value = true
+  error.value = null
+
+  try {
+    const saved = await saveContentColorSettings({
+      ...props.settings,
+      [key]: color,
+    })
+    emit('settingsChange', saved)
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    settingsSaving.value = false
+  }
+}
 
 async function toggleSetting(key: keyof ContentColorSettings) {
   if (settingsSaving.value) return
@@ -259,6 +300,32 @@ onMounted(() => {
               ></span>
               <span class="truncate">{{ option.label }}</span>
             </button>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+            <span class="text-[11px] text-ink/40">分类颜色</span>
+            <button
+              v-for="option in categoryColorOptions"
+              :key="option.key"
+              type="button"
+              :data-category-color="option.key"
+              class="rounded-full border px-2 py-0.5 text-[10px] text-ink/55 transition hover:border-accent/40 hover:text-ink"
+              :class="colorEditingKey === option.key ? 'border-accent/50 bg-accent/10' : 'border-line'"
+              :disabled="!settings.enabled || settingsSaving"
+              @click="colorEditingKey = colorEditingKey === option.key ? null : option.key"
+            >
+              <span
+                class="mr-1 inline-block h-2 w-2 rounded-full align-middle"
+                :style="{ backgroundColor: `var(${termColorVar(String(settings[option.key]))})` }"
+              ></span>
+              {{ option.label }}
+            </button>
+          </div>
+          <div v-if="colorEditingKey" class="mt-2">
+            <ColorPalette
+              :model-value="editingColorValue"
+              @update:model-value="applyCategoryColor"
+            />
           </div>
         </section>
 

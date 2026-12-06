@@ -35,6 +35,8 @@ export const Commands = {
   termHighlightsDelete: 'term_highlights_delete',
   contentColorSettingsGet: 'content_color_settings_get',
   contentColorSettingsSet: 'content_color_settings_set',
+  termHighlightsExport: 'term_highlights_export',
+  termHighlightsImport: 'term_highlights_import',
   notesList: 'notes_list',
   notesCreate: 'notes_create',
   notesUpdate: 'notes_update',

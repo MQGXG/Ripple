@@ -6,6 +6,7 @@ use crate::application::term_highlights::{
 };
 use crate::dto::term_highlight::{
     ContentColorSettingsDto, CreateTermHighlightInputDto, TermHighlightDto,
+    TermHighlightExportResultDto, TermHighlightImportResultDto, TermHighlightTransferInputDto,
     UpdateTermHighlightInputDto,
 };
 use crate::error::AppError;
@@ -80,4 +81,31 @@ pub async fn content_color_settings_set(
         .save_content_color_settings(settings.into())
         .await
         .map(ContentColorSettingsDto::from)
+}
+
+#[tauri::command]
+pub async fn term_highlights_export(
+    state: State<'_, AppState>,
+    input: TermHighlightTransferInputDto,
+) -> Result<TermHighlightExportResultDto, AppError> {
+    let result = TermHighlightService::new(&state.pool)
+        .export(&input.path)
+        .await?;
+
+    Ok(TermHighlightExportResultDto {
+        count: result.count,
+        path: result.path,
+    })
+}
+
+#[tauri::command]
+pub async fn term_highlights_import(
+    state: State<'_, AppState>,
+    input: TermHighlightTransferInputDto,
+) -> Result<TermHighlightImportResultDto, AppError> {
+    let imported = TermHighlightService::new(&state.pool)
+        .import(&input.path)
+        .await?;
+
+    Ok(TermHighlightImportResultDto { imported })
 }

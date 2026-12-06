@@ -420,6 +420,12 @@ describe('reader helpers', () => {
       number: false,
       english: false,
       marker: false,
+      quoteColor: 'cinnabar',
+      bracketColor: 'azure',
+      punctuationColor: 'teal',
+      numberColor: 'amber',
+      englishColor: 'indigo',
+      markerColor: 'plum',
     })
 
     expect(result.terms).toBe(2)
@@ -461,6 +467,12 @@ describe('reader helpers', () => {
       number: true,
       english: true,
       marker: true,
+      quoteColor: 'cinnabar',
+      bracketColor: 'azure',
+      punctuationColor: 'teal',
+      numberColor: 'amber',
+      englishColor: 'indigo',
+      markerColor: 'plum',
     })
 
     expect(result.categories.quote).toBeGreaterThan(0)
@@ -468,6 +480,51 @@ describe('reader helpers', () => {
     expect(result.categories.number).toBeGreaterThan(0)
     expect(result.categories.english).toBeGreaterThan(0)
     expect(registry.size).toBeGreaterThanOrEqual(4)
+
+    root.remove()
+  })
+
+  it('matches quotes across text nodes and uses custom category colors', () => {
+    const registry = new Map<string, { ranges: Range[] }>()
+    class FakeHighlight {
+      ranges: Range[]
+
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges
+      }
+    }
+
+    Object.defineProperty(window, 'CSS', {
+      value: { highlights: registry },
+      configurable: true,
+    })
+    Object.defineProperty(window, 'Highlight', {
+      value: FakeHighlight,
+      configurable: true,
+    })
+
+    const root = document.createElement('div')
+    root.innerHTML = '<p><span>“你</span><span>好”</span></p>'
+    document.body.append(root)
+
+    const result = applyContentColors(root, [], {
+      enabled: true,
+      quote: true,
+      bracket: false,
+      punctuation: false,
+      number: false,
+      english: false,
+      marker: false,
+      quoteColor: 'rose',
+      bracketColor: 'azure',
+      punctuationColor: 'teal',
+      numberColor: 'amber',
+      englishColor: 'indigo',
+      markerColor: 'plum',
+    })
+
+    expect(result.categories.quote).toBeGreaterThan(0)
+    expect(registry.get('ripple-term-rose')?.ranges[0]?.toString()).toBe('你好')
 
     root.remove()
   })

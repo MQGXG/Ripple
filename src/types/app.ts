@@ -228,6 +228,12 @@ export interface ContentColorSettings {
   number: boolean
   english: boolean
   marker: boolean
+  quoteColor: string
+  bracketColor: string
+  punctuationColor: string
+  numberColor: string
+  englishColor: string
+  markerColor: string
 }
 
 export interface Excerpt {

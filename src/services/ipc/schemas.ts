@@ -261,6 +261,21 @@ export const ContentColorSettingsSchema = z.object({
   number: z.boolean(),
   english: z.boolean(),
   marker: z.boolean(),
+  quoteColor: z.string(),
+  bracketColor: z.string(),
+  punctuationColor: z.string(),
+  numberColor: z.string(),
+  englishColor: z.string(),
+  markerColor: z.string(),
+})
+
+export const TermHighlightExportResultSchema = z.object({
+  count: z.number().int().nonnegative(),
+  path: z.string(),
+})
+
+export const TermHighlightImportResultSchema = z.object({
+  imported: z.number().int().nonnegative(),
 })
 
 export const CitedExcerptSchema = z.object({

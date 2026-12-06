@@ -167,8 +167,10 @@
 - `term_highlights_create`：`{ input: { bookId?, color, terms: string[] } }` → `TermHighlight`。
 - `term_highlights_update`：`{ input: { id, bookId?, color, terms: string[] } }` → `TermHighlight`。
 - `term_highlights_delete`：`{ id }` → `void`，硬删除分组。
-- `content_color_settings_get`：无入参 → `{ enabled, quote, bracket, punctuation, number, english, marker }`；未保存时返回默认值（总开关关闭，分类开启）。
-- `content_color_settings_set`：`{ settings: { enabled, quote, bracket, punctuation, number, english, marker } }` → 保存后的设置。
+- `content_color_settings_get`：无入参 → `{ enabled, quote, bracket, punctuation, number, english, marker, quoteColor, bracketColor, punctuationColor, numberColor, englishColor, markerColor }`；未保存时返回默认值（总开关关闭，分类开启，分类颜色为默认 6 色）。
+- `content_color_settings_set`：`{ settings: { enabled, ...分类开关与分类颜色 } }` → 保存后的设置。
+- `term_highlights_export`：`{ input: { path } }` → `{ count, path }`，导出全部术语组 JSON。
+- `term_highlights_import`：`{ input: { path } }` → `{ imported }`，按 `bookId + color + terms` 去重导入。
 - 返回字段：`id`、`bookId`、`color`、`terms`、`createdAt`、`updatedAt`；`bookId` 为空表示全局。
 - `color` 只允许 `cinnabar` / `amber` / `olive` / `jade` / `teal` / `azure` / `indigo` / `plum` / `gold` / `rose`；每组最多 30 个术语，单个术语 ≤ 50 字符。
 - 渲染优先级：自定义术语 > 标点 / 数字 / 字母 / 特殊标记 > 引号 / 括号内文字。

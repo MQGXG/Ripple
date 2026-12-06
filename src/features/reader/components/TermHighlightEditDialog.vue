@@ -19,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   saved: [group: TermHighlight]
+  split: [group: TermHighlight]
 }>()
 
 const form = reactive({
@@ -125,6 +126,25 @@ async function save() {
             <option value="book">本书：{{ bookTitle }}</option>
             <option value="global">全局：所有书籍</option>
           </select>
+        </div>
+
+        <div v-if="group" class="flex flex-wrap items-center gap-2 text-[11px]">
+          <button
+            v-if="group.bookId && form.scope === 'book'"
+            type="button"
+            class="rounded border border-accent/30 px-2 py-1 text-accent transition hover:bg-accent/10"
+            @click="form.scope = 'global'"
+          >
+            收藏到全局
+          </button>
+          <button
+            v-if="group.terms.length > 1"
+            type="button"
+            class="rounded border border-line px-2 py-1 text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+            @click="emit('split', group); emit('close')"
+          >
+            按词拆分
+          </button>
         </div>
 
         <p v-if="error" class="text-xs text-danger">{{ error }}</p>

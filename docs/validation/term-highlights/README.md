@@ -29,10 +29,15 @@
 - 交互：
   - 阅读器顶栏新增「上色」按钮，一键开关，开启时高亮。
   - 阅读侧栏新增「高亮词」页签：总开关、搜索、新建、分组列表、编辑与删除。
-  - 点击分组打开「编辑高亮词」对话框，使用共享 10 色调色板改色。
-  - More 菜单「内容上色」打开完整面板，包含总开关、6 个分类开关与术语组管理。
+  - 点击分组定位到正文首个匹配词；单独「编辑」按钮打开编辑对话框。
+  - 编辑对话框使用共享 10 色调色板改色，支持收藏到全局与按词拆分。
+  - 侧栏支持导入 / 导出 JSON、合并同色同作用域分组。
+  - More 菜单「内容上色」打开完整面板，包含总开关、6 个分类开关、分类颜色自定义与术语组管理。
   - 选区浮条「上色」把选中文字带入新建对话框。
   - 设置持久化，刷新后保留。
+- 跨文本节点：
+  - 引号 / 括号匹配会跨过同一阅读面内的多个文本节点，能处理样式拆分后的引号；
+  - 单个跨节点范围限制 500 字符，避免未闭合引号造成大段误上色。
 
 ## 验证结果
 
@@ -46,14 +51,20 @@
 | 侧栏高亮词         | 目录 / 书签 / 标注 / 摘录 / 高亮词五个页签       | `term-sidebar.png`                      |
 | 编辑高亮词         | 10 色调色板、术语输入与作用范围                  | `term-edit-dialog.png`                  |
 | 调色板改色         | 由 azure 改为 rose，正文与列表颜色同步           | `term-sidebar-rose.png`、`result.json`  |
+| 分类颜色自定义     | 标点由 teal 改为 rose，正文标点同步              | `category-colors.png`、`result.json`    |
+| 侧栏点击定位       | 点击「路明非」后选中正文中的「路明非」           | `result.json`                           |
+| 合并同色           | 两个 azure 分组合并为「路明非、楚子航」          | `merge-split.png`、`result.json`        |
+| 按词拆分           | 合并组拆分为两个单词组                           | `merge-split.png`、`result.json`        |
+| 导入 / 导出        | 导出 2 组，清空后导入 2 组                       | `result.json`                           |
+| 跨文本节点引号     | `<span>“你</span><span>好”</span>` 匹配为「你好」 | `pnpm test`                             |
 | 刷新持久化         | 刷新后总开关与分类设置恢复，颜色重新应用         | `result.json`                           |
 | TXT 上色           | 路明非 cinnabar、门 jade，本书优先于全局 azure   | `term-txt.png`、`result.json`           |
 | PDF 上色           | Ripple amber、PDF teal                           | `term-pdf.png`、`result.json`           |
 | EPUB 上色          | 路明非 azure、卡塞尔学院 jade                    | `term-epub.png`、`result.json`          |
 | 管理面板           | 分别展示本书 / 全局分组，颜色显示中文名          | `term-panel.png`                        |
 | 面板新建分组       | 新增「楚子航」分组成功                           | `result.json`                           |
-| Rust 测试          | 103 passed                                       | `cargo test`                            |
-| 前端测试           | 43 passed                                        | `pnpm test`                             |
+| Rust 测试          | 104 passed                                       | `cargo test`                            |
+| 前端测试           | 44 passed                                        | `pnpm test`                             |
 | `clippy` / `fmt`   | 通过                                             | 命令输出                                |
 | `typecheck` / `lint` / `build` | 通过                                | 命令输出                                |
 | `check:theme`      | 通过                                             | 命令输出                                |
@@ -66,6 +77,8 @@
 - `term-sidebar.png`：阅读侧栏「高亮词」页签与分组列表。
 - `term-edit-dialog.png`：编辑高亮词对话框与 10 色调色板。
 - `term-sidebar-rose.png`：使用调色板改为玫红后的列表与正文。
+- `category-colors.png`：分类颜色自定义，标点改为玫红。
+- `merge-split.png`：合并同色与按词拆分后的分组列表。
 - `term-txt.png`：TXT 自定义术语（路明非 / 门）。
 - `term-pdf.png`：PDF 文本层术语上色。
 - `term-epub.png`：EPUB iframe 内术语上色。
