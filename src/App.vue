@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import AppNavIcon from '@/components/ui/AppNavIcon.vue'
 import { useAppearance } from '@/theme/useAppearance'
 import {
+  isCompanionWindow,
   isDetachedReaderWindow,
   isTauriRuntime,
 } from '@/features/reader/services/readerWindows'
@@ -13,11 +14,34 @@ import {
 const { backgroundStyle, sidebarStyle } = useAppearance()
 const router = useRouter()
 const detached = isDetachedReaderWindow()
+const companion = isCompanionWindow()
 
 let unlistenDocked: UnlistenFn | null = null
+let unlistenCompanion: UnlistenFn | null = null
 
 onMounted(async () => {
-  if (detached || !isTauriRuntime()) return
+  if (!isTauriRuntime()) return
+
+  if (companion) {
+    unlistenCompanion = await listen<{ bookId?: string; locatorJson?: string | null }>(
+      'reader-companion-navigate',
+      async (event) => {
+        const bookId = event.payload?.bookId
+
+        if (!bookId) return
+
+        const query = {
+          detached: '1',
+          companion: '1',
+          ...(event.payload?.locatorJson ? { locator: event.payload.locatorJson } : {}),
+        }
+        await router.push({ name: 'reader', params: { id: bookId }, query })
+      },
+    )
+    return
+  }
+
+  if (detached) return
 
   unlistenDocked = await listen<{ bookId?: string; locatorJson?: string | null }>(
     'reader-window-docked',
@@ -40,6 +64,8 @@ onMounted(async () => {
 onUnmounted(() => {
   unlistenDocked?.()
   unlistenDocked = null
+  unlistenCompanion?.()
+  unlistenCompanion = null
 })
 
 type SidebarState = 'expanded' | 'collapsed' | 'hidden'

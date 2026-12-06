@@ -65,9 +65,9 @@
 
 独立阅读窗约定：
 
-- `reader_window_open`：`{ bookId, locatorJson? }` → `{ label, created }`。
-- 同一本书 label 固定为 `reader-<bookId>`；已存在时聚焦并返回 `created: false`。
-- 全局最多 3 个 `reader-*` 窗口；超出返回 `READER_WINDOW_LIMIT`。
+- `reader_window_open`：`{ bookId, locatorJson?, companion? }` → `{ label, created }`。
+- 独立阅读窗：label 固定为 `reader-<bookId>`；已存在时聚焦并返回 `created: false`；全局最多 3 个，数量统计排除伴读窗。
+- 伴读窗：`companion: true` 时 label 固定 `reader-float`，无边框、置顶、跳过任务栏；已存在时发送 `reader-companion-navigate` 并聚焦，不新建。
 - `bookId` 只允许字母、数字与 `-`，且必须存在；`locatorJson` ≤ 8 KB。
 - 错误码：`READER_WINDOW_INVALID_INPUT`、`READER_WINDOW_BOOK_NOT_FOUND`、`READER_WINDOW_LIMIT`、`READER_WINDOW_CREATE_FAILED`。
 

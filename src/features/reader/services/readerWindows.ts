@@ -12,6 +12,7 @@ import { ReaderWindowOpenedSchema } from '@/services/ipc/schemas'
 export const MAX_READER_WINDOWS = 3
 
 const READER_WINDOW_PREFIX = 'reader-'
+const COMPANION_WINDOW_LABEL = 'reader-float'
 const BOUNDS_STORAGE_KEY = 'ripple.reader.windowBounds'
 const BOOK_ID_PATTERN = /^[0-9a-zA-Z-]{1,64}$/
 
@@ -46,6 +47,16 @@ export function isDetachedReaderWindow(): boolean {
 
   try {
     return getCurrentWindow().label.startsWith(READER_WINDOW_PREFIX)
+  } catch {
+    return false
+  }
+}
+
+export function isCompanionWindow(): boolean {
+  if (!isTauriRuntime()) return false
+
+  try {
+    return getCurrentWindow().label === COMPANION_WINDOW_LABEL
   } catch {
     return false
   }
@@ -187,6 +198,23 @@ export async function openReaderWindow(
   const raw = await invokeCommand<unknown>(Commands.readerWindowOpen, {
     bookId,
     locatorJson: locatorJson ?? null,
+    companion: false,
+  })
+  const opened = ReaderWindowOpenedSchema.parse(raw)
+
+  return { label: opened.label, created: opened.created }
+}
+
+export async function openCompanionWindow(
+  bookId: string,
+  locatorJson?: string | null,
+): Promise<ReaderWindowOpenResult> {
+  readerWindowLabel(bookId)
+
+  const raw = await invokeCommand<unknown>(Commands.readerWindowOpen, {
+    bookId,
+    locatorJson: locatorJson ?? null,
+    companion: true,
   })
   const opened = ReaderWindowOpenedSchema.parse(raw)
 

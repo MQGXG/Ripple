@@ -597,10 +597,32 @@ IPC：
 
 | 位置 | 内容 |
 | --- | --- |
-| `src-tauri/src/commands/reader_window.rs` | 独立窗创建、单例与上限 |
+| `src-tauri/src/commands/reader_window.rs` | 独立窗 / 伴读窗创建、单例与上限 |
 | `src/features/reader/services/readerWindows.ts` | 打开、收回、位置记忆 |
 | `src/App.vue` | 独立窗隐藏主侧栏、主窗收回事件 |
 | `src/features/reader/pages/ReaderPage.vue` | 独立窗入口、locator 同步 |
 | `src-tauri/capabilities/reader-window.json` | 独立窗能力 |
 
 验证记录见 [独立阅读窗验证](validation/reader-window/README.md)。
+
+## 20. 伴读窗（P2）
+
+- 阅读页「更多 → 伴读窗」打开一个置顶小窗，替代原「摸鱼模式」。
+- 全局只允许一个伴读窗，label 固定 `reader-float`；再次打开会切换目标书与 locator，不新建窗口。
+- 无系统边框、置顶、跳过任务栏；默认 480×360，最小 320×240。
+- 紧凑顶栏：书名 + `Aa` + `更多` + `收回`；顶栏空白区域可拖动窗口。
+- 紧凑底栏：上一页 / 章节 / 进度 / 下一页。
+- 伴读窗与独立阅读窗共享同一套 `reader_window_open`；独立窗数量上限排除 `reader-float`。
+- 位置与尺寸按 `companion` 键记忆。
+- 未做全局热键、鼠标离开弱化、置顶 / 任务栏开关 UI；这些属于 P2.1。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src-tauri/src/commands/reader_window.rs` | 独立窗 / 伴读窗创建、单例与上限 |
+| `src/features/reader/services/readerWindows.ts` | 伴读窗打开、收回、位置记忆 |
+| `src/App.vue` | 伴读窗导航事件、主侧栏隐藏 |
+| `src/features/reader/pages/ReaderPage.vue` | 伴读窗紧凑外壳与拖拽 |
+
+验证记录见 [伴读窗验证](validation/reader-companion/README.md)。

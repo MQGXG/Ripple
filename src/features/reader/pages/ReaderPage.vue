@@ -52,7 +52,9 @@ import {
 } from '@/features/reader/services/readerBackground'
 import {
   dockReaderWindow,
+  isCompanionWindow,
   isDetachedReaderWindow,
+  openCompanionWindow,
   openReaderWindow,
   restoreReaderWindowBounds,
   trackReaderWindowBounds,
@@ -131,6 +133,8 @@ import { buttonVariants } from '@/components/ui/buttonStyles'
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detached = isDetachedReaderWindow()
+const companion = isCompanionWindow()
+const windowBoundsKey = companion ? 'companion' : bookId.value
 const detail = ref<BookDetail | null>(null)
 const activeFile = ref<BookFile | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
@@ -415,11 +419,15 @@ const readerPalette = computed(() =>
     : baseReaderPalette.value,
 )
 const readerThemeVars = computed(() => readerPaletteCssVars(readerPalette.value))
-const chromeTopInset = computed(() => (preferences.value.chromePinned ? 56 : 0))
-const chromeBottomInset = computed(() => (preferences.value.chromePinned ? 44 : 0))
+const chromeTopInset = computed(() =>
+  companion ? 36 : preferences.value.chromePinned ? 56 : 0,
+)
+const chromeBottomInset = computed(() =>
+  companion ? 34 : preferences.value.chromePinned ? 44 : 0,
+)
 const panelInsetStyle = computed(() => ({
-  top: chromeVisible.value ? '56px' : '0px',
-  bottom: chromeVisible.value ? '44px' : '0px',
+  top: companion || chromeVisible.value ? `${companion ? 36 : 56}px` : '0px',
+  bottom: companion || chromeVisible.value ? `${companion ? 34 : 44}px` : '0px',
 }))
 const readerContentStyle = computed<ReaderContentStyle>(() => ({
   background: readerPalette.value.background,
@@ -1429,6 +1437,28 @@ async function openDetachedWindow() {
   } catch (cause) {
     showNotice(toIpcError(cause).message)
   }
+}
+
+async function openCompanion() {
+  if (!isTauriRuntime()) return
+
+  try {
+    await openCompanionWindow(bookId.value, currentLocatorJson())
+  } catch (cause) {
+    showNotice(toIpcError(cause).message)
+  }
+}
+
+function onCompanionHeaderPointerDown(event: PointerEvent) {
+  if (!companion) return
+
+  const target = event.target as Element | null
+
+  if (target?.closest('button, a, input, textarea, select, [data-no-drag]')) return
+
+  void getCurrentWindow()
+    .startDragging()
+    .catch(() => {})
 }
 
 async function dockToMainWindow() {
@@ -2775,6 +2805,15 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleChromePin,
   },
   {
+    id: 'reader.openCompanion',
+    label: '伴读窗',
+    keys: [],
+    when: () => !companion && mode.value !== null,
+    run: () => {
+      void openCompanion()
+    },
+  },
+  {
     id: 'reader.openWindow',
     label: '独立阅读窗',
     keys: [],
@@ -2818,6 +2857,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfRotate',
     'reader.pdfInfo',
     'reader.termHighlights',
+    'reader.openCompanion',
     'reader.openWindow',
     'reader.dockWindow',
     'reader.toggleFullscreen',
@@ -2980,12 +3020,12 @@ onMounted(() => {
 
   if (detached) {
     void (async () => {
-      await restoreReaderWindowBounds(bookId.value)
-      windowBoundsCleanup = trackReaderWindowBounds(bookId.value)
+      await restoreReaderWindowBounds(windowBoundsKey)
+      windowBoundsCleanup = trackReaderWindowBounds(windowBoundsKey)
     })()
   }
 
-  if (!preferences.value.chromePinned) {
+  if (!companion && !preferences.value.chromePinned) {
     scheduleChromeHide(3000)
   }
   document.addEventListener('fullscreenchange', onFullscreenChange)
@@ -3059,7 +3099,7 @@ onUnmounted(() => {
       <div class="absolute inset-x-0 top-1/2 h-px bg-accent/30"></div>
     </div>
     <div
-      v-if="!preferences.chromePinned"
+      v-if="!companion && !preferences.chromePinned"
       class="absolute inset-x-0 top-0 z-20 h-3"
       aria-hidden="true"
       @mouseenter="revealChrome(1200)"
@@ -3079,52 +3119,66 @@ onUnmounted(() => {
     </div>
 
     <header
-      class="absolute inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas/95 px-4 py-2 shadow-sm backdrop-blur transition-all duration-300"
-      :class="
-        chromeVisible
+      class="absolute inset-x-0 top-0 z-30 flex items-center border-b border-line bg-canvas/95 shadow-sm backdrop-blur transition-all duration-300"
+      :class="[
+        companion ? 'gap-1 px-2 py-1.5' : 'gap-3 px-4 py-2',
+        companion || chromeVisible
           ? 'translate-y-0 opacity-100'
-          : 'pointer-events-none -translate-y-full opacity-0'
-      "
+          : 'pointer-events-none -translate-y-full opacity-0',
+      ]"
       @mouseenter="onChromeEnter"
       @mouseleave="onChromeLeave"
       @focusin="revealChrome()"
+      @pointerdown="onCompanionHeaderPointerDown"
     >
-      <RouterLink v-if="!detached" to="/library" :class="buttonVariants('ghost', 'xs')">
-        ← 书库
-      </RouterLink>
-      <Button v-else variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">
-        收回主窗
-      </Button>
-      <span class="min-w-0 flex-1 truncate text-sm font-medium">
-        {{ detail?.title ?? '阅读' }}
-      </span>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()"> 侧栏 </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSearch"> 搜索 </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
-        Aa
-      </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        :disabled="loading"
-        :class="contentColorSettings.enabled ? 'text-accent' : ''"
-        title="内容上色"
-        aria-label="内容上色"
-        :aria-pressed="contentColorSettings.enabled"
-        @click="toggleContentColoring"
-      >
-        上色
-      </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu"> 更多 </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        :disabled="loading"
-        :aria-label="preferences.chromePinned ? '取消固定工具栏' : '固定工具栏'"
-        @click="toggleChromePin"
-      >
-        {{ preferences.chromePinned ? '已固定' : '固定' }}
-      </Button>
+      <template v-if="companion">
+        <span class="min-w-0 flex-1 truncate text-xs font-medium">
+          {{ detail?.title ?? '伴读' }}
+        </span>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
+          Aa
+        </Button>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu">更多</Button>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">收回</Button>
+      </template>
+      <template v-else>
+        <RouterLink v-if="!detached" to="/library" :class="buttonVariants('ghost', 'xs')">
+          ← 书库
+        </RouterLink>
+        <Button v-else variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">
+          收回主窗
+        </Button>
+        <span class="min-w-0 flex-1 truncate text-sm font-medium">
+          {{ detail?.title ?? '阅读' }}
+        </span>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()"> 侧栏 </Button>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSearch"> 搜索 </Button>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
+          Aa
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          :disabled="loading"
+          :class="contentColorSettings.enabled ? 'text-accent' : ''"
+          title="内容上色"
+          aria-label="内容上色"
+          :aria-pressed="contentColorSettings.enabled"
+          @click="toggleContentColoring"
+        >
+          上色
+        </Button>
+        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu"> 更多 </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          :disabled="loading"
+          :aria-label="preferences.chromePinned ? '取消固定工具栏' : '固定工具栏'"
+          @click="toggleChromePin"
+        >
+          {{ preferences.chromePinned ? '已固定' : '固定' }}
+        </Button>
+      </template>
     </header>
 
     <ReaderMoreMenu
@@ -3409,19 +3463,20 @@ onUnmounted(() => {
     </div>
 
     <div
-      v-if="!preferences.chromePinned"
+      v-if="!companion && !preferences.chromePinned"
       class="absolute inset-x-0 bottom-0 z-20 h-3"
       aria-hidden="true"
       @mouseenter="revealChrome(1200)"
     ></div>
 
     <footer
-      class="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-line bg-canvas/95 px-4 py-1.5 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
-      :class="
-        chromeVisible
+      class="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-line bg-canvas/95 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
+      :class="[
+        companion ? 'gap-2 px-2 py-1' : 'gap-4 px-4 py-1.5',
+        companion || chromeVisible
           ? 'translate-y-0 opacity-100'
-          : 'pointer-events-none translate-y-full opacity-0'
-      "
+          : 'pointer-events-none translate-y-full opacity-0',
+      ]"
       @mouseenter="onChromeEnter"
       @mouseleave="onChromeLeave"
       @focusin="revealChrome()"
@@ -3444,10 +3499,10 @@ onUnmounted(() => {
         <span v-else class="min-w-0 truncate">{{ currentLabel }}</span>
       </span>
       <span class="flex shrink-0 items-center gap-3 tabular-nums">
-        <span v-if="mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
-        <span v-if="activeFile">{{ formatBytes(activeFile.fileSize) }}</span>
-        <span v-if="mode === 'text'">UTF-8</span>
-        <span v-if="mode === 'pdf'" class="flex items-center gap-1">
+        <span v-if="!companion && mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
+        <span v-if="!companion && activeFile">{{ formatBytes(activeFile.fileSize) }}</span>
+        <span v-if="!companion && mode === 'text'">UTF-8</span>
+        <span v-if="!companion && mode === 'pdf'" class="flex items-center gap-1">
           <button
             type="button"
             class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
@@ -3467,7 +3522,7 @@ onUnmounted(() => {
           </button>
         </span>
         <span>{{ percentLabel }}</span>
-        <span>{{ modeLabel }}</span>
+        <span v-if="!companion">{{ modeLabel }}</span>
         <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>
       </span>
     </footer>
