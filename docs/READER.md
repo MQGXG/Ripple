@@ -150,6 +150,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 字体只使用系统字体：系统黑体、宋体，不打包商业字体。
 - 阅读配色为项目原创：宣纸、青禾、墨色、雪白；每套有亮色与暗色两侧。
 - 配色模式：跟随外观 / 浅色 / 深色。阅读页可以使用与应用皮肤不同的明暗配色。
+- 自定义背景色：在预设配色之外可选取任意背景色；正文、强调色、边框、选区色按对比度自动推导，保证正文对比度 ≥ 4.5、强调色对比度 ≥ 3；选择任一预设配色会自动关闭自定义背景。只作用于阅读页根节点，不写入其他页面。
 - 阅读页只在根节点局部覆盖语义 token，不修改 `App.vue` 或其他页面。
 - EPUB：`EpubReaderAdapter.setReaderStyle()` 通过 epub.js `themes.registerCss()` + `select()` / `update()` 注入 iframe，并在新 section 渲染时重新应用。
 - TXT / Markdown：同一套字号、行距、页宽、对齐、段间距作用在正文；章节按空行拆段。
@@ -165,6 +166,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | 位置                                                     | 内容                               |
 | -------------------------------------------------------- | ---------------------------------- |
 | `src/theme/readerPalettes.ts`                            | 阅读配色预设与语义 token 映射      |
+| `src/theme/colorMath.ts`                                 | 颜色解析、混色与对比度推导         |
 | `src/features/reader/services/readerPreferences.ts`      | 偏好默认值、校验、持久化           |
 | `src/features/reader/services/readerStyles.ts`           | EPUB 样式生成、字体栈              |
 | `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板                  |

@@ -108,7 +108,11 @@ import type {
 } from '@/types/app'
 import { formatBytes } from '@/utils/format'
 import { highlightColorNames, type HighlightColorName } from '@/theme/highlightColors'
-import { readerPaletteCssVars, resolveReaderPalette } from '@/theme/readerPalettes'
+import {
+  deriveCustomBackgroundPalette,
+  readerPaletteCssVars,
+  resolveReaderPalette,
+} from '@/theme/readerPalettes'
 import { useAppearance } from '@/theme/useAppearance'
 import Button from '@/components/ui/Button.vue'
 import { buttonVariants } from '@/components/ui/buttonStyles'
@@ -345,8 +349,16 @@ const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
 const readerThemeSide = computed<'light' | 'dark'>(() =>
   preferences.value.paletteMode === 'follow' ? effectiveTheme.value : preferences.value.paletteMode,
 )
-const readerPalette = computed(() =>
+const baseReaderPalette = computed(() =>
   resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
+)
+const readerPalette = computed(() =>
+  preferences.value.customBackgroundEnabled
+    ? deriveCustomBackgroundPalette(
+        baseReaderPalette.value,
+        preferences.value.customBackgroundColor,
+      )
+    : baseReaderPalette.value,
 )
 const readerThemeVars = computed(() => readerPaletteCssVars(readerPalette.value))
 const chromeTopInset = computed(() => (preferences.value.chromePinned ? 56 : 0))

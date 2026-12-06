@@ -6,6 +6,8 @@ const allowHex = new Set([
   'styles/tokens.css',
   'theme/highlightColors.ts',
   'theme/readerPalettes.ts',
+  // 颜色计算模块需要以基准色推导对比度，属于 theme 层，不直接用于页面样式。
+  'theme/colorMath.ts',
 ])
 const allowWhite = new Set(['features/reader/services/pdfReader.ts'])
 

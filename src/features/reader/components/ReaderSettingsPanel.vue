@@ -81,6 +81,23 @@ function paletteStyle(id: string) {
     borderColor: id === props.modelValue.paletteId ? colors.accent : colors.border,
   }
 }
+
+function selectPalette(id: string) {
+  emit('update:modelValue', {
+    ...props.modelValue,
+    paletteId: id,
+    customBackgroundEnabled: false,
+  })
+}
+
+function toggleCustomBackground() {
+  update('customBackgroundEnabled', !props.modelValue.customBackgroundEnabled)
+}
+
+function updateCustomBackgroundColor(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  update('customBackgroundColor', value)
+}
 </script>
 
 <template>
@@ -327,7 +344,7 @@ function paletteStyle(id: string) {
             :style="paletteStyle(palette.id)"
             :class="palette.id === modelValue.paletteId ? 'ring-1 ring-accent' : ''"
             :aria-pressed="palette.id === modelValue.paletteId"
-            @click="update('paletteId', palette.id)"
+            @click="selectPalette(palette.id)"
           >
             <span class="block text-xs font-medium">{{ palette.name }}</span>
             <span class="mt-1 flex gap-1">
@@ -345,6 +362,34 @@ function paletteStyle(id: string) {
               ></span>
             </span>
           </button>
+        </div>
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs text-ink/50">自定义背景色</p>
+            <p class="mt-1 text-[11px] leading-5 text-ink/35">
+              只覆盖阅读页背景，正文颜色会自动适配；关闭后恢复配色背景。
+            </p>
+          </div>
+          <Button variant="secondary" size="xs" @click="toggleCustomBackground">
+            {{ modelValue.customBackgroundEnabled ? '已开启' : '已关闭' }}
+          </Button>
+        </div>
+
+        <div v-if="modelValue.customBackgroundEnabled" class="mt-3 flex items-center gap-3">
+          <input
+            :value="modelValue.customBackgroundColor"
+            type="color"
+            aria-label="自定义阅读背景色"
+            class="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5"
+            @input="updateCustomBackgroundColor"
+          />
+          <span class="rounded border border-line bg-surface/60 px-2 py-1 font-mono text-[11px] text-ink/55">
+            {{ modelValue.customBackgroundColor }}
+          </span>
+          <span class="text-[11px] text-ink/30">背景已覆盖当前配色</span>
         </div>
       </section>
 

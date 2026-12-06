@@ -1,9 +1,14 @@
 import { ref } from 'vue'
 import { defaultReaderPaletteId, readerPalettes } from '@/theme/readerPalettes'
+import { normalizeHexColor } from '@/theme/colorMath'
 import type { ReaderFontFamily } from './readerStyles'
 
 export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
 export type ReaderTextAlign = 'left' | 'justify'
+
+const defaultPalette =
+  readerPalettes.find((palette) => palette.id === defaultReaderPaletteId) ?? readerPalettes[0]
+export const defaultCustomBackgroundColor = defaultPalette.light.background
 
 export interface ReaderPreferences {
   version: 1
@@ -23,6 +28,8 @@ export interface ReaderPreferences {
   chromePinned: boolean
   pdfZoom: number
   pdfRotation: number
+  customBackgroundEnabled: boolean
+  customBackgroundColor: string
 }
 
 export const readerPreferenceLimits = {
@@ -53,6 +60,8 @@ export const defaultReaderPreferences: ReaderPreferences = {
   chromePinned: true,
   pdfZoom: 1,
   pdfRotation: 0,
+  customBackgroundEnabled: false,
+  customBackgroundColor: defaultCustomBackgroundColor,
 }
 
 const STORAGE_KEY = 'ripple.reader.preferences'
@@ -187,6 +196,14 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       readerPreferenceLimits.pdfZoom.step,
     ),
     pdfRotation: normalizePdfRotation(source.pdfRotation),
+    customBackgroundEnabled:
+      typeof source.customBackgroundEnabled === 'boolean'
+        ? source.customBackgroundEnabled
+        : defaultReaderPreferences.customBackgroundEnabled,
+    customBackgroundColor: normalizeHexColor(
+      source.customBackgroundColor,
+      defaultReaderPreferences.customBackgroundColor,
+    ),
   }
 }
 

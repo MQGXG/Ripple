@@ -1,0 +1,21 @@
+{
+  "book": "龙族",
+  "chapter": "第4章 卡塞尔之门 (2)",
+  "dark": {
+    "canvas": "#1e2630",
+    "text": "#f5efe4",
+    "iframeBackground": "rgb(30, 38, 48)",
+    "iframeText": "rgb(245, 239, 228)",
+    "textContrast": 13.34
+  },
+  "light": {
+    "canvas": "#f3e8d2",
+    "text": "#29241d",
+    "iframeBackground": "rgb(243, 232, 210)",
+    "iframeText": "rgb(41, 36, 29)",
+    "textContrast": 12.67
+  },
+  "persistedAfterReload": true,
+  "invalidValueFallsBack": true,
+  "paletteSelectionDisablesCustomBackground": true
+}

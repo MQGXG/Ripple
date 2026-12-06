@@ -1,4 +1,12 @@
 import type { HighlightColorName } from './highlightColors'
+import {
+  contrastRatio,
+  isDarkColor,
+  mixHex,
+  normalizeHexColor,
+  pickContrastingText,
+  pickOnAccent,
+} from './colorMath'
 
 export type ReaderPaletteThemeSide = 'light' | 'dark'
 
@@ -207,6 +215,35 @@ export function resolveReaderPalette(
 ): ReaderPaletteColors {
   const palette = findReaderPalette(id)
   return themeSide === 'dark' ? palette.dark : palette.light
+}
+
+export function deriveCustomBackgroundPalette(
+  base: ReaderPaletteColors,
+  background: string,
+): ReaderPaletteColors {
+  const bg = normalizeHexColor(background, base.background)
+  const dark = isDarkColor(bg)
+  const text = pickContrastingText(bg)
+  const accent =
+    contrastRatio(bg, base.accent) >= 3
+      ? base.accent
+      : dark
+        ? mixHex(bg, '#ffffff', 0.68)
+        : mixHex(bg, '#1f1a14', 0.68)
+
+  return {
+    ...base,
+    background: bg,
+    surface: dark ? mixHex(bg, '#ffffff', 0.08) : mixHex(bg, '#ffffff', 0.55),
+    surfaceMuted: mixHex(bg, text, 0.1),
+    text,
+    mutedText: mixHex(text, bg, 0.45),
+    heading: mixHex(text, accent, 0.35),
+    accent,
+    onAccent: pickOnAccent(accent),
+    border: mixHex(text, bg, 0.78),
+    selection: mixHex(bg, accent, 0.22),
+  }
 }
 
 /** 将阅读配色映射到语义 token，只作用于阅读页根节点。 */

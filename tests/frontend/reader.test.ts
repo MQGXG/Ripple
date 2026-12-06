@@ -27,7 +27,13 @@ import {
   isEditableTarget,
   matchesShortcut,
 } from '@/features/reader/services/readerCommands'
-import { readerPaletteCssVars, readerPalettes, resolveReaderPalette } from '@/theme/readerPalettes'
+import {
+  deriveCustomBackgroundPalette,
+  readerPaletteCssVars,
+  readerPalettes,
+  resolveReaderPalette,
+} from '@/theme/readerPalettes'
+import { contrastRatio } from '@/theme/colorMath'
 import {
   isTextHeading,
   splitTextChapters,
@@ -561,6 +567,20 @@ describe('reader helpers', () => {
     expect(formatCitation('一段原文', ' ', null)).toBe('一段原文\n\n——《未知书籍》')
   })
 
+  it('derives readable palettes for custom reader backgrounds', () => {
+    const base = resolveReaderPalette('paper', 'light')
+    const dark = deriveCustomBackgroundPalette(base, '#101418')
+    const light = deriveCustomBackgroundPalette(base, '#f5ebd8')
+
+    expect(dark.background).toBe('#101418')
+    expect(light.background).toBe('#f5ebd8')
+    expect(contrastRatio(dark.text, dark.background)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(light.text, light.background)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(dark.accent, dark.background)).toBeGreaterThanOrEqual(3)
+    expect(contrastRatio(light.accent, light.background)).toBeGreaterThanOrEqual(3)
+    expect(deriveCustomBackgroundPalette(base, 'invalid').background).toBe(base.background)
+  })
+
   it('normalizes reader preferences and clamps unsafe values', () => {    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)
 
     const normalized = normalizeReaderPreferences({
@@ -591,6 +611,18 @@ describe('reader helpers', () => {
     expect(normalizeReaderPreferences({ pdfRotation: 180 }).pdfRotation).toBe(180)
     expect(normalizeReaderPreferences({ pdfRotation: 450 }).pdfRotation).toBe(90)
     expect(normalizeReaderPreferences({ pdfRotation: '90' }).pdfRotation).toBe(0)
+    expect(
+      normalizeReaderPreferences({
+        customBackgroundEnabled: true,
+        customBackgroundColor: '#123456',
+      }),
+    ).toMatchObject({
+      customBackgroundEnabled: true,
+      customBackgroundColor: '#123456',
+    })
+    expect(
+      normalizeReaderPreferences({ customBackgroundColor: 'not-a-color' }).customBackgroundColor,
+    ).toBe(defaultReaderPreferences.customBackgroundColor)
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
