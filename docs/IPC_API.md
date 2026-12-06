@@ -42,7 +42,8 @@
 - `reader_background_get`
 - `reader_background_save`
 - `reader_background_set_image`
-- `reader_background_clear`
+- `reader_background_clear_image`
+- `reader_background_reset`
 - `reader_notes_list`
 - `reader_notes_create`
 - `reader_notes_update`
@@ -63,12 +64,13 @@
 
 阅读器背景图约定：
 
-- `reader_background_get`：`{}` → `{ enabled, relativePath, opacity, fill, blur }`。
-- `reader_background_save`：`{ settings: { enabled, opacity, fill, blur } }` → 同上；`relativePath` 不能由前端改写。
-- `reader_background_set_image`：`{ input: { path } }` → 同上；只接受 PNG / JPG / WebP，≤ 10 MB，校验文件魔数后复制到 `library/backgrounds/`。
-- `reader_background_clear`：`{}` → 设置清空并删除托管文件。
-- `opacity` 0.05–1，`blur` 0–24，`fill` 为 `cover` / `contain` / `tile`。
-- 错误码：`READER_BACKGROUND_INVALID`。
+- `reader_background_get`：`{ bookId? }` → `{ global, book }`；`book` 为 `null` 表示本书跟随全局。
+- `reader_background_save`：`{ bookId?, settings }` → 同上；`settings` 含 `enabled`、`light`、`dark`。
+- `reader_background_set_image`：`{ input: { bookId?, side, path } }` → 同上；`side` 为 `light` / `dark`，只接受 PNG / JPG / WebP，≤ 10 MB，校验文件魔数后复制到 `library/backgrounds/`。
+- `reader_background_clear_image`：`{ input: { bookId?, side } }` → 同上；只清除指定侧图片。
+- `reader_background_reset`：`{ bookId? }` → 同上；带 `bookId` 时删除本书覆盖、恢复跟随全局；不带时恢复全局默认。
+- 每个 slot 含 `relativePath`、`opacity` 0.05–1、`blur` 0–24、`fill`（`cover` / `contain` / `tile`）。
+- 错误码：`READER_BACKGROUND_INVALID`、`READER_BACKGROUND_BOOK_NOT_FOUND`。
 
 `reader_get_recent` 约定：
 

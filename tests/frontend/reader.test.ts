@@ -59,6 +59,7 @@ import {
   ReadingProgressSchema,
   ReadingStatsSchema,
   ReaderBackgroundSchema,
+  ReaderBackgroundStateSchema,
   ReaderNoteListSchema,
   ReaderNoteSchema,
   RecentBookSchema,
@@ -657,18 +658,26 @@ describe('reader helpers', () => {
   })
 
   it('validates reader background settings', () => {
-    const settings = {
-      enabled: true,
+    const slot = {
       relativePath: 'backgrounds/a.png',
       opacity: 0.4,
       fill: 'tile',
       blur: 8,
     }
+    const settings = { enabled: true, light: slot, dark: { ...slot, relativePath: null } }
     expect(ReaderBackgroundSchema.parse(settings)).toEqual(settings)
-    expect(ReaderBackgroundSchema.safeParse({ ...settings, fill: 'stretch' }).success).toBe(false)
-    expect(ReaderBackgroundSchema.safeParse({ ...settings, opacity: 2 }).success).toBe(false)
-    expect(ReaderBackgroundSchema.safeParse({ ...settings, blur: 30 }).success).toBe(false)
-    expect(ReaderBackgroundSchema.safeParse({ ...settings, relativePath: null }).success).toBe(true)
+    expect(
+      ReaderBackgroundSchema.safeParse({ ...settings, light: { ...slot, fill: 'stretch' } }).success,
+    ).toBe(false)
+    expect(
+      ReaderBackgroundSchema.safeParse({ ...settings, light: { ...slot, opacity: 2 } }).success,
+    ).toBe(false)
+    expect(
+      ReaderBackgroundSchema.safeParse({ ...settings, dark: { ...slot, blur: 30 } }).success,
+    ).toBe(false)
+    expect(
+      ReaderBackgroundStateSchema.parse({ global: settings, book: null }).book,
+    ).toBeNull()
   })
 
   it('normalizes selection toolbar actions', () => {

@@ -232,12 +232,22 @@ export interface ReaderNote {
 
 export type ReaderBackgroundFill = 'cover' | 'contain' | 'tile'
 
-export interface ReaderBackground {
-  enabled: boolean
+export interface ReaderBackgroundSlot {
   relativePath: string | null
   opacity: number
   fill: ReaderBackgroundFill
   blur: number
+}
+
+export interface ReaderBackground {
+  enabled: boolean
+  light: ReaderBackgroundSlot
+  dark: ReaderBackgroundSlot
+}
+
+export interface ReaderBackgroundState {
+  global: ReaderBackground
+  book: ReaderBackground | null
 }
 
 export interface ContentColorSettings {

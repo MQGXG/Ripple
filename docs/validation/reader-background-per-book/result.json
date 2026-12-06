@@ -1,0 +1,24 @@
+{
+  "book": "龙族",
+  "scopes": ["global", "book"],
+  "sides": ["light", "dark"],
+  "global": {
+    "light": { "opacity": 0.55, "blur": 2 },
+    "dark": { "opacity": 0.65, "blur": 6 },
+    "image": "backgrounds/87b365ef-f2e2-47b3-b602-5b56ed0c9042.png / backgrounds/606af52a-9c8e-475c-ba20-d1c83fc8c165.png"
+  },
+  "bookOverride": {
+    "light": { "opacity": 0.55, "blur": 2 },
+    "dark": { "opacity": 0.65, "blur": 6 },
+    "image": "backgrounds/c3e2877a-c236-4bc8-9e61-9930c77188e3.png / backgrounds/bda134fc-24f3-4bf1-b300-aae0e721dc08.png"
+  },
+  "globalUnchangedDuringBookOverride": true,
+  "afterBookReset": {
+    "book": null,
+    "fallbackToGlobal": true
+  },
+  "cleanup": {
+    "backgroundFiles": 0,
+    "settingRows": 0
+  }
+}

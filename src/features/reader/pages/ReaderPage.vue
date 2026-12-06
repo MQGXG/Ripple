@@ -46,7 +46,10 @@ import {
   useReaderPreferences,
 } from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
-import { useReaderBackground } from '@/features/reader/services/readerBackground'
+import {
+  backgroundSlotStyle,
+  useReaderBackground,
+} from '@/features/reader/services/readerBackground'
 import {
   splitTextChaptersWithRules,
   useReaderChapterRules,
@@ -218,11 +221,7 @@ const readingSession = {
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 const { chapterRules } = useReaderChapterRules()
-const {
-  active: backgroundActive,
-  layerStyle: backgroundLayerStyle,
-  load: loadBackground,
-} = useReaderBackground()
+const { effective: backgroundEffective, load: loadBackground } = useReaderBackground()
 
 const CURSOR_IDLE_DELAY = 1500
 const cursorIdle = ref(false)
@@ -390,6 +389,11 @@ const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
 const readerThemeSide = computed<'light' | 'dark'>(() =>
   preferences.value.paletteMode === 'follow' ? effectiveTheme.value : preferences.value.paletteMode,
 )
+const backgroundSlot = computed(() =>
+  backgroundEffective.value.enabled ? backgroundEffective.value[readerThemeSide.value] : null,
+)
+const backgroundActive = computed(() => Boolean(backgroundSlot.value?.relativePath))
+const backgroundLayerStyle = computed(() => backgroundSlotStyle(backgroundSlot.value))
 const baseReaderPalette = computed(() =>
   resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
 )
@@ -833,6 +837,7 @@ function handleBookChange(next: string, previous: string) {
   detail.value = null
   activeFile.value = null
 
+  void loadBackground(next)
   void openReader()
 }
 
@@ -2904,7 +2909,7 @@ watch(
 
 onMounted(() => {
   void openReader()
-  void loadBackground()
+  void loadBackground(bookId.value)
   void syncFullscreen()
   if (!preferences.value.chromePinned) {
     scheduleChromeHide(3000)

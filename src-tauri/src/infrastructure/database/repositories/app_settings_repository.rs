@@ -38,4 +38,13 @@ impl<'a> AppSettingsRepository<'a> {
 
         Ok(())
     }
+
+    pub async fn delete(&self, key: &str) -> Result<(), AppError> {
+        sqlx::query("DELETE FROM app_settings WHERE key = ?")
+            .bind(key)
+            .execute(self.pool)
+            .await?;
+
+        Ok(())
+    }
 }

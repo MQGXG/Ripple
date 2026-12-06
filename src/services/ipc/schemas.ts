@@ -114,12 +114,22 @@ export const ReaderNoteSchema = z.object({
 
 export const ReaderNoteListSchema = z.array(ReaderNoteSchema)
 
-export const ReaderBackgroundSchema = z.object({
-  enabled: z.boolean(),
+export const ReaderBackgroundSlotSchema = z.object({
   relativePath: z.string().nullable(),
   opacity: z.number().min(0).max(1),
   fill: z.enum(['cover', 'contain', 'tile']),
   blur: z.number().min(0).max(24),
+})
+
+export const ReaderBackgroundSchema = z.object({
+  enabled: z.boolean(),
+  light: ReaderBackgroundSlotSchema,
+  dark: ReaderBackgroundSlotSchema,
+})
+
+export const ReaderBackgroundStateSchema = z.object({
+  global: ReaderBackgroundSchema,
+  book: ReaderBackgroundSchema.nullable(),
 })
 
 export const DailyReadingSchema = z.object({
