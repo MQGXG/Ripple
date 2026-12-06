@@ -2,7 +2,7 @@ use chrono::Utc;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
-use crate::domain::term_highlight::TermHighlight;
+use crate::domain::term_highlight::{ContentColorSettings, TermHighlight};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::database::repositories::term_highlight_repository::TermHighlightRepository;
@@ -124,6 +124,23 @@ impl<'a> TermHighlightService<'a> {
         }
 
         Ok(())
+    }
+
+    pub async fn content_color_settings(&self) -> Result<ContentColorSettings, AppError> {
+        TermHighlightRepository::new(self.pool)
+            .content_color_settings()
+            .await
+    }
+
+    pub async fn save_content_color_settings(
+        &self,
+        settings: ContentColorSettings,
+    ) -> Result<ContentColorSettings, AppError> {
+        let repository = TermHighlightRepository::new(self.pool);
+        repository
+            .save_content_color_settings(&settings, &Utc::now().to_rfc3339())
+            .await?;
+        repository.content_color_settings().await
     }
 }
 
@@ -292,6 +309,37 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[tokio::test]
+    async fn saves_and_reads_content_color_settings() {
+        let pool = test_pool().await;
+        let service = TermHighlightService::new(&pool);
+
+        let defaults = service.content_color_settings().await.expect("defaults");
+        assert!(!defaults.enabled);
+        assert!(defaults.quote);
+        assert!(defaults.marker);
+
+        let saved = service
+            .save_content_color_settings(ContentColorSettings {
+                enabled: true,
+                quote: true,
+                bracket: false,
+                punctuation: true,
+                number: false,
+                english: true,
+                marker: false,
+            })
+            .await
+            .expect("save");
+        assert!(saved.enabled);
+        assert!(!saved.bracket);
+        assert!(!saved.number);
+        assert!(!saved.marker);
+
+        let loaded = service.content_color_settings().await.expect("loaded");
+        assert_eq!(loaded, saved);
     }
 
     #[tokio::test]

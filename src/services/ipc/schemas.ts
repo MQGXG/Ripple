@@ -253,6 +253,16 @@ export const TermHighlightSchema = z.object({
 
 export const TermHighlightListSchema = z.array(TermHighlightSchema)
 
+export const ContentColorSettingsSchema = z.object({
+  enabled: z.boolean(),
+  quote: z.boolean(),
+  bracket: z.boolean(),
+  punctuation: z.boolean(),
+  number: z.boolean(),
+  english: z.boolean(),
+  marker: z.boolean(),
+})
+
 export const CitedExcerptSchema = z.object({
   id: z.string(),
   bookId: z.string().nullable(),

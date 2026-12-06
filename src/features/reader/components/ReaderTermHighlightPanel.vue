@@ -4,22 +4,27 @@ import {
   createTermHighlight,
   deleteTermHighlight,
   listTermHighlights,
+  saveContentColorSettings,
   updateTermHighlight,
 } from '@/features/reader/services/termHighlights'
 import { termColors, termColorVar, isTermColor } from '@/theme/termColors'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { TermHighlight } from '@/types/app'
+import type { ContentColorSettings, TermHighlight } from '@/types/app'
 
 const props = defineProps<{
   bookId: string
   bookTitle: string
   initialTerms?: string
+  settings: ContentColorSettings
 }>()
 
 const emit = defineEmits<{
   close: []
   change: [groups: TermHighlight[]]
+  settingsChange: [settings: ContentColorSettings]
 }>()
+
+const settingsSaving = ref(false)
 
 const groups = ref<TermHighlight[]>([])
 const loading = ref(true)
@@ -37,6 +42,34 @@ const form = reactive({
 const editing = computed(() => Boolean(form.id))
 const globalGroups = computed(() => groups.value.filter((group) => !group.bookId))
 const bookGroups = computed(() => groups.value.filter((group) => group.bookId))
+
+const categoryOptions = [
+  { key: 'quote' as const, label: '引号内文字', color: 'cinnabar' },
+  { key: 'bracket' as const, label: '括号内文字', color: 'azure' },
+  { key: 'punctuation' as const, label: '标点', color: 'teal' },
+  { key: 'number' as const, label: '数字', color: 'amber' },
+  { key: 'english' as const, label: '字母', color: 'indigo' },
+  { key: 'marker' as const, label: '特殊标记', color: 'plum' },
+] as const
+
+async function toggleSetting(key: keyof ContentColorSettings) {
+  if (settingsSaving.value) return
+
+  settingsSaving.value = true
+  error.value = null
+
+  try {
+    const saved = await saveContentColorSettings({
+      ...props.settings,
+      [key]: !props.settings[key],
+    })
+    emit('settingsChange', saved)
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    settingsSaving.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -178,6 +211,56 @@ onMounted(() => {
       </header>
 
       <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <section class="rounded-lg border border-line bg-surface/50 p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-medium text-ink/70">启用内容上色</p>
+              <p class="mt-1 text-[11px] text-ink/40">
+                关闭后恢复纯正文；开启后按分类和自定义术语上色。
+              </p>
+            </div>
+            <button
+              type="button"
+              class="relative h-6 w-11 shrink-0 rounded-full transition"
+              :class="settings.enabled ? 'bg-accent' : 'bg-surface-muted'"
+              role="switch"
+              :aria-checked="settings.enabled"
+              aria-label="启用内容上色"
+              :disabled="settingsSaving"
+              @click="toggleSetting('enabled')"
+            >
+              <span
+                class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-canvas transition-all"
+                :class="settings.enabled ? 'translate-x-5' : 'translate-x-0'"
+              ></span>
+            </button>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <button
+              v-for="option in categoryOptions"
+              :key="option.key"
+              type="button"
+              class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[11px] transition"
+              :class="
+                settings[option.key]
+                  ? 'border-line bg-canvas/60 text-ink/65'
+                  : 'border-line/60 bg-transparent text-ink/30'
+              "
+              :aria-pressed="settings[option.key]"
+              :disabled="!settings.enabled || settingsSaving"
+              @click="toggleSetting(option.key)"
+            >
+              <span
+                class="h-2.5 w-2.5 shrink-0 rounded-full"
+                :class="settings[option.key] ? '' : 'opacity-30'"
+                :style="{ backgroundColor: `var(${termColorVar(option.color)})` }"
+              ></span>
+              <span class="truncate">{{ option.label }}</span>
+            </button>
+          </div>
+        </section>
+
         <form class="space-y-3 rounded-lg border border-accent/30 bg-accent/5 p-4" @submit.prevent="save">
           <div class="flex items-center justify-between gap-3">
             <p class="text-xs font-medium text-ink/70">{{ editing ? '编辑分组' : '新建分组' }}</p>

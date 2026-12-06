@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::domain::term_highlight::TermHighlight;
+use crate::domain::term_highlight::{ContentColorSettings, TermHighlight};
 use crate::error::AppError;
 
 #[derive(sqlx::FromRow)]
@@ -11,6 +11,17 @@ struct TermHighlightRow {
     terms_json: String,
     created_at: String,
     updated_at: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct ContentColorSettingsRow {
+    enabled: i64,
+    quote: i64,
+    bracket: i64,
+    punctuation: i64,
+    number: i64,
+    english: i64,
+    marker: i64,
 }
 
 impl TryFrom<TermHighlightRow> for TermHighlight {
@@ -154,5 +165,59 @@ impl<'a> TermHighlightRepository<'a> {
             .await?;
 
         Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn content_color_settings(&self) -> Result<ContentColorSettings, AppError> {
+        let row = sqlx::query_as::<_, ContentColorSettingsRow>(
+            "SELECT enabled, quote, bracket, punctuation, number, english, marker
+             FROM content_color_settings WHERE id = 'default'",
+        )
+        .fetch_optional(self.pool)
+        .await?;
+
+        Ok(row
+            .map(|row| ContentColorSettings {
+                enabled: row.enabled != 0,
+                quote: row.quote != 0,
+                bracket: row.bracket != 0,
+                punctuation: row.punctuation != 0,
+                number: row.number != 0,
+                english: row.english != 0,
+                marker: row.marker != 0,
+            })
+            .unwrap_or_default())
+    }
+
+    pub async fn save_content_color_settings(
+        &self,
+        settings: &ContentColorSettings,
+        updated_at: &str,
+    ) -> Result<(), AppError> {
+        sqlx::query(
+            "INSERT INTO content_color_settings
+             (id, enabled, quote, bracket, punctuation, number, english, marker, updated_at)
+             VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               enabled = excluded.enabled,
+               quote = excluded.quote,
+               bracket = excluded.bracket,
+               punctuation = excluded.punctuation,
+               number = excluded.number,
+               english = excluded.english,
+               marker = excluded.marker,
+               updated_at = excluded.updated_at",
+        )
+        .bind(i64::from(settings.enabled))
+        .bind(i64::from(settings.quote))
+        .bind(i64::from(settings.bracket))
+        .bind(i64::from(settings.punctuation))
+        .bind(i64::from(settings.number))
+        .bind(i64::from(settings.english))
+        .bind(i64::from(settings.marker))
+        .bind(updated_at)
+        .execute(self.pool)
+        .await?;
+
+        Ok(())
     }
 }

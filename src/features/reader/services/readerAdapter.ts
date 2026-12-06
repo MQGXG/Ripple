@@ -13,8 +13,8 @@ import type {
 import { buildEpubReaderCss } from './readerStyles'
 import { flattenToc, toReaderLocation } from './readerUtils'
 import { makeSnippet } from './textSearch'
-import { applyTermHighlights } from './termHighlights'
-import type { TermHighlight } from '@/types/app'
+import { applyContentColors, defaultContentColorSettings } from './termHighlights'
+import type { ContentColorSettings, TermHighlight } from '@/types/app'
 
 interface EpubSearchSection {
   href: string
@@ -71,6 +71,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private locationsReady = false
   private searchHighlight: string | null = null
   private termHighlights: TermHighlight[] = []
+  private contentColorSettings: ContentColorSettings = defaultContentColorSettings
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -92,7 +93,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.rendition = rendition
 
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
-      applyTermHighlights(view.document, this.termHighlights)
+      applyContentColors(view.document, this.termHighlights, this.contentColorSettings)
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
       view.document.addEventListener('keydown', (event) => {
         if (event.isComposing) return
@@ -383,12 +384,13 @@ export class EpubReaderAdapter implements ReaderAdapter {
     }
   }
 
-  setTermHighlights(groups: TermHighlight[]): void {
+  setContentColors(groups: TermHighlight[], settings: ContentColorSettings): void {
     this.termHighlights = groups
-    this.applyTermHighlightsToContents()
+    this.contentColorSettings = settings
+    this.applyContentColorsToContents()
   }
 
-  private applyTermHighlightsToContents(): void {
+  private applyContentColorsToContents(): void {
     const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
 
     if (!contents) return
@@ -397,7 +399,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     for (const item of list) {
       if (item.document) {
-        applyTermHighlights(item.document, this.termHighlights)
+        applyContentColors(item.document, this.termHighlights, this.contentColorSettings)
       }
     }
   }

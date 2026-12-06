@@ -1,5 +1,5 @@
 {
-  "groups": [
+  "customTermGroups": [
     { "bookId": null, "color": "azure", "terms": ["路明非"] },
     { "bookId": null, "color": "jade", "terms": ["卡塞尔学院"] },
     { "bookId": null, "color": "amber", "terms": ["Ripple"] },
@@ -7,6 +7,36 @@
     { "bookId": "d4dc0a3f-27b0-48e4-b439-79390f9e6382", "color": "cinnabar", "terms": ["路明非"] },
     { "bookId": "d4dc0a3f-27b0-48e4-b439-79390f9e6382", "color": "jade", "terms": ["门"] }
   ],
+  "semanticColorTest": {
+    "text": "“你好，路明非。”他说，“Ripple 2026 到了。”卡塞尔学院（Kassel College）在第 3 区。「门」和『白帝』都在这里。※ 重点标记 #1",
+    "highlightsOn": [
+      { "key": "ripple-term-azure", "size": 2 },
+      { "key": "ripple-term-teal", "size": 16 },
+      { "key": "ripple-term-amber", "size": 3 },
+      { "key": "ripple-term-indigo", "size": 3 },
+      { "key": "ripple-term-cinnabar", "size": 5 },
+      { "key": "ripple-term-plum", "size": 2 }
+    ],
+    "customTermPrecedence": "路明非 使用自定义 azure，覆盖引号内 cinnabar"
+  },
+  "categoryToggle": {
+    "punctuationOffRemovedTeal": true,
+    "punctuationOnRestored": true
+  },
+  "masterToggle": {
+    "offClearedHighlights": true,
+    "onRestoredHighlights": true
+  },
+  "persistence": {
+    "afterReloadHighlights": [
+      { "key": "ripple-term-azure", "size": 2 },
+      { "key": "ripple-term-teal", "size": 16 },
+      { "key": "ripple-term-amber", "size": 3 },
+      { "key": "ripple-term-indigo", "size": 3 },
+      { "key": "ripple-term-cinnabar", "size": 5 },
+      { "key": "ripple-term-plum", "size": 2 }
+    ]
+  },
   "txt": {
     "highlights": [
       { "key": "ripple-term-jade", "size": 2 },
@@ -26,18 +56,23 @@
       { "key": "ripple-term-azure", "size": 2 }
     ]
   },
-  "panel": {
-    "showsBookScope": true,
-    "showsGlobalScope": true,
-    "createFromPanel": "楚子航 分组创建成功"
-  },
   "cleanup": {
     "remainingGroups": 0,
+    "contentColorSettings": {
+      "enabled": false,
+      "quote": true,
+      "bracket": true,
+      "punctuation": true,
+      "number": true,
+      "english": true,
+      "marker": true
+    },
+    "remainingReadingSessions": 0,
     "books": ["龙族"],
     "readingProgressRestored": {
       "locatorJson": "{\"type\":\"text\",\"chapter\":1,\"offset\":1132}",
       "progressPercent": 0.004045118972794707
     },
-    "remainingReadingSessions": 0
+    "appearanceRestored": "light / mountains"
   }
 }

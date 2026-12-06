@@ -62,7 +62,7 @@ import {
   parseDateKey,
   statsWeekdayLabel,
 } from '@/features/stats/services/statsFormat'
-import { applyTermHighlights } from '@/features/reader/services/termHighlights'
+import { applyContentColors } from '@/features/reader/services/termHighlights'
 
 describe('reader helpers', () => {
   it('clamps progress into the 0..1 range', () => {
@@ -412,12 +412,62 @@ describe('reader helpers', () => {
       },
     ]
 
-    const result = applyTermHighlights(root, groups)
+    const result = applyContentColors(root, groups, {
+      enabled: true,
+      quote: false,
+      bracket: false,
+      punctuation: false,
+      number: false,
+      english: false,
+      marker: false,
+    })
 
     expect(result.terms).toBe(2)
     expect(result.ranges).toBe(3)
     expect(registry.get('ripple-term-cinnabar')?.ranges.length).toBe(2)
     expect(registry.get('ripple-term-azure')?.ranges.length).toBe(1)
+
+    root.remove()
+  })
+
+  it('applies semantic content colors by category', () => {
+    const registry = new Map<string, { ranges: Range[] }>()
+    class FakeHighlight {
+      ranges: Range[]
+
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges
+      }
+    }
+
+    Object.defineProperty(window, 'CSS', {
+      value: { highlights: registry },
+      configurable: true,
+    })
+    Object.defineProperty(window, 'Highlight', {
+      value: FakeHighlight,
+      configurable: true,
+    })
+
+    const root = document.createElement('div')
+    root.innerHTML = '<p>“你好，Ripple 2026。”</p>'
+    document.body.append(root)
+
+    const result = applyContentColors(root, [], {
+      enabled: true,
+      quote: true,
+      bracket: true,
+      punctuation: true,
+      number: true,
+      english: true,
+      marker: true,
+    })
+
+    expect(result.categories.quote).toBeGreaterThan(0)
+    expect(result.categories.punctuation).toBeGreaterThan(0)
+    expect(result.categories.number).toBeGreaterThan(0)
+    expect(result.categories.english).toBeGreaterThan(0)
+    expect(registry.size).toBeGreaterThanOrEqual(4)
 
     root.remove()
   })

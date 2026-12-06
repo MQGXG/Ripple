@@ -5,8 +5,8 @@ import type { ReaderLocation, ReaderTocItem, ReaderSearchMatch } from './readerT
 import { pdfProgress } from './readerUtils'
 import { rangeFromTextOffsets } from './pdfText'
 import { findTextMatches, makeSnippet } from './textSearch'
-import { applyTermHighlights } from './termHighlights'
-import type { TermHighlight } from '@/types/app'
+import { applyContentColors, defaultContentColorSettings } from './termHighlights'
+import type { ContentColorSettings, TermHighlight } from '@/types/app'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -55,6 +55,7 @@ export class PdfReaderAdapter {
   private pageTextCache = new Map<number, string>()
   private searchHighlight: PdfSearchHighlight | null = null
   private termHighlights: TermHighlight[] = []
+  private contentColorSettings: ContentColorSettings = defaultContentColorSettings
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -158,15 +159,16 @@ export class PdfReaderAdapter {
     this.paintHighlights()
   }
 
-  setTermHighlights(groups: TermHighlight[]): void {
+  setContentColors(groups: TermHighlight[], settings: ContentColorSettings): void {
     this.termHighlights = groups
+    this.contentColorSettings = settings
     this.paintTermHighlights()
   }
 
   private paintTermHighlights(): void {
     if (!this.textLayer) return
 
-    applyTermHighlights(this.textLayer, this.termHighlights)
+    applyContentColors(this.textLayer, this.termHighlights, this.contentColorSettings)
   }
 
   async search(query: string, limit = 200): Promise<ReaderSearchMatch[]> {

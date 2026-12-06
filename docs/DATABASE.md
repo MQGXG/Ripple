@@ -31,6 +31,7 @@
 | 阅读 | `highlights` | 高亮标注 |
 | 阅读 | `annotations` | 批注 |
 | 阅读 | `term_highlights` | 内容上色术语组 |
+| 阅读 | `content_color_settings` | 内容上色总开关与分类开关 |
 | 写作 | `document_folders` | 文档文件夹 |
 | 写作 | `documents` | 写作文档 |
 | 写作 | `document_versions` | 文档版本历史 |
@@ -84,6 +85,12 @@
 `id`、`book_id`、`color`、`terms_json`、`created_at`、`updated_at`
 
 内容上色的术语组。`book_id` 为空表示全局，否则只作用于对应书籍；`color` 只允许 8 个预设键（cinnabar / amber / olive / jade / teal / azure / indigo / plum），前端映射到语义 token。`terms_json` 保存去重后的术语数组。上色只改变渲染颜色，不修改原文。
+
+### `content_color_settings`
+
+`id`（固定 `default`）、`enabled`、`quote`、`bracket`、`punctuation`、`number`、`english`、`marker`、`updated_at`
+
+内容上色总开关与 6 个语义分类开关。关闭总开关后不绘制任何上色；分类关闭时对应 token 回退为正文色。
 
 ### `documents`
 
@@ -176,7 +183,7 @@ V1 可评估：
 - 版本：`schema_metadata.schema_version = '1'`
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
-- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

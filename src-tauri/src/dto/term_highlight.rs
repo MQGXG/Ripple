@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::term_highlight::TermHighlight;
+use crate::domain::term_highlight::{ContentColorSettings, TermHighlight};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,4 +41,44 @@ pub struct UpdateTermHighlightInputDto {
     pub book_id: Option<String>,
     pub color: String,
     pub terms: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentColorSettingsDto {
+    pub enabled: bool,
+    pub quote: bool,
+    pub bracket: bool,
+    pub punctuation: bool,
+    pub number: bool,
+    pub english: bool,
+    pub marker: bool,
+}
+
+impl From<ContentColorSettings> for ContentColorSettingsDto {
+    fn from(settings: ContentColorSettings) -> Self {
+        Self {
+            enabled: settings.enabled,
+            quote: settings.quote,
+            bracket: settings.bracket,
+            punctuation: settings.punctuation,
+            number: settings.number,
+            english: settings.english,
+            marker: settings.marker,
+        }
+    }
+}
+
+impl From<ContentColorSettingsDto> for ContentColorSettings {
+    fn from(settings: ContentColorSettingsDto) -> Self {
+        Self {
+            enabled: settings.enabled,
+            quote: settings.quote,
+            bracket: settings.bracket,
+            punctuation: settings.punctuation,
+            number: settings.number,
+            english: settings.english,
+            marker: settings.marker,
+        }
+    }
 }

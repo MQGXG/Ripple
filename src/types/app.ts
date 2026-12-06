@@ -220,6 +220,16 @@ export interface TermHighlight {
   updatedAt: string
 }
 
+export interface ContentColorSettings {
+  enabled: boolean
+  quote: boolean
+  bracket: boolean
+  punctuation: boolean
+  number: boolean
+  english: boolean
+  marker: boolean
+}
+
 export interface Excerpt {
   id: string
   bookId: string | null

@@ -57,8 +57,11 @@ import {
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import { recordReadingSession } from '@/features/stats/services/stats'
 import {
-  applyTermHighlights,
+  applyContentColors,
+  defaultContentColorSettings,
+  getContentColorSettings,
   listTermHighlights,
+  saveContentColorSettings,
 } from '@/features/reader/services/termHighlights'
 import {
   createAnnotation,
@@ -79,6 +82,7 @@ import type {
   BookDetail,
   BookFile,
   Bookmark,
+  ContentColorSettings,
   Excerpt,
   Highlight,
   HighlightAnnotation,
@@ -116,6 +120,7 @@ const pdfInfoOpen = ref(false)
 const termHighlights = ref<TermHighlight[]>([])
 const termHighlightsOpen = ref(false)
 const termInitialTerms = ref('')
+const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
@@ -636,6 +641,12 @@ async function openReader() {
       termHighlights.value = []
     }
 
+    try {
+      contentColorSettings.value = await getContentColorSettings()
+    } catch {
+      contentColorSettings.value = { ...defaultContentColorSettings }
+    }
+
     applyTermColoring()
 
     const queryLocator =
@@ -819,17 +830,17 @@ function openPdfInfo() {
 
 function applyTermColoring() {
   if (mode.value === 'text' && textViewer.value) {
-    applyTermHighlights(textViewer.value, termHighlights.value)
+    applyContentColors(textViewer.value, termHighlights.value, contentColorSettings.value)
     return
   }
 
   if (mode.value === 'pdf') {
-    pdfAdapter.setTermHighlights(termHighlights.value)
+    pdfAdapter.setContentColors(termHighlights.value, contentColorSettings.value)
     return
   }
 
   if (mode.value === 'epub') {
-    adapter.setTermHighlights(termHighlights.value)
+    adapter.setContentColors(termHighlights.value, contentColorSettings.value)
   }
 }
 
@@ -854,6 +865,28 @@ function openTermHighlightsFromSelection() {
 function onTermHighlightsChanged(groups: TermHighlight[]) {
   termHighlights.value = groups
   applyTermColoring()
+}
+
+function onContentColorSettingsChanged(settings: ContentColorSettings) {
+  contentColorSettings.value = settings
+  applyTermColoring()
+}
+
+async function toggleContentColoring() {
+  const next = {
+    ...contentColorSettings.value,
+    enabled: !contentColorSettings.value.enabled,
+  }
+
+  contentColorSettings.value = next
+  applyTermColoring()
+
+  try {
+    contentColorSettings.value = await saveContentColorSettings(next)
+    applyTermColoring()
+  } catch {
+    // 设置保存失败时保留本次会话内的开关状态。
+  }
 }
 
 function commitPdfPage() {
@@ -2251,6 +2284,14 @@ watch(
 )
 
 watch(
+  contentColorSettings,
+  () => {
+    applyTermColoring()
+  },
+  { deep: true },
+)
+
+watch(
   () => textParagraphs.value,
   () => {
     if (mode.value === 'text') applyTermColoring()
@@ -2403,6 +2444,18 @@ onUnmounted(() => {
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSearch"> 搜索 </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
         Aa
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        :class="contentColorSettings.enabled ? 'text-accent' : ''"
+        title="内容上色"
+        aria-label="内容上色"
+        :aria-pressed="contentColorSettings.enabled"
+        @click="toggleContentColoring"
+      >
+        上色
       </Button>
       <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu"> 更多 </Button>
       <Button
@@ -2597,8 +2650,10 @@ onUnmounted(() => {
         :book-id="bookId"
         :book-title="detail?.title ?? '当前书籍'"
         :initial-terms="termInitialTerms"
+        :settings="contentColorSettings"
         @close="termHighlightsOpen = false"
         @change="onTermHighlightsChanged"
+        @settings-change="onContentColorSettingsChanged"
       />
 
       <ReaderSelectionToolbar

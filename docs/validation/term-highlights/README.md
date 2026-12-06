@@ -6,63 +6,79 @@
 
 ## 目标
 
-验证 ColorTxt 式「内容上色」在 Ripple 中的落地：用户定义术语组与颜色，TXT / EPUB / PDF 三种阅读面同时上色，本书分组优先于全局分组。
+参考 ColorTxt 的「内容上色」代码思路，在 Ripple 中实现同类能力：用户定义术语组 + 语义分类上色，TXT / EPUB / PDF 同时生效，并提供总开关与分类开关。
 
 ## 落地
 
-- 数据：新增 migration `0003_term_highlights.sql`，创建 `term_highlights`。
-  - `book_id` 为空表示全局，否则只作用于对应书籍。
-  - `color` 只保存颜色键，不保存色值；`terms_json` 保存去重后的术语数组。
-- 后端：
-  - `term_highlights_list` / `create` / `update` / `delete`。
-  - 每组最多 30 个术语，单个术语 ≤ 50 字符，每组作用域最多 100 个分组。
-  - 8 个颜色键：cinnabar、amber、olive、jade、teal、azure、indigo、plum。
-- 前端：
-  - 阅读器 More 菜单新增「内容上色」；选区浮条新增「上色」，把选中文字带入新建表单。
-  - 面板支持本书 / 全局作用域、8 色选择、编辑与删除。
-  - 颜色映射到 `tokens.css` 的 8 个语义 token，浅色 / 深色 / 皮肤共用。
+- 数据：
+  - `term_highlights` 保存用户术语组（本书 / 全局、8 色）。
+  - `content_color_settings` 保存总开关与分类开关（引号、括号、标点、数字、字母、特殊标记）。
+- 语义分类：
+  - 引号内文字：`“”`、`‘’`、`「」`、`『』`、`""`。
+  - 括号内文字：`（）`、`()`、`【】`、`[]`、`《》`、`〈〉`、`{}`。
+  - 标点：中英文标点与引号 / 括号分隔符。
+  - 数字、拉丁字母、特殊标记（※ ★ ☆ ◆ ◇ ● ○ ■ □ ▲ △ # @）。
+- 优先级：
+  - 自定义术语优先于语义分类；
+  - 标点 / 数字 / 字母 / 特殊标记优先于引号、括号内文字；
+  - 引号和括号只填充剩余未占用的文字，避免覆盖术语与数字。
 - 渲染：
   - 使用 CSS Custom Highlight API，不改动正文 DOM、CFI 或选区偏移。
   - TXT / Markdown 作用于正文容器；EPUB 注入 iframe 并在每次 `rendered` 后重应用；PDF 作用于当前页文本层。
-  - 同一术语以本书分组优先；不支持 Highlight API 时静默降级。
+  - 分类颜色映射到 8 个语义 token，浅色 / 深色 / 皮肤共用。
+- 交互：
+  - 阅读器顶栏新增「上色」按钮，一键开关，开启时高亮。
+  - More 菜单「内容上色」打开管理面板。
+  - 面板顶部总开关 + 6 个分类开关；下方继续管理自定义术语组。
+  - 选区浮条「上色」把选中文字带入新建表单。
+  - 设置持久化，刷新后保留。
 
 ## 验证结果
 
-| 检查项           | 结果                                                   | 证据                            |
-| ---------------- | ------------------------------------------------------ | ------------------------------- |
-| TXT 上色         | 路明非 cinnabar、门 jade，本书优先于全局 azure         | `term-txt.png`、`result.json`   |
-| PDF 上色         | Ripple amber、PDF teal                                 | `term-pdf.png`、`result.json`   |
-| EPUB 上色        | 路明非 azure、卡塞尔学院 jade                          | `term-epub.png`、`result.json`  |
-| 管理面板         | 分别展示本书 / 全局分组，颜色显示中文名                | `term-panel.png`                |
-| 面板新建分组     | 新增「楚子航」分组成功                                 | `result.json`                   |
-| 颜色与范围       | 8 色可选，本书 / 全局切换                              | `term-panel.png`                |
-| Rust 测试        | 101 passed                                             | `cargo test`                    |
-| 前端测试         | 42 passed                                              | `pnpm test`                     |
-| `clippy` / `fmt` | 通过                                                   | 命令输出                        |
-| `typecheck` / `lint` / `build` | 通过                                    | 命令输出                        |
-| `check:theme`    | 通过                                                   | 命令输出                        |
+| 检查项             | 结果                                             | 证据                                    |
+| ------------------ | ------------------------------------------------ | --------------------------------------- |
+| 语义分类上色       | 引号、括号、标点、数字、字母、标记均按分类上色   | `content-color-rich.png`、`result.json` |
+| 自定义术语优先     | 路明非 azure 覆盖引号内 cinnabar                 | `content-color-rich.png`、`result.json` |
+| 总开关             | 顶栏「上色」关闭后 `CSS.highlights` 清空         | `content-color-off.png`、`result.json`  |
+| 分类开关           | 关闭标点后 teal 高亮消失，重新开启恢复           | `result.json`                           |
+| 设置面板           | 总开关 + 6 个分类开关 + 术语组管理               | `content-color-panel.png`               |
+| 刷新持久化         | 刷新后总开关与分类设置恢复，颜色重新应用         | `result.json`                           |
+| TXT 上色           | 路明非 cinnabar、门 jade，本书优先于全局 azure   | `term-txt.png`、`result.json`           |
+| PDF 上色           | Ripple amber、PDF teal                           | `term-pdf.png`、`result.json`           |
+| EPUB 上色          | 路明非 azure、卡塞尔学院 jade                    | `term-epub.png`、`result.json`          |
+| 管理面板           | 分别展示本书 / 全局分组，颜色显示中文名          | `term-panel.png`                        |
+| 面板新建分组       | 新增「楚子航」分组成功                           | `result.json`                           |
+| Rust 测试          | 103 passed                                       | `cargo test`                            |
+| 前端测试           | 43 passed                                        | `pnpm test`                             |
+| `clippy` / `fmt`   | 通过                                             | 命令输出                                |
+| `typecheck` / `lint` / `build` | 通过                                | 命令输出                                |
+| `check:theme`      | 通过                                             | 命令输出                                |
 
 ## 截图
 
-- `term-txt.png`：TXT 正文的路明非与「门」上色。
-- `term-pdf.png`：PDF 文本层的 Ripple 与 PDF 上色。
-- `term-epub.png`：EPUB iframe 内的路明非与卡塞尔学院上色。
-- `term-panel.png`：内容上色面板，本书与全局分组、中文颜色名。
+- `content-color-rich.png`：TXT 正文的引号、括号、标点、数字、字母、标记与自定义术语同时上色。
+- `content-color-panel.png`：总开关、6 个分类开关与自定义术语组。
+- `content-color-off.png`：顶栏「上色」关闭后的纯正文。
+- `term-txt.png`：TXT 自定义术语（路明非 / 门）。
+- `term-pdf.png`：PDF 文本层术语上色。
+- `term-epub.png`：EPUB iframe 内术语上色。
+- `term-panel.png`：自定义术语管理面板。
 
 ## 已知边界
 
-- 不自动判断词性或角色，不做自动 9 色语义上色；术语由用户维护。
-- 上色只改变文字颜色，不支持底色、下划线、波浪线或导出到剪贴板。
-- 术语按字面量、忽略大小写匹配；不做正则、词边界或繁简转换。
+- 自定义术语按字面量、忽略大小写匹配；不做正则、词边界或繁简转换。
+- 引号 / 括号按单个文本节点配对；跨段落的未闭合引号不跨节点匹配。
+- 引号 / 括号内文字优先让位于术语、数字、字母、标点，因此同一段文字只显示一种颜色。
 - 每个渲染面最多 2,000 个 Range / 色，超出部分不绘制。
-- 上色依赖 WebView2 的 CSS Custom Highlight API；不支持时静默降级。
 - 上色不参与搜索、摘录或导出。
+- EPUB 字数与阅读速度仍不参与估算。
 
 ## 验证后清理
 
-- 验证创建的 6 个分组与面板新增分组已全部删除，`term_highlights` 为空。
-- 测试 EPUB / PDF 书籍已删除，资料库仍保留《龙族》。
-- 阅读进度已恢复为验证前的第 2 章 offset 1132；验证产生的阅读会话已清空。
-- 外观保持验证前的 `light / mountains`。
-- 临时 EPUB / PDF 生成脚本、CDP 脚本与截图在 `build/term-verify/`，验证后删除。
+- 验证创建的术语组与测试 TXT / PDF / EPUB 书籍已删除，`term_highlights` 为空。
+- `content_color_settings` 恢复为默认：总开关关闭、分类开启。
+- 阅读会话已清空，资料库仍保留《龙族》。
+- 阅读进度已恢复为第 2 章 offset 1132。
+- 外观恢复为验证前的 `light / mountains`。
+- 临时脚本与截图在 `build/color-verify/`、`build/term-verify/`，验证后删除。
 - `tauri.conf.json` 的临时远程调试参数在验证后移除。

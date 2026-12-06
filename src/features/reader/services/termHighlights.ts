@@ -1,7 +1,7 @@
-import type { TermHighlight } from '@/types/app'
+import type { ContentColorSettings, TermHighlight } from '@/types/app'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { TermHighlightListSchema, TermHighlightSchema } from '@/services/ipc/schemas'
+import { ContentColorSettingsSchema, TermHighlightListSchema, TermHighlightSchema } from '@/services/ipc/schemas'
 
 interface HighlightRegistryLike {
   set: (name: string, highlight: unknown) => void
@@ -22,9 +22,55 @@ const HIGHLIGHT_PREFIX = 'ripple-term-'
 const STYLE_ATTR = 'data-ripple-term-style'
 const MAX_RANGES_PER_COLOR = 2_000
 
-export interface TermHighlightApplyResult {
+const DEFAULT_SETTINGS: ContentColorSettings = {
+  enabled: true,
+  quote: true,
+  bracket: true,
+  punctuation: true,
+  number: true,
+  english: true,
+  marker: true,
+}
+
+export const defaultContentColorSettings: ContentColorSettings = DEFAULT_SETTINGS
+
+const CATEGORY_COLORS: Record<string, string> = {
+  quote: 'cinnabar',
+  bracket: 'azure',
+  punctuation: 'teal',
+  number: 'amber',
+  english: 'indigo',
+  marker: 'plum',
+}
+
+const QUOTE_PAIRS: Array<[string, string]> = [
+  ['“', '”'],
+  ['‘', '’'],
+  ['「', '」'],
+  ['『', '』'],
+  ['"', '"'],
+]
+
+const BRACKET_PAIRS: Array<[string, string]> = [
+  ['（', '）'],
+  ['(', ')'],
+  ['【', '】'],
+  ['[', ']'],
+  ['《', '》'],
+  ['〈', '〉'],
+  ['{', '}'],
+]
+
+const PUNCTUATION_RE =
+  /[\u3000-\u303f\uff00-\uffef，。！？；：、,.!?;:…—·"'“”‘’「」『』（）()【】[\]《》〈〉]/g
+const NUMBER_RE = /\d+(?:\.\d+)?/g
+const ENGLISH_RE = /[A-Za-z]+(?:['-][A-Za-z]+)*/g
+const MARKER_RE = /[※★☆◆◇●○■□▲△#@]/g
+
+export interface ContentColorApplyResult {
   ranges: number
   terms: number
+  categories: Record<string, number>
 }
 
 function resolveTerms(groups: TermHighlight[]): Map<string, string> {
@@ -113,27 +159,158 @@ function resolveDocument(target: Document | HTMLElement): Document | null {
   return target.ownerDocument
 }
 
-export function applyTermHighlights(
+function addRange(
+  doc: Document,
+  node: Node,
+  start: number,
+  end: number,
+  color: string,
+  occupied: Array<[number, number]>,
+  buckets: Map<string, Range[]>,
+): boolean {
+  if (start >= end) return false
+
+  const overlaps = occupied.some(
+    ([occupiedStart, occupiedEnd]) => start < occupiedEnd && end > occupiedStart,
+  )
+
+  if (overlaps) return false
+
+  const bucket = buckets.get(color) ?? []
+
+  if (bucket.length >= MAX_RANGES_PER_COLOR) return false
+
+  const range = doc.createRange()
+  range.setStart(node, start)
+  range.setEnd(node, end)
+  bucket.push(range)
+  buckets.set(color, bucket)
+  occupied.push([start, end])
+
+  return true
+}
+
+function addRangeGaps(
+  doc: Document,
+  node: Node,
+  start: number,
+  end: number,
+  color: string,
+  occupied: Array<[number, number]>,
+  buckets: Map<string, Range[]>,
+): number {
+  const overlaps = occupied
+    .filter(([occupiedStart, occupiedEnd]) => occupiedStart < end && occupiedEnd > start)
+    .sort((left, right) => left[0] - right[0])
+  const segments: Array<[number, number]> = []
+  let cursor = start
+
+  for (const [occupiedStart, occupiedEnd] of overlaps) {
+    if (occupiedStart > cursor) {
+      segments.push([cursor, Math.min(occupiedStart, end)])
+    }
+
+    cursor = Math.max(cursor, occupiedEnd)
+  }
+
+  if (cursor < end) segments.push([cursor, end])
+
+  let added = 0
+
+  for (const [segmentStart, segmentEnd] of segments) {
+    if (addRange(doc, node, segmentStart, segmentEnd, color, occupied, buckets)) {
+      added += 1
+    }
+  }
+
+  return added
+}
+
+function findPairs(
+  text: string,
+  pairs: Array<[string, string]>,
+): Array<[number, number]> {
+  const matches: Array<[number, number]> = []
+
+  for (const [open, close] of pairs) {
+    let from = 0
+
+    while (from < text.length) {
+      const start = text.indexOf(open, from)
+
+      if (start < 0) break
+
+      const innerStart = start + open.length
+      const end = text.indexOf(close, innerStart)
+
+      if (end < 0) break
+
+      if (end > innerStart) matches.push([innerStart, end])
+
+      from = end + close.length
+    }
+  }
+
+  return matches
+}
+
+function applyCategory(
+  text: string,
+  settings: boolean,
+  matcher: (text: string, occupied: Array<[number, number]>) => Array<[number, number]>,
+  occupied: Array<[number, number]>,
+): Array<[number, number]> {
+  if (!settings) return []
+
+  return matcher(text, occupied)
+}
+
+function regexMatches(
+  text: string,
+  regex: RegExp,
+  occupied: Array<[number, number]>,
+): Array<[number, number]> {
+  const matches: Array<[number, number]> = []
+  regex.lastIndex = 0
+  let match = regex.exec(text)
+
+  while (match) {
+    const start = match.index
+    const end = start + match[0].length
+    const overlaps = occupied.some(
+      ([occupiedStart, occupiedEnd]) => start < occupiedEnd && end > occupiedStart,
+    )
+
+    if (!overlaps) matches.push([start, end])
+
+    match = regex.exec(text)
+  }
+
+  return matches
+}
+
+export function applyContentColors(
   target: Document | HTMLElement,
   groups: TermHighlight[],
-): TermHighlightApplyResult {
+  settings: ContentColorSettings = DEFAULT_SETTINGS,
+): ContentColorApplyResult {
   const doc = resolveDocument(target)
 
-  if (!doc) return { ranges: 0, terms: 0 }
+  if (!doc) return { ranges: 0, terms: 0, categories: {} }
 
   const win = doc.defaultView as HighlightWindow | null
 
   if (!win?.CSS?.highlights || !win.Highlight) {
-    return { ranges: 0, terms: 0 }
+    return { ranges: 0, terms: 0, categories: {} }
   }
 
   clearRegistry(win)
 
-  const terms = resolveTerms(groups)
-
-  if (terms.size === 0) {
-    return { ranges: 0, terms: 0 }
+  if (!settings.enabled) {
+    return { ranges: 0, terms: 0, categories: {} }
   }
+
+  const terms = resolveTerms(groups)
 
   ensureStyle(doc)
 
@@ -141,6 +318,7 @@ export function applyTermHighlights(
     ([left], [right]) => right.length - left.length,
   )
   const buckets = new Map<string, Range[]>()
+  const categories: Record<string, number> = {}
   const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
   let totalRanges = 0
@@ -164,25 +342,67 @@ export function applyTermHighlights(
           if (start < 0) break
 
           const end = start + term.length
-          const overlaps = occupied.some(
-            ([occupiedStart, occupiedEnd]) => start < occupiedEnd && end > occupiedStart,
-          )
 
-          if (!overlaps) {
-            const range = doc.createRange()
-            range.setStart(node, start)
-            range.setEnd(node, end)
-            const bucket = buckets.get(color) ?? []
-
-            if (bucket.length < MAX_RANGES_PER_COLOR) {
-              bucket.push(range)
-              buckets.set(color, bucket)
-              occupied.push([start, end])
-              totalRanges += 1
-            }
+          if (addRange(doc, node, start, end, color, occupied, buckets)) {
+            totalRanges += 1
           }
 
           from = end
+        }
+      }
+
+      const semantic: Array<[string, boolean, Array<[number, number]>]> = [
+        [
+          'punctuation',
+          settings.punctuation,
+          applyCategory(text, settings.punctuation, (value, used) => regexMatches(value, PUNCTUATION_RE, used), occupied),
+        ],
+        [
+          'number',
+          settings.number,
+          applyCategory(text, settings.number, (value, used) => regexMatches(value, NUMBER_RE, used), occupied),
+        ],
+        [
+          'english',
+          settings.english,
+          applyCategory(text, settings.english, (value, used) => regexMatches(value, ENGLISH_RE, used), occupied),
+        ],
+        [
+          'marker',
+          settings.marker,
+          applyCategory(text, settings.marker, (value, used) => regexMatches(value, MARKER_RE, used), occupied),
+        ],
+        [
+          'quote',
+          settings.quote,
+          applyCategory(text, settings.quote, (value) => findPairs(value, QUOTE_PAIRS), occupied),
+        ],
+        [
+          'bracket',
+          settings.bracket,
+          applyCategory(text, settings.bracket, (value) => findPairs(value, BRACKET_PAIRS), occupied),
+        ],
+      ]
+
+      for (const [category, enabled, matches] of semantic) {
+        if (!enabled || matches.length === 0) continue
+        const color = CATEGORY_COLORS[category] ?? 'teal'
+        let added = 0
+
+        for (const [start, end] of matches) {
+          const useGaps = category === 'quote' || category === 'bracket'
+          const addedCount = useGaps
+            ? addRangeGaps(doc, node, start, end, color, occupied, buckets)
+            : addRange(doc, node, start, end, color, occupied, buckets)
+              ? 1
+              : 0
+
+          added += addedCount
+          totalRanges += addedCount
+        }
+
+        if (added > 0) {
+          categories[category] = (categories[category] ?? 0) + added
         }
       }
     }
@@ -199,7 +419,14 @@ export function applyTermHighlights(
     )
   }
 
-  return { ranges: totalRanges, terms: terms.size }
+  return { ranges: totalRanges, terms: terms.size, categories }
+}
+
+export function applyTermHighlights(
+  target: Document | HTMLElement,
+  groups: TermHighlight[],
+): ContentColorApplyResult {
+  return applyContentColors(target, groups, DEFAULT_SETTINGS)
 }
 
 export function clearTermHighlights(target: Document | HTMLElement): void {
@@ -258,4 +485,18 @@ export async function updateTermHighlight(
 
 export async function deleteTermHighlight(id: string): Promise<void> {
   await invokeCommand<void>(Commands.termHighlightsDelete, { id })
+}
+
+export async function getContentColorSettings(): Promise<ContentColorSettings> {
+  const raw = await invokeCommand<unknown>(Commands.contentColorSettingsGet)
+
+  return ContentColorSettingsSchema.parse(raw)
+}
+
+export async function saveContentColorSettings(
+  settings: ContentColorSettings,
+): Promise<ContentColorSettings> {
+  const raw = await invokeCommand<unknown>(Commands.contentColorSettingsSet, { settings })
+
+  return ContentColorSettingsSchema.parse(raw)
 }

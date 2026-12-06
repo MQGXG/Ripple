@@ -5,7 +5,8 @@ use crate::application::term_highlights::{
     CreateTermHighlightInput, TermHighlightService, UpdateTermHighlightInput,
 };
 use crate::dto::term_highlight::{
-    CreateTermHighlightInputDto, TermHighlightDto, UpdateTermHighlightInputDto,
+    ContentColorSettingsDto, CreateTermHighlightInputDto, TermHighlightDto,
+    UpdateTermHighlightInputDto,
 };
 use crate::error::AppError;
 
@@ -58,4 +59,25 @@ pub async fn term_highlights_delete(
     id: String,
 ) -> Result<(), AppError> {
     TermHighlightService::new(&state.pool).delete(&id).await
+}
+
+#[tauri::command]
+pub async fn content_color_settings_get(
+    state: State<'_, AppState>,
+) -> Result<ContentColorSettingsDto, AppError> {
+    TermHighlightService::new(&state.pool)
+        .content_color_settings()
+        .await
+        .map(ContentColorSettingsDto::from)
+}
+
+#[tauri::command]
+pub async fn content_color_settings_set(
+    state: State<'_, AppState>,
+    settings: ContentColorSettingsDto,
+) -> Result<ContentColorSettingsDto, AppError> {
+    TermHighlightService::new(&state.pool)
+        .save_content_color_settings(settings.into())
+        .await
+        .map(ContentColorSettingsDto::from)
 }
