@@ -45,10 +45,17 @@ import {
   NoteListSchema,
   NoteSchema,
   ReadingProgressSchema,
+  ReadingStatsSchema,
   RecentBookSchema,
   TagSchema,
   TagUsageListSchema,
 } from '@/services/ipc/schemas'
+import {
+  formatReadingDuration,
+  formatStatsDate,
+  formatStatsPercent,
+  statsWeekdayLabel,
+} from '@/features/stats/services/statsFormat'
 
 describe('reader helpers', () => {
   it('clamps progress into the 0..1 range', () => {
@@ -256,6 +263,53 @@ describe('reader helpers', () => {
     expect(NoteSchema.safeParse({ ...note, tags: undefined }).success).toBe(false)
     expect(NoteSchema.safeParse({ ...note, citations: undefined }).success).toBe(false)
     expect(NoteSchema.safeParse({ ...note, updatedAt: undefined }).success).toBe(false)
+  })
+
+  it('accepts reading stats payloads and formats durations', () => {
+    const stats = {
+      totalSeconds: 3720,
+      todaySeconds: 600,
+      weekSeconds: 1800,
+      activeDays: 3,
+      streakDays: 2,
+      counts: {
+        books: 4,
+        booksStarted: 2,
+        booksFinished: 1,
+        excerpts: 10,
+        notes: 5,
+        tags: 3,
+        highlights: 8,
+        bookmarks: 2,
+      },
+      daily: [
+        { date: '2026-12-05', seconds: 600 },
+        { date: '2026-12-06', seconds: 1200 },
+      ],
+      topBooks: [{ bookId: 'book-1', title: '观澜', seconds: 3600 }],
+      recentBooks: [
+        {
+          bookId: 'book-1',
+          title: '观澜',
+          progressPercent: 0.42,
+          lastReadAt: '2026-12-06T00:00:00Z',
+        },
+      ],
+    }
+
+    expect(ReadingStatsSchema.parse(stats)).toEqual(stats)
+    expect(ReadingStatsSchema.safeParse({ ...stats, totalSeconds: -1 }).success).toBe(false)
+    expect(ReadingStatsSchema.safeParse({ ...stats, counts: undefined }).success).toBe(false)
+
+    expect(formatReadingDuration(0)).toBe('0 分钟')
+    expect(formatReadingDuration(42)).toBe('42 秒')
+    expect(formatReadingDuration(600)).toBe('10 分钟')
+    expect(formatReadingDuration(3720)).toBe('1 小时 2 分')
+    expect(formatReadingDuration(7200)).toBe('2 小时')
+    expect(formatStatsDate('2026-12-06')).toBe('12-06')
+    expect(statsWeekdayLabel('2026-12-06')).toBe('日')
+    expect(formatStatsPercent(0.426)).toBe('43%')
+    expect(formatStatsPercent(2)).toBe('100%')
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {

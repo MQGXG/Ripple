@@ -30,6 +30,11 @@ const router = createRouter({
       component: () => import('@/features/tasks/pages/TasksPage.vue'),
     },
     {
+      path: '/stats',
+      name: 'stats',
+      component: () => import('@/features/stats/pages/StatsPage.vue'),
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/features/settings/pages/SettingsPage.vue'),

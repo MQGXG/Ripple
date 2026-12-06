@@ -87,6 +87,47 @@ export interface ReadingProgress {
   updatedAt: string
 }
 
+export interface DailyReading {
+  date: string
+  seconds: number
+}
+
+export interface BookReadingStat {
+  bookId: string
+  title: string
+  seconds: number
+}
+
+export interface ContentCounts {
+  books: number
+  booksStarted: number
+  booksFinished: number
+  excerpts: number
+  notes: number
+  tags: number
+  highlights: number
+  bookmarks: number
+}
+
+export interface RecentReading {
+  bookId: string
+  title: string
+  progressPercent: number
+  lastReadAt: string
+}
+
+export interface ReadingStats {
+  totalSeconds: number
+  todaySeconds: number
+  weekSeconds: number
+  activeDays: number
+  streakDays: number
+  counts: ContentCounts
+  daily: DailyReading[]
+  topBooks: BookReadingStat[]
+  recentBooks: RecentReading[]
+}
+
 export interface Bookmark {
   id: string
   bookId: string

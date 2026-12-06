@@ -1,0 +1,37 @@
+{
+  "seededSessions": [
+    { "bookTitle": "stats-test", "startedDaysAgo": 0, "durationSeconds": 600 },
+    { "bookTitle": "stats-test", "startedDaysAgo": 1, "durationSeconds": 300 }
+  ],
+  "statsAfterSeed": {
+    "totalSeconds": 900,
+    "todaySeconds": 600,
+    "weekSeconds": 900,
+    "streakDays": 2,
+    "activeDays": 2,
+    "topBookSeconds": 900,
+    "books": 2,
+    "booksStarted": 1,
+    "excerpts": 0,
+    "notes": 0,
+    "tags": 0,
+    "highlights": 0,
+    "bookmarks": 0
+  },
+  "realReaderSession": {
+    "durationSecondsDelta": 7,
+    "note": "打开测试 PDF 约 8 秒后离开阅读器，统计增加 7 秒"
+  },
+  "appearance": {
+    "light": "stats-light.png",
+    "dark": "stats-dark.png",
+    "skin": "bamboo"
+  },
+  "cleanup": {
+    "remainingSessions": 0,
+    "remainingTags": 0,
+    "remainingEntityTags": 0,
+    "books": ["龙族"],
+    "appearanceRestored": "light / mountains"
+  }
+}

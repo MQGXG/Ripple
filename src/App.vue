@@ -11,6 +11,7 @@ const navigation = [
 ]
 
 const utilities = [
+  { to: '/stats', label: '统计' },
   { to: '/tasks', label: '任务' },
   { to: '/settings', label: '设置' },
 ]

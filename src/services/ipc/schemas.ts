@@ -102,6 +102,47 @@ export const RecentBookSchema = z.object({
 
 export const RecentBookListSchema = z.array(RecentBookSchema)
 
+export const DailyReadingSchema = z.object({
+  date: z.string(),
+  seconds: z.number().int().nonnegative(),
+})
+
+export const BookReadingStatSchema = z.object({
+  bookId: z.string(),
+  title: z.string(),
+  seconds: z.number().int().nonnegative(),
+})
+
+export const ContentCountsSchema = z.object({
+  books: z.number().int().nonnegative(),
+  booksStarted: z.number().int().nonnegative(),
+  booksFinished: z.number().int().nonnegative(),
+  excerpts: z.number().int().nonnegative(),
+  notes: z.number().int().nonnegative(),
+  tags: z.number().int().nonnegative(),
+  highlights: z.number().int().nonnegative(),
+  bookmarks: z.number().int().nonnegative(),
+})
+
+export const RecentReadingSchema = z.object({
+  bookId: z.string(),
+  title: z.string(),
+  progressPercent: z.number().min(0).max(1),
+  lastReadAt: z.string(),
+})
+
+export const ReadingStatsSchema = z.object({
+  totalSeconds: z.number().int().nonnegative(),
+  todaySeconds: z.number().int().nonnegative(),
+  weekSeconds: z.number().int().nonnegative(),
+  activeDays: z.number().int().nonnegative(),
+  streakDays: z.number().int().nonnegative(),
+  counts: ContentCountsSchema,
+  daily: z.array(DailyReadingSchema),
+  topBooks: z.array(BookReadingStatSchema),
+  recentBooks: z.array(RecentReadingSchema),
+})
+
 export const HighlightAnnotationSchema = z.object({
   id: z.string(),
   highlightId: z.string(),

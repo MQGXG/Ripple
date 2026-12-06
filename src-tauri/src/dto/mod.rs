@@ -6,5 +6,6 @@ pub mod citation;
 pub mod excerpt;
 pub mod note;
 pub mod reader;
+pub mod stats;
 pub mod system;
 pub mod tag;

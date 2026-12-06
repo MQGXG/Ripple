@@ -180,8 +180,9 @@ impl<'a> ExcerptService<'a> {
         ensure_id(book_id, "书籍 ID")?;
         ensure_id(excerpt_id, "摘录 ID")?;
 
+        let now = Utc::now().to_rfc3339();
         let deleted = ExcerptRepository::new(self.pool)
-            .soft_delete(book_id, excerpt_id, &Utc::now().to_rfc3339())
+            .soft_delete(book_id, excerpt_id, &now)
             .await?;
 
         if !deleted {
@@ -191,6 +192,14 @@ impl<'a> ExcerptService<'a> {
             ));
         }
 
+        TagRepository::new(self.pool)
+            .replace_entity_tags(
+                crate::application::tags::ENTITY_TYPE_EXCERPT,
+                excerpt_id,
+                &[],
+                &now,
+            )
+            .await?;
         crate::infrastructure::database::repositories::citation_repository::CitationRepository::new(
             self.pool,
         )
@@ -423,6 +432,17 @@ mod tests {
             .await
             .expect("clear tags");
         assert!(cleared.tags.is_empty());
+
+        service
+            .set_tags("book-1", &excerpt.id, vec!["删除清理".to_string()])
+            .await
+            .expect("tag for delete");
+        service.delete("book-1", &excerpt.id).await.expect("delete");
+        let remaining: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tags")
+            .fetch_one(&pool)
+            .await
+            .expect("count tags");
+        assert_eq!(remaining.0, 0);
     }
 
     #[tokio::test]

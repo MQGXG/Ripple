@@ -469,3 +469,27 @@ IPC：
 | `src/features/reader/components/ReaderSidebar.vue`                      | 侧栏摘录页签与备注编辑 |
 
 验证记录见 [摘录与知微验证](validation/reader-excerpts/README.md)、[摘录标签与筛选验证](validation/reader-tags/README.md)、[笔记验证](validation/reader-notes/README.md) 和 [引用验证](validation/reader-citations/README.md)。
+
+## 16. 阅读统计
+
+- 阅读器按可见窗口累计时长，每 2 分钟或离开阅读器时写入 `reading_sessions`。
+- 隐藏窗口不计时；`durationSeconds` 只统计可见时间，不修改阅读进度。
+- `/stats` 统计页展示：
+  - 累计阅读、今日阅读、近 7 天、连续阅读天数；
+  - 最近 7 天每日时长柱状图；
+  - 书籍、开始阅读、已读完、摘录、笔记、标签、高亮、书签数量；
+  - 阅读时长排行前 5 本与最近阅读 5 本。
+- 统计按本地日期聚合；`activeDays` 为近一年有阅读记录的日期数。
+- 顶部导航新增「统计」，与任务、设置并列。
+
+相关文件：
+
+| 位置                                                                   | 内容             |
+| ---------------------------------------------------------------------- | ---------------- |
+| `src-tauri/src/application/stats.rs`                                   | 时长校验与统计聚合 |
+| `src-tauri/src/infrastructure/database/repositories/reading_stats_repository.rs` | 会话与统计查询 |
+| `src/features/stats/pages/StatsPage.vue`                               | 统计页           |
+| `src/features/stats/services/stats.ts`                                 | 前端统计 service |
+| `src/features/stats/services/statsFormat.ts`                           | 时长与日期格式化 |
+
+验证记录见 [阅读统计验证](validation/reader-stats/README.md)。

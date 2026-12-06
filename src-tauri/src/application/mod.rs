@@ -6,5 +6,6 @@ pub mod excerpts;
 pub mod import;
 pub mod notes;
 pub mod reader;
+pub mod stats;
 pub mod tags;
 pub mod tasks;

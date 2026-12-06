@@ -34,6 +34,8 @@ export const Commands = {
   readerGetProgress: 'reader_get_progress',
   readerSaveProgress: 'reader_save_progress',
   readerGetRecent: 'reader_get_recent',
+  readingSessionRecord: 'reading_session_record',
+  readingStatsGet: 'reading_stats_get',
   tasksList: 'tasks_list',
 } as const
 

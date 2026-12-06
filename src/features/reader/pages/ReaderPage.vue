@@ -54,6 +54,7 @@ import {
   type ReaderCommand,
 } from '@/features/reader/services/readerCommands'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
+import { recordReadingSession } from '@/features/stats/services/stats'
 import {
   createAnnotation,
   createHighlight,
@@ -143,6 +144,14 @@ const RULER_HEIGHT = 36
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
+
+const readingSession = {
+  bookId: null as string | null,
+  startedAt: 0,
+  lastTick: 0,
+  accumulatedMs: 0,
+  timer: null as number | null,
+}
 
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
@@ -435,6 +444,70 @@ const excerptItems = computed<ReaderExcerptItem[]>(() =>
   })),
 )
 
+function beginReadingSession(bookId: string) {
+  stopReadingSession()
+  const now = Date.now()
+  readingSession.bookId = bookId
+  readingSession.startedAt = now
+  readingSession.lastTick = now
+  readingSession.accumulatedMs = 0
+  readingSession.timer = window.setInterval(flushReadingSession, 120_000)
+}
+
+function flushReadingSession() {
+  if (!readingSession.bookId) return
+
+  const now = Date.now()
+
+  if (document.visibilityState === 'visible') {
+    readingSession.accumulatedMs += Math.max(0, now - readingSession.lastTick)
+  }
+
+  readingSession.lastTick = now
+
+  const seconds = Math.floor(readingSession.accumulatedMs / 1000)
+
+  if (seconds >= 5) {
+    const bookId = readingSession.bookId
+    const startedAt = new Date(readingSession.startedAt).toISOString()
+    const endedAt = new Date(now).toISOString()
+
+    readingSession.startedAt = now
+    readingSession.accumulatedMs = 0
+
+    void recordReadingSession({
+      bookId,
+      startedAt,
+      endedAt,
+      durationSeconds: seconds,
+    }).catch(() => {
+      // 统计失败不阻断阅读。
+    })
+  }
+}
+
+function stopReadingSession() {
+  if (readingSession.bookId) {
+    flushReadingSession()
+  }
+
+  readingSession.bookId = null
+  readingSession.accumulatedMs = 0
+
+  if (readingSession.timer !== null) {
+    window.clearInterval(readingSession.timer)
+    readingSession.timer = null
+  }
+}
+
+function onReadingVisibilityChange() {
+  if (document.visibilityState === 'hidden') {
+    flushReadingSession()
+  } else {
+    readingSession.lastTick = Date.now()
+  }
+}
+
 async function openReader() {
   loading.value = true
   error.value = null
@@ -495,6 +568,8 @@ async function openReader() {
     if (queryLocator) {
       await applyLocator(queryLocator)
     }
+
+    beginReadingSession(bookId.value)
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -505,6 +580,7 @@ async function openReader() {
 function handleBookChange(next: string, previous: string) {
   if (!next || !previous || next === previous) return
 
+  stopReadingSession()
   closeSearch()
   rulerVisible.value = false
   flushProgress()
@@ -2069,13 +2145,16 @@ onMounted(() => {
     scheduleChromeHide(3000)
   }
   document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('visibilitychange', onReadingVisibilityChange)
   window.addEventListener('ripple-reader-pointermove', handleIframeRulerMove)
   window.addEventListener('ripple-reader-pointerleave', hideRuler)
 })
 
 onUnmounted(() => {
   clearChromeHideTimer()
+  stopReadingSession()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('visibilitychange', onReadingVisibilityChange)
   window.removeEventListener('ripple-reader-pointermove', handleIframeRulerMove)
   window.removeEventListener('ripple-reader-pointerleave', hideRuler)
 

@@ -25,6 +25,7 @@
 | 书库 | `book_files` | 书籍文件及托管路径 |
 | 书库 | `book_chapters` | 章节目录与章节信息 |
 | 阅读 | `reading_progress` | 阅读进度 |
+| 阅读 | `reading_sessions` | 阅读时长会话 |
 | 阅读 | `bookmarks` | 书签 |
 | 阅读 | `highlights` | 高亮标注 |
 | 阅读 | `annotations` | 批注 |
@@ -64,6 +65,12 @@
 `id`、`book_id`、`locator_json`、`progress_percent`、`last_read_at`、`updated_at`
 
 `locator_json` 用于保存不同阅读格式的定位信息。EPUB 与 PDF 的定位结构不同，不应强行使用同一种坐标字段。
+
+### `reading_sessions`
+
+`id`、`book_id`、`started_at`、`ended_at`、`duration_seconds`、`created_at`
+
+阅读器按可见窗口累计时长，每 2 分钟或离开阅读器时写入一条会话。`duration_seconds` 只统计可见时间，隐藏窗口不计时；统计按本地日期聚合，不修改 `reading_progress`。
 
 ### `documents`
 
@@ -156,7 +163,7 @@ V1 可评估：
 - 版本：`schema_metadata.schema_version = '1'`
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
-- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`bookmarks`、`highlights`、`annotations`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`bookmarks`、`highlights`、`annotations`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

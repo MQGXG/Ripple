@@ -4,6 +4,7 @@ pub mod books;
 pub mod excerpts;
 pub mod notes;
 pub mod reader;
+pub mod stats;
 pub mod system;
 pub mod tags;
 pub mod tasks;

@@ -82,6 +82,8 @@ pub fn run() {
             commands::reader::reader_get_progress,
             commands::reader::reader_save_progress,
             commands::reader::reader_get_recent,
+            commands::stats::reading_session_record,
+            commands::stats::reading_stats_get,
             commands::tasks::tasks_list,
         ])
         .run(tauri::generate_context!())
