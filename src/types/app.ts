@@ -145,7 +145,16 @@ export interface Tag {
 }
 
 export interface TagUsage extends Tag {
-  excerptCount: number
+  count: number
+}
+
+export interface Note {
+  id: string
+  title: string | null
+  content: string
+  createdAt: string
+  updatedAt: string
+  tags: Tag[]
 }
 
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'

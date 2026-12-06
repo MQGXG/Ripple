@@ -42,6 +42,8 @@ import {
   ExcerptSchema,
   HighlightListSchema,
   HighlightSchema,
+  NoteListSchema,
+  NoteSchema,
   ReadingProgressSchema,
   RecentBookSchema,
   TagSchema,
@@ -219,9 +221,28 @@ describe('reader helpers', () => {
     expect(ExcerptSchema.safeParse({ ...excerpt, locatorJson: null }).success).toBe(true)
     expect(ExcerptSchema.safeParse({ ...excerpt, tags: undefined }).success).toBe(false)
 
-    const usage = { ...tag, excerptCount: 2 }
+    const usage = { ...tag, count: 2 }
     expect(TagUsageListSchema.parse([usage])).toEqual([usage])
-    expect(TagUsageListSchema.safeParse([{ ...tag, excerptCount: -1 }]).success).toBe(false)
+    expect(TagUsageListSchema.safeParse([{ ...tag, count: -1 }]).success).toBe(false)
+  })
+
+  it('accepts note payloads from the knowledge view', () => {
+    const tag = { id: 'tag-1', name: '方法', createdAt: '2026-01-02T00:00:00Z' }
+    const note = {
+      id: 'note-1',
+      title: '阅读方法',
+      content: '# 标题\n\n正文',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+      tags: [tag],
+    }
+
+    expect(NoteSchema.parse(note)).toEqual(note)
+    expect(NoteListSchema.parse([note])).toEqual([note])
+    expect(NoteSchema.safeParse({ ...note, title: null }).success).toBe(true)
+    expect(NoteSchema.safeParse({ ...note, content: '' }).success).toBe(true)
+    expect(NoteSchema.safeParse({ ...note, tags: undefined }).success).toBe(false)
+    expect(NoteSchema.safeParse({ ...note, updatedAt: undefined }).success).toBe(false)
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {

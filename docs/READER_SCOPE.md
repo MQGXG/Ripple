@@ -36,11 +36,11 @@
 - EPUB iframe、TXT / Markdown、PDF 外围的主题处理。
 - 阅读页顶栏 / 底栏浮层，可固定或自动隐藏。
 - 状态栏：章节 / 页码、百分比、文本字数、格式。
-- 摘录、摘录标签、知微最近摘录与筛选。
+- 摘录、摘录标签、独立笔记、知微筛选与搜索。
 
 还没做：
 
-- 笔记、引用关系与来源回溯。
+- 引用关系与来源回溯。
 - 摘录导出与批量操作。
 - 书库全局搜索。
 - PDF 旋转与元数据。
@@ -145,11 +145,11 @@ Readest 证明了三件事：
 | 选中文字浮条 | 复制、高亮、摘录、批注、四色                             | 贴着选区；空间不足向下；点击外部关闭   |
 | 空状态       | 每个页签有明确空状态                                     | 不再出现空白面板                       |
 
-P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。TXT / Markdown 与 PDF 选区、高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；摘录与知微入口已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)；摘录标签、筛选与搜索已接入，见 [摘录标签验证](validation/reader-tags/README.md)。
+P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [验证记录](validation/reader-sidebar/README.md)。TXT / Markdown 与 PDF 选区、高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；摘录与知微入口已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)；摘录标签、筛选与搜索已接入，见 [摘录标签验证](validation/reader-tags/README.md)；独立笔记与笔记筛选已接入，见 [笔记验证](validation/reader-notes/README.md)。
 
 ### P2：TXT / Markdown 阅读面与章节规则
 
-P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。摘录、侧栏摘录页签与知微最近摘录已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)。快捷键自定义仍后置。
+P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。摘录、侧栏摘录页签与知微最近摘录已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)；独立笔记、标签筛选与搜索已接入，见 [笔记验证](validation/reader-notes/README.md)。快捷键自定义仍后置。
 
 | 功能         | 范围                                                      | 验收                           |
 | ------------ | --------------------------------------------------------- | ------------------------------ |
@@ -253,7 +253,7 @@ V1 保持纯本地，架构预留，不实现。
 | 阶段    | 阅读器内容                                                                           |
 | ------- | ------------------------------------------------------------------------------------ |
 | M3.2    | 摘录、知微入口、最近摘录（已做）                                                     |
-| M3.3    | 笔记、引用、来源回溯（标签已做）                                                     |
+| M3.3    | 引用、来源回溯（笔记与标签已做）                                                     |
 | 阅读 P1 | 阅读侧栏、选中文字浮条、标注卡片                                                     |
 | 阅读 P2 | TXT / Markdown 排版、章节规则、PDF 页码 / 缩放 / 大纲 / 文本层、阅读器内搜索、阅读尺 |
 | 阅读 P3 | PDF 旋转与元数据、书库全局搜索                                                       |

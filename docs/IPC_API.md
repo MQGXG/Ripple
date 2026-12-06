@@ -105,12 +105,30 @@
 - `excerpts_update_note`：`{ input: { bookId, excerptId, note } }` → `Excerpt`。
 - `excerpts_set_tags`：`{ input: { bookId, excerptId, tags: string[] } }` → `Excerpt`，整体替换标签。
 - `excerpts_delete`：`{ bookId, excerptId }` → `void`，软删除。
-- `tags_list`：`{}` → `TagUsage[]`，按摘录使用数倒序，返回 `id`、`name`、`createdAt`、`excerptCount`。
+- `tags_list`：`{ entityType?: 'excerpt' \| 'note' }` → `TagUsage[]`，按该实体类型的使用数倒序，默认 `excerpt`；返回 `id`、`name`、`createdAt`、`count`。
 - 返回字段：`id`、`bookId`、`locatorJson`、`content`、`note`、`bookTitle`、`bookFormat`、`createdAt`、`updatedAt`、`tags`。
 - `content` ≤ 20,000 字符；`note` ≤ 4,000 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
 - 单条摘录最多 8 个标签；标签名 ≤ 24 字符，忽略大小写去重；无引用标签自动清理。
 - `query` ≤ 100 字符；`limit` 默认 100，最大 200。
-- 错误码：`EXCERPT_BOOK_NOT_FOUND`、`EXCERPT_NOT_FOUND`、`EXCERPT_INVALID_INPUT`。
+- 错误码：`EXCERPT_BOOK_NOT_FOUND`、`EXCERPT_NOT_FOUND`、`EXCERPT_INVALID_INPUT`、`TAG_INVALID_ENTITY_TYPE`。
+
+### 笔记
+
+- `notes_list`
+- `notes_create`
+- `notes_update`
+- `notes_delete`
+
+笔记命令约定：
+
+- `notes_list`：`{ tagId?, query?, limit? }` → `Note[]`，按更新时间倒序；`query` 同时匹配标题与正文。
+- `notes_create`：`{ input: { title?, content, tags?: string[] } }` → `Note`。
+- `notes_update`：`{ input: { id, title?, content, tags?: string[] } }` → `Note`，整体替换标签。
+- `notes_delete`：`{ id }` → `void`，软删除并清理标签关联。
+- 返回字段：`id`、`title`、`content`、`createdAt`、`updatedAt`、`tags`。
+- `title` 可空，≤ 200 字符；`content` 1–100,000 字符；每个笔记最多 8 个标签，标签名 ≤ 24 字符。
+- `query` ≤ 100 字符；`limit` 默认 100，最大 200。
+- 错误码：`NOTE_NOT_FOUND`、`NOTE_INVALID_INPUT`。
 
 ### 写作
 
@@ -126,17 +144,23 @@
 
 ### 知识整理
 
-- `excerpts_create`
+已实现：
+
 - `excerpts_list`
-- `excerpts_update`
+- `excerpts_create`
+- `excerpts_update_note`
+- `excerpts_set_tags`
 - `excerpts_delete`
-- `notes_create`
 - `notes_list`
+- `notes_create`
 - `notes_update`
 - `notes_delete`
+- `tags_list`
+
+规划中：
+
 - `knowledge_cards_create`
 - `knowledge_cards_update`
-- `tags_list`
 - `tags_create`
 - `tags_update`
 - `tags_delete`

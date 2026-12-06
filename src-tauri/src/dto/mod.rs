@@ -3,6 +3,7 @@ pub mod app;
 pub mod book;
 pub mod bookmark;
 pub mod excerpt;
+pub mod note;
 pub mod reader;
 pub mod system;
 pub mod tag;

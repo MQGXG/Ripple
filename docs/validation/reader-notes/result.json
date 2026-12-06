@@ -1,0 +1,97 @@
+{
+  "originalAppearance": "{\"theme\":\"light\",\"skin\":\"ink-wash\"}",
+  "created": [
+    {
+      "title": "写作素材",
+      "content": "摘录要回到原文，再写自己的话。",
+      "tags": [
+        "写作"
+      ]
+    },
+    {
+      "title": "读《龙族》的方法",
+      "content": "先看章节结构，再记录关键词。\n\n- 观察\n- 复述",
+      "tags": [
+        "重点",
+        "阅读方法"
+      ]
+    }
+  ],
+  "noteTagsAfterCreate": [
+    {
+      "name": "写作",
+      "count": 1
+    },
+    {
+      "name": "重点",
+      "count": 1
+    },
+    {
+      "name": "阅读方法",
+      "count": 1
+    }
+  ],
+  "excerptTagsAfterCreate": [],
+  "tagFilter": {
+    "hasFirst": true,
+    "hasSecond": false
+  },
+  "searchHit": true,
+  "searchMiss": true,
+  "editResult": {
+    "loaded": {
+      "title": "读《龙族》的方法",
+      "content": "先看章节结构，再记录关键词。\n\n- 观察\n- 复述",
+      "tags": "重点, 阅读方法"
+    },
+    "tags": [
+      {
+        "name": "写作",
+        "count": 1
+      },
+      {
+        "name": "阅读方法",
+        "count": 1
+      }
+    ]
+  },
+  "reloadTags": {
+    "tabQuery": "#/zhiwei?tab=notes",
+    "titles": [
+      "读《龙族》的方法 v2",
+      "写作素材"
+    ],
+    "chips": [
+      "写作 1",
+      "阅读方法 1"
+    ]
+  },
+  "darkTheme": "dark",
+  "skinTheme": "bamboo",
+  "deleteResult": {
+    "notes": [
+      "读《龙族》的方法 v2"
+    ],
+    "tags": [
+      {
+        "name": "阅读方法",
+        "count": 1
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "emptyState": true,
+  "chips": [
+    "写作 1",
+    "重点 1",
+    "阅读方法 1"
+  ],
+  "cleanup": {
+    "remainingNotes": 0,
+    "remainingNoteTags": 0,
+    "remainingExcerptTags": 0,
+    "books": [
+      "龙族"
+    ]
+  }
+}

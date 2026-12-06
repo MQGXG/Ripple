@@ -131,7 +131,7 @@ export const TagSchema = z.object({
 })
 
 export const TagUsageSchema = TagSchema.extend({
-  excerptCount: z.number().int().nonnegative(),
+  count: z.number().int().nonnegative(),
 })
 
 export const TagUsageListSchema = z.array(TagUsageSchema)
@@ -152,6 +152,17 @@ export const ExcerptSchema = z.object({
 })
 
 export const ExcerptListSchema = z.array(ExcerptSchema)
+
+export const NoteSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  content: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  tags: z.array(TagSchema),
+})
+
+export const NoteListSchema = z.array(NoteSchema)
 
 export const TaskStatusSchema = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled'])
 

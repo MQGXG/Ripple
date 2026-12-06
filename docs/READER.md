@@ -371,19 +371,20 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 验证记录见 [阅读尺验证](validation/reader-ruler/README.md)。
 
-## 15. 摘录与知微
+## 15. 摘录、笔记与知微
 
-摘录把选中文字从“临时操作”变成可回溯的内容资产。
+摘录把选中文字从“临时操作”变成可回溯的内容资产；笔记把阅读时的想法沉淀为可检索的独立内容。
 
 ### 15.1 数据
 
-使用现有 `excerpts`、`tags`、`entity_tags` 表，不新增 migration：
+使用现有 `excerpts`、`notes`、`tags`、`entity_tags` 表，不新增 migration：
 
 - `book_id` 关联书籍；
 - `source_locator_json` 保存 EPUB / TXT / PDF 定位；
 - `content` 保存原文；
 - `note` 保存可选备注；
-- 标签通过 `entity_tags` 关联摘录，`entity_type = 'excerpt'`；
+- 标签通过 `entity_tags` 关联摘录或笔记，`entity_type` 分别为 `'excerpt'` 与 `'note'`；
+- 笔记正文以 Markdown 文本写入 `content_text`，`content_json` 保存 `{ type: 'markdown', text }`，为后续富文本保留结构；
 - 软删除使用 `deleted_at`。
 
 IPC：
@@ -393,9 +394,10 @@ IPC：
 - `excerpts_update_note`；
 - `excerpts_set_tags`；
 - `excerpts_delete`；
-- `tags_list`：返回标签与摘录使用数。
+- `notes_list` / `notes_create` / `notes_update` / `notes_delete`；
+- `tags_list`：按 `entityType` 返回标签与使用数，默认 `excerpt`。
 
-限制：内容 ≤ 20,000 字，备注 ≤ 4,000 字，locator ≤ 8 KB 且必须是合法 JSON；单条摘录最多 8 个标签，每个标签最长 24 字。
+限制：摘录内容 ≤ 20,000 字，备注 ≤ 4,000 字，locator ≤ 8 KB 且必须是合法 JSON；笔记标题 ≤ 200 字，正文 ≤ 100,000 字；每条摘录或笔记最多 8 个标签，每个标签最长 24 字。
 
 ### 15.2 阅读器
 
@@ -408,39 +410,53 @@ IPC：
 
 ### 15.3 知微
 
-- `/zhiwei` 页面展示最近摘录，不占一级导航。
+- `/zhiwei` 页面提供「摘录 / 笔记」两个页签，不占一级导航；页签状态写入 `?tab=notes`。
 - 页面入口：
-  - 左侧栏底部「知微 · 最近摘录」
+  - 左侧栏底部「知微 · 精读与笔记」
   - 阅读侧栏「查看全部摘录」
-- 每条显示书名、格式、时间、正文、备注与标签。
-- 支持按书名、标签筛选，支持正文 / 备注关键词搜索。
-- 标签支持添加、移除，并显示每个标签的摘录数量。
-- 筛选无结果时提供空状态与「清除筛选」。
-- 「回到原文」通过 `?locator=...` 返回阅读器并定位，不覆盖原有阅读进度逻辑。
+- 摘录页签：
+  - 每条显示书名、格式、时间、正文、备注与标签。
+  - 支持按书名、标签筛选，支持正文 / 备注关键词搜索。
+  - 标签支持添加、移除，并显示每个标签的摘录数量。
+  - 「回到原文」通过 `?locator=...` 返回阅读器并定位，不覆盖原有阅读进度逻辑。
+- 笔记页签：
+  - 新建、编辑、删除笔记；编辑器支持标题、Markdown 正文与逗号分隔标签。
+  - 列表显示标题、正文预览、标签与更新时间。
+  - 支持按标签筛选与标题 / 正文关键词搜索。
+  - `Ctrl/Cmd + Enter` 保存，`Esc` 取消。
+- 两个页签都提供筛选空状态与「清除筛选」。
 
-边界：
+### 15.4 笔记边界
 
-- 暂不支持引用关系、摘录导出和批量操作。
-- 摘录排序为创建时间倒序，不做手动排序。
-- 知微页面最多展示 200 条。
+- 笔记当前是 Markdown 文本编辑器，不是 M4 的富文本写作系统。
+- 暂不支持引用关系、笔记导出、版本历史与批量操作。
+- 笔记排序为更新时间倒序，不做手动排序和置顶。
+- 知微每个页签最多展示 200 条。
 - 标签只有名称，不提供颜色、重命名和标签管理页。
-- 笔记正文的编辑入口仍在阅读侧栏，知微只读展示。
-- 书籍被删除后，摘录仍保留但无法跳转。
+- 摘录的备注编辑入口仍在阅读侧栏，知微只读展示；独立笔记在知微编辑。
+- 书籍被删除后，摘录仍保留但无法跳转；笔记不依赖书籍，可继续使用。
 
 相关文件：
 
-| 位置                                                                   | 内容                   |
-| ---------------------------------------------------------------------- | ---------------------- |
-| `src-tauri/src/domain/excerpt.rs`                                      | 摘录领域类型           |
-| `src-tauri/src/domain/tag.rs`                                          | 标签领域类型           |
-| `src-tauri/src/application/excerpts.rs`                                | 摘录业务校验与编排     |
-| `src-tauri/src/application/tags.rs`                                    | 标签查询               |
-| `src-tauri/src/commands/excerpts.rs`                                   | 摘录 IPC 命令          |
-| `src-tauri/src/commands/tags.rs`                                       | 标签 IPC 命令          |
-| `src-tauri/src/infrastructure/database/repositories/tag_repository.rs` | 标签关联与清理         |
-| `src/features/reader/services/excerpts.ts`                             | 前端摘录 service       |
-| `src/features/zhiwei/services/tags.ts`                                 | 前端标签 service       |
-| `src/features/zhiwei/pages/ZhiweiPage.vue`                             | 知微最近摘录与筛选     |
-| `src/features/reader/components/ReaderSidebar.vue`                     | 侧栏摘录页签与备注编辑 |
+| 位置                                                                    | 内容                   |
+| ----------------------------------------------------------------------- | ---------------------- |
+| `src-tauri/src/domain/excerpt.rs`                                       | 摘录领域类型           |
+| `src-tauri/src/domain/note.rs`                                          | 笔记领域类型           |
+| `src-tauri/src/domain/tag.rs`                                           | 标签领域类型           |
+| `src-tauri/src/application/excerpts.rs`                                 | 摘录业务校验与编排     |
+| `src-tauri/src/application/notes.rs`                                    | 笔记业务校验与编排     |
+| `src-tauri/src/application/tags.rs`                                     | 标签查询与名称规范化   |
+| `src-tauri/src/commands/excerpts.rs`                                    | 摘录 IPC 命令          |
+| `src-tauri/src/commands/notes.rs`                                       | 笔记 IPC 命令          |
+| `src-tauri/src/commands/tags.rs`                                        | 标签 IPC 命令          |
+| `src-tauri/src/infrastructure/database/repositories/tag_repository.rs`  | 标签关联、计数与清理   |
+| `src-tauri/src/infrastructure/database/repositories/note_repository.rs` | 笔记持久化             |
+| `src/features/reader/services/excerpts.ts`                              | 前端摘录 service       |
+| `src/features/zhiwei/services/notes.ts`                                 | 前端笔记 service       |
+| `src/features/zhiwei/services/tags.ts`                                  | 前端标签 service       |
+| `src/features/zhiwei/pages/ZhiweiPage.vue`                              | 知微页签外壳           |
+| `src/features/zhiwei/components/ExcerptsPanel.vue`                      | 摘录页签与筛选         |
+| `src/features/zhiwei/components/NotesPanel.vue`                         | 笔记页签与编辑器       |
+| `src/features/reader/components/ReaderSidebar.vue`                      | 侧栏摘录页签与备注编辑 |
 
-验证记录见 [摘录与知微验证](validation/reader-excerpts/README.md) 和 [摘录标签与筛选验证](validation/reader-tags/README.md)。
+验证记录见 [摘录与知微验证](validation/reader-excerpts/README.md)、[摘录标签与筛选验证](validation/reader-tags/README.md) 和 [笔记验证](validation/reader-notes/README.md)。

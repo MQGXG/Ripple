@@ -25,7 +25,7 @@ AppShell
    ├─ BookDetailPage
    ├─ ReaderPage
    ├─ WriterPage
-   ├─ ZhiweiPage（知微最近摘录，二级入口）
+   ├─ ZhiweiPage（知微摘录 / 笔记，二级入口）
    ├─ TasksPage
    ├─ SettingsPage
    ├─ KnowledgePage（后续）

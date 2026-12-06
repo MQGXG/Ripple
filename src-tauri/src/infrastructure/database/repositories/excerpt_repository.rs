@@ -158,7 +158,7 @@ impl<'a> ExcerptRepository<'a> {
 
         let ids: Vec<String> = excerpts.iter().map(|excerpt| excerpt.id.clone()).collect();
         let mut grouped = TagRepository::new(self.pool)
-            .tags_for_excerpts(&ids)
+            .tags_for_entities("excerpt", &ids)
             .await?;
 
         for excerpt in excerpts {
@@ -324,7 +324,12 @@ mod tests {
             .expect("update content");
 
         let tags = TagRepository::new(&pool)
-            .replace_excerpt_tags("e1", &["重点".to_string()], "2026-02-01T00:00:00Z")
+            .replace_entity_tags(
+                "excerpt",
+                "e1",
+                &["重点".to_string()],
+                "2026-02-01T00:00:00Z",
+            )
             .await
             .expect("tags");
         let tag_id = tags[0].id.clone();

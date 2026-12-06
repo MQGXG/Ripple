@@ -26,7 +26,7 @@ pub struct TagUsageDto {
     pub id: String,
     pub name: String,
     pub created_at: String,
-    pub excerpt_count: i64,
+    pub count: i64,
 }
 
 impl From<TagUsage> for TagUsageDto {
@@ -35,7 +35,7 @@ impl From<TagUsage> for TagUsageDto {
             id: usage.tag.id,
             name: usage.tag.name,
             created_at: usage.tag.created_at,
-            excerpt_count: usage.excerpt_count,
+            count: usage.count,
         }
     }
 }

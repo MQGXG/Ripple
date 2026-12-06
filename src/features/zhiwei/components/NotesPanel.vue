@@ -1,0 +1,427 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  createNote,
+  deleteNote,
+  listNotes,
+  updateNote,
+  type NoteDraft,
+} from '@/features/zhiwei/services/notes'
+import { listTags } from '@/features/zhiwei/services/tags'
+import { toIpcError } from '@/services/ipc/invoke'
+import type { Note, TagUsage } from '@/types/app'
+
+const notes = ref<Note[]>([])
+const tags = ref<TagUsage[]>([])
+const loading = ref(true)
+const error = ref<string | null>(null)
+const actionError = ref<string | null>(null)
+const saving = ref(false)
+const deletingId = ref<string | null>(null)
+const filters = reactive({ tagId: '', query: '' })
+
+const draft = reactive({
+  open: false,
+  id: null as string | null,
+  title: '',
+  content: '',
+  tags: '',
+})
+const draftError = ref<string | null>(null)
+
+const hasFilters = computed(() => Boolean(filters.tagId || filters.query.trim()))
+const editing = computed(() => Boolean(draft.id))
+const characterCount = computed(() => [...draft.content].length)
+
+let loadToken = 0
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+async function loadNotes() {
+  const token = ++loadToken
+  loading.value = true
+  error.value = null
+
+  try {
+    const result = await listNotes({
+      tagId: filters.tagId || undefined,
+      query: filters.query.trim() || undefined,
+      limit: 200,
+    })
+
+    if (token === loadToken) {
+      notes.value = result
+    }
+  } catch (cause) {
+    if (token === loadToken) {
+      error.value = toIpcError(cause).message
+    }
+  } finally {
+    if (token === loadToken) {
+      loading.value = false
+    }
+  }
+}
+
+async function refreshTags() {
+  try {
+    tags.value = await listTags('note')
+
+    if (filters.tagId && !tags.value.some((tag) => tag.id === filters.tagId)) {
+      filters.tagId = ''
+    }
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  }
+}
+
+function clearFilters() {
+  filters.tagId = ''
+  filters.query = ''
+}
+
+function formatDate(value: string): string {
+  return value.slice(0, 16).replace('T', ' ')
+}
+
+function noteTitle(note: Note): string {
+  return note.title?.trim() || '无标题笔记'
+}
+
+function parseTags(raw: string): string[] {
+  const names: string[] = []
+
+  for (const part of raw.split(/[,，、]/)) {
+    const name = part.trim()
+
+    if (!name) continue
+
+    if (!names.some((existing) => existing.toLowerCase() === name.toLowerCase())) {
+      names.push(name)
+    }
+  }
+
+  return names
+}
+
+function openCreate() {
+  draft.open = true
+  draft.id = null
+  draft.title = ''
+  draft.content = ''
+  draft.tags = ''
+  draftError.value = null
+  actionError.value = null
+}
+
+function openEdit(note: Note) {
+  draft.open = true
+  draft.id = note.id
+  draft.title = note.title ?? ''
+  draft.content = note.content
+  draft.tags = note.tags.map((tag) => tag.name).join(', ')
+  draftError.value = null
+  actionError.value = null
+}
+
+function closeEditor() {
+  if (saving.value) return
+
+  draft.open = false
+  draftError.value = null
+}
+
+function onEditorKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeEditor()
+    return
+  }
+
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    void saveDraft()
+  }
+}
+
+async function saveDraft() {
+  if (saving.value) return
+
+  if (!draft.content.trim()) {
+    draftError.value = '笔记内容不能为空。'
+    return
+  }
+
+  saving.value = true
+  draftError.value = null
+  actionError.value = null
+
+  const payload: NoteDraft = {
+    title: draft.title.trim() || null,
+    content: draft.content,
+    tags: parseTags(draft.tags),
+  }
+
+  try {
+    const saved = draft.id ? await updateNote(draft.id, payload) : await createNote(payload)
+
+    notes.value = [saved, ...notes.value.filter((item) => item.id !== saved.id)]
+    await refreshTags()
+
+    if (filters.tagId && !saved.tags.some((tag) => tag.id === filters.tagId)) {
+      await loadNotes()
+    }
+
+    draft.open = false
+  } catch (cause) {
+    draftError.value = toIpcError(cause).message
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeNote(note: Note) {
+  if (deletingId.value) return
+
+  if (!window.confirm(`删除笔记「${noteTitle(note)}」？`)) return
+
+  deletingId.value = note.id
+  actionError.value = null
+
+  try {
+    await deleteNote(note.id)
+    notes.value = notes.value.filter((item) => item.id !== note.id)
+    await refreshTags()
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  } finally {
+    deletingId.value = null
+  }
+}
+
+watch(
+  () => filters.tagId,
+  () => {
+    void loadNotes()
+  },
+)
+
+watch(
+  () => filters.query,
+  () => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      void loadNotes()
+    }, 250)
+  },
+)
+
+onMounted(() => {
+  void loadNotes()
+  void refreshTags()
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+})
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-ink/50">把阅读时的想法写成独立笔记，可打标签、随时检索。</p>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-ink/35">共 {{ notes.length }} 条</span>
+        <button
+          type="button"
+          class="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90"
+          @click="openCreate"
+        >
+          新建笔记
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          v-model="filters.query"
+          type="search"
+          placeholder="搜索标题或正文…"
+          aria-label="搜索笔记"
+          class="min-w-40 flex-1 rounded-md border border-line bg-surface/70 px-3 py-1.5 text-sm outline-none focus:border-accent"
+        />
+        <button
+          v-if="hasFilters"
+          type="button"
+          class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          @click="clearFilters"
+        >
+          清除筛选
+        </button>
+      </div>
+
+      <div v-if="tags.length > 0" class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          class="rounded-full border px-2.5 py-0.5 text-xs transition"
+          :class="
+            filters.tagId === ''
+              ? 'border-accent/40 bg-accent/10 text-accent'
+              : 'border-line text-ink/50 hover:border-accent/30 hover:text-ink'
+          "
+          @click="filters.tagId = ''"
+        >
+          全部标签
+        </button>
+        <button
+          v-for="tag in tags"
+          :key="tag.id"
+          type="button"
+          class="rounded-full border px-2.5 py-0.5 text-xs transition"
+          :class="
+            filters.tagId === tag.id
+              ? 'border-accent/40 bg-accent/10 text-accent'
+              : 'border-line text-ink/50 hover:border-accent/30 hover:text-ink'
+          "
+          @click="filters.tagId = tag.id"
+        >
+          {{ tag.name }}
+          <span class="ml-1 tabular-nums text-ink/35">{{ tag.count }}</span>
+        </button>
+      </div>
+    </div>
+
+    <form
+      v-if="draft.open"
+      class="space-y-3 rounded-lg border border-accent/30 bg-surface/70 p-4"
+      @submit.prevent="saveDraft"
+      @keydown="onEditorKeydown"
+    >
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium text-ink/80">{{ editing ? '编辑笔记' : '新建笔记' }}</h2>
+        <span class="text-[11px] text-ink/35">Ctrl / Cmd + Enter 保存，Esc 取消</span>
+      </div>
+
+      <input
+        v-model="draft.title"
+        type="text"
+        maxlength="200"
+        placeholder="标题（可选）"
+        aria-label="笔记标题"
+        class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+      />
+      <textarea
+        v-model="draft.content"
+        rows="10"
+        placeholder="写点什么，支持 Markdown…"
+        aria-label="笔记正文"
+        class="w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-sm leading-6 outline-none focus:border-accent"
+      ></textarea>
+      <input
+        v-model="draft.tags"
+        type="text"
+        placeholder="标签，用逗号分隔"
+        aria-label="笔记标签"
+        class="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+      />
+
+      <p v-if="draftError" class="text-xs text-danger">{{ draftError }}</p>
+
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-[11px] tabular-nums text-ink/35">{{ characterCount }} 字</span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="rounded-md border border-line px-3 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+            :disabled="saving"
+            @click="closeEditor"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="saving"
+          >
+            {{ saving ? '保存中…' : '保存' }}
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <p v-if="actionError" class="text-xs text-danger">{{ actionError }}</p>
+    <p v-if="loading" class="py-12 text-center text-sm text-ink/40">正在读取笔记…</p>
+    <p v-else-if="error" class="py-12 text-center text-sm text-danger">{{ error }}</p>
+
+    <div
+      v-else-if="notes.length === 0"
+      class="rounded-lg border border-dashed border-line bg-surface/40 px-6 py-16 text-center"
+    >
+      <p class="text-sm text-ink/55">
+        {{ hasFilters ? '没有符合筛选条件的笔记。' : '还没有笔记。' }}
+      </p>
+      <p class="mt-2 text-xs text-ink/35">
+        {{ hasFilters ? '换个关键词或标签试试。' : '点「新建笔记」记录阅读时的想法。' }}
+      </p>
+      <button
+        v-if="hasFilters"
+        type="button"
+        class="mt-4 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
+        @click="clearFilters"
+      >
+        清除筛选
+      </button>
+    </div>
+
+    <ul v-else class="space-y-3">
+      <li
+        v-for="note in notes"
+        :key="note.id"
+        class="rounded-lg border border-line bg-surface/60 p-4 shadow-sm"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="truncate text-sm font-medium text-ink/85">{{ noteTitle(note) }}</h2>
+            <p class="mt-2 line-clamp-6 whitespace-pre-wrap text-sm leading-6 text-ink/70">
+              {{ note.content }}
+            </p>
+          </div>
+          <span class="shrink-0 text-[11px] tabular-nums text-ink/35">
+            {{ formatDate(note.updatedAt) }}
+          </span>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+          <span
+            v-for="tag in note.tags"
+            :key="tag.id"
+            class="rounded-full border border-line bg-surface-muted/70 px-2 py-0.5 text-[11px] text-ink/60"
+          >
+            {{ tag.name }}
+          </span>
+          <span v-if="note.tags.length === 0" class="text-[11px] text-ink/30">无标签</span>
+        </div>
+
+        <div class="mt-3 flex justify-end gap-2">
+          <button
+            type="button"
+            class="rounded px-2 py-1 text-xs text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+            @click="openEdit(note)"
+          >
+            编辑
+          </button>
+          <button
+            type="button"
+            class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+            :disabled="deletingId === note.id"
+            @click="removeNote(note)"
+          >
+            删除
+          </button>
+        </div>
+      </li>
+    </ul>
+  </div>
+</template>

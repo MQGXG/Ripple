@@ -8,5 +8,5 @@ pub struct Tag {
 #[derive(Debug, Clone)]
 pub struct TagUsage {
     pub tag: Tag,
-    pub excerpt_count: i64,
+    pub count: i64,
 }

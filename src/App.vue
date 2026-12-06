@@ -57,7 +57,7 @@ const utilities = [
         to="/zhiwei"
         class="mt-8 block rounded-md px-2 py-2 text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
       >
-        知微 · 最近摘录 →
+        知微 · 精读与笔记 →
       </RouterLink>
     </aside>
 

@@ -12,8 +12,6 @@ const MAX_CONTENT_CHARS: usize = 20_000;
 const MAX_NOTE_CHARS: usize = 4_000;
 const MAX_LOCATOR_CHARS: usize = 8_192;
 const MAX_QUERY_CHARS: usize = 100;
-const MAX_TAGS: usize = 8;
-const MAX_TAG_CHARS: usize = 24;
 const DEFAULT_LIMIT: i64 = 100;
 const MAX_LIMIT: i64 = 200;
 
@@ -126,9 +124,14 @@ impl<'a> ExcerptService<'a> {
             ));
         }
 
-        let names = normalize_tags(tags)?;
+        let names = crate::application::tags::normalize_tag_names(tags).map_err(invalid)?;
         TagRepository::new(self.pool)
-            .replace_excerpt_tags(excerpt_id, &names, &Utc::now().to_rfc3339())
+            .replace_entity_tags(
+                crate::application::tags::ENTITY_TYPE_EXCERPT,
+                excerpt_id,
+                &names,
+                &Utc::now().to_rfc3339(),
+            )
             .await?;
 
         ExcerptRepository::new(self.pool)
@@ -265,41 +268,6 @@ fn normalize_query(query: Option<String>) -> Result<Option<String>, AppError> {
     }
 
     Ok(Some(query.to_string()))
-}
-
-fn normalize_tags(tags: Vec<String>) -> Result<Vec<String>, AppError> {
-    let mut normalized: Vec<String> = Vec::new();
-
-    for raw in tags {
-        let name = raw.trim();
-
-        if name.is_empty() {
-            continue;
-        }
-
-        if name.chars().count() > MAX_TAG_CHARS {
-            return Err(invalid(format!("标签名超过 {MAX_TAG_CHARS} 个字符")));
-        }
-
-        if name.chars().any(char::is_control) {
-            return Err(invalid("标签名包含控制字符"));
-        }
-
-        if normalized
-            .iter()
-            .any(|existing| existing.to_lowercase() == name.to_lowercase())
-        {
-            continue;
-        }
-
-        normalized.push(name.to_string());
-    }
-
-    if normalized.len() > MAX_TAGS {
-        return Err(invalid(format!("单条摘录最多 {MAX_TAGS} 个标签")));
-    }
-
-    Ok(normalized)
 }
 
 fn clamp_limit(limit: Option<u32>) -> i64 {
