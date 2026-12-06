@@ -18,6 +18,17 @@ export interface PdfHighlightOverlay {
   fill: string
 }
 
+export interface PdfMetadata {
+  title: string | null
+  author: string | null
+  subject: string | null
+  keywords: string | null
+  creator: string | null
+  producer: string | null
+  creationDate: string | null
+  modificationDate: string | null
+}
+
 interface PdfSearchHighlight {
   page: number
   start: number
@@ -32,6 +43,7 @@ export class PdfReaderAdapter {
   private handler: ((location: ReaderLocation) => void) | null = null
   private renderToken = 0
   private zoom = 1
+  private rotation = 0
   private outline: ReaderTocItem[] | null = null
   private outlinePromise: Promise<ReaderTocItem[]> | null = null
   private pageShell: HTMLElement | null = null
@@ -78,6 +90,48 @@ export class PdfReaderAdapter {
 
     this.zoom = next
     void this.render()
+  }
+
+  getRotation(): number {
+    return this.rotation
+  }
+
+  setRotation(rotation: number): void {
+    const next = ((Math.round(rotation / 90) * 90) % 360 + 360) % 360
+
+    if (next === this.rotation) return
+
+    this.rotation = next
+    void this.render()
+  }
+
+  async getMetadata(): Promise<PdfMetadata | null> {
+    const doc = this.doc
+
+    if (!doc) return null
+
+    try {
+      const { info } = await doc.getMetadata()
+      const read = (key: string): string | null => {
+        const value = (info as Record<string, unknown> | undefined)?.[key]
+        if (typeof value !== 'string') return null
+        const trimmed = value.trim()
+        return trimmed.length > 0 ? trimmed : null
+      }
+
+      return {
+        title: read('Title'),
+        author: read('Author'),
+        subject: read('Subject'),
+        keywords: read('Keywords'),
+        creator: read('Creator'),
+        producer: read('Producer'),
+        creationDate: read('CreationDate'),
+        modificationDate: read('ModDate'),
+      }
+    } catch {
+      return null
+    }
   }
 
   setHighlights(items: PdfHighlightOverlay[]): void {
@@ -294,10 +348,13 @@ export class PdfReaderAdapter {
     if (token !== this.renderToken || this.doc !== doc) return
 
     const base = page.getViewport({ scale: 1 })
+    const rotated = this.rotation % 180 !== 0
+    const baseWidth = rotated ? base.height : base.width
     const available = Math.max(320, container.clientWidth - 32)
-    const fitScale = Math.min(2.5, Math.max(0.5, available / base.width))
+    const fitScale = Math.min(2.5, Math.max(0.5, available / baseWidth))
     const viewport = page.getViewport({
       scale: Math.min(6, Math.max(0.5, fitScale * this.zoom)),
+      rotation: page.rotate + this.rotation,
     })
     const ratio = window.devicePixelRatio || 1
     const canvas = document.createElement('canvas')

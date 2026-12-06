@@ -24,12 +24,13 @@ import {
 } from '@/features/reader/services/readerAdapter'
 import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
-import type { PdfHighlightOverlay } from '@/features/reader/services/pdfReader'
+import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
 import { textOffsetAtPoint } from '@/features/reader/services/pdfText'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
+import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
@@ -103,6 +104,8 @@ const pdfPage = ref(1)
 const pdfPageCount = ref(0)
 const pdfOutline = ref<ReaderTocItem[]>([])
 const pdfPageInput = ref('1')
+const pdfMetadata = ref<PdfMetadata | null>(null)
+const pdfInfoOpen = ref(false)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
@@ -524,6 +527,8 @@ function handleBookChange(next: string, previous: string) {
   pdfPage.value = 1
   pdfPageCount.value = 0
   pdfPageInput.value = '1'
+  pdfMetadata.value = null
+  pdfInfoOpen.value = false
   textSource.value = ''
   textChapters.value = []
   textChapterIndex.value = 0
@@ -604,6 +609,7 @@ async function openPdf(relativePath: string) {
 
   await pdfAdapter.open(libraryAssetUrl(relativePath), pdfViewer.value)
   pdfAdapter.setZoom(preferences.value.pdfZoom)
+  pdfAdapter.setRotation(preferences.value.pdfRotation)
   pdfAdapter.setHighlights(pdfHighlightOverlays.value)
   pdfPageCount.value = pdfAdapter.getPageCount()
   unsubscribe = pdfAdapter.onLocationChange(handlePdfLocation)
@@ -613,6 +619,17 @@ async function openPdf(relativePath: string) {
   if (initial) {
     handlePdfLocation(initial)
   }
+
+  void pdfAdapter
+    .getMetadata()
+    .then((metadata) => {
+      if (mode.value === 'pdf') {
+        pdfMetadata.value = metadata
+      }
+    })
+    .catch(() => {
+      // 元数据读取失败不影响正文阅读。
+    })
 
   void pdfAdapter
     .getOutline()
@@ -632,6 +649,17 @@ function zoomPdf(direction: number) {
   const next = current + direction * step
 
   updatePreferences({ pdfZoom: next })
+}
+
+function rotatePdf() {
+  updatePreferences({ pdfRotation: preferences.value.pdfRotation + 90 })
+}
+
+function openPdfInfo() {
+  if (mode.value !== 'pdf') return
+
+  moreMenuOpen.value = false
+  pdfInfoOpen.value = true
 }
 
 function commitPdfPage() {
@@ -1034,7 +1062,9 @@ watch(searchQuery, () => {
 })
 
 function closeTopLayer() {
-  if (searchOpen.value) {
+  if (pdfInfoOpen.value) {
+    pdfInfoOpen.value = false
+  } else if (searchOpen.value) {
     closeSearch()
   } else if (moreMenuOpen.value) {
     moreMenuOpen.value = false
@@ -1066,6 +1096,7 @@ function hasOpenReaderPanel(): boolean {
     sidebarOpen.value ||
     chapterRulesOpen.value ||
     moreMenuOpen.value ||
+    pdfInfoOpen.value ||
     searchOpen.value
   )
 }
@@ -1801,6 +1832,7 @@ const readerCommands = computed<ReaderCommand[]>(() => [
       !readerSettingsOpen.value &&
       !chapterRulesOpen.value &&
       !moreMenuOpen.value &&
+      !pdfInfoOpen.value &&
       !selection.value,
     run: nextPage,
   },
@@ -1812,6 +1844,7 @@ const readerCommands = computed<ReaderCommand[]>(() => [
       !readerSettingsOpen.value &&
       !chapterRulesOpen.value &&
       !moreMenuOpen.value &&
+      !pdfInfoOpen.value &&
       !selection.value,
     run: prevPage,
   },
@@ -1878,6 +1911,20 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: () => updatePreferences({ pdfZoom: 1 }),
   },
   {
+    id: 'reader.pdfRotate',
+    label: '旋转 PDF 90°',
+    keys: [],
+    when: () => mode.value === 'pdf',
+    run: rotatePdf,
+  },
+  {
+    id: 'reader.pdfInfo',
+    label: 'PDF 信息',
+    keys: [],
+    when: () => mode.value === 'pdf',
+    run: openPdfInfo,
+  },
+  {
     id: 'reader.toggleChromePin',
     label: preferences.value.chromePinned ? '取消固定工具栏' : '固定工具栏',
     keys: [],
@@ -1906,6 +1953,8 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfZoomIn',
     'reader.pdfZoomOut',
     'reader.pdfZoomReset',
+    'reader.pdfRotate',
+    'reader.pdfInfo',
     'reader.toggleFullscreen',
     'reader.toggleChromePin',
   ]
@@ -1960,6 +2009,15 @@ watch(
 )
 
 watch(
+  () => preferences.value.pdfRotation,
+  (rotation) => {
+    if (mode.value === 'pdf') {
+      pdfAdapter.setRotation(rotation)
+    }
+  },
+)
+
+watch(
   readerContentStyle,
   (style) => {
     if (mode.value === 'epub') {
@@ -1985,7 +2043,7 @@ watch(
   { deep: true },
 )
 
-watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, searchOpen], () => {
+watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, pdfInfoOpen, searchOpen], () => {
   if (hasOpenReaderPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
@@ -2274,6 +2332,16 @@ onUnmounted(() => {
       />
 
       <ReaderChapterRulesPanel v-if="chapterRulesOpen" @close="chapterRulesOpen = false" />
+
+      <ReaderPdfInfoPanel
+        v-if="pdfInfoOpen && mode === 'pdf'"
+        :title="detail?.title ?? 'PDF'"
+        :file-name="activeFile?.originalFilename ?? ''"
+        :page-count="pdfPageCount"
+        :file-size="activeFile?.fileSize ?? 0"
+        :metadata="pdfMetadata"
+        @close="pdfInfoOpen = false"
+      />
 
       <ReaderSelectionToolbar
         v-if="selection"

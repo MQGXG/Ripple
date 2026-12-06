@@ -273,6 +273,7 @@ describe('reader helpers', () => {
       paletteId: 'missing',
       paletteMode: 'unknown',
       pdfZoom: 99,
+      pdfRotation: -90,
     })
 
     expect(normalized.fontSize).toBe(30)
@@ -282,8 +283,12 @@ describe('reader helpers', () => {
     expect(normalized.pageWidth).toBe(520)
     expect(normalized.paragraphSpacing).toBe(1.6)
     expect(normalized.pdfZoom).toBe(3)
+    expect(normalized.pdfRotation).toBe(270)
     expect(normalizeReaderPreferences({ pdfZoom: 0.1 }).pdfZoom).toBe(0.5)
     expect(normalizeReaderPreferences({ pdfZoom: 1.1 }).pdfZoom).toBe(1)
+    expect(normalizeReaderPreferences({ pdfRotation: 180 }).pdfRotation).toBe(180)
+    expect(normalizeReaderPreferences({ pdfRotation: 450 }).pdfRotation).toBe(90)
+    expect(normalizeReaderPreferences({ pdfRotation: '90' }).pdfRotation).toBe(0)
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)

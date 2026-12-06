@@ -34,11 +34,12 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 翻页先渲染目标页再上报位置；页脚显示可编辑页码与总页数。
 - 页码输入支持 Enter / 失焦跳转，越界自动夹到 `1..pageCount`。
 - 缩放以「适应宽度」为 100%，底栏提供 `−` / `+`，More 菜单提供放大、缩小和适应宽度；缩放偏好持久化到 `ripple.reader.preferences` 的 `pdfZoom`。
+- 旋转以 90° 为步进循环，More 菜单提供「旋转 PDF 90°」；偏好持久化到 `ripple.reader.preferences` 的 `pdfRotation`，渲染、文本层与高亮覆盖层共用同一 viewport。
+- More 菜单「PDF 信息」展示书名、文件名、页数、文件大小与 PDF 内嵌标题、作者、主题、关键词、创建者、生成器、创建 / 修改时间；元数据缺失时显示「未提供」。
 - 大纲通过 `getOutline()` 读取，解析目标页并复用阅读侧栏目录页签；无大纲时显示空状态。
 - 文本层使用 PDF.js `TextLayer` 渲染，透明文字与 canvas 对齐，支持选中、复制与定位。
 - PDF 选区写入 `{ type: 'pdf', page, start, length }`，高亮通过页面矩形覆盖层绘制，不修改文本层 DOM。
 - 从阅读器直接切换到另一本书时会重新打开文档并清理上本文状态。
-- 旋转与元数据提取仍未实现。
 
 验证记录见 [PDF 页码、缩放与大纲验证](validation/reader-pdf/README.md) 和 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md)。
 
@@ -240,11 +241,12 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | 位置                                        | 内容                        |
 | ------------------------------------------- | --------------------------- |
 | `src/features/reader/services/pdfText.ts`   | 文本偏移、Range 映射与计数  |
-| `src/features/reader/services/pdfReader.ts` | 文本层、覆盖层与页面滚动    |
+| `src/features/reader/services/pdfReader.ts` | 文本层、覆盖层、旋转与元数据 |
 | `src/features/reader/pages/ReaderPage.vue`  | PDF 选区捕获与标注状态      |
+| `src/features/reader/components/ReaderPdfInfoPanel.vue` | PDF 信息面板    |
 | `src/styles/main.css`                       | `.textLayer` 与高亮覆盖样式 |
 
-验证记录见 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md)。
+验证记录见 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md) 和 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)。
 
 ## 12. TXT / Markdown 排版与章节规则
 

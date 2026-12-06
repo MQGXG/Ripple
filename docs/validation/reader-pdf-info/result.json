@@ -1,0 +1,48 @@
+{
+  "testPdf": {
+    "title": "rotation-test",
+    "pages": 2,
+    "fileSize": 1196,
+    "embeddedMetadata": {
+      "Title": "Ripple PDF Test",
+      "Author": "Guanlan",
+      "Subject": "Rotation and metadata",
+      "Keywords": "rotation, metadata, test",
+      "Creator": "Ripple Test",
+      "Producer": "OpenCode"
+    }
+  },
+  "initial": {
+    "shellWidth": "750px",
+    "shellHeight": "1000px",
+    "rotation": 0
+  },
+  "rotated": {
+    "shellWidth": "1000px",
+    "shellHeight": "750px",
+    "rotation": 90
+  },
+  "metadataPanel": {
+    "open": true,
+    "pageCount": "2 页",
+    "fileSize": "1.2 KB",
+    "title": "Ripple PDF Test",
+    "author": "Guanlan",
+    "subject": "Rotation and metadata",
+    "keywords": "rotation, metadata, test",
+    "creator": "Ripple Test",
+    "producer": "OpenCode",
+    "creationDate": "2026-12-06 00:00",
+    "modificationDate": "2026-12-06 00:01"
+  },
+  "reloaded": {
+    "shellWidth": "1000px",
+    "shellHeight": "750px",
+    "rotation": 90
+  },
+  "cleanup": {
+    "rotationRestored": 0,
+    "books": ["龙族"],
+    "testBookDeleted": true
+  }
+}

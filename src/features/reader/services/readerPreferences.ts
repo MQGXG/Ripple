@@ -22,6 +22,7 @@ export interface ReaderPreferences {
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
   pdfZoom: number
+  pdfRotation: number
 }
 
 export const readerPreferenceLimits = {
@@ -51,6 +52,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   paletteMode: 'follow',
   chromePinned: true,
   pdfZoom: 1,
+  pdfRotation: 0,
 }
 
 const STORAGE_KEY = 'ripple.reader.preferences'
@@ -74,6 +76,12 @@ function isPaletteMode(value: unknown): value is ReaderPaletteMode {
 
 function isTextAlign(value: unknown): value is ReaderTextAlign {
   return value === 'left' || value === 'justify'
+}
+
+function normalizePdfRotation(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  const normalized = ((Math.round(value / 90) * 90) % 360 + 360) % 360
+  return normalized
 }
 
 export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
@@ -178,6 +186,7 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       ),
       readerPreferenceLimits.pdfZoom.step,
     ),
+    pdfRotation: normalizePdfRotation(source.pdfRotation),
   }
 }
 
