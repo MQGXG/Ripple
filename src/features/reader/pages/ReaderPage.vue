@@ -147,6 +147,32 @@ const bookId = computed(() => String(route.params.id ?? ''))
 const detached = isDetachedReaderWindow()
 const companion = isCompanionWindow()
 const windowBoundsKey = companion ? 'companion' : bookId.value
+
+const COMPANION_TOP_KEY = 'ripple.reader.companion.alwaysOnTop'
+const COMPANION_TASKBAR_KEY = 'ripple.reader.companion.skipTaskbar'
+const COMPANION_DIM_KEY = 'ripple.reader.companion.dimOnLeave'
+
+function loadCompanionFlag(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? fallback : raw === 'true'
+  } catch {
+    return fallback
+  }
+}
+
+function saveCompanionFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, String(value))
+  } catch {
+    // 偏好持久化失败不影响窗口行为。
+  }
+}
+
+const companionAlwaysOnTop = ref(loadCompanionFlag(COMPANION_TOP_KEY, true))
+const companionSkipTaskbar = ref(loadCompanionFlag(COMPANION_TASKBAR_KEY, true))
+const companionDimOnLeave = ref(loadCompanionFlag(COMPANION_DIM_KEY, true))
+const companionDimmed = ref(false)
 const detail = ref<BookDetail | null>(null)
 const activeFile = ref<BookFile | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
@@ -1563,6 +1589,33 @@ async function openCompanion() {
   }
 }
 
+function toggleCompanionAlwaysOnTop() {
+  if (!companion) return
+
+  companionAlwaysOnTop.value = !companionAlwaysOnTop.value
+  saveCompanionFlag(COMPANION_TOP_KEY, companionAlwaysOnTop.value)
+  void getCurrentWindow()
+    .setAlwaysOnTop(companionAlwaysOnTop.value)
+    .catch(() => {})
+}
+
+function toggleCompanionSkipTaskbar() {
+  if (!companion) return
+
+  companionSkipTaskbar.value = !companionSkipTaskbar.value
+  saveCompanionFlag(COMPANION_TASKBAR_KEY, companionSkipTaskbar.value)
+  void getCurrentWindow()
+    .setSkipTaskbar(companionSkipTaskbar.value)
+    .catch(() => {})
+}
+
+function toggleCompanionDimOnLeave() {
+  companionDimOnLeave.value = !companionDimOnLeave.value
+  saveCompanionFlag(COMPANION_DIM_KEY, companionDimOnLeave.value)
+
+  if (!companionDimOnLeave.value) companionDimmed.value = false
+}
+
 function onCompanionHeaderPointerDown(event: PointerEvent) {
   if (!companion) return
 
@@ -1723,6 +1776,12 @@ function handleReaderPointerMove(event: PointerEvent) {
 function handleReaderPointerLeave() {
   resetCursorIdle()
   hideRuler()
+
+  if (companion && companionDimOnLeave.value) companionDimmed.value = true
+}
+
+function handleReaderPointerEnter() {
+  if (companion) companionDimmed.value = false
 }
 
 watch(
@@ -3416,6 +3475,27 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     },
   },
   {
+    id: 'reader.companionTop',
+    label: companionAlwaysOnTop.value ? '取消置顶' : '窗口置顶',
+    keys: [],
+    when: () => companion,
+    run: toggleCompanionAlwaysOnTop,
+  },
+  {
+    id: 'reader.companionTaskbar',
+    label: companionSkipTaskbar.value ? '显示任务栏图标' : '隐藏任务栏图标',
+    keys: [],
+    when: () => companion,
+    run: toggleCompanionSkipTaskbar,
+  },
+  {
+    id: 'reader.companionDim',
+    label: companionDimOnLeave.value ? '关闭离开弱化' : '开启离开弱化',
+    keys: [],
+    when: () => companion,
+    run: toggleCompanionDimOnLeave,
+  },
+  {
     id: 'reader.openCompanion',
     label: '伴读窗',
     keys: [],
@@ -3472,6 +3552,9 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.paragraphMode',
     'reader.autoScroll',
     'reader.toggleFlow',
+    'reader.companionTop',
+    'reader.companionTaskbar',
+    'reader.companionDim',
     'reader.openCompanion',
     'reader.openWindow',
     'reader.dockWindow',
@@ -3658,6 +3741,11 @@ onMounted(() => {
     })()
   }
 
+  if (companion) {
+    void getCurrentWindow().setAlwaysOnTop(companionAlwaysOnTop.value).catch(() => {})
+    void getCurrentWindow().setSkipTaskbar(companionSkipTaskbar.value).catch(() => {})
+  }
+
   if (!companion && !preferences.value.chromePinned) {
     scheduleChromeHide(3000)
   }
@@ -3715,12 +3803,21 @@ onUnmounted(() => {
     :class="{ 'cursor-none': preferences.autoHideCursor && cursorIdle }"
     :style="readerThemeVars"
     @pointermove="handleReaderPointerMove"
+    @pointerenter="handleReaderPointerEnter"
     @pointerleave="handleReaderPointerLeave"
   >
     <div
       v-if="backgroundActive && backgroundLayerStyle"
       class="reader-background-layer pointer-events-none absolute inset-0"
       :style="backgroundLayerStyle"
+      aria-hidden="true"
+    ></div>
+
+    <div
+      v-if="companion && companionDimOnLeave"
+      data-companion-dim
+      class="pointer-events-none absolute inset-0 z-[5] bg-canvas/75 transition-opacity duration-200"
+      :class="companionDimmed ? 'opacity-100' : 'opacity-0'"
       aria-hidden="true"
     ></div>
 

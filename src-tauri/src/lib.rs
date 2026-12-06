@@ -31,6 +31,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_uri_scheme_protocol(protocol::ASSET_PROTOCOL, |ctx, request| {
             protocol::handle_asset_request(ctx, request)
         })

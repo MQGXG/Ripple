@@ -27,6 +27,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 zip = { version = "4.6", default-features = false, features = ["deflate"] }
 quick-xml = "0.39"
 tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
 encoding_rs = "0.8.44"
 
 [profile.release]

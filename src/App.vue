@@ -3,13 +3,18 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { isRegistered, register, unregister } from '@tauri-apps/plugin-global-shortcut'
 import AppNavIcon from '@/components/ui/AppNavIcon.vue'
 import { useAppearance } from '@/theme/useAppearance'
 import {
+  COMPANION_WINDOW_LABEL,
   isCompanionWindow,
   isDetachedReaderWindow,
   isTauriRuntime,
+  openCompanionWindow,
 } from '@/features/reader/services/readerWindows'
+import { getRecentBooks } from '@/features/reader/services/readingProgress'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
 const router = useRouter()
@@ -18,6 +23,40 @@ const companion = isCompanionWindow()
 
 let unlistenDocked: UnlistenFn | null = null
 let unlistenCompanion: UnlistenFn | null = null
+let hotkeyRegistered = false
+
+const COMPANION_HOTKEY = 'CommandOrControl+Alt+R'
+
+async function toggleCompanionFromHotkey() {
+  try {
+    const companionWindow = await WebviewWindow.getByLabel(COMPANION_WINDOW_LABEL)
+
+    if (companionWindow) {
+      const visible = await companionWindow.isVisible()
+
+      if (visible) {
+        await companionWindow.hide()
+      } else {
+        await companionWindow.show()
+        await companionWindow.setFocus()
+      }
+
+      return
+    }
+
+    const route = router.currentRoute.value
+    let bookId = route.name === 'reader' ? String(route.params.id ?? '') : ''
+
+    if (!bookId) {
+      const recent = await getRecentBooks(1)
+      bookId = recent[0]?.bookId ?? ''
+    }
+
+    if (bookId) await openCompanionWindow(bookId)
+  } catch {
+    // 全局快捷键失败不阻断应用。
+  }
+}
 
 onMounted(async () => {
   if (!isTauriRuntime()) return
@@ -43,6 +82,19 @@ onMounted(async () => {
 
   if (detached) return
 
+  try {
+    if (await isRegistered(COMPANION_HOTKEY)) {
+      await unregister(COMPANION_HOTKEY)
+    }
+
+    await register(COMPANION_HOTKEY, (event) => {
+      if (event.state === 'Pressed') void toggleCompanionFromHotkey()
+    })
+    hotkeyRegistered = true
+  } catch {
+    // 注册失败时不影响应用其余功能。
+  }
+
   unlistenDocked = await listen<{ bookId?: string; locatorJson?: string | null }>(
     'reader-window-docked',
     async (event) => {
@@ -66,6 +118,11 @@ onUnmounted(() => {
   unlistenDocked = null
   unlistenCompanion?.()
   unlistenCompanion = null
+
+  if (hotkeyRegistered) {
+    void unregister(COMPANION_HOTKEY).catch(() => {})
+    hotkeyRegistered = false
+  }
 })
 
 type SidebarState = 'expanded' | 'collapsed' | 'hidden'

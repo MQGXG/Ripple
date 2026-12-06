@@ -40,6 +40,7 @@
 | `pinia` | ^3 | 状态管理 | MIT | ✅ | 保留 |
 | `@tauri-apps/api` | ^2 | IPC、事件、路径 | MIT OR Apache-2.0 | ✅ | 保留 |
 | `@tauri-apps/plugin-dialog` | ^2 | 选择导入文件 | MIT OR Apache-2.0 | ✅ | 保留，M2.1 导入使用 |
+| `@tauri-apps/plugin-global-shortcut` | ^2 | 伴读窗全局热键 | MIT OR Apache-2.0 | ✅ | 保留，`Ctrl+Alt+R` 显示 / 隐藏伴读窗 |
 | `tailwindcss` | ^4 | 样式 | MIT | ✅ | 保留（见 5.2） |
 | `@tailwindcss/vite` | ^4 | Tailwind v4 Vite 插件 | MIT | ✅ | 保留 |
 | `reka-ui` | ^2 | 无样式可访问组件 | MIT | ✅ | 保留 |
@@ -113,6 +114,7 @@
 | 插件 | 用途 | 许可证 | 商用 | V1 |
 |---|---|---|---|---|
 | `tauri-plugin-dialog` | 文件对话框 | MIT OR Apache-2.0 | ✅ | 已接入，capability 仅开放 `dialog:allow-open` |
+| `tauri-plugin-global-shortcut` | 全局快捷键 | MIT OR Apache-2.0 | ✅ | 已接入，capability 仅开放 register / unregister / is-registered |
 | `tauri-plugin-fs` | 受控文件读取 | MIT OR Apache-2.0 | ✅ | 必需 |
 | `tauri-plugin-opener` | 打开外部链接 | MIT OR Apache-2.0 | ✅ | 必需 |
 | `tauri-plugin-log` | 统一日志 | MIT OR Apache-2.0 | ✅ | 必需 |

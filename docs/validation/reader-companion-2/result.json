@@ -1,0 +1,36 @@
+{
+  "hotkey": "CommandOrControl+Alt+R",
+  "hotkeyVisibility": {
+    "firstPress": true,
+    "secondPress": false,
+    "thirdPress": true
+  },
+  "menuItems": [
+    "取消置顶",
+    "显示任务栏图标",
+    "关闭离开弱化",
+    "收回主窗"
+  ],
+  "alwaysOnTop": {
+    "afterOff": false,
+    "afterReload": false,
+    "afterOn": true
+  },
+  "taskbar": {
+    "labelAfterShow": "隐藏任务栏图标"
+  },
+  "dim": {
+    "removedWhenOff": true,
+    "presentWhenOn": true,
+    "dimmedOnLeave": true,
+    "restoredOnEnter": true
+  },
+  "permissions": [
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "global-shortcut:allow-is-registered",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-is-visible"
+  ]
+}

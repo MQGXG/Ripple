@@ -12,7 +12,7 @@ import { ReaderWindowOpenedSchema } from '@/services/ipc/schemas'
 export const MAX_READER_WINDOWS = 3
 
 const READER_WINDOW_PREFIX = 'reader-'
-const COMPANION_WINDOW_LABEL = 'reader-float'
+export const COMPANION_WINDOW_LABEL = 'reader-float'
 const BOUNDS_STORAGE_KEY = 'ripple.reader.windowBounds'
 const BOOK_ID_PATTERN = /^[0-9a-zA-Z-]{1,64}$/
 

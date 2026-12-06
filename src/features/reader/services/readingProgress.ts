@@ -1,7 +1,7 @@
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { ReadingProgressSchema } from '@/services/ipc/schemas'
-import type { ReadingProgress } from '@/types/app'
+import { ReadingProgressSchema, RecentBookListSchema } from '@/services/ipc/schemas'
+import type { ReadingProgress, RecentBook } from '@/types/app'
 
 export async function getReadingProgress(bookId: string): Promise<ReadingProgress | null> {
   const raw = await invokeCommand<unknown>(Commands.readerGetProgress, { bookId })
@@ -11,6 +11,12 @@ export async function getReadingProgress(bookId: string): Promise<ReadingProgres
   }
 
   return ReadingProgressSchema.parse(raw)
+}
+
+export async function getRecentBooks(limit = 20): Promise<RecentBook[]> {
+  const raw = await invokeCommand<unknown>(Commands.readerGetRecent, { limit })
+
+  return RecentBookListSchema.parse(raw)
 }
 
 export async function saveReadingProgress(
