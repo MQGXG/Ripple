@@ -45,6 +45,11 @@ export interface ReaderPreferences {
   copyWithCitation: boolean
   stickyChapterTitle: boolean
   readingRuler: boolean
+  rulerFocusLines: number
+  rulerDimOpacity: number
+  rulerDimStickyTitle: boolean
+  rulerTransitionEnabled: boolean
+  rulerClickMode: boolean
   paletteId: string
   paletteMode: ReaderPaletteMode
   chromePinned: boolean
@@ -65,6 +70,8 @@ export const readerPreferenceLimits = {
   paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
   firstLineIndent: { min: 0, max: 4, step: 0.5 },
   wordSpacing: { min: 0, max: 8, step: 0.5 },
+  rulerFocusLines: { min: 1, max: 10, step: 1 },
+  rulerDimOpacity: { min: 0, max: 1, step: 0.05 },
   autoScrollSpeed: autoScrollLimits,
   rsvpWpm: rsvpLimits,
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
@@ -96,6 +103,11 @@ export const defaultReaderPreferences: ReaderPreferences = {
   copyWithCitation: false,
   stickyChapterTitle: true,
   readingRuler: false,
+  rulerFocusLines: 1,
+  rulerDimOpacity: 0.2,
+  rulerDimStickyTitle: true,
+  rulerTransitionEnabled: true,
+  rulerClickMode: true,
   paletteId: defaultReaderPaletteId,
   paletteMode: 'follow',
   chromePinned: true,
@@ -291,6 +303,38 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.readingRuler === 'boolean'
         ? source.readingRuler
         : defaultReaderPreferences.readingRuler,
+    rulerFocusLines: round(
+      clamp(
+        typeof source.rulerFocusLines === 'number'
+          ? source.rulerFocusLines
+          : defaultReaderPreferences.rulerFocusLines,
+        readerPreferenceLimits.rulerFocusLines.min,
+        readerPreferenceLimits.rulerFocusLines.max,
+      ),
+      readerPreferenceLimits.rulerFocusLines.step,
+    ),
+    rulerDimOpacity: round(
+      clamp(
+        typeof source.rulerDimOpacity === 'number'
+          ? source.rulerDimOpacity
+          : defaultReaderPreferences.rulerDimOpacity,
+        readerPreferenceLimits.rulerDimOpacity.min,
+        readerPreferenceLimits.rulerDimOpacity.max,
+      ),
+      readerPreferenceLimits.rulerDimOpacity.step,
+    ),
+    rulerDimStickyTitle:
+      typeof source.rulerDimStickyTitle === 'boolean'
+        ? source.rulerDimStickyTitle
+        : defaultReaderPreferences.rulerDimStickyTitle,
+    rulerTransitionEnabled:
+      typeof source.rulerTransitionEnabled === 'boolean'
+        ? source.rulerTransitionEnabled
+        : defaultReaderPreferences.rulerTransitionEnabled,
+    rulerClickMode:
+      typeof source.rulerClickMode === 'boolean'
+        ? source.rulerClickMode
+        : defaultReaderPreferences.rulerClickMode,
     paletteId,
     paletteMode: isPaletteMode(source.paletteMode)
       ? source.paletteMode

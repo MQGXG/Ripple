@@ -85,7 +85,9 @@ function updateNumber(
     | 'verticalInset'
     | 'paragraphSpacing'
     | 'firstLineIndent'
-    | 'wordSpacing',
+    | 'wordSpacing'
+    | 'rulerFocusLines'
+    | 'rulerDimOpacity',
   event: Event,
 ) {
   const value = Number((event.target as HTMLInputElement).value)
@@ -351,8 +353,18 @@ function toggleBehavior(
             {{ modelValue.stickyChapterTitle ? '已开启' : '已关闭' }}
           </Button>
         </div>
-        <div class="mt-2 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">阅读尺</span>
+        <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
+          <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>
+        </div>
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs text-ink/50">阅读尺</p>
+            <p class="mt-1 text-[11px] leading-5 text-ink/35">聚焦当前行，淡化其他行。</p>
+          </div>
           <Button
             variant="secondary"
             size="xs"
@@ -361,10 +373,104 @@ function toggleBehavior(
             {{ modelValue.readingRuler ? '已开启' : '已关闭' }}
           </Button>
         </div>
-        <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
-          <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>
-        </div>
+
+        <template v-if="modelValue.readingRuler">
+          <div class="mt-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-ink/50">聚焦行数</span>
+              <span class="text-xs tabular-nums text-ink/45">{{ modelValue.rulerFocusLines }}</span>
+            </div>
+            <input
+              :value="modelValue.rulerFocusLines"
+              type="range"
+              :min="readerPreferenceLimits.rulerFocusLines.min"
+              :max="readerPreferenceLimits.rulerFocusLines.max"
+              :step="readerPreferenceLimits.rulerFocusLines.step"
+              class="mt-2 w-full accent-accent"
+              aria-label="阅读尺聚焦行数"
+              @input="updateNumber('rulerFocusLines', $event)"
+            />
+          </div>
+
+          <div class="mt-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-ink/50">非聚焦行透明度</span>
+              <span class="text-xs tabular-nums text-ink/45">
+                {{ Math.round(modelValue.rulerDimOpacity * 100) }}%
+              </span>
+            </div>
+            <input
+              :value="modelValue.rulerDimOpacity"
+              type="range"
+              :min="readerPreferenceLimits.rulerDimOpacity.min"
+              :max="readerPreferenceLimits.rulerDimOpacity.max"
+              :step="readerPreferenceLimits.rulerDimOpacity.step"
+              class="mt-2 w-full accent-accent"
+              aria-label="阅读尺非聚焦行透明度"
+              @input="updateNumber('rulerDimOpacity', $event)"
+            />
+            <p class="mt-1 text-[11px] leading-5 text-ink/30">数值越低，其他行越淡。</p>
+          </div>
+
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <span class="text-xs text-ink/50">淡化章节标题</span>
+            <Button
+              variant="secondary"
+              size="xs"
+              @click="update('rulerDimStickyTitle', !modelValue.rulerDimStickyTitle)"
+            >
+              {{ modelValue.rulerDimStickyTitle ? '已开启' : '已关闭' }}
+            </Button>
+          </div>
+
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <span class="text-xs text-ink/50">切换过渡</span>
+            <Button
+              variant="secondary"
+              size="xs"
+              @click="update('rulerTransitionEnabled', !modelValue.rulerTransitionEnabled)"
+            >
+              {{ modelValue.rulerTransitionEnabled ? '已开启' : '已关闭' }}
+            </Button>
+          </div>
+
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <span class="text-xs text-ink/50">操作模式</span>
+            <div class="inline-flex rounded-md border border-line p-1">
+              <button
+                type="button"
+                class="rounded px-2.5 py-1 text-xs transition"
+                :class="
+                  modelValue.rulerClickMode
+                    ? 'bg-accent text-on-accent'
+                    : 'text-ink/60 hover:bg-surface-muted'
+                "
+                @click="update('rulerClickMode', true)"
+              >
+                点击
+              </button>
+              <button
+                type="button"
+                class="rounded px-2.5 py-1 text-xs transition"
+                :class="
+                  !modelValue.rulerClickMode
+                    ? 'bg-accent text-on-accent'
+                    : 'text-ink/60 hover:bg-surface-muted'
+                "
+                @click="update('rulerClickMode', false)"
+              >
+                可选
+              </button>
+            </div>
+          </div>
+          <p class="mt-2 text-[11px] leading-5 text-ink/35">
+            {{
+              modelValue.rulerClickMode
+                ? '左键下移、右键上移、拖动调整；按住 Alt 临时切换为可选模式。'
+                : '可直接选中并标记文本；按住 Alt 临时切换为点击模式。'
+            }}
+          </p>
+        </template>
       </section>
 
       <section>

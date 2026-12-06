@@ -1,71 +1,60 @@
 {
-  "books": {
-    "txt": {
-      "id": "9f30d477-1495-49f6-b9c7-0fdce404498d",
-      "title": "readest-e2e-sample"
+  "ruler": {
+    "initial": {
+      "top": 389.84375,
+      "height": 32.296875,
+      "width": 1056,
+      "mode": "click",
+      "pointerEvents": "auto"
     },
-    "epub": {
-      "id": "44d488b8-80f0-4fcf-a130-f0737993a7aa",
-      "title": "The Shop on the Corner"
-    }
+    "afterLeft": {
+      "top": 422.140625,
+      "height": 32.296875,
+      "mode": "click",
+      "pointerEvents": "auto"
+    },
+    "afterRight": {
+      "top": 389.84375,
+      "mode": "click",
+      "pointerEvents": "auto"
+    },
+    "afterDrag": {
+      "top": 489.84375,
+      "mode": "click",
+      "pointerEvents": "auto"
+    },
+    "altMode": {
+      "mode": "select",
+      "pointerEvents": "none"
+    },
+    "altReleased": {
+      "mode": "click",
+      "pointerEvents": "auto"
+    },
+    "threeLines": {
+      "height": 96.890625,
+      "mode": "click"
+    },
+    "selectMode": {
+      "mode": "select",
+      "pointerEvents": "none"
+    },
+    "selectionLength": 8,
+    "scrollBefore": 0,
+    "scrollAfter": 220,
+    "disabled": true
   },
-  "menuBefore": [
-    "切换侧栏Ctrl+B",
-    "阅读设置Ctrl+,",
-    "搜索本书Ctrl+F",
-    "开启阅读尺",
-    "章节规则",
-    "全屏F11",
-    "✓取消固定工具栏"
-  ],
-  "enabledByMenu": true,
-  "prefAfterEnable": {
-    "readingRuler": true
+  "preferences": {
+    "readingRuler": false,
+    "rulerFocusLines": 1,
+    "rulerDimOpacity": 0.2,
+    "rulerDimStickyTitle": true,
+    "rulerTransitionEnabled": true,
+    "rulerClickMode": true
   },
-  "txtRuler": {
-    "top": 282,
-    "left": 224,
-    "width": 1056,
-    "height": 36,
-    "className": "reader-ruler pointer-events-none absolute z-[15] rounded-sm border-y border-accent/20 bg-accent/10"
-  },
-  "rulerInHeader": null,
-  "settingsState": {
-    "text": "READING阅读设置全屏 × 字号17 px字间距0.0 px 行距1.9页宽720 px左右边距24 px 段间距0.8 em 中文换行优化已开启粘性章节标题已开启阅读尺已开启TXT / Markdown 分章 章节规则 字体系统黑体宋体对齐左对齐两端对齐顶栏与底栏 固定显示，或取消固定后移到窗口边缘再出现。 已固定阅读配色宣纸宣纸青禾墨色雪白配色模式跟随外观浅色深色 「跟随外观」会随应用的浅色 / 深色切换；选择浅色或深色可让阅读页保持固定配色。 恢复阅读默认设置",
-    "hasRuler": true
-  },
-  "frameRect": {
-    "left": 224,
-    "top": 0,
-    "width": 1056,
-    "height": 800
-  },
-  "epubRuler": {
-    "top": 382,
-    "left": 224,
-    "width": 1056,
-    "height": 36,
-    "className": "reader-ruler pointer-events-none absolute z-[15] rounded-sm border-y border-accent/20 bg-accent/10"
-  },
-  "menuAfter": [
-    "切换侧栏Ctrl+B",
-    "阅读设置Ctrl+,",
-    "搜索本书Ctrl+F",
-    "✓关闭阅读尺",
-    "全屏F11",
-    "✓取消固定工具栏"
-  ],
-  "disabledByMenu": true,
-  "prefAfterDisable": {
-    "readingRuler": false
-  },
-  "rulerAfterDisable": null,
-  "deleteResults": [
-    "deleted:readest-e2e-sample",
-    "deleted:The Shop on the Corner"
-  ],
-  "remaining": [
-    "龙族"
-  ],
-  "consoleErrors": []
+  "themes": {
+    "light": "ruler-light.png",
+    "dark": "ruler-dark.png",
+    "skin": "bamboo (ruler-skin.png)"
+  }
 }

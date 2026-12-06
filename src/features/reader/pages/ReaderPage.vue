@@ -258,11 +258,25 @@ const searchMatches = ref<ReaderSearchMatch[]>([])
 const searchActiveIndex = ref(0)
 const searchBusy = ref(false)
 const searchError = ref<string | null>(null)
-const rulerVisible = ref(false)
 const rulerTop = ref(0)
-const rulerLeft = ref(0)
-const rulerWidth = ref(0)
-const RULER_HEIGHT = 36
+const rulerDragging = ref(false)
+const rulerAltSelect = ref(false)
+let rulerDragStartY = 0
+let rulerDragStartTop = 0
+let rulerDragMoved = false
+
+const rulerHeight = computed(() =>
+  Math.max(
+    18,
+    preferences.value.fontSize * preferences.value.lineHeight * preferences.value.rulerFocusLines,
+  ),
+)
+const rulerClickModeActive = computed(
+  () =>
+    preferences.value.readingRuler &&
+    preferences.value.rulerClickMode &&
+    !rulerAltSelect.value,
+)
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -949,7 +963,8 @@ function handleBookChange(next: string, previous: string) {
   exitParagraphMode()
   stopReadingSession()
   closeSearch()
-  rulerVisible.value = false
+  rulerAltSelect.value = false
+  if (preferences.value.readingRuler) void nextTick(centerRuler)
   flushProgress()
   unsubscribe?.()
   unsubscribeSelection?.()
@@ -1714,68 +1729,136 @@ function toggleSearch() {
 
 function toggleReadingRuler() {
   updatePreferences({ readingRuler: !preferences.value.readingRuler })
-
-  if (!preferences.value.readingRuler) {
-    rulerVisible.value = false
-  }
 }
 
-function placeRuler(clientX: number, clientY: number) {
+function setRulerTop(value: number) {
   const element = pageRef.value
 
-  if (!element || !preferences.value.readingRuler) return
+  if (!element) return
 
   const rect = element.getBoundingClientRect()
-  const top = clientY - rect.top - RULER_HEIGHT / 2
-  const contentTop = preferences.value.chromePinned ? 56 : 0
-  const contentBottom = rect.height - (preferences.value.chromePinned ? 44 : 0)
+  const contentTop = chromeTopInset.value
+  const contentBottom = rect.height - chromeBottomInset.value
+  const height = rulerHeight.value
+  const minTop = contentTop + 4
+  const maxTop = Math.max(minTop, contentBottom - height - 4)
 
-  if (top + RULER_HEIGHT < contentTop + 4 || top > contentBottom - 4) {
-    rulerVisible.value = false
-    return
+  rulerTop.value = Math.min(Math.max(value, minTop), maxTop)
+}
+
+function centerRuler() {
+  const element = pageRef.value
+
+  if (!element) return
+
+  const rect = element.getBoundingClientRect()
+  const contentTop = chromeTopInset.value
+  const contentBottom = rect.height - chromeBottomInset.value
+
+  setRulerTop(contentTop + (contentBottom - contentTop - rulerHeight.value) / 2)
+}
+
+function onRulerPointerDown(event: PointerEvent) {
+  if (!rulerClickModeActive.value) return
+
+  event.preventDefault()
+  rulerDragging.value = true
+  rulerDragStartY = event.clientY
+  rulerDragStartTop = rulerTop.value
+  rulerDragMoved = false
+
+  const target = event.currentTarget as HTMLElement | null
+  target?.setPointerCapture?.(event.pointerId)
+}
+
+function onRulerPointerMove(event: PointerEvent) {
+  if (!rulerDragging.value) return
+
+  const delta = event.clientY - rulerDragStartY
+
+  if (Math.abs(delta) > 3) rulerDragMoved = true
+
+  setRulerTop(rulerDragStartTop + delta)
+}
+
+function onRulerPointerUp(event: PointerEvent) {
+  if (!rulerDragging.value) return
+
+  rulerDragging.value = false
+
+  const target = event.currentTarget as HTMLElement | null
+  target?.releasePointerCapture?.(event.pointerId)
+
+  if (rulerDragMoved) return
+
+  if (event.button === 2) setRulerTop(rulerTop.value - rulerHeight.value)
+  else if (event.button === 0) setRulerTop(rulerTop.value + rulerHeight.value)
+}
+
+function onRulerContextMenu(event: MouseEvent) {
+  if (rulerClickModeActive.value) event.preventDefault()
+}
+
+function onRulerWheel(event: WheelEvent) {
+  if (!rulerClickModeActive.value) return
+
+  const element =
+    mode.value === 'text'
+      ? textViewer.value
+      : mode.value === 'pdf'
+        ? pdfViewer.value
+        : mode.value === 'epub' && preferences.value.readerFlow === 'scrolled'
+          ? adapter.scrollElement()
+          : null
+
+  if (!element) return
+
+  event.preventDefault()
+  pauseAutoScrollOnInteraction()
+
+  const delta = preferences.value.reverseWheel && !event.ctrlKey ? -event.deltaY : event.deltaY
+
+  if (mode.value === 'text' && preferences.value.autoNextChapter) {
+    const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
+    const atTop = element.scrollTop <= 4
+
+    if (delta > 0 && atBottom && textChapterIndex.value < textChapters.value.length - 1) {
+      accumulateTextWheel(delta, 1)
+      return
+    }
+
+    if (delta < 0 && atTop && textChapterIndex.value > 0) {
+      accumulateTextWheel(-delta, -1)
+      return
+    }
+
+    resetTextWheelAccumulator()
   }
 
-  rulerTop.value = Math.min(Math.max(top, contentTop), contentBottom - RULER_HEIGHT)
-  rulerLeft.value = 0
-  rulerWidth.value = rect.width
-  rulerVisible.value = true
+  const factor =
+    event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
+
+  element.scrollTop += delta * factor
 }
 
-function handleRulerPointerMove(event: PointerEvent) {
-  if (!preferences.value.readingRuler) return
-
-  const target = event.target as Element | null
-
-  if (target?.closest?.('header, footer, aside, [role="menu"], [aria-label="阅读器搜索"]')) {
-    rulerVisible.value = false
-    return
-  }
-
-  placeRuler(event.clientX, event.clientY)
+function handleRulerKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Alt' && preferences.value.readingRuler) rulerAltSelect.value = true
 }
 
-function handleIframeRulerMove(event: Event) {
-  if (!preferences.value.readingRuler) return
-
-  const detail = (event as CustomEvent<{ clientX: number; clientY: number }>).detail
-
-  if (detail) {
-    placeRuler(detail.clientX, detail.clientY)
-  }
+function handleRulerKeyUp(event: KeyboardEvent) {
+  if (event.key === 'Alt') rulerAltSelect.value = false
 }
 
-function hideRuler() {
-  rulerVisible.value = false
+function handleRulerWindowBlur() {
+  rulerAltSelect.value = false
 }
 
-function handleReaderPointerMove(event: PointerEvent) {
+function handleReaderPointerMove() {
   markPointerActive()
-  handleRulerPointerMove(event)
 }
 
 function handleReaderPointerLeave() {
   resetCursorIdle()
-  hideRuler()
 
   if (companion && companionDimOnLeave.value) companionDimmed.value = true
 }
@@ -1787,11 +1870,20 @@ function handleReaderPointerEnter() {
 watch(
   () => preferences.value.readingRuler,
   (enabled) => {
-    if (!enabled) {
-      rulerVisible.value = false
-    }
+    rulerAltSelect.value = false
+    rulerDragging.value = false
+
+    if (enabled) void nextTick(centerRuler)
   },
 )
+
+watch([rulerHeight, () => preferences.value.rulerFocusLines], () => {
+  if (preferences.value.readingRuler) setRulerTop(rulerTop.value)
+})
+
+function clampRuler() {
+  if (preferences.value.readingRuler) setRulerTop(rulerTop.value)
+}
 
 function searchTextBook(query: string): ReaderSearchMatch[] {
   const matches: ReaderSearchMatch[] = []
@@ -3751,12 +3843,15 @@ onMounted(() => {
   }
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('visibilitychange', onReadingVisibilityChange)
-  window.addEventListener('ripple-reader-pointermove', handleIframeRulerMove)
   window.addEventListener('ripple-reader-pointermove', markPointerActive)
-  window.addEventListener('ripple-reader-pointerleave', hideRuler)
   window.addEventListener('ripple-reader-pointerleave', resetCursorIdle)
   window.addEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
   window.addEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
+  window.addEventListener('keydown', handleRulerKeyDown)
+  window.addEventListener('keyup', handleRulerKeyUp)
+  window.addEventListener('blur', handleRulerWindowBlur)
+  window.addEventListener('resize', clampRuler)
+  if (preferences.value.readingRuler) void nextTick(centerRuler)
 })
 
 onUnmounted(() => {
@@ -3773,12 +3868,14 @@ onUnmounted(() => {
   stopReadingSession()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('visibilitychange', onReadingVisibilityChange)
-  window.removeEventListener('ripple-reader-pointermove', handleIframeRulerMove)
   window.removeEventListener('ripple-reader-pointermove', markPointerActive)
-  window.removeEventListener('ripple-reader-pointerleave', hideRuler)
   window.removeEventListener('ripple-reader-pointerleave', resetCursorIdle)
   window.removeEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
   window.removeEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
+  window.removeEventListener('keydown', handleRulerKeyDown)
+  window.removeEventListener('keyup', handleRulerKeyUp)
+  window.removeEventListener('blur', handleRulerWindowBlur)
+  window.removeEventListener('resize', clampRuler)
 
   if (isTauriRuntime()) {
     void getCurrentWindow()
@@ -3821,19 +3918,54 @@ onUnmounted(() => {
       aria-hidden="true"
     ></div>
 
-    <div
-      v-if="preferences.readingRuler && rulerVisible"
-      class="reader-ruler pointer-events-none absolute z-[15] rounded-sm border-y border-accent/20 bg-accent/10"
-      :style="{
-        top: `${rulerTop}px`,
-        left: `${rulerLeft}px`,
-        width: `${rulerWidth}px`,
-        height: `${RULER_HEIGHT}px`,
-      }"
-      aria-hidden="true"
-    >
-      <div class="absolute inset-x-0 top-1/2 h-px bg-accent/30"></div>
-    </div>
+    <template v-if="preferences.readingRuler">
+      <div
+        class="pointer-events-none absolute inset-x-0 top-0 z-[12]"
+        :style="{
+          height: `${rulerTop}px`,
+          backgroundColor: 'var(--ripple-canvas)',
+          opacity: 1 - preferences.rulerDimOpacity,
+          transition: preferences.rulerTransitionEnabled
+            ? 'height 180ms ease, opacity 180ms ease'
+            : undefined,
+        }"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-[12]"
+        :style="{
+          top: `${rulerTop + rulerHeight}px`,
+          backgroundColor: 'var(--ripple-canvas)',
+          opacity: 1 - preferences.rulerDimOpacity,
+          transition: preferences.rulerTransitionEnabled
+            ? 'top 180ms ease, opacity 180ms ease'
+            : undefined,
+        }"
+        aria-hidden="true"
+      ></div>
+      <div
+        data-reader-ruler
+        class="pointer-events-none absolute inset-x-0 z-[13] border-y border-line/40"
+        :style="{
+          top: `${rulerTop}px`,
+          height: `${rulerHeight}px`,
+          transition: preferences.rulerTransitionEnabled ? 'top 180ms ease' : undefined,
+        }"
+        aria-hidden="true"
+      ></div>
+      <div
+        data-ruler-interaction
+        :data-ruler-mode="rulerClickModeActive ? 'click' : 'select'"
+        class="absolute inset-0 z-[14]"
+        :class="rulerClickModeActive ? 'cursor-ns-resize' : 'pointer-events-none'"
+        @pointerdown="onRulerPointerDown"
+        @pointermove="onRulerPointerMove"
+        @pointerup="onRulerPointerUp"
+        @pointercancel="onRulerPointerUp"
+        @contextmenu="onRulerContextMenu"
+        @wheel="onRulerWheel"
+      ></div>
+    </template>
     <div
       v-if="!companion && !preferences.chromePinned"
       class="absolute inset-x-0 top-0 z-20 h-3"
@@ -4032,6 +4164,7 @@ onUnmounted(() => {
         <div
           v-if="preferences.stickyChapterTitle"
           class="shrink-0 border-b border-line/60"
+          :class="preferences.rulerDimStickyTitle ? '' : 'relative z-[16] bg-canvas'"
           :style="{
             paddingLeft: `${preferences.horizontalInset}px`,
             paddingRight: `${preferences.horizontalInset}px`,
@@ -4050,6 +4183,7 @@ onUnmounted(() => {
 
         <div
           ref="textViewer"
+          data-text-viewer
           class="min-h-0 flex-1 overflow-y-auto"
           :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
           :style="textViewerStyle"

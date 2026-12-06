@@ -358,32 +358,47 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 ## 14. 阅读尺
 
-阅读尺用于横向跟踪行，减少串行。默认关闭，按需开启。
+阅读尺用“聚焦带 + 淡化其余区域”减少串行。默认关闭，按需开启。
 
 - 开启入口：
   - More 菜单「开启阅读尺 / 关闭阅读尺」
   - 阅读设置「阅读尺」开关
-- 显示：指针进入正文后，在指针位置显示 36px 高的横向色带与中线，离开正文、Header、Footer、侧栏或菜单时隐藏。
-- 各格式：
-  - TXT / Markdown 与 PDF 由阅读页的 `pointermove` 驱动。
-  - EPUB iframe 内把 `pointermove` 坐标转换为主窗口坐标后转发，阅读尺可跨 iframe 工作。
-- 状态保存到 `ripple.reader.preferences` 的 `readingRuler`。
-- 色带只使用语义 token（`accent` 透明度），不写死颜色。
+- 开启后聚焦带默认位于阅读区域中央，不再跟随鼠标移动。
+- 聚焦带高度 = 字号 × 行高 × 聚焦行数；调整字号、行高或聚焦行数后自动重新夹紧到可视区域。
+- 带外区域用画布色遮罩淡化：
+  - 「非聚焦行透明度」为 `20%` 时，遮罩透明度为 `80%`。
+  - 颜色取 `--ripple-canvas`，可跟随阅读配色与自定义背景色。
+- 操作模式：
+  - 点击模式：左键下移一个聚焦带高度、右键上移、拖动连续调整；按住 `Alt` 临时切换为可选模式。
+  - 可选模式：点击层不拦截指针，可正常选中、标注和点击内容；按住 `Alt` 临时切换为点击模式。
+- 点击模式下滚轮仍然滚动正文；TXT 滚动到章末续章的累计逻辑保持不变。
+- 可选项：
+  - 淡化章节标题：关闭后粘性章节标题保持在遮罩之上。
+  - 切换过渡：控制聚焦带移动与淡化的 180ms 过渡。
+- 切换章节时聚焦带重新居中；切换书籍时复位。
+- 状态保存到 `ripple.reader.preferences`：
+  - `readingRuler`
+  - `rulerFocusLines`（1–10）
+  - `rulerDimOpacity`（0–1）
+  - `rulerDimStickyTitle`
+  - `rulerTransitionEnabled`
+  - `rulerClickMode`
+- 只使用语义 token（`canvas`、`line`），不写死颜色；EPUB iframe 上方直接叠加聚焦带，不需要坐标转发。
 
 边界：
 
-- 只能横向跟踪，不做竖向阅读尺或聚光灯模式。
+- 只能横向聚焦，不做竖向阅读尺或聚光灯模式。
 - 不记忆每本书的开关状态，使用全局偏好。
-- 指针离开正文即隐藏，未提供固定在某一行的模式。
+- 点击模式会拦截正文点击与文本选择，需要选择时切到可选模式或按住 `Alt`。
+- 淡化使用画布色遮罩，不是原生窗口透明度；启用背景图时遮罩会同时压暗背景图。
 
 相关文件：
 
-| 位置                                                     | 内容                      |
-| -------------------------------------------------------- | ------------------------- |
-| `src/features/reader/pages/ReaderPage.vue`               | 阅读尺状态、坐标与显隐    |
-| `src/features/reader/services/readerAdapter.ts`          | EPUB iframe 指针坐标转发  |
-| `src/features/reader/components/ReaderSettingsPanel.vue` | 阅读尺开关                |
-| `src/features/reader/services/readerPreferences.ts`      | `readingRuler` 偏好持久化 |
+| 位置                                                     | 内容                                              |
+| -------------------------------------------------------- | ------------------------------------------------- |
+| `src/features/reader/pages/ReaderPage.vue`               | 聚焦带位置、遮罩、点击/拖动/滚轮与 Alt 临时切换   |
+| `src/features/reader/components/ReaderSettingsPanel.vue` | 阅读尺开关、聚焦行数、淡化程度与操作模式          |
+| `src/features/reader/services/readerPreferences.ts`      | 阅读尺偏好字段、范围与持久化                      |
 
 验证记录见 [阅读尺验证](validation/reader-ruler/README.md)。
 
