@@ -4,8 +4,10 @@ import type { Location as EpubLocation } from 'epubjs'
 import type {
   ReaderAdapter,
   ReaderContentStyle,
+  ReaderFlow,
   ReaderLocation,
   ReaderLocator,
+  ReaderOpenOptions,
   ReaderSearchMatch,
   ReaderSelection,
   ReaderTocItem,
@@ -64,6 +66,8 @@ function selectionRect(contents: Contents): ReaderSelection['rect'] {
 export class EpubReaderAdapter implements ReaderAdapter {
   private book: Book | null = null
   private rendition: Rendition | null = null
+  private container: HTMLElement | null = null
+  private flow: ReaderFlow = 'paginated'
   private toc: ReaderTocItem[] = []
   private handler: ((location: ReaderLocation) => void) | null = null
   private readerStyle: ReaderContentStyle | null = null
@@ -73,9 +77,15 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private termHighlights: TermHighlight[] = []
   private contentColorSettings: ContentColorSettings = defaultContentColorSettings
 
-  async open(url: string, container: HTMLElement): Promise<void> {
+  async open(
+    url: string,
+    container: HTMLElement,
+    options?: ReaderOpenOptions,
+  ): Promise<void> {
     this.destroy()
     this.locationsReady = false
+    this.container = container
+    this.flow = options?.flow ?? 'paginated'
 
     const book = ePub(url)
     this.book = book
@@ -83,15 +93,49 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     const navigation = await book.loaded.navigation
     this.toc = flattenToc(navigation.toc)
+    this.createRendition()
+    await this.rendition?.display()
+    this.applyReaderStyle()
 
-    const rendition = book.renderTo(container, {
+    // locations 用于把 CFI 换算成全书百分比。生成完成后重新上报一次当前位置，
+    // 让百分比从 0 更新为真实值；失败不影响阅读。
+    void book.locations
+      .generate(1024)
+      .then(() => {
+        if (this.book !== book) return
+
+        this.locationsReady = true
+
+        const current = this.currentLocation()
+
+        if (current) {
+          this.handler?.(current)
+        }
+      })
+      .catch(() => {
+        if (this.book === book) {
+          this.locationsReady = true
+        }
+      })
+  }
+
+  private createRendition(): Rendition | null {
+    if (!this.book || !this.container) return null
+
+    const rendition = this.book.renderTo(this.container, {
       width: '100%',
       height: '100%',
-      flow: 'paginated',
+      flow: this.flow === 'scrolled' ? 'scrolled' : 'paginated',
+      manager: this.flow === 'scrolled' ? 'continuous' : 'default',
       spread: 'none',
     })
     this.rendition = rendition
+    this.bindRendition(rendition)
 
+    return rendition
+  }
+
+  private bindRendition(rendition: Rendition): void {
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
       applyContentColors(view.document, this.termHighlights, this.contentColorSettings)
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
@@ -139,30 +183,106 @@ export class EpubReaderAdapter implements ReaderAdapter {
         this.handler?.(mapped)
       }
     })
+  }
 
-    await rendition.display()
+  async setFlow(flow: ReaderFlow): Promise<void> {
+    if (this.flow === flow || !this.book || !this.container) {
+      this.flow = flow
+      return
+    }
+
+    const wasScrolled = this.flow === 'scrolled'
+    const current = this.currentLocation()
+    let cfi = current?.locator.type === 'epub' ? current.locator.cfi : null
+
+    // 连续滚动时 currentLocation 可能仍指向首个可见 section；
+    // 用滚动比例换算 CFI，切回翻页时保持在相近位置。
+    if (wasScrolled) {
+      const scrolledCfi = this.scrolledCfi()
+      if (scrolledCfi) cfi = scrolledCfi
+    }
+
+    this.flow = flow
+    this.rendition?.destroy()
+    this.rendition = null
+    this.themeRegistered = false
+    this.searchHighlight = null
+    const rendition = this.createRendition()
     this.applyReaderStyle()
 
-    // locations 用于把 CFI 换算成全书百分比。生成完成后重新上报一次当前位置，
-    // 让百分比从 0 更新为真实值；失败不影响阅读。
-    void book.locations
-      .generate(1024)
-      .then(() => {
-        if (this.book !== book) return
+    if (!rendition) return
 
-        this.locationsReady = true
+    if (cfi) await rendition.display(cfi)
+    else await rendition.display()
+  }
 
-        const current = this.currentLocation()
+  private scrolledCfi(): string | null {
+    const book = this.book
 
-        if (current) {
-          this.handler?.(current)
-        }
-      })
-      .catch(() => {
-        if (this.book === book) {
-          this.locationsReady = true
-        }
-      })
+    if (!book || book.locations.length() === 0) return null
+
+    const manager = (this.rendition as unknown as { manager?: { container?: HTMLElement } })
+      .manager
+    const container = manager?.container
+
+    if (!container) return null
+
+    const max = container.scrollHeight - container.clientHeight
+
+    if (max <= 0) return null
+
+    const ratio = Math.min(1, Math.max(0, container.scrollTop / max))
+
+    return book.locations.cfiFromPercentage(ratio)
+  }
+
+  atEnd(): boolean {
+    const items = this.spineItems()
+    const index = this.currentSectionIndex()
+
+    return items.length > 0 && index >= 0 && index >= items.length - 1
+  }
+
+  currentSectionIndex(): number {
+    const current = this.rendition?.currentLocation()
+
+    if (!current || current instanceof Promise) return -1
+
+    const location = current as unknown as EpubLocation
+    const href = location.end?.href ?? location.start?.href
+
+    if (!href) return -1
+
+    const target = href.split('#')[0]
+
+    return this.spineItems().findIndex((item) => (item.href ?? '').split('#')[0] === target)
+  }
+
+  async nextSection(): Promise<boolean> {
+    const items = this.spineItems()
+    const next = items[this.currentSectionIndex() + 1]
+
+    if (!next?.href || !this.rendition) return false
+
+    await this.rendition.display(next.href)
+
+    return true
+  }
+
+  async prevSection(): Promise<boolean> {
+    const items = this.spineItems()
+    const index = this.currentSectionIndex()
+    const previous = index > 0 ? items[index - 1] : null
+
+    if (!previous?.href || !this.rendition) return false
+
+    await this.rendition.display(previous.href)
+
+    return true
+  }
+
+  private spineItems(): EpubSearchSection[] {
+    return (this.book?.spine as unknown as { spineItems?: EpubSearchSection[] }).spineItems ?? []
   }
 
   getToc(): ReaderTocItem[] {
@@ -466,6 +586,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.book?.destroy()
     this.rendition = null
     this.book = null
+    this.container = null
     this.toc = []
     this.themeRegistered = false
     this.locationsReady = false

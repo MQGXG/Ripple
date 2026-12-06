@@ -1,0 +1,29 @@
+{
+  "txt": {
+    "book": "龙族",
+    "beforeTitle": "第2章 序幕：白帝城",
+    "beforeScroll": { "scrollHeight": 2187, "clientHeight": 755 },
+    "afterTitle": "第3章 卡塞尔之门（1）",
+    "afterScrollTop": 0,
+    "wheelDelta": 140
+  },
+  "epub": {
+    "book": "连续阅读测试（临时）",
+    "paginated": { "frames": 1, "scrollHeight": 800, "clientHeight": 800 },
+    "scrolled": {
+      "frames": 2,
+      "scrollHeight": 1370,
+      "clientHeight": 800,
+      "frameTexts": [
+        "第一章 起点\n\n第一章 第 1 段：这里",
+        "第二章 继续\n\n第二章 第 1 段：这里"
+      ]
+    },
+    "backToPaginated": { "frames": 1, "scrollHeight": 800, "clientHeight": 800 },
+    "positionPreserved": "第二章 继续"
+  },
+  "preferences": {
+    "readerFlow": "paginated",
+    "autoNextChapter": true
+  }
+}

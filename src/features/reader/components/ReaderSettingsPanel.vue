@@ -54,6 +54,7 @@ const behaviorToggles = [
   { key: 'hideScrollbar', label: '隐藏滚动条' },
   { key: 'autoHideCursor', label: '自动隐藏光标' },
   { key: 'reverseWheel', label: '反转鼠标滚轮' },
+  { key: 'autoNextChapter', label: '滚动到章末续章' },
   { key: 'copyWithCitation', label: '复制时附带引用来源' },
 ] as const
 
@@ -130,7 +131,7 @@ function toggleSelectionAction(action: ReaderSelectionAction) {
 }
 
 function toggleBehavior(
-  key: 'hideScrollbar' | 'autoHideCursor' | 'reverseWheel' | 'copyWithCitation',
+  key: 'hideScrollbar' | 'autoHideCursor' | 'reverseWheel' | 'autoNextChapter' | 'copyWithCitation',
 ) {
   emit('update:modelValue', { ...props.modelValue, [key]: !props.modelValue[key] })
 }

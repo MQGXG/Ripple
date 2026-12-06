@@ -149,7 +149,9 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 字号 14–30 px，行距 1.4–2.2，页宽 520–920 px，段间距 0–1.6 em；越界值在写入前收敛。
 - 排版补充：首行缩进 0–4 字、词间距 0–8 px、上下边距 0–160 px。首行缩进只作用于正文段落、引用与描述列表；上下边距在顶栏、底栏与正文之间增加留白。
 - 选区工具栏可自定义：复制、搜索、引用、高亮、摘录、批注、笔记、上色可分别显示或隐藏；隐藏项不渲染，分隔线按可见分组出现。
-- 阅读行为开关：隐藏滚动条、自动隐藏光标（静止 1.5 秒后隐藏）、反转鼠标滚轮、复制时附带引用来源。自动隐藏光标通过根节点 `cursor-none` 与 EPUB iframe 的 `setCursorHidden` 同步。
+- 阅读行为开关：隐藏滚动条、自动隐藏光标（静止 1.5 秒后隐藏）、反转鼠标滚轮、滚动到章末续章、复制时附带引用来源。自动隐藏光标通过根节点 `cursor-none` 与 EPUB iframe 的 `setCursorHidden` 同步。
+- 阅读流：EPUB 支持翻页 / 滚动阅读。滚动阅读使用 epub.js `continuous` manager，可跨章连续滚动；切换时按滚动比例回到相近位置。
+- 滚动到章末续章：TXT / Markdown 在章末继续向下滚动时自动进入下一章，可在阅读行为中关闭。
 - 字体只使用系统字体：系统黑体、宋体、等宽，不打包商业字体；字重支持 400 / 500 / 600。
 - 「覆盖书籍字体」默认开启；关闭后 EPUB 保留出版方字体，TXT / Markdown 仍使用所选字体。
 - 阅读配色为项目原创：宣纸、青禾、墨色、雪白；每套有亮色与暗色两侧。
@@ -626,3 +628,22 @@ IPC：
 | `src/features/reader/pages/ReaderPage.vue` | 伴读窗紧凑外壳与拖拽 |
 
 验证记录见 [伴读窗验证](validation/reader-companion/README.md)。
+
+## 21. 连续阅读（P3）
+
+- EPUB 支持翻页 / 滚动阅读，通过「更多 → 滚动阅读 / 翻页阅读」切换。
+- 滚动阅读使用 epub.js `continuous` manager + `scrolled` flow，整本跨章连续滚动。
+- 切换阅读流时重建 rendition，并重新应用主题、内容上色与高亮；从滚动切回翻页时按滚动比例换算 CFI，保持相近位置。
+- TXT / Markdown 支持滚动到章末续章：在章末继续向下滚动，累计足够滚动量后进入下一章；章首向上滚动对称回到上一章。
+- 阅读行为设置新增「滚动到章末续章」开关。
+- 适配层新增 `setFlow`、`atEnd`、`currentSectionIndex`、`nextSection`、`prevSection`，供自动滚动、段落模式、RSVP 复用。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/features/reader/services/readerAdapter.ts` | rendition 重建、连续滚动、章节边界 |
+| `src/features/reader/services/readerPreferences.ts` | `readerFlow` / `autoNextChapter` |
+| `src/features/reader/pages/ReaderPage.vue` | 阅读流切换、TXT 滚动续章 |
+
+验证记录见 [连续阅读验证](validation/reader-flow/README.md)。

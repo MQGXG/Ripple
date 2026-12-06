@@ -1,3 +1,9 @@
+export type ReaderFlow = 'paginated' | 'scrolled'
+
+export interface ReaderOpenOptions {
+  flow?: ReaderFlow
+}
+
 export type ReaderLocator =
   | {
       type: 'epub'
@@ -79,12 +85,17 @@ export interface ReaderSelection {
 }
 
 export interface ReaderAdapter {
-  open(url: string, container: HTMLElement): Promise<void>
+  open(url: string, container: HTMLElement, options?: ReaderOpenOptions): Promise<void>
   getToc(): ReaderTocItem[]
   display(locator: ReaderLocator): Promise<void>
   displayHref(href: string): Promise<void>
   next(): Promise<void>
   prev(): Promise<void>
+  setFlow?(flow: ReaderFlow): Promise<void>
+  atEnd?(): boolean
+  currentSectionIndex?(): number
+  nextSection?(): Promise<boolean>
+  prevSection?(): Promise<boolean>
   currentLocation(): ReaderLocation | null
   onLocationChange(handler: (location: ReaderLocation) => void): () => void
   onSelected(handler: (selection: ReaderSelection) => void): () => void

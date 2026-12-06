@@ -277,6 +277,8 @@ let unsubscribeSelection: (() => void) | null = null
 let saveTimer: number | null = null
 let lastLocation: ReaderLocation | null = null
 let windowBoundsCleanup: (() => void) | null = null
+let textWheelAccumulator = 0
+let textWheelResetTimer: number | null = null
 
 const displayPercent = computed(() =>
   mode.value === 'text' ? textPercent.value : percentage.value,
@@ -868,7 +870,9 @@ async function openEpub(relativePath: string) {
     throw new Error('阅读器尚未准备好')
   }
 
-  await adapter.open(libraryAssetUrl(relativePath), viewer.value)
+  await adapter.open(libraryAssetUrl(relativePath), viewer.value, {
+    flow: preferences.value.readerFlow,
+  })
   adapter.setReaderStyle(readerContentStyle.value)
   toc.value = adapter.getToc()
   unsubscribe = adapter.onLocationChange(handleEpubLocation)
@@ -2582,6 +2586,61 @@ function handleReverseWheel(event: WheelEvent) {
   target.scrollTop -= event.deltaY
 }
 
+function resetTextWheelAccumulator() {
+  textWheelAccumulator = 0
+
+  if (textWheelResetTimer !== null) {
+    window.clearTimeout(textWheelResetTimer)
+    textWheelResetTimer = null
+  }
+}
+
+function accumulateTextWheel(delta: number, direction: 1 | -1) {
+  textWheelAccumulator += delta
+
+  if (textWheelAccumulator >= 120) {
+    resetTextWheelAccumulator()
+
+    if (direction > 0) void setTextChapter(textChapterIndex.value + 1, 0)
+    else void setTextChapter(textChapterIndex.value - 1, Number.MAX_SAFE_INTEGER)
+
+    return
+  }
+
+  if (textWheelResetTimer !== null) window.clearTimeout(textWheelResetTimer)
+
+  textWheelResetTimer = window.setTimeout(() => {
+    textWheelResetTimer = null
+    textWheelAccumulator = 0
+  }, 400)
+}
+
+function onTextViewerWheel(event: WheelEvent) {
+  handleReverseWheel(event)
+
+  if (mode.value !== 'text' || !preferences.value.autoNextChapter) return
+
+  const element = textViewer.value
+
+  if (!element) return
+
+  const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
+  const atTop = element.scrollTop <= 4
+  const delta = preferences.value.reverseWheel ? -event.deltaY : event.deltaY
+
+  if (delta > 0 && atBottom && textChapterIndex.value < textChapters.value.length - 1) {
+    accumulateTextWheel(delta, 1)
+    return
+  }
+
+  if (delta < 0 && atTop && textChapterIndex.value > 0) {
+    accumulateTextWheel(-delta, -1)
+    return
+  }
+
+  resetTextWheelAccumulator()
+}
+
 async function setTextChapter(index: number, offset: number) {
   if (textChapters.value.length === 0) return
 
@@ -2805,6 +2864,17 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleChromePin,
   },
   {
+    id: 'reader.toggleFlow',
+    label: preferences.value.readerFlow === 'scrolled' ? '翻页阅读' : '滚动阅读',
+    keys: [],
+    when: () => mode.value === 'epub',
+    run: () => {
+      updatePreferences({
+        readerFlow: preferences.value.readerFlow === 'scrolled' ? 'paginated' : 'scrolled',
+      })
+    },
+  },
+  {
     id: 'reader.openCompanion',
     label: '伴读窗',
     keys: [],
@@ -2857,6 +2927,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfRotate',
     'reader.pdfInfo',
     'reader.termHighlights',
+    'reader.toggleFlow',
     'reader.openCompanion',
     'reader.openWindow',
     'reader.dockWindow',
@@ -2909,6 +2980,21 @@ watch(
   (zoom) => {
     if (mode.value === 'pdf') {
       pdfAdapter.setZoom(zoom)
+    }
+  },
+)
+
+watch(
+  () => preferences.value.readerFlow,
+  async (flow) => {
+    if (mode.value !== 'epub') return
+
+    try {
+      await adapter.setFlow(flow)
+      renderHighlights()
+      applyTermColoring()
+    } catch (cause) {
+      showNotice(toIpcError(cause).message)
     }
   },
 )
@@ -3039,6 +3125,7 @@ onMounted(() => {
 onUnmounted(() => {
   clearChromeHideTimer()
   resetCursorIdle()
+  resetTextWheelAccumulator()
   windowBoundsCleanup?.()
   windowBoundsCleanup = null
   if (noticeTimer !== null) {
@@ -3317,7 +3404,7 @@ onUnmounted(() => {
           :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
           :style="textViewerStyle"
           @scroll.passive="onTextScroll"
-          @wheel="handleReverseWheel"
+          @wheel="onTextViewerWheel"
           @mouseup="captureTextSelection"
           @keyup="captureTextSelection"
         >

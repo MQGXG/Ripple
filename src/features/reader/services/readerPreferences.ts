@@ -7,6 +7,7 @@ import {
   type ReaderSelectionAction,
 } from './selectionToolbar'
 import type { ReaderFontFamily } from './readerStyles'
+import type { ReaderFlow } from './readerTypes'
 
 export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
 export type ReaderTextAlign = 'left' | 'justify'
@@ -31,8 +32,10 @@ export interface ReaderPreferences {
   firstLineIndent: number
   wordSpacing: number
   textAlign: ReaderTextAlign
+  readerFlow: ReaderFlow
   cjkWrapOptimize: boolean
   hideScrollbar: boolean
+  autoNextChapter: boolean
   autoHideCursor: boolean
   reverseWheel: boolean
   copyWithCitation: boolean
@@ -76,8 +79,10 @@ export const defaultReaderPreferences: ReaderPreferences = {
   firstLineIndent: 0,
   wordSpacing: 0,
   textAlign: 'left',
+  readerFlow: 'paginated',
   cjkWrapOptimize: true,
   hideScrollbar: false,
+  autoNextChapter: true,
   autoHideCursor: false,
   reverseWheel: false,
   copyWithCitation: false,
@@ -118,6 +123,10 @@ function isPaletteMode(value: unknown): value is ReaderPaletteMode {
 
 function isTextAlign(value: unknown): value is ReaderTextAlign {
   return value === 'left' || value === 'justify'
+}
+
+function isReaderFlow(value: unknown): value is ReaderFlow {
+  return value === 'paginated' || value === 'scrolled'
 }
 
 function normalizePdfRotation(value: unknown): number {
@@ -237,6 +246,9 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
     textAlign: isTextAlign(source.textAlign)
       ? source.textAlign
       : defaultReaderPreferences.textAlign,
+    readerFlow: isReaderFlow(source.readerFlow)
+      ? source.readerFlow
+      : defaultReaderPreferences.readerFlow,
     cjkWrapOptimize:
       typeof source.cjkWrapOptimize === 'boolean'
         ? source.cjkWrapOptimize
@@ -245,6 +257,10 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.hideScrollbar === 'boolean'
         ? source.hideScrollbar
         : defaultReaderPreferences.hideScrollbar,
+    autoNextChapter:
+      typeof source.autoNextChapter === 'boolean'
+        ? source.autoNextChapter
+        : defaultReaderPreferences.autoNextChapter,
     autoHideCursor:
       typeof source.autoHideCursor === 'boolean'
         ? source.autoHideCursor
