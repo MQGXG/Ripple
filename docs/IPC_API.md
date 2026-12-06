@@ -23,6 +23,8 @@
 - `books_delete`
 - `books_get_chapters`
 - `books_get_files`
+- `books_set_cover`
+- `books_clear_cover`
 - `book_groups_list`
 - `book_groups_create`
 - `book_groups_rename`
@@ -39,6 +41,9 @@
 - `books_delete`：软删除书籍，并删除其托管文件；文件删除失败写入 `pending_cleanup`。
 - `books_update` / `books_get` / `books_get_chapters` / `books_get_files` 已接入书籍详情页。
 - `books_list` 返回 `BookSummary[]`，额外包含 `coverPath`、`groupId`、`createdAt`、`progressPercent`、`lastReadAt`、`fileSize`，用于书库卡片、排序和分组。
+- `books_set_cover`：`{ id, path }`，校验图片并复制到 `library/covers/`，更新 `books.cover_path`，返回 `BookDetail`。
+- `books_clear_cover`：`{ id }`，移除封面文件并清空 `books.cover_path`。
+- 封面支持 PNG / JPG / WebP，单文件不超过 10 MB。
 - `book_groups_list` 返回 `{ groups: BookGroup[], ungroupedCount: number }`；`BookGroup` 含 `id / name / sortOrder / bookCount`。
 - `book_groups_create`、`book_groups_rename`、`book_groups_delete` 管理自定义分组；删除分组后书籍回到未分组。
 - `books_assign_group`：`{ bookId, groupId: string | null }`，`null` 表示移回未分组。

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { open } from '@tauri-apps/plugin-dialog'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import { BookChapterListSchema, BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
+import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
+import BookCover from '@/features/library/components/BookCover.vue'
 import { formatBytes } from '@/utils/format'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
@@ -21,6 +24,7 @@ const chapters = ref<BookChapter[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const deleting = ref(false)
+const coverBusy = ref(false)
 const confirmingDelete = ref(false)
 const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
@@ -116,6 +120,49 @@ async function save() {
   }
 }
 
+async function changeCover() {
+  if (coverBusy.value) return
+
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  })
+  const path = Array.isArray(selected) ? selected[0] : selected
+
+  if (!path) return
+
+  coverBusy.value = true
+  error.value = null
+  notice.value = null
+
+  try {
+    book.value = await setBookCover(bookId.value, path)
+    notice.value = '封面已更新'
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    coverBusy.value = false
+  }
+}
+
+async function removeCover() {
+  if (coverBusy.value || !book.value?.coverPath) return
+
+  coverBusy.value = true
+  error.value = null
+  notice.value = null
+
+  try {
+    book.value = await clearBookCover(bookId.value)
+    notice.value = '封面已移除'
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    coverBusy.value = false
+  }
+}
+
 async function removeBook() {
   if (deleting.value) return
 
@@ -195,13 +242,28 @@ onMounted(load)
     <div v-else-if="book" class="space-y-4">
       <div class="grid gap-4 lg:grid-cols-[220px_1fr]">
         <Card>
-          <div
-            class="flex aspect-[3/4] items-center justify-center rounded-md bg-surface-muted/70 text-4xl font-medium text-ink/30"
-          >
-            {{ book.title.slice(0, 1) }}
+          <BookCover
+            :title="book.title"
+            :format="book.format"
+            :cover-path="book.coverPath"
+            hide-meta
+          />
+          <div class="mt-3 flex flex-wrap justify-center gap-2">
+            <Button size="sm" :disabled="coverBusy" @click="changeCover">
+              {{ coverBusy ? '处理中…' : book.coverPath ? '更换封面' : '选择封面' }}
+            </Button>
+            <Button
+              v-if="book.coverPath"
+              variant="secondary"
+              size="sm"
+              :disabled="coverBusy"
+              @click="removeCover"
+            >
+              移除
+            </Button>
           </div>
-          <p class="mt-3 text-center text-xs text-ink/40">
-            {{ book.coverPath ? '已关联封面' : '暂无封面' }}
+          <p class="mt-2 text-center text-xs text-ink/40">
+            {{ book.coverPath ? '封面已关联' : '暂无封面' }}
           </p>
         </Card>
 

@@ -22,6 +22,7 @@ interface ShelfBook {
   id: string
   title: string
   format: string
+  coverPath?: string | null
   progress?: number
 }
 
@@ -51,11 +52,14 @@ const continueReading = computed(() => {
   const latest = recent.value[0]
 
   if (latest) {
+    const shelf = books.value.find((book) => book.id === latest.bookId)
+
     return {
       id: latest.bookId,
       title: latest.title,
-      authors: books.value.find((book) => book.id === latest.bookId)?.authors ?? [],
+      authors: shelf?.authors ?? [],
       format: latest.format,
+      coverPath: shelf?.coverPath ?? null,
       progress: latest.progressPercent,
       started: true,
     }
@@ -69,6 +73,7 @@ const continueReading = computed(() => {
       title: first.title,
       authors: first.authors,
       format: first.format,
+      coverPath: first.coverPath,
       progress: 0,
       started: false,
     }
@@ -83,6 +88,7 @@ const shelfBooks = computed<ShelfBook[]>(() => {
       id: book.bookId,
       title: book.title,
       format: book.format,
+      coverPath: books.value.find((item) => item.id === book.bookId)?.coverPath ?? null,
       progress: book.progressPercent,
     }))
   }
@@ -91,6 +97,7 @@ const shelfBooks = computed<ShelfBook[]>(() => {
     id: book.id,
     title: book.title,
     format: book.format,
+    coverPath: book.coverPath,
   }))
 })
 
@@ -173,6 +180,7 @@ onMounted(load)
             <BookCover
               :title="continueReading.title"
               :format="continueReading.format"
+              :cover-path="continueReading.coverPath"
               :progress="continueReading.progress"
             />
           </div>
@@ -250,7 +258,12 @@ onMounted(load)
           :key="book.id"
           :to="{ name: 'reader', params: { id: book.id } }"
         >
-          <BookCover :title="book.title" :format="book.format" :progress="book.progress" />
+          <BookCover
+            :title="book.title"
+            :format="book.format"
+            :cover-path="book.coverPath"
+            :progress="book.progress"
+          />
         </RouterLink>
 
         <button

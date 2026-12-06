@@ -11,6 +11,8 @@ export const Commands = {
   booksGetFiles: 'books_get_files',
   booksUpdate: 'books_update',
   booksDelete: 'books_delete',
+  booksSetCover: 'books_set_cover',
+  booksClearCover: 'books_clear_cover',
   bookGroupsList: 'book_groups_list',
   bookGroupsCreate: 'book_groups_create',
   bookGroupsRename: 'book_groups_rename',

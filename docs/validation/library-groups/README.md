@@ -1,4 +1,4 @@
-﻿# 书库分组与视图验证
+﻿# 书库分组、视图与封面验证
 
 - 版本：`0.0.0`（开发构建）
 - 日期：2026-12-07
@@ -12,6 +12,7 @@
 - 网格加号与顶部「导入书籍」入口。
 - 通过系统拖拽把 EPUB / PDF / TXT / Markdown 直接拖入书库。
 - 点击书籍打开详情浮层，不再强制跳转详情路由。
+- 书籍封面：选择、更换、移除本地图片；书库卡片、详情浮层与首页同步显示。
 
 ## 实现
 
@@ -32,12 +33,15 @@
 ### 后端
 
 - `BookGroupService`：创建、重命名、删除、移动书籍。
+- `BookCoverService`：校验 PNG / JPG / WebP（≤ 10 MB），复制到 `library/covers/`，替换时清理旧文件。
 - 命令：
   - `book_groups_list`
   - `book_groups_create`
   - `book_groups_rename`
   - `book_groups_delete`
   - `books_assign_group`
+  - `books_set_cover`
+  - `books_clear_cover`
 
 ### 前端
 
@@ -55,6 +59,8 @@
   - `enter/over` 显示虚线拖放遮罩。
   - `drop` 过滤 EPUB / PDF / TXT / MD 后逐个导入。
 - `BookCover` 支持真实封面；没有封面时使用标题占位。
+- `BookDetailPage` 与 `BookDetailOverlay` 提供「选择封面 / 更换封面 / 移除封面」。
+- 首页「继续阅读」与书架卡片带上 `coverPath`，与书库共用封面。
 
 ## 验证结果
 
@@ -69,8 +75,11 @@
 | 详情浮层 | 点击卡片打开，显示分组、大小、进度、简介 | `library-detail.png` |
 | 浅色主题 | 卡片、分组栏、封面在浅色皮肤下正常 | `library-light.png` |
 | 分组管理 | 空状态、新建输入、关闭按钮正常 | `library-groups.png` |
+| 真实封面 | 设置封面后网格卡片显示图片 | `library-cover.png` |
+| 详情浮层封面 | 封面、更换 / 移除按钮显示正常 | `library-cover-detail.png` |
+| 深色主题 | 卡片、背景、文字均为深色语义 token | 运行记录 |
 | 前端测试 | 52 passed | `pnpm test` |
-| Rust 测试 | 117 passed | `cargo test` |
+| Rust 测试 | 119 passed | `cargo test` |
 | `pnpm build` / `check:theme` | 通过 | 命令输出 |
 
 ## 已知边界

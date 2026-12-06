@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::app::state::AppState;
+use crate::application::book_covers::BookCoverService;
 use crate::application::book_deletion::BookDeletionService;
 use crate::application::books::{BookMetadataUpdate, BookService};
 use crate::application::import::{BookImportService, ImportProgress};
@@ -173,6 +174,33 @@ pub async fn books_delete(state: State<'_, AppState>, id: String) -> Result<(), 
     BookDeletionService::new(&state.pool, &state.storage)
         .delete(id.trim())
         .await
+}
+
+#[tauri::command]
+pub async fn books_set_cover(
+    state: State<'_, AppState>,
+    id: String,
+    path: String,
+) -> Result<BookDetailDto, AppError> {
+    validate_id(&id)?;
+    let book = BookCoverService::new(&state.pool, &state.storage)
+        .set(id.trim(), &path)
+        .await?;
+
+    Ok(BookDetailDto::from(book))
+}
+
+#[tauri::command]
+pub async fn books_clear_cover(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<BookDetailDto, AppError> {
+    validate_id(&id)?;
+    let book = BookCoverService::new(&state.pool, &state.storage)
+        .clear(id.trim())
+        .await?;
+
+    Ok(BookDetailDto::from(book))
 }
 
 fn invalid_input(message: impl Into<String>) -> AppError {

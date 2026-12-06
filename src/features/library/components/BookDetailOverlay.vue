@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { open } from '@tauri-apps/plugin-dialog'
 import BookCover from '@/features/library/components/BookCover.vue'
+import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import {
@@ -20,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   deleted: []
+  changed: []
 }>()
 
 const router = useRouter()
@@ -30,6 +33,7 @@ const files = ref<BookFile[]>([])
 const progress = ref<ReadingProgress | null>(null)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
+const coverBusy = ref(false)
 
 const fileSize = computed(() =>
   files.value.reduce((total, file) => total + file.fileSize, 0),
@@ -65,6 +69,47 @@ async function load() {
     error.value = toIpcError(cause).message
   } finally {
     loading.value = false
+  }
+}
+
+async function changeCover() {
+  if (coverBusy.value) return
+
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  })
+  const path = Array.isArray(selected) ? selected[0] : selected
+
+  if (!path) return
+
+  coverBusy.value = true
+  error.value = null
+
+  try {
+    book.value = await setBookCover(props.bookId, path)
+    emit('changed')
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    coverBusy.value = false
+  }
+}
+
+async function removeCover() {
+  if (coverBusy.value || !book.value?.coverPath) return
+
+  coverBusy.value = true
+  error.value = null
+
+  try {
+    book.value = await clearBookCover(props.bookId)
+    emit('changed')
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    coverBusy.value = false
   }
 }
 
@@ -143,6 +188,25 @@ onMounted(load)
                 :cover-path="book.coverPath"
                 hide-meta
               />
+              <div class="mt-2 flex flex-col gap-1">
+                <button
+                  type="button"
+                  class="rounded-md border border-line px-2 py-1 text-[11px] text-ink/55 transition hover:border-accent/40 hover:text-accent disabled:opacity-50"
+                  :disabled="coverBusy"
+                  @click="changeCover"
+                >
+                  {{ coverBusy ? '处理中…' : book.coverPath ? '更换封面' : '选择封面' }}
+                </button>
+                <button
+                  v-if="book.coverPath"
+                  type="button"
+                  class="rounded-md px-2 py-1 text-[11px] text-ink/40 transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+                  :disabled="coverBusy"
+                  @click="removeCover"
+                >
+                  移除封面
+                </button>
+              </div>
             </div>
 
             <div class="min-w-0 flex-1">

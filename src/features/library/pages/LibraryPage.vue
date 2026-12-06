@@ -489,6 +489,7 @@ onUnmounted(() => {
         :group-name="groupNameFor(books.find((book) => book.id === detailId)?.groupId ?? null)"
         @close="detailId = null"
         @deleted="loadAll"
+        @changed="loadAll"
       />
 
       <BookGroupsDialog
