@@ -169,6 +169,11 @@ export interface CitedNote {
   title: string | null
 }
 
+export interface ExcerptExportResult {
+  count: number
+  path: string
+}
+
 export interface Excerpt {
   id: string
   bookId: string | null

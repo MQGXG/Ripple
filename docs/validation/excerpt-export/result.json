@@ -1,0 +1,38 @@
+{
+  "createdExcerpts": 3,
+  "batchTags": {
+    "requested": ["批量验证", "重点"],
+    "appliedTo": 3,
+    "perExcerpt": [
+      { "id": "fabd3364-83cb-4391-9cf5-0d17ae094ed7", "tags": ["批量验证", "重点"] },
+      { "id": "24448e00-88fd-439d-bbd5-85dfedaf2f57", "tags": ["批量验证", "重点"] },
+      { "id": "5c44b8b5-6af8-4613-891e-a7a1dd7daad0", "tags": ["批量验证", "重点"] }
+    ]
+  },
+  "export": {
+    "markdown": { "count": 3, "path": "build/export-verify/export.md" },
+    "json": { "count": 3, "path": "build/export-verify/export.json" },
+    "markdownChecks": {
+      "hasTitle": true,
+      "hasBookHeading": true,
+      "hasQuote": true,
+      "hasNote": true,
+      "hasTags": true
+    },
+    "jsonChecks": {
+      "count": 3,
+      "firstContent": "验证导出丙：第三条摘录",
+      "hasTags": true
+    }
+  },
+  "batchDelete": {
+    "deleted": 3,
+    "remainingExcerpts": 0,
+    "remainingExcerptTags": []
+  },
+  "cleanup": {
+    "excerpts": 0,
+    "tags": 0,
+    "books": ["龙族"]
+  }
+}

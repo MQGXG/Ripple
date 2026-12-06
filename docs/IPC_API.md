@@ -108,6 +108,9 @@
 - `excerpts_update_note`
 - `excerpts_set_tags`
 - `excerpts_delete`
+- `excerpts_delete_many`
+- `excerpts_add_tags_many`
+- `excerpts_export`
 - `tags_list`
 
 摘录命令约定：
@@ -116,7 +119,11 @@
 - `excerpts_create`：`{ input: { bookId, locatorJson, content, note? } }` → `Excerpt`。
 - `excerpts_update_note`：`{ input: { bookId, excerptId, note } }` → `Excerpt`。
 - `excerpts_set_tags`：`{ input: { bookId, excerptId, tags: string[] } }` → `Excerpt`，整体替换标签。
-- `excerpts_delete`：`{ bookId, excerptId }` → `void`，软删除。
+- `excerpts_delete`：`{ bookId, excerptId }` → `void`，软删除并清理标签、引用。
+- `excerpts_delete_many`：`{ input: { items: { bookId, excerptId }[] } }` → `number`；一次最多 200 条，先校验全部存在。
+- `excerpts_add_tags_many`：`{ input: { items: { bookId, excerptId }[], tags: string[] } }` → `number`；追加标签，单条最多 8 个。
+- `excerpts_export`：`{ input: { format: 'markdown' \| 'json', bookId?, tagId?, query?, path } }` → `{ count, path }`；最多 5,000 条，路径必须位于已存在目录。
+- 批量与导出错误码：`EXCERPT_NOT_FOUND`、`EXCERPT_INVALID_INPUT`、`EXCERPT_EXPORT_FAILED`。
 - `tags_list`：`{ entityType?: 'excerpt' \| 'note' }` → `TagUsage[]`，按该实体类型的使用数倒序，默认 `excerpt`；返回 `id`、`name`、`createdAt`、`count`。
 - 返回字段：`id`、`bookId`、`locatorJson`、`content`、`note`、`bookTitle`、`bookFormat`、`createdAt`、`updatedAt`、`tags`、`citedBy`；`citedBy` 项包含 `id`、`title`。
 - `content` ≤ 20,000 字符；`note` ≤ 4,000 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。

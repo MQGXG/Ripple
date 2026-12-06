@@ -1,3 +1,7 @@
+use std::collections::HashSet;
+use std::fmt::Write as FmtWrite;
+use std::path::Path;
+
 use chrono::Utc;
 use sqlx::SqlitePool;
 use uuid::Uuid;
@@ -14,6 +18,10 @@ const MAX_LOCATOR_CHARS: usize = 8_192;
 const MAX_QUERY_CHARS: usize = 100;
 const DEFAULT_LIMIT: i64 = 100;
 const MAX_LIMIT: i64 = 200;
+const MAX_EXPORT_LIMIT: i64 = 5_000;
+const MAX_BATCH_ITEMS: usize = 200;
+const MAX_EXPORT_PATH_CHARS: usize = 4_096;
+const MAX_TAGS_PER_EXCERPT: usize = 8;
 
 pub struct CreateExcerptInput {
     pub book_id: String,
@@ -27,6 +35,34 @@ pub struct ListExcerptsInput {
     pub tag_id: Option<String>,
     pub query: Option<String>,
     pub limit: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExcerptRef {
+    pub book_id: String,
+    pub excerpt_id: String,
+}
+
+pub struct ExportExcerptsInput {
+    pub format: String,
+    pub book_id: Option<String>,
+    pub tag_id: Option<String>,
+    pub query: Option<String>,
+    pub path: String,
+}
+
+pub struct BatchExcerptInput {
+    pub items: Vec<ExcerptRef>,
+}
+
+pub struct BatchAddTagsInput {
+    pub items: Vec<ExcerptRef>,
+    pub tags: Vec<String>,
+}
+
+pub struct ExportExcerptsResult {
+    pub count: usize,
+    pub path: String,
 }
 
 pub struct ExcerptService<'a> {
@@ -206,6 +242,250 @@ impl<'a> ExcerptService<'a> {
         .delete_for_excerpt(excerpt_id)
         .await
     }
+
+    pub async fn delete_many(&self, input: BatchExcerptInput) -> Result<usize, AppError> {
+        let items = normalize_batch_items(input.items)?;
+        let repository = ExcerptRepository::new(self.pool);
+
+        for item in &items {
+            if repository
+                .get(&item.book_id, &item.excerpt_id)
+                .await?
+                .is_none()
+            {
+                return Err(AppError::business(
+                    "EXCERPT_NOT_FOUND",
+                    "摘录不存在或已删除",
+                ));
+            }
+        }
+
+        for item in &items {
+            self.delete(&item.book_id, &item.excerpt_id).await?;
+        }
+
+        Ok(items.len())
+    }
+
+    pub async fn add_tags_many(&self, input: BatchAddTagsInput) -> Result<usize, AppError> {
+        let items = normalize_batch_items(input.items)?;
+        let names = crate::application::tags::normalize_tag_names(input.tags).map_err(invalid)?;
+
+        if names.is_empty() {
+            return Err(invalid("批量添加标签至少需要一个标签"));
+        }
+
+        let repository = ExcerptRepository::new(self.pool);
+
+        for item in &items {
+            let excerpt = repository
+                .get(&item.book_id, &item.excerpt_id)
+                .await?
+                .ok_or_else(|| AppError::business("EXCERPT_NOT_FOUND", "摘录不存在或已删除"))?;
+            let mut merged: Vec<String> = excerpt.tags.into_iter().map(|tag| tag.name).collect();
+
+            for name in &names {
+                if !merged
+                    .iter()
+                    .any(|existing| existing.to_lowercase() == name.to_lowercase())
+                {
+                    merged.push(name.clone());
+                }
+            }
+
+            if merged.len() > MAX_TAGS_PER_EXCERPT {
+                return Err(invalid(format!(
+                    "单条摘录最多 {MAX_TAGS_PER_EXCERPT} 个标签"
+                )));
+            }
+
+            self.set_tags(&item.book_id, &item.excerpt_id, merged)
+                .await?;
+        }
+
+        Ok(items.len())
+    }
+
+    pub async fn export(
+        &self,
+        input: ExportExcerptsInput,
+    ) -> Result<ExportExcerptsResult, AppError> {
+        let format = input.format.trim().to_lowercase();
+
+        if format != "markdown" && format != "json" {
+            return Err(invalid("导出格式只支持 markdown 或 json"));
+        }
+
+        let path = input.path.trim();
+
+        if path.is_empty() || path.chars().count() > MAX_EXPORT_PATH_CHARS {
+            return Err(invalid("导出路径为空或过长"));
+        }
+
+        let target = Path::new(path);
+
+        if target.is_dir() {
+            return Err(invalid("导出路径不能是目录"));
+        }
+
+        let parent = target
+            .parent()
+            .ok_or_else(|| invalid("导出路径缺少父目录"))?;
+
+        if !parent.exists() {
+            return Err(invalid("导出目录不存在"));
+        }
+
+        let book_id = normalize_optional_id(input.book_id, "书籍 ID")?;
+        let tag_id = normalize_optional_id(input.tag_id, "标签 ID")?;
+        let query = normalize_query(input.query)?;
+
+        if let Some(book_id) = book_id.as_deref() {
+            ensure_book_exists(self.pool, book_id).await?;
+        }
+
+        let excerpts = ExcerptRepository::new(self.pool)
+            .list(
+                book_id.as_deref(),
+                tag_id.as_deref(),
+                query.as_deref(),
+                MAX_EXPORT_LIMIT,
+            )
+            .await?;
+
+        let exported_at = Utc::now().to_rfc3339();
+        let content = if format == "markdown" {
+            render_markdown(&excerpts, &exported_at)
+        } else {
+            render_json(&excerpts, &exported_at)?
+        };
+
+        std::fs::write(target, content)
+            .map_err(|_| AppError::business("EXCERPT_EXPORT_FAILED", "写入导出文件失败"))?;
+
+        Ok(ExportExcerptsResult {
+            count: excerpts.len(),
+            path: path.to_string(),
+        })
+    }
+}
+
+fn normalize_batch_items(items: Vec<ExcerptRef>) -> Result<Vec<ExcerptRef>, AppError> {
+    if items.is_empty() {
+        return Err(invalid("请选择至少一条摘录"));
+    }
+
+    if items.len() > MAX_BATCH_ITEMS {
+        return Err(invalid(format!("一次最多处理 {MAX_BATCH_ITEMS} 条摘录")));
+    }
+
+    let mut seen = HashSet::new();
+    let mut normalized = Vec::with_capacity(items.len());
+
+    for item in items {
+        let book_id = item.book_id.trim();
+        let excerpt_id = item.excerpt_id.trim();
+        ensure_id(book_id, "书籍 ID")?;
+        ensure_id(excerpt_id, "摘录 ID")?;
+
+        if seen.insert((book_id.to_string(), excerpt_id.to_string())) {
+            normalized.push(ExcerptRef {
+                book_id: book_id.to_string(),
+                excerpt_id: excerpt_id.to_string(),
+            });
+        }
+    }
+
+    Ok(normalized)
+}
+
+fn render_markdown(excerpts: &[Excerpt], exported_at: &str) -> String {
+    let mut output = String::new();
+    let _ = writeln!(output, "# 观澜摘录");
+    let _ = writeln!(output, "\n导出时间：{exported_at}  ");
+    let _ = writeln!(output, "共 {} 条\n", excerpts.len());
+    let mut last_book: Option<&str> = None;
+
+    for excerpt in excerpts {
+        let book = excerpt.book_title.as_deref().unwrap_or("未知书籍");
+
+        if last_book != Some(book) {
+            let format = excerpt
+                .book_format
+                .as_deref()
+                .map(|value| value.to_uppercase());
+            let _ = match format {
+                Some(format) => writeln!(output, "## {book} · {format}\n"),
+                None => writeln!(output, "## {book}\n"),
+            };
+            last_book = Some(book);
+        }
+
+        let _ = writeln!(
+            output,
+            "- 时间：{}",
+            excerpt
+                .created_at
+                .get(..16)
+                .unwrap_or(&excerpt.created_at)
+                .replace('T', " ")
+        );
+        let _ = writeln!(output);
+
+        for line in excerpt.content.lines() {
+            let _ = writeln!(output, "> {line}");
+        }
+
+        if let Some(note) = excerpt
+            .note
+            .as_deref()
+            .map(str::trim)
+            .filter(|note| !note.is_empty())
+        {
+            let _ = writeln!(output, "\n**备注**：{note}");
+        }
+
+        if !excerpt.tags.is_empty() {
+            let tags = excerpt
+                .tags
+                .iter()
+                .map(|tag| tag.name.as_str())
+                .collect::<Vec<_>>()
+                .join("、");
+            let _ = writeln!(output, "\n**标签**：{tags}");
+        }
+
+        let _ = writeln!(output);
+    }
+
+    output
+}
+
+fn render_json(excerpts: &[Excerpt], exported_at: &str) -> Result<String, AppError> {
+    let items = excerpts
+        .iter()
+        .map(|excerpt| {
+            serde_json::json!({
+                "id": excerpt.id,
+                "bookId": excerpt.book_id,
+                "bookTitle": excerpt.book_title,
+                "bookFormat": excerpt.book_format,
+                "locatorJson": excerpt.locator_json,
+                "content": excerpt.content,
+                "note": excerpt.note,
+                "tags": excerpt.tags.iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>(),
+                "createdAt": excerpt.created_at,
+                "updatedAt": excerpt.updated_at,
+            })
+        })
+        .collect::<Vec<_>>();
+
+    serde_json::to_string_pretty(&serde_json::json!({
+        "exportedAt": exported_at,
+        "count": excerpts.len(),
+        "excerpts": items,
+    }))
+    .map_err(|_| AppError::business("EXCERPT_EXPORT_FAILED", "生成导出内容失败"))
 }
 
 async fn ensure_book_exists(pool: &SqlitePool, book_id: &str) -> Result<(), AppError> {
@@ -443,6 +723,97 @@ mod tests {
             .await
             .expect("count tags");
         assert_eq!(remaining.0, 0);
+    }
+
+    #[tokio::test]
+    async fn batches_tags_deletes_and_exports() {
+        let pool = test_pool().await;
+        let service = ExcerptService::new(&pool);
+        let first = service
+            .create(input("需要牢记的一句", Some("来源备注")))
+            .await
+            .expect("first");
+        let second = service
+            .create(input("第二段摘录", None))
+            .await
+            .expect("second");
+        let items = vec![
+            ExcerptRef {
+                book_id: "book-1".to_string(),
+                excerpt_id: first.id.clone(),
+            },
+            ExcerptRef {
+                book_id: "book-1".to_string(),
+                excerpt_id: second.id.clone(),
+            },
+        ];
+
+        let tagged = service
+            .add_tags_many(BatchAddTagsInput {
+                items: items.clone(),
+                tags: vec!["重点".to_string(), "阅读".to_string()],
+            })
+            .await
+            .expect("batch tags");
+        assert_eq!(tagged, 2);
+
+        let listed = service
+            .list(list_input(Some("book-1"), Some(10)))
+            .await
+            .expect("list");
+        assert!(listed.iter().all(|item| item.tags.len() == 2));
+
+        let dir = std::env::temp_dir().join(format!("ripple-export-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("export dir");
+        let markdown_path = dir.join("excerpts.md");
+        let markdown = service
+            .export(ExportExcerptsInput {
+                format: "markdown".to_string(),
+                book_id: Some("book-1".to_string()),
+                tag_id: None,
+                query: None,
+                path: markdown_path.to_string_lossy().to_string(),
+            })
+            .await
+            .expect("markdown export");
+        assert_eq!(markdown.count, 2);
+        let markdown_text = std::fs::read_to_string(&markdown_path).expect("read markdown");
+        assert!(markdown_text.contains("# 观澜摘录"));
+        assert!(markdown_text.contains("> 需要牢记的一句"));
+        assert!(markdown_text.contains("**备注**：来源备注"));
+        assert!(markdown_text.contains("**标签**：重点、阅读"));
+
+        let json_path = dir.join("excerpts.json");
+        let json = service
+            .export(ExportExcerptsInput {
+                format: "json".to_string(),
+                book_id: None,
+                tag_id: None,
+                query: Some("第二段".to_string()),
+                path: json_path.to_string_lossy().to_string(),
+            })
+            .await
+            .expect("json export");
+        assert_eq!(json.count, 1);
+        let json_value: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&json_path).expect("read json"))
+                .expect("parse json");
+        assert_eq!(json_value["count"], 1);
+        assert_eq!(json_value["excerpts"][0]["content"], "第二段摘录");
+        assert_eq!(json_value["excerpts"][0]["tags"][0], "重点");
+
+        let deleted = service
+            .delete_many(BatchExcerptInput { items })
+            .await
+            .expect("batch delete");
+        assert_eq!(deleted, 2);
+        assert!(service
+            .list(list_input(Some("book-1"), Some(10)))
+            .await
+            .expect("list")
+            .is_empty());
+
+        std::fs::remove_dir_all(dir).expect("cleanup export dir");
     }
 
     #[tokio::test]

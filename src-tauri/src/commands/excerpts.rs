@@ -1,9 +1,14 @@
 use tauri::State;
 
 use crate::app::state::AppState;
-use crate::application::excerpts::{CreateExcerptInput, ExcerptService, ListExcerptsInput};
+use crate::application::excerpts::{
+    BatchAddTagsInput, BatchExcerptInput, CreateExcerptInput, ExcerptRef, ExcerptService,
+    ExportExcerptsInput, ListExcerptsInput,
+};
 use crate::dto::excerpt::{
-    CreateExcerptInputDto, ExcerptDto, SetExcerptTagsInputDto, UpdateExcerptNoteInputDto,
+    BatchAddTagsInputDto, BatchExcerptInputDto, CreateExcerptInputDto, ExcerptDto,
+    ExportExcerptsInputDto, ExportExcerptsResultDto, SetExcerptTagsInputDto,
+    UpdateExcerptNoteInputDto,
 };
 
 #[tauri::command]
@@ -76,4 +81,57 @@ pub async fn excerpts_delete(
     ExcerptService::new(&state.pool)
         .delete(&book_id, &excerpt_id)
         .await
+}
+
+#[tauri::command]
+pub async fn excerpts_delete_many(
+    state: State<'_, AppState>,
+    input: BatchExcerptInputDto,
+) -> Result<usize, crate::error::AppError> {
+    ExcerptService::new(&state.pool)
+        .delete_many(BatchExcerptInput {
+            items: input.items.into_iter().map(to_excerpt_ref).collect(),
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn excerpts_add_tags_many(
+    state: State<'_, AppState>,
+    input: BatchAddTagsInputDto,
+) -> Result<usize, crate::error::AppError> {
+    ExcerptService::new(&state.pool)
+        .add_tags_many(BatchAddTagsInput {
+            items: input.items.into_iter().map(to_excerpt_ref).collect(),
+            tags: input.tags,
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn excerpts_export(
+    state: State<'_, AppState>,
+    input: ExportExcerptsInputDto,
+) -> Result<ExportExcerptsResultDto, crate::error::AppError> {
+    let result = ExcerptService::new(&state.pool)
+        .export(ExportExcerptsInput {
+            format: input.format,
+            book_id: input.book_id,
+            tag_id: input.tag_id,
+            query: input.query,
+            path: input.path,
+        })
+        .await?;
+
+    Ok(ExportExcerptsResultDto {
+        count: result.count,
+        path: result.path,
+    })
+}
+
+fn to_excerpt_ref(item: crate::dto::excerpt::ExcerptRefDto) -> ExcerptRef {
+    ExcerptRef {
+        book_id: item.book_id,
+        excerpt_id: item.excerpt_id,
+    }
 }

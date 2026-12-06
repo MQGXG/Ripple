@@ -70,3 +70,40 @@ pub struct SetExcerptTagsInputDto {
     pub excerpt_id: String,
     pub tags: Vec<String>,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcerptRefDto {
+    pub book_id: String,
+    pub excerpt_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportExcerptsInputDto {
+    pub format: String,
+    pub book_id: Option<String>,
+    pub tag_id: Option<String>,
+    pub query: Option<String>,
+    pub path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchExcerptInputDto {
+    pub items: Vec<ExcerptRefDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchAddTagsInputDto {
+    pub items: Vec<ExcerptRefDto>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportExcerptsResultDto {
+    pub count: usize,
+    pub path: String,
+}

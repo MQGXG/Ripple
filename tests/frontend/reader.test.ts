@@ -38,6 +38,7 @@ import {
 import {
   BookFileSchema,
   BookmarkSchema,
+  ExcerptExportResultSchema,
   ExcerptListSchema,
   ExcerptSchema,
   HighlightListSchema,
@@ -229,6 +230,11 @@ describe('reader helpers', () => {
     expect(ExcerptSchema.safeParse({ ...excerpt, locatorJson: null }).success).toBe(true)
     expect(ExcerptSchema.safeParse({ ...excerpt, tags: undefined }).success).toBe(false)
     expect(ExcerptSchema.safeParse({ ...excerpt, citedBy: undefined }).success).toBe(false)
+    expect(ExcerptExportResultSchema.parse({ count: 3, path: 'C:/tmp/excerpts.md' })).toEqual({
+      count: 3,
+      path: 'C:/tmp/excerpts.md',
+    })
+    expect(ExcerptExportResultSchema.safeParse({ count: -1, path: '' }).success).toBe(false)
 
     const usage = { ...tag, count: 2 }
     expect(TagUsageListSchema.parse([usage])).toEqual([usage])

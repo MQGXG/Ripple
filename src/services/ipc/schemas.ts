@@ -200,6 +200,11 @@ export const ExcerptSchema = z.object({
 
 export const ExcerptListSchema = z.array(ExcerptSchema)
 
+export const ExcerptExportResultSchema = z.object({
+  count: z.number().int().nonnegative(),
+  path: z.string(),
+})
+
 export const CitedExcerptSchema = z.object({
   id: z.string(),
   bookId: z.string().nullable(),

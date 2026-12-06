@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { listExcerpts, setExcerptTags } from '@/features/reader/services/excerpts'
+import {
+  addTagsMany,
+  deleteExcerptsMany,
+  exportExcerpts,
+  listExcerpts,
+  setExcerptTags,
+  type ExcerptExportFormat,
+  type ExcerptRef,
+} from '@/features/reader/services/excerpts'
 import { listTags } from '@/features/zhiwei/services/tags'
 import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { Commands } from '@/services/ipc/commands'
@@ -16,11 +24,23 @@ const books = ref<BookSummary[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
+const actionNotice = ref<string | null>(null)
 const savingId = ref<string | null>(null)
 const tagDrafts = reactive<Record<string, string>>({})
 const filters = reactive({ bookId: '', tagId: '', query: '' })
+const selectedIds = ref<Set<string>>(new Set())
+const batchTagDraft = ref('')
+const batchBusy = ref(false)
+const exportBusy = ref(false)
+const exportMenuOpen = ref(false)
 
 const hasFilters = computed(() => Boolean(filters.bookId || filters.tagId || filters.query.trim()))
+const selectedExcerpts = computed(() =>
+  excerpts.value.filter((excerpt) => selectedIds.value.has(excerpt.id)),
+)
+const allSelected = computed(
+  () => excerpts.value.length > 0 && selectedExcerpts.value.length === excerpts.value.length,
+)
 
 let loadToken = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -40,6 +60,7 @@ async function loadExcerpts() {
 
     if (token === loadToken) {
       excerpts.value = result
+      pruneSelection()
     }
   } catch (cause) {
     if (token === loadToken) {
@@ -77,6 +98,141 @@ function clearFilters() {
   filters.bookId = ''
   filters.tagId = ''
   filters.query = ''
+}
+
+function parseTags(raw: string): string[] {
+  const names: string[] = []
+
+  for (const part of raw.split(/[,，、]/)) {
+    const name = part.trim()
+
+    if (!name) continue
+
+    if (!names.some((existing) => existing.toLowerCase() === name.toLowerCase())) {
+      names.push(name)
+    }
+  }
+
+  return names
+}
+
+function selectedRefs(): ExcerptRef[] {
+  return selectedExcerpts.value
+    .filter((excerpt): excerpt is Excerpt & { bookId: string } => Boolean(excerpt.bookId))
+    .map((excerpt) => ({ bookId: excerpt.bookId, excerptId: excerpt.id }))
+}
+
+function toggleSelection(id: string) {
+  const next = new Set(selectedIds.value)
+
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+
+  selectedIds.value = next
+}
+
+function toggleSelectAll() {
+  selectedIds.value = allSelected.value
+    ? new Set()
+    : new Set(excerpts.value.map((excerpt) => excerpt.id))
+}
+
+function clearSelection() {
+  selectedIds.value = new Set()
+  batchTagDraft.value = ''
+}
+
+function pruneSelection() {
+  const available = new Set(excerpts.value.map((excerpt) => excerpt.id))
+  selectedIds.value = new Set(
+    [...selectedIds.value].filter((id) => available.has(id)),
+  )
+}
+
+async function batchDelete() {
+  if (batchBusy.value) return
+
+  const refs = selectedRefs()
+
+  if (refs.length === 0) return
+
+  if (!window.confirm(`删除选中的 ${refs.length} 条摘录？`)) return
+
+  batchBusy.value = true
+  actionError.value = null
+  actionNotice.value = null
+
+  try {
+    const count = await deleteExcerptsMany(refs)
+    const removed = new Set(refs.map((item) => item.excerptId))
+    excerpts.value = excerpts.value.filter((excerpt) => !removed.has(excerpt.id))
+    clearSelection()
+    await refreshTags()
+    actionNotice.value = `已删除 ${count} 条摘录。`
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  } finally {
+    batchBusy.value = false
+  }
+}
+
+async function batchAddTags() {
+  if (batchBusy.value) return
+
+  const names = parseTags(batchTagDraft.value)
+
+  if (names.length === 0) {
+    actionError.value = '请输入要添加的标签。'
+    return
+  }
+
+  const refs = selectedRefs()
+
+  if (refs.length === 0) return
+
+  batchBusy.value = true
+  actionError.value = null
+  actionNotice.value = null
+
+  try {
+    const count = await addTagsMany(refs, names)
+    clearSelection()
+    await loadExcerpts()
+    await refreshTags()
+    actionNotice.value = `已为 ${count} 条摘录添加标签。`
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  } finally {
+    batchBusy.value = false
+  }
+}
+
+async function runExport(format: ExcerptExportFormat) {
+  if (exportBusy.value) return
+
+  exportMenuOpen.value = false
+  exportBusy.value = true
+  actionError.value = null
+  actionNotice.value = null
+
+  try {
+    const result = await exportExcerpts(
+      {
+        bookId: filters.bookId || undefined,
+        tagId: filters.tagId || undefined,
+        query: filters.query.trim() || undefined,
+      },
+      format,
+    )
+
+    if (result) {
+      actionNotice.value = `已导出 ${result.count} 条摘录。`
+    }
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  } finally {
+    exportBusy.value = false
+  }
 }
 
 function canOpen(excerpt: Excerpt): boolean {
@@ -177,6 +333,7 @@ async function removeTag(excerpt: Excerpt, tag: Tag) {
 watch(
   () => [filters.bookId, filters.tagId],
   () => {
+    clearSelection()
     void loadExcerpts()
   },
 )
@@ -184,6 +341,7 @@ watch(
 watch(
   () => filters.query,
   () => {
+    clearSelection()
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
       void loadExcerpts()
@@ -204,9 +362,48 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-sm text-ink/50">把读到的细节留下来，随时回到原文。</p>
-      <span class="shrink-0 text-xs text-ink/35">共 {{ excerpts.length }} 条</span>
+      <div class="flex shrink-0 items-center gap-2">
+        <span class="text-xs text-ink/35">共 {{ excerpts.length }} 条</span>
+        <button
+          v-if="excerpts.length > 0"
+          type="button"
+          class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          @click="toggleSelectAll"
+        >
+          {{ allSelected ? '取消全选' : '全选' }}
+        </button>
+        <div class="relative">
+          <button
+            type="button"
+            class="rounded-md border border-line px-2.5 py-1 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+            :disabled="exportBusy || excerpts.length === 0"
+            @click="exportMenuOpen = !exportMenuOpen"
+          >
+            {{ exportBusy ? '导出中…' : '导出' }}
+          </button>
+          <div
+            v-if="exportMenuOpen"
+            class="absolute right-0 top-8 z-20 w-32 overflow-hidden rounded-md border border-line bg-canvas shadow-lg"
+          >
+            <button
+              type="button"
+              class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+              @click="runExport('markdown')"
+            >
+              Markdown
+            </button>
+            <button
+              type="button"
+              class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+              @click="runExport('json')"
+            >
+              JSON
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="space-y-2">
@@ -267,7 +464,48 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <div
+      v-if="selectedIds.size > 0"
+      class="flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 px-3 py-2"
+    >
+      <span class="text-xs text-ink/60">已选 {{ selectedIds.size }} 条</span>
+      <input
+        v-model="batchTagDraft"
+        type="text"
+        placeholder="批量加标签，回车确认"
+        aria-label="批量添加标签"
+        class="min-w-36 flex-1 rounded-md border border-line bg-surface px-2 py-1 text-xs outline-none focus:border-accent"
+        :disabled="batchBusy"
+        @keydown.enter.prevent="batchAddTags"
+      />
+      <button
+        type="button"
+        class="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:opacity-50"
+        :disabled="batchBusy"
+        @click="batchAddTags"
+      >
+        加标签
+      </button>
+      <button
+        type="button"
+        class="rounded-md border border-danger/30 px-2.5 py-1 text-xs text-danger transition hover:bg-danger-soft disabled:opacity-50"
+        :disabled="batchBusy"
+        @click="batchDelete"
+      >
+        删除
+      </button>
+      <button
+        type="button"
+        class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+        :disabled="batchBusy"
+        @click="clearSelection"
+      >
+        取消
+      </button>
+    </div>
+
     <p v-if="actionError" class="text-xs text-danger">{{ actionError }}</p>
+    <p v-if="actionNotice" class="text-xs text-accent">{{ actionNotice }}</p>
     <p v-if="loading" class="py-12 text-center text-sm text-ink/40">正在读取摘录…</p>
     <p v-else-if="error" class="py-12 text-center text-sm text-danger">{{ error }}</p>
 
@@ -299,10 +537,20 @@ onBeforeUnmount(() => {
       <li
         v-for="excerpt in excerpts"
         :key="excerpt.id"
-        class="rounded-lg border border-line bg-surface/60 p-4 shadow-sm"
+        class="rounded-lg border bg-surface/60 p-4 shadow-sm"
+        :class="selectedIds.has(excerpt.id) ? 'border-accent/40' : 'border-line'"
       >
         <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
+          <label class="mt-0.5 shrink-0">
+            <input
+              type="checkbox"
+              class="h-3.5 w-3.5 accent-accent"
+              :checked="selectedIds.has(excerpt.id)"
+              :aria-label="`选择摘录 ${excerpt.content.slice(0, 12)}`"
+              @change="toggleSelection(excerpt.id)"
+            />
+          </label>
+          <div class="min-w-0 flex-1">
             <p class="text-[11px] uppercase tracking-wide text-ink/35">
               {{ sourceLabel(excerpt) }}
             </p>
