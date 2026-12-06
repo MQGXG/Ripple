@@ -16,6 +16,11 @@ import {
   splitTextChaptersWithRules,
 } from '@/features/reader/services/chapterRules'
 import { buildEpubReaderCss, readerFontStack } from '@/features/reader/services/readerStyles'
+import {
+  defaultSelectionActions,
+  normalizeSelectionActions,
+  readerSelectionActions,
+} from '@/features/reader/services/selectionToolbar'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
@@ -590,7 +595,10 @@ describe('reader helpers', () => {
       lineHeight: 0.1,
       pageWidth: 1,
       horizontalInset: 1,
+      verticalInset: 999,
       paragraphSpacing: 99,
+      firstLineIndent: 99,
+      wordSpacing: 99,
       textAlign: 'unknown',
       paletteId: 'missing',
       paletteMode: 'unknown',
@@ -602,8 +610,11 @@ describe('reader helpers', () => {
     expect(normalized.letterSpacing).toBe(4)
     expect(normalized.lineHeight).toBe(1.4)
     expect(normalized.horizontalInset).toBe(8)
+    expect(normalized.verticalInset).toBe(160)
     expect(normalized.pageWidth).toBe(520)
     expect(normalized.paragraphSpacing).toBe(1.6)
+    expect(normalized.firstLineIndent).toBe(4)
+    expect(normalized.wordSpacing).toBe(8)
     expect(normalized.pdfZoom).toBe(3)
     expect(normalized.pdfRotation).toBe(270)
     expect(normalizeReaderPreferences({ pdfZoom: 0.1 }).pdfZoom).toBe(0.5)
@@ -625,11 +636,22 @@ describe('reader helpers', () => {
     ).toBe(defaultReaderPreferences.customBackgroundColor)
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
+    expect(normalizeReaderPreferences({}).selectionActions).toEqual(defaultSelectionActions)
+    expect(
+      normalizeReaderPreferences({ selectionActions: ['note', 'copy', 'unknown'] }).selectionActions,
+    ).toEqual(['copy', 'note'])
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
     expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
     expect(normalized.paletteMode).toBe(defaultReaderPreferences.paletteMode)
     expect(normalized.chromePinned).toBe(defaultReaderPreferences.chromePinned)
+  })
+
+  it('normalizes selection toolbar actions', () => {
+    expect(normalizeSelectionActions(undefined)).toEqual(defaultSelectionActions)
+    expect(normalizeSelectionActions(['note', 'copy', 'note', 'bogus'])).toEqual(['copy', 'note'])
+    expect(normalizeSelectionActions([])).toEqual([])
+    expect(readerSelectionActions.map((action) => action.id)).toEqual(defaultSelectionActions)
   })
 
   it('ships complete reader palettes for both theme sides', () => {
@@ -671,10 +693,13 @@ describe('reader helpers', () => {
       fontFamily: readerFontStack('serif'),
       fontSize: 20,
       letterSpacing: 0.5,
+      wordSpacing: 1.5,
       lineHeight: 2,
       pageWidth: 680,
       horizontalInset: 24,
+      verticalInset: 20,
       paragraphSpacing: 1,
+      firstLineIndent: 2,
       textAlign: 'justify',
       cjkWrapOptimize: true,
       topInset: 56,
@@ -684,6 +709,8 @@ describe('reader helpers', () => {
     expect(css).toContain('background-color:')
     expect(css).toContain('font-size: 20px')
     expect(css).toContain('letter-spacing: 0.5px')
+    expect(css).toContain('word-spacing: 1.5px')
+    expect(css).toContain('text-indent: 2em')
     expect(css).toContain('line-height: 2')
     expect(css).toContain('max-width: 680px')
     expect(css).toContain('padding-left: 24px')

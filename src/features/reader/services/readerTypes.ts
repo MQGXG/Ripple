@@ -34,7 +34,10 @@ export interface ReaderContentStyle {
   lineHeight: number
   pageWidth: number
   horizontalInset: number
+  verticalInset: number
   paragraphSpacing: number
+  firstLineIndent: number
+  wordSpacing: number
   textAlign: 'left' | 'justify'
   cjkWrapOptimize: boolean
   topInset: number

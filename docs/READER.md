@@ -147,6 +147,8 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 - 阅读页右上角 `Aa` 面板提供字号、行距、页宽、段间距、字体、对齐、阅读配色与配色模式。
 - 字号 14–30 px，行距 1.4–2.2，页宽 520–920 px，段间距 0–1.6 em；越界值在写入前收敛。
+- 排版补充：首行缩进 0–4 字、词间距 0–8 px、上下边距 0–160 px。首行缩进只作用于正文段落、引用与描述列表；上下边距在顶栏、底栏与正文之间增加留白。
+- 选区工具栏可自定义：复制、搜索、引用、高亮、摘录、批注、笔记、上色可分别显示或隐藏；隐藏项不渲染，分隔线按可见分组出现。
 - 字体只使用系统字体：系统黑体、宋体，不打包商业字体。
 - 阅读配色为项目原创：宣纸、青禾、墨色、雪白；每套有亮色与暗色两侧。
 - 配色模式：跟随外观 / 浅色 / 深色。阅读页可以使用与应用皮肤不同的明暗配色。
@@ -168,6 +170,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/theme/readerPalettes.ts`                            | 阅读配色预设与语义 token 映射      |
 | `src/theme/colorMath.ts`                                 | 颜色解析、混色与对比度推导         |
 | `src/features/reader/services/readerPreferences.ts`      | 偏好默认值、校验、持久化           |
+| `src/features/reader/services/selectionToolbar.ts`       | 选区工具栏动作清单与归一化         |
 | `src/features/reader/services/readerStyles.ts`           | EPUB 样式生成、字体栈              |
 | `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板                  |
 | `src/features/reader/services/readerAdapter.ts`          | iframe 主题注入                    |

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { ReaderSelection } from '@/features/reader/services/readerAdapter'
+import type { ReaderSelectionAction } from '@/features/reader/services/selectionToolbar'
 
 const props = defineProps<{
   selection: ReaderSelection
   colors: Array<{ name: string; hex: string }>
   selectedColor: string
   busy: boolean
+  actions: ReaderSelectionAction[]
 }>()
 
 const emit = defineEmits<{
@@ -27,6 +29,12 @@ const position = ref({ left: 0, top: 0 })
 const ready = ref(false)
 
 const rect = computed(() => props.selection.rect)
+const visible = computed(() => new Set(props.actions))
+const groupOne: ReaderSelectionAction[] = ['copy', 'search', 'citation']
+const groupThree: ReaderSelectionAction[] = ['excerpt', 'annotate', 'note', 'colorTerm']
+const showGroupOne = computed(() => groupOne.some((action) => visible.value.has(action)))
+const showHighlight = computed(() => visible.value.has('highlight'))
+const showGroupThree = computed(() => groupThree.some((action) => visible.value.has(action)))
 
 async function updatePosition() {
   await nextTick()
@@ -91,6 +99,7 @@ onMounted(() => {
     @mousedown.prevent
   >
     <button
+      v-if="visible.has('copy')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -99,6 +108,7 @@ onMounted(() => {
       复制
     </button>
     <button
+      v-if="visible.has('search')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -107,6 +117,7 @@ onMounted(() => {
       搜索
     </button>
     <button
+      v-if="visible.has('citation')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -114,29 +125,33 @@ onMounted(() => {
     >
       引用
     </button>
-    <span class="mx-1 h-5 w-px bg-line"></span>
+    <span v-if="showGroupOne && showHighlight" class="mx-1 h-5 w-px bg-line"></span>
+    <template v-if="showHighlight">
+      <button
+        v-for="color in colors"
+        :key="color.name"
+        type="button"
+        class="h-5 w-5 rounded-full border transition hover:scale-110"
+        :class="selectedColor === color.name ? 'border-ink/50 ring-1 ring-accent' : 'border-ink/10'"
+        :style="{ backgroundColor: color.hex }"
+        :title="color.name"
+        :aria-label="`选择高亮颜色 ${color.name}`"
+        :aria-pressed="selectedColor === color.name"
+        @click="emit('selectColor', color.name)"
+      ></button>
+      <span class="mx-1 h-5 w-px bg-line"></span>
+      <button
+        type="button"
+        class="rounded px-2 py-1 text-xs font-medium text-accent transition hover:bg-surface-muted"
+        :disabled="busy"
+        @click="emit('highlight')"
+      >
+        高亮
+      </button>
+    </template>
+    <span v-if="(showGroupOne || showHighlight) && showGroupThree" class="mx-1 h-5 w-px bg-line"></span>
     <button
-      v-for="color in colors"
-      :key="color.name"
-      type="button"
-      class="h-5 w-5 rounded-full border transition hover:scale-110"
-      :class="selectedColor === color.name ? 'border-ink/50 ring-1 ring-accent' : 'border-ink/10'"
-      :style="{ backgroundColor: color.hex }"
-      :title="color.name"
-      :aria-label="`选择高亮颜色 ${color.name}`"
-      :aria-pressed="selectedColor === color.name"
-      @click="emit('selectColor', color.name)"
-    ></button>
-    <span class="mx-1 h-5 w-px bg-line"></span>
-    <button
-      type="button"
-      class="rounded px-2 py-1 text-xs font-medium text-accent transition hover:bg-surface-muted"
-      :disabled="busy"
-      @click="emit('highlight')"
-    >
-      高亮
-    </button>
-    <button
+      v-if="visible.has('excerpt')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -145,6 +160,7 @@ onMounted(() => {
       摘录
     </button>
     <button
+      v-if="visible.has('annotate')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -153,6 +169,7 @@ onMounted(() => {
       批注
     </button>
     <button
+      v-if="visible.has('note')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"
@@ -161,6 +178,7 @@ onMounted(() => {
       笔记
     </button>
     <button
+      v-if="visible.has('colorTerm')"
       type="button"
       class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
       :disabled="busy"

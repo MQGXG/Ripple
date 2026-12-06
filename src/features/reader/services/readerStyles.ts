@@ -25,6 +25,7 @@ body {
   font-family: ${style.fontFamily} !important;
   font-size: ${style.fontSize}px !important;
   letter-spacing: ${style.letterSpacing}px !important;
+  word-spacing: ${style.wordSpacing}px !important;
   line-height: ${style.lineHeight} !important;
   text-align: ${style.textAlign} !important;
   max-width: ${style.pageWidth}px !important;
@@ -39,6 +40,9 @@ body {
 }
 p, blockquote, li, dd, dt {
   margin-bottom: ${style.paragraphSpacing}em !important;
+}
+p, blockquote, dd {
+  text-indent: ${style.firstLineIndent}em !important;
 }
 h1, h2, h3, h4, h5, h6 {
   color: ${style.heading} !important;

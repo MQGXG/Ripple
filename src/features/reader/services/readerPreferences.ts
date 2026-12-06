@@ -1,6 +1,11 @@
 import { ref } from 'vue'
 import { defaultReaderPaletteId, readerPalettes } from '@/theme/readerPalettes'
 import { normalizeHexColor } from '@/theme/colorMath'
+import {
+  defaultSelectionActions,
+  normalizeSelectionActions,
+  type ReaderSelectionAction,
+} from './selectionToolbar'
 import type { ReaderFontFamily } from './readerStyles'
 
 export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
@@ -18,7 +23,10 @@ export interface ReaderPreferences {
   lineHeight: number
   pageWidth: number
   horizontalInset: number
+  verticalInset: number
   paragraphSpacing: number
+  firstLineIndent: number
+  wordSpacing: number
   textAlign: ReaderTextAlign
   cjkWrapOptimize: boolean
   stickyChapterTitle: boolean
@@ -30,6 +38,7 @@ export interface ReaderPreferences {
   pdfRotation: number
   customBackgroundEnabled: boolean
   customBackgroundColor: string
+  selectionActions: ReaderSelectionAction[]
 }
 
 export const readerPreferenceLimits = {
@@ -38,7 +47,10 @@ export const readerPreferenceLimits = {
   lineHeight: { min: 1.4, max: 2.2, step: 0.1 },
   pageWidth: { min: 520, max: 920, step: 20 },
   horizontalInset: { min: 8, max: 80, step: 1 },
+  verticalInset: { min: 0, max: 160, step: 4 },
   paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
+  firstLineIndent: { min: 0, max: 4, step: 0.5 },
+  wordSpacing: { min: 0, max: 8, step: 0.5 },
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
 } as const
 
@@ -50,7 +62,10 @@ export const defaultReaderPreferences: ReaderPreferences = {
   lineHeight: 1.9,
   pageWidth: 720,
   horizontalInset: 24,
+  verticalInset: 0,
   paragraphSpacing: 0.8,
+  firstLineIndent: 0,
+  wordSpacing: 0,
   textAlign: 'left',
   cjkWrapOptimize: true,
   stickyChapterTitle: true,
@@ -62,6 +77,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   pdfRotation: 0,
   customBackgroundEnabled: false,
   customBackgroundColor: defaultCustomBackgroundColor,
+  selectionActions: [...defaultSelectionActions],
 }
 
 const STORAGE_KEY = 'ripple.reader.preferences'
@@ -154,6 +170,16 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       ),
       readerPreferenceLimits.horizontalInset.step,
     ),
+    verticalInset: round(
+      clamp(
+        typeof source.verticalInset === 'number'
+          ? source.verticalInset
+          : defaultReaderPreferences.verticalInset,
+        readerPreferenceLimits.verticalInset.min,
+        readerPreferenceLimits.verticalInset.max,
+      ),
+      readerPreferenceLimits.verticalInset.step,
+    ),
     paragraphSpacing: round(
       clamp(
         typeof source.paragraphSpacing === 'number'
@@ -163,6 +189,26 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
         readerPreferenceLimits.paragraphSpacing.max,
       ),
       readerPreferenceLimits.paragraphSpacing.step,
+    ),
+    firstLineIndent: round(
+      clamp(
+        typeof source.firstLineIndent === 'number'
+          ? source.firstLineIndent
+          : defaultReaderPreferences.firstLineIndent,
+        readerPreferenceLimits.firstLineIndent.min,
+        readerPreferenceLimits.firstLineIndent.max,
+      ),
+      readerPreferenceLimits.firstLineIndent.step,
+    ),
+    wordSpacing: round(
+      clamp(
+        typeof source.wordSpacing === 'number'
+          ? source.wordSpacing
+          : defaultReaderPreferences.wordSpacing,
+        readerPreferenceLimits.wordSpacing.min,
+        readerPreferenceLimits.wordSpacing.max,
+      ),
+      readerPreferenceLimits.wordSpacing.step,
     ),
     textAlign: isTextAlign(source.textAlign)
       ? source.textAlign
@@ -204,6 +250,7 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       source.customBackgroundColor,
       defaultReaderPreferences.customBackgroundColor,
     ),
+    selectionActions: normalizeSelectionActions(source.selectionActions),
   }
 }
 

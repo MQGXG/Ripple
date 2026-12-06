@@ -1,0 +1,19 @@
+{
+  "book": "龙族",
+  "chapter": "第2章 序幕：白帝城",
+  "settings": {
+    "firstLineIndent": 2,
+    "wordSpacing": 2,
+    "verticalInset": 40,
+    "selectionActions": ["copy", "search", "citation", "highlight", "excerpt"]
+  },
+  "computed": {
+    "textIndent": "34px",
+    "wordSpacing": "2px",
+    "viewerPaddingTop": "56px",
+    "viewerPaddingBottom": "56px",
+    "fontSize": "17px"
+  },
+  "toolbarButtons": ["复制", "搜索", "引用", "高亮", "摘录", "取消"],
+  "hiddenToolbarButtons": ["批注", "笔记", "上色"]
+}

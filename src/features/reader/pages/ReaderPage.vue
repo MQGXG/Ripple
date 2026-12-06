@@ -379,16 +379,20 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   lineHeight: preferences.value.lineHeight,
   pageWidth: preferences.value.pageWidth,
   horizontalInset: preferences.value.horizontalInset,
+  verticalInset: preferences.value.verticalInset,
   paragraphSpacing: preferences.value.paragraphSpacing,
+  firstLineIndent: preferences.value.firstLineIndent,
+  wordSpacing: preferences.value.wordSpacing,
   textAlign: preferences.value.textAlign,
   cjkWrapOptimize: preferences.value.cjkWrapOptimize,
-  topInset: chromeTopInset.value,
-  bottomInset: chromeBottomInset.value,
+  topInset: chromeTopInset.value + preferences.value.verticalInset,
+  bottomInset: chromeBottomInset.value + preferences.value.verticalInset,
 }))
 const readerTextStyle = computed(() => ({
   fontFamily: readerContentStyle.value.fontFamily,
   fontSize: `${readerContentStyle.value.fontSize}px`,
   letterSpacing: `${readerContentStyle.value.letterSpacing}px`,
+  wordSpacing: `${readerContentStyle.value.wordSpacing}px`,
   lineHeight: String(readerContentStyle.value.lineHeight),
   textAlign: readerContentStyle.value.textAlign,
   overflowWrap: readerContentStyle.value.cjkWrapOptimize
@@ -397,15 +401,15 @@ const readerTextStyle = computed(() => ({
   lineBreak: readerContentStyle.value.cjkWrapOptimize ? ('strict' as const) : undefined,
 }))
 const textViewerStyle = computed(() => ({
-  paddingTop: '16px',
-  paddingBottom: `${chromeBottomInset.value + 16}px`,
+  paddingTop: `${16 + preferences.value.verticalInset}px`,
+  paddingBottom: `${chromeBottomInset.value + 16 + preferences.value.verticalInset}px`,
   paddingLeft: `${preferences.value.horizontalInset}px`,
   paddingRight: `${preferences.value.horizontalInset}px`,
   overflowAnchor: 'none' as const,
 }))
 const pdfViewerStyle = computed(() => ({
-  paddingTop: `${chromeTopInset.value + 16}px`,
-  paddingBottom: `${chromeBottomInset.value + 16}px`,
+  paddingTop: `${chromeTopInset.value + 16 + preferences.value.verticalInset}px`,
+  paddingBottom: `${chromeBottomInset.value + 16 + preferences.value.verticalInset}px`,
 }))
 const readerHighlights = computed(() =>
   highlightColorNames.map((name) => ({ name, hex: readerPalette.value.highlight[name] })),
@@ -3094,7 +3098,12 @@ onUnmounted(() => {
                 :key="paragraph.start"
                 class="whitespace-pre-wrap break-words"
                 :data-text-start="paragraph.start"
-                :style="{ marginBottom: `${preferences.paragraphSpacing}em` }"
+                :style="{
+                  marginBottom: `${preferences.paragraphSpacing}em`,
+                  textIndent: preferences.firstLineIndent
+                    ? `${preferences.firstLineIndent}em`
+                    : undefined,
+                }"
               >
                 <span
                   v-for="(segment, segmentIndex) in paragraph.segments"
@@ -3187,6 +3196,7 @@ onUnmounted(() => {
         :colors="readerHighlights"
         :selected-color="selectionColor"
         :busy="highlightBusy || excerptBusy"
+        :actions="preferences.selectionActions"
         @copy="copySelection"
         @search="searchSelection"
         @citation="copyCitation"

@@ -7,6 +7,10 @@ import {
   type ReaderPreferences,
 } from '@/features/reader/services/readerPreferences'
 import {
+  readerSelectionActions,
+  type ReaderSelectionAction,
+} from '@/features/reader/services/selectionToolbar'
+import {
   readerPalettes,
   resolveReaderPalette,
   type ReaderPaletteThemeSide,
@@ -62,7 +66,10 @@ function updateNumber(
     | 'lineHeight'
     | 'pageWidth'
     | 'horizontalInset'
-    | 'paragraphSpacing',
+    | 'verticalInset'
+    | 'paragraphSpacing'
+    | 'firstLineIndent'
+    | 'wordSpacing',
   event: Event,
 ) {
   const value = Number((event.target as HTMLInputElement).value)
@@ -97,6 +104,14 @@ function toggleCustomBackground() {
 function updateCustomBackgroundColor(event: Event) {
   const value = (event.target as HTMLInputElement).value
   update('customBackgroundColor', value)
+}
+
+function toggleSelectionAction(action: ReaderSelectionAction) {
+  const current = props.modelValue.selectionActions
+  const next = current.includes(action)
+    ? current.filter((item) => item !== action)
+    : [...current, action]
+  emit('update:modelValue', { ...props.modelValue, selectionActions: next })
 }
 </script>
 
@@ -236,6 +251,64 @@ function updateCustomBackgroundColor(event: Event) {
       </section>
 
       <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">首行缩进</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.firstLineIndent.toFixed(1) }} 字
+          </span>
+        </div>
+        <input
+          :value="modelValue.firstLineIndent"
+          type="range"
+          :min="readerPreferenceLimits.firstLineIndent.min"
+          :max="readerPreferenceLimits.firstLineIndent.max"
+          :step="readerPreferenceLimits.firstLineIndent.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="首行缩进"
+          @input="updateNumber('firstLineIndent', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">词间距</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.wordSpacing.toFixed(1) }} px
+          </span>
+        </div>
+        <input
+          :value="modelValue.wordSpacing"
+          type="range"
+          :min="readerPreferenceLimits.wordSpacing.min"
+          :max="readerPreferenceLimits.wordSpacing.max"
+          :step="readerPreferenceLimits.wordSpacing.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="词间距"
+          @input="updateNumber('wordSpacing', $event)"
+        />
+      </section>
+
+      <section>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-ink/50">上下边距</span>
+          <span class="text-xs tabular-nums text-ink/45">
+            {{ modelValue.verticalInset }} px
+          </span>
+        </div>
+        <input
+          :value="modelValue.verticalInset"
+          type="range"
+          :min="readerPreferenceLimits.verticalInset.min"
+          :max="readerPreferenceLimits.verticalInset.max"
+          :step="readerPreferenceLimits.verticalInset.step"
+          class="mt-2 w-full accent-accent"
+          aria-label="上下边距"
+          @input="updateNumber('verticalInset', $event)"
+        />
+        <p class="mt-1 text-[11px] leading-5 text-ink/30">在顶栏、底栏与正文之间增加留白。</p>
+      </section>
+
+      <section>
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs text-ink/50">中文换行优化</span>
           <Button
@@ -269,6 +342,28 @@ function updateCustomBackgroundColor(event: Event) {
         <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
           <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
           <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>
+        </div>
+      </section>
+
+      <section>
+        <p class="text-xs text-ink/50">选区工具栏</p>
+        <p class="mt-1 text-[11px] leading-5 text-ink/30">选中文字后浮条上显示的操作。</p>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <button
+            v-for="action in readerSelectionActions"
+            :key="action.id"
+            type="button"
+            class="rounded-md border px-2.5 py-1 text-xs transition"
+            :class="
+              modelValue.selectionActions.includes(action.id)
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line text-ink/45 hover:bg-surface-muted'
+            "
+            :aria-pressed="modelValue.selectionActions.includes(action.id)"
+            @click="toggleSelectionAction(action.id)"
+          >
+            {{ action.label }}
+          </button>
         </div>
       </section>
 
