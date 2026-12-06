@@ -1,0 +1,16 @@
+{
+  "selection": "路明非",
+  "search": {
+    "query": "路明非",
+    "activeMatch": "1/2",
+    "panelOpened": true
+  },
+  "citation": {
+    "notice": "已复制引用",
+    "clipboard": "路明非\n\n——《selection》 · 第一章 测试"
+  },
+  "cleanup": {
+    "books": ["龙族"],
+    "remainingSessions": 0
+  }
+}

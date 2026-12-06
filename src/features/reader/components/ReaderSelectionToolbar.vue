@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   copy: []
+  search: []
+  citation: []
   selectColor: [name: string]
   highlight: []
   excerpt: []
@@ -37,7 +39,7 @@ async function updatePosition() {
 
   const width = toolbar.offsetWidth
   const height = toolbar.offsetHeight
-  const margin = 10
+  const margin = 44
   const gap = 8
   const selectionRect = rect.value
 
@@ -81,7 +83,7 @@ onMounted(() => {
 <template>
   <div
     ref="toolbarRef"
-    class="fixed z-40 flex items-center gap-1 rounded-lg border border-line bg-canvas p-1.5 shadow-lg"
+    class="fixed z-40 flex max-w-[calc(100vw-20px)] flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1.5 shadow-lg"
     :class="ready ? '' : 'invisible'"
     :style="{ left: `${position.left}px`, top: `${position.top}px` }"
     role="toolbar"
@@ -95,6 +97,22 @@ onMounted(() => {
       @click="emit('copy')"
     >
       复制
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('search')"
+    >
+      搜索
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('citation')"
+    >
+      引用
     </button>
     <span class="mx-1 h-5 w-px bg-line"></span>
     <button

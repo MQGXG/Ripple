@@ -65,6 +65,10 @@ import {
   statsWeekdayLabel,
 } from '@/features/stats/services/statsFormat'
 import { applyContentColors } from '@/features/reader/services/termHighlights'
+import {
+  formatCitation,
+  normalizeSelectedSearchQuery,
+} from '@/features/reader/services/selectionActions'
 
 describe('reader helpers', () => {
   it('clamps progress into the 0..1 range', () => {
@@ -546,6 +550,15 @@ describe('reader helpers', () => {
     expect(ReaderNoteListSchema.parse([note])).toEqual([note])
     expect(ReaderNoteSchema.safeParse({ ...note, quote: undefined }).success).toBe(false)
     expect(ReaderNoteSchema.safeParse({ ...note, content: '' }).success).toBe(true)
+  })
+
+  it('normalizes selected search queries and formats citations', () => {
+    expect(normalizeSelectedSearchQuery('  路明非  抬起头  ')).toBe('路明非 抬起头')
+    expect(normalizeSelectedSearchQuery('a'.repeat(120)).length).toBe(100)
+    expect(formatCitation('一段原文', '龙族', '第 2 章')).toBe(
+      '一段原文\n\n——《龙族》 · 第 2 章',
+    )
+    expect(formatCitation('一段原文', ' ', null)).toBe('一段原文\n\n——《未知书籍》')
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)

@@ -63,6 +63,10 @@ import {
   listReaderNotes,
   updateReaderNote,
 } from '@/features/reader/services/readerNotes'
+import {
+  formatCitation,
+  normalizeSelectedSearchQuery,
+} from '@/features/reader/services/selectionActions'
 import { recordReadingSession } from '@/features/stats/services/stats'
 import {
   applyContentColors,
@@ -191,6 +195,8 @@ const RULER_HEIGHT = 36
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
+const notice = ref<string | null>(null)
+let noticeTimer: number | null = null
 
 const readingSession = {
   bookId: null as string | null,
@@ -2213,6 +2219,55 @@ async function copySelection() {
   cancelSelection()
 }
 
+function showNotice(message: string) {
+  notice.value = message
+
+  if (noticeTimer !== null) {
+    window.clearTimeout(noticeTimer)
+  }
+
+  noticeTimer = window.setTimeout(() => {
+    notice.value = null
+    noticeTimer = null
+  }, 1800)
+}
+
+function searchSelection() {
+  const selected = selection.value
+
+  if (!selected) return
+
+  const query = normalizeSelectedSearchQuery(selected.text)
+
+  if (!query) return
+
+  openSearch()
+  searchQuery.value = query
+  void runSearch()
+  cancelSelection()
+}
+
+async function copyCitation() {
+  const selected = selection.value
+
+  if (!selected) return
+
+  const title = detail.value?.title?.trim() || '未知书籍'
+  const locator = selectionLocator(selected)
+  const label = locator ? locatorLabel(locator) : currentLabel.value
+  const citation = formatCitation(selected.text, title, label)
+
+  try {
+    await navigator.clipboard.writeText(citation)
+    showNotice('已复制引用')
+  } catch {
+    showNotice('复制失败')
+    return
+  }
+
+  cancelSelection()
+}
+
 async function changeHighlightColor(highlight: Highlight, color: string) {
   if (highlightBusy.value) return
 
@@ -2769,6 +2824,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearChromeHideTimer()
+  if (noticeTimer !== null) {
+    window.clearTimeout(noticeTimer)
+    noticeTimer = null
+  }
   stopReadingSession()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('visibilitychange', onReadingVisibilityChange)
@@ -3117,6 +3176,8 @@ onUnmounted(() => {
         :selected-color="selectionColor"
         :busy="highlightBusy || excerptBusy"
         @copy="copySelection"
+        @search="searchSelection"
+        @citation="copyCitation"
         @select-color="selectionColor = $event as HighlightColorName"
         @highlight="highlightSelection"
         @excerpt="createExcerptFromSelection"
@@ -3205,6 +3266,14 @@ onUnmounted(() => {
         <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>
       </span>
     </footer>
+
+    <div
+      v-if="notice"
+      class="pointer-events-none fixed left-1/2 top-14 z-50 -translate-x-1/2 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs text-ink shadow-lg"
+      role="status"
+    >
+      {{ notice }}
+    </div>
   </section>
 </template>
 
