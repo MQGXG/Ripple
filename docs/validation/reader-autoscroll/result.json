@@ -1,0 +1,21 @@
+{
+  "book": "龙族",
+  "basePxPerSecond": 20,
+  "speedRange": [0.5, 3],
+  "scrollTest": {
+    "startTop": 200,
+    "after1600ms": 232,
+    "paused": [233, 233],
+    "resumedAfter1200ms": 257,
+    "speedAfterPlus": "1.5×",
+    "stopped": [268, 268],
+    "barGoneAfterStop": true
+  },
+  "chapterAdvance": {
+    "beforeTitle": "第2章 序幕：白帝城",
+    "afterTitle": "第3章 卡塞尔之门（1）",
+    "afterScrollTop": 8
+  },
+  "escapeStops": true,
+  "persistedPreference": "autoScrollSpeed"
+}

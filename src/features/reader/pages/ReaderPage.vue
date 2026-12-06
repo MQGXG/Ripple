@@ -29,6 +29,7 @@ import { textOffsetAtPoint } from '@/features/reader/services/pdfText'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
+import ReaderAutoScrollBar from '@/features/reader/components/ReaderAutoScrollBar.vue'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
 import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHighlightPanel.vue'
@@ -50,6 +51,7 @@ import {
   backgroundSlotStyle,
   useReaderBackground,
 } from '@/features/reader/services/readerBackground'
+import { useAutoScroll } from '@/features/reader/services/autoScroll'
 import {
   dockReaderWindow,
   isCompanionWindow,
@@ -272,6 +274,64 @@ watch(cursorIdle, (hidden) => {
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
+
+function autoScrollTarget(): HTMLElement | null {
+  if (mode.value === 'text') return textViewer.value
+  if (mode.value === 'pdf') return pdfViewer.value
+  if (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled') {
+    return adapter.scrollElement()
+  }
+
+  return null
+}
+
+async function advanceAfterAutoScroll(): Promise<boolean> {
+  if (mode.value === 'text') {
+    if (textChapterIndex.value >= textChapters.value.length - 1) return false
+
+    await setTextChapter(textChapterIndex.value + 1, 0)
+    return true
+  }
+
+  if (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled') {
+    const element = adapter.scrollElement()
+    const before = element?.scrollHeight ?? 0
+
+    await new Promise((resolve) => window.setTimeout(resolve, 500))
+
+    const next = adapter.scrollElement()
+    return (next?.scrollHeight ?? 0) > before
+  }
+
+  return false
+}
+
+const {
+  active: autoScrollActive,
+  paused: autoScrollPaused,
+  speed: autoScrollSpeed,
+  start: startAutoScroll,
+  stop: stopAutoScroll,
+  pause: pauseAutoScroll,
+  toggle: toggleAutoScroll,
+  adjustSpeed: adjustAutoScrollSpeed,
+} = useAutoScroll({
+  getElement: autoScrollTarget,
+  onReachEnd: advanceAfterAutoScroll,
+  initialSpeed: preferences.value.autoScrollSpeed,
+  onSpeedChange: (speed) => updatePreferences({ autoScrollSpeed: speed }),
+})
+
+const canAutoScroll = computed(
+  () =>
+    mode.value === 'text' ||
+    mode.value === 'pdf' ||
+    (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled'),
+)
+
+function pauseAutoScrollOnInteraction() {
+  if (autoScrollActive.value) pauseAutoScroll()
+}
 let unsubscribe: (() => void) | null = null
 let unsubscribeSelection: (() => void) | null = null
 let saveTimer: number | null = null
@@ -1769,6 +1829,8 @@ function closeTopLayer() {
     sidebarOpen.value = false
   } else if (selection.value) {
     cancelSelection()
+  } else if (autoScrollActive.value) {
+    stopAutoScroll()
   }
 
   if (!preferences.value.chromePinned) {
@@ -2616,6 +2678,7 @@ function accumulateTextWheel(delta: number, direction: 1 | -1) {
 }
 
 function onTextViewerWheel(event: WheelEvent) {
+  pauseAutoScrollOnInteraction()
   handleReverseWheel(event)
 
   if (mode.value !== 'text' || !preferences.value.autoNextChapter) return
@@ -2639,6 +2702,11 @@ function onTextViewerWheel(event: WheelEvent) {
   }
 
   resetTextWheelAccumulator()
+}
+
+function onPdfViewerWheel(event: WheelEvent) {
+  pauseAutoScrollOnInteraction()
+  handleReverseWheel(event)
 }
 
 async function setTextChapter(index: number, offset: number) {
@@ -2864,6 +2932,20 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: toggleChromePin,
   },
   {
+    id: 'reader.autoScroll',
+    label: autoScrollActive.value
+      ? autoScrollPaused.value
+        ? '继续自动滚动'
+        : '暂停自动滚动'
+      : '自动滚动',
+    keys: [],
+    when: () => canAutoScroll.value,
+    run: () => {
+      if (!autoScrollActive.value) startAutoScroll()
+      else toggleAutoScroll()
+    },
+  },
+  {
     id: 'reader.toggleFlow',
     label: preferences.value.readerFlow === 'scrolled' ? '翻页阅读' : '滚动阅读',
     keys: [],
@@ -2927,6 +3009,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfRotate',
     'reader.pdfInfo',
     'reader.termHighlights',
+    'reader.autoScroll',
     'reader.toggleFlow',
     'reader.openCompanion',
     'reader.openWindow',
@@ -3120,6 +3203,8 @@ onMounted(() => {
   window.addEventListener('ripple-reader-pointermove', markPointerActive)
   window.addEventListener('ripple-reader-pointerleave', hideRuler)
   window.addEventListener('ripple-reader-pointerleave', resetCursorIdle)
+  window.addEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
+  window.addEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
 })
 
 onUnmounted(() => {
@@ -3139,6 +3224,8 @@ onUnmounted(() => {
   window.removeEventListener('ripple-reader-pointermove', markPointerActive)
   window.removeEventListener('ripple-reader-pointerleave', hideRuler)
   window.removeEventListener('ripple-reader-pointerleave', resetCursorIdle)
+  window.removeEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
+  window.removeEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
 
   if (isTauriRuntime()) {
     void getCurrentWindow()
@@ -3369,7 +3456,8 @@ onUnmounted(() => {
         }"
         :style="pdfViewerStyle"
         @scroll.passive="onPdfScroll"
-        @wheel="handleReverseWheel"
+        @wheel="onPdfViewerWheel"
+        @pointerdown="pauseAutoScrollOnInteraction"
         @mouseup="capturePdfSelection"
         @keyup="capturePdfSelection"
       ></div>
@@ -3405,6 +3493,7 @@ onUnmounted(() => {
           :style="textViewerStyle"
           @scroll.passive="onTextScroll"
           @wheel="onTextViewerWheel"
+          @pointerdown="pauseAutoScrollOnInteraction"
           @mouseup="captureTextSelection"
           @keyup="captureTextSelection"
         >
@@ -3613,6 +3702,16 @@ onUnmounted(() => {
         <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>
       </span>
     </footer>
+
+    <ReaderAutoScrollBar
+      v-if="autoScrollActive"
+      :paused="autoScrollPaused"
+      :speed="autoScrollSpeed"
+      @toggle="toggleAutoScroll"
+      @slower="adjustAutoScrollSpeed(-1)"
+      @faster="adjustAutoScrollSpeed(1)"
+      @stop="stopAutoScroll"
+    />
 
     <div
       v-if="notice"

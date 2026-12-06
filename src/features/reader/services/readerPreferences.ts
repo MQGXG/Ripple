@@ -6,6 +6,7 @@ import {
   normalizeSelectionActions,
   type ReaderSelectionAction,
 } from './selectionToolbar'
+import { autoScrollLimits, normalizeAutoScrollSpeed } from './autoScroll'
 import type { ReaderFontFamily } from './readerStyles'
 import type { ReaderFlow } from './readerTypes'
 
@@ -36,6 +37,7 @@ export interface ReaderPreferences {
   cjkWrapOptimize: boolean
   hideScrollbar: boolean
   autoNextChapter: boolean
+  autoScrollSpeed: number
   autoHideCursor: boolean
   reverseWheel: boolean
   copyWithCitation: boolean
@@ -61,6 +63,7 @@ export const readerPreferenceLimits = {
   paragraphSpacing: { min: 0, max: 1.6, step: 0.1 },
   firstLineIndent: { min: 0, max: 4, step: 0.5 },
   wordSpacing: { min: 0, max: 8, step: 0.5 },
+  autoScrollSpeed: autoScrollLimits,
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
 } as const
 
@@ -83,6 +86,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   cjkWrapOptimize: true,
   hideScrollbar: false,
   autoNextChapter: true,
+  autoScrollSpeed: 1,
   autoHideCursor: false,
   reverseWheel: false,
   copyWithCitation: false,
@@ -261,6 +265,7 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       typeof source.autoNextChapter === 'boolean'
         ? source.autoNextChapter
         : defaultReaderPreferences.autoNextChapter,
+    autoScrollSpeed: normalizeAutoScrollSpeed(source.autoScrollSpeed),
     autoHideCursor:
       typeof source.autoHideCursor === 'boolean'
         ? source.autoHideCursor

@@ -26,6 +26,7 @@ import {
   parseWindowBounds,
   readerWindowLabel,
 } from '@/features/reader/services/readerWindows'
+import { normalizeAutoScrollSpeed } from '@/features/reader/services/autoScroll'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   rangeFromTextOffsets,
@@ -647,6 +648,10 @@ describe('reader helpers', () => {
     expect(normalizeReaderPreferences({ readerFlow: 'weird' }).readerFlow).toBe('paginated')
     expect(normalizeReaderPreferences({ autoNextChapter: false }).autoNextChapter).toBe(false)
     expect(normalizeReaderPreferences({ autoNextChapter: 'yes' }).autoNextChapter).toBe(true)
+    expect(normalizeReaderPreferences({ autoScrollSpeed: 9 }).autoScrollSpeed).toBe(3)
+    expect(normalizeReaderPreferences({ autoScrollSpeed: 0.1 }).autoScrollSpeed).toBe(0.5)
+    expect(normalizeReaderPreferences({ autoScrollSpeed: 1.2 }).autoScrollSpeed).toBe(1)
+    expect(normalizeAutoScrollSpeed(undefined)).toBe(1)
     expect(normalizeReaderPreferences({ fontFamily: 'mono' }).fontFamily).toBe('mono')
     expect(normalizeReaderPreferences({ fontWeight: 600 }).fontWeight).toBe(600)
     expect(normalizeReaderPreferences({ fontWeight: 700 }).fontWeight).toBe(400)

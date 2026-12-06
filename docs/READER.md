@@ -647,3 +647,23 @@ IPC：
 | `src/features/reader/pages/ReaderPage.vue` | 阅读流切换、TXT 滚动续章 |
 
 验证记录见 [连续阅读验证](validation/reader-flow/README.md)。
+
+## 22. 自动滚动（P4）
+
+- 阅读页「更多 → 自动滚动」启动按像素/秒推进的自动滚动。
+- TXT / Markdown、PDF、EPUB 滚动阅读可用；EPUB 翻页模式不提供。
+- 速度 0.5–3.0×，基准 20 px/s，子像素余数补偿；速度写入 `autoScrollSpeed`。
+- 浮动控制条：暂停 / 继续、减速 / 加速、退出；`Esc` 也可退出。
+- 手动滚轮或点击阅读区自动暂停；EPUB iframe 的 `pointerdown` / `wheel` 会转发到宿主页面。
+- TXT 到章末自动进入下一章；EPUB 连续滚动等待相邻章节追加，书末停止；PDF 到末尾停止。
+- 单帧最大 100ms，避免后台恢复时大跳；滚动停滞 800ms 才触发续章判断。
+
+相关文件：
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/features/reader/services/autoScroll.ts` | 按像素/秒推进、暂停/调速、章末回调 |
+| `src/features/reader/components/ReaderAutoScrollBar.vue` | 自动滚动控制条 |
+| `src/features/reader/pages/ReaderPage.vue` | 启动、暂停交互、TXT 续章、Esc 退出 |
+
+验证记录见 [自动滚动验证](validation/reader-autoscroll/README.md)。

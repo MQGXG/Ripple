@@ -170,6 +170,16 @@ export class EpubReaderAdapter implements ReaderAdapter {
       view.document.addEventListener('pointerleave', () => {
         window.dispatchEvent(new CustomEvent('ripple-reader-pointerleave'))
       })
+      view.document.addEventListener('pointerdown', () => {
+        window.dispatchEvent(new CustomEvent('ripple-reader-pointerdown'))
+      })
+      view.document.addEventListener(
+        'wheel',
+        () => {
+          window.dispatchEvent(new CustomEvent('ripple-reader-wheel'))
+        },
+        { passive: true },
+      )
       this.applyReaderStyle()
     })
 
@@ -399,6 +409,17 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
   async prev(): Promise<void> {
     await this.rendition?.prev()
+  }
+
+  isScrolled(): boolean {
+    return this.flow === 'scrolled'
+  }
+
+  scrollElement(): HTMLElement | null {
+    const manager = (this.rendition as unknown as { manager?: { container?: HTMLElement } })
+      .manager
+
+    return manager?.container ?? null
   }
 
   currentLocation(): ReaderLocation | null {
