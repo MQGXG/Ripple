@@ -1,0 +1,345 @@
+use std::collections::HashMap;
+
+use sqlx::SqlitePool;
+use uuid::Uuid;
+
+use crate::domain::tag::{Tag, TagUsage};
+use crate::error::AppError;
+
+#[derive(sqlx::FromRow)]
+struct TagRow {
+    id: String,
+    name: String,
+    created_at: String,
+}
+
+impl From<TagRow> for Tag {
+    fn from(row: TagRow) -> Self {
+        Self {
+            id: row.id,
+            name: row.name,
+            created_at: row.created_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct TagUsageRow {
+    id: String,
+    name: String,
+    created_at: String,
+    excerpt_count: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct ExcerptTagRow {
+    entity_id: String,
+    tag_id: String,
+    name: String,
+    created_at: String,
+}
+
+pub struct TagRepository<'a> {
+    pool: &'a SqlitePool,
+}
+
+impl<'a> TagRepository<'a> {
+    pub fn new(pool: &'a SqlitePool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn list_usage(&self) -> Result<Vec<TagUsage>, AppError> {
+        let rows: Vec<TagUsageRow> = sqlx::query_as(
+            "SELECT t.id, t.name, t.created_at,
+                    (SELECT COUNT(*)
+                     FROM entity_tags et
+                     JOIN excerpts e ON e.id = et.entity_id
+                     WHERE et.tag_id = t.id
+                       AND et.entity_type = 'excerpt'
+                       AND e.deleted_at IS NULL) AS excerpt_count
+             FROM tags t
+             WHERE excerpt_count > 0
+             ORDER BY excerpt_count DESC, t.name COLLATE NOCASE ASC",
+        )
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| TagUsage {
+                tag: Tag {
+                    id: row.id,
+                    name: row.name,
+                    created_at: row.created_at,
+                },
+                excerpt_count: row.excerpt_count,
+            })
+            .collect())
+    }
+
+    pub async fn tags_for_excerpts(
+        &self,
+        excerpt_ids: &[String],
+    ) -> Result<HashMap<String, Vec<Tag>>, AppError> {
+        let mut grouped: HashMap<String, Vec<Tag>> = HashMap::new();
+
+        if excerpt_ids.is_empty() {
+            return Ok(grouped);
+        }
+
+        let placeholders = vec!["?"; excerpt_ids.len()].join(", ");
+        let sql = format!(
+            "SELECT et.entity_id, t.id AS tag_id, t.name, t.created_at
+             FROM entity_tags et
+             JOIN tags t ON t.id = et.tag_id
+             WHERE et.entity_type = 'excerpt' AND et.entity_id IN ({placeholders})
+             ORDER BY t.name COLLATE NOCASE ASC"
+        );
+
+        let mut query = sqlx::query_as::<_, ExcerptTagRow>(&sql);
+
+        for id in excerpt_ids {
+            query = query.bind(id);
+        }
+
+        for row in query.fetch_all(self.pool).await? {
+            grouped.entry(row.entity_id).or_default().push(Tag {
+                id: row.tag_id,
+                name: row.name,
+                created_at: row.created_at,
+            });
+        }
+
+        Ok(grouped)
+    }
+
+    pub async fn replace_excerpt_tags(
+        &self,
+        excerpt_id: &str,
+        names: &[String],
+        now: &str,
+    ) -> Result<Vec<Tag>, AppError> {
+        let mut transaction = self.pool.begin().await?;
+        let mut tags = Vec::with_capacity(names.len());
+
+        for name in names {
+            let existing: Option<TagRow> = sqlx::query_as(
+                "SELECT id, name, created_at FROM tags WHERE name = ? COLLATE NOCASE",
+            )
+            .bind(name)
+            .fetch_optional(&mut *transaction)
+            .await?;
+
+            let tag = match existing {
+                Some(row) => Tag::from(row),
+                None => {
+                    let tag = Tag {
+                        id: Uuid::new_v4().to_string(),
+                        name: name.clone(),
+                        created_at: now.to_string(),
+                    };
+
+                    sqlx::query(
+                        "INSERT INTO tags (id, name, color, created_at) VALUES (?, ?, NULL, ?)",
+                    )
+                    .bind(&tag.id)
+                    .bind(&tag.name)
+                    .bind(&tag.created_at)
+                    .execute(&mut *transaction)
+                    .await?;
+
+                    tag
+                }
+            };
+
+            sqlx::query(
+                "INSERT OR IGNORE INTO entity_tags (id, tag_id, entity_type, entity_id, created_at)
+                 VALUES (?, ?, 'excerpt', ?, ?)",
+            )
+            .bind(Uuid::new_v4().to_string())
+            .bind(&tag.id)
+            .bind(excerpt_id)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await?;
+
+            tags.push(tag);
+        }
+
+        if tags.is_empty() {
+            sqlx::query("DELETE FROM entity_tags WHERE entity_type = 'excerpt' AND entity_id = ?")
+                .bind(excerpt_id)
+                .execute(&mut *transaction)
+                .await?;
+        } else {
+            let placeholders = vec!["?"; tags.len()].join(", ");
+            let sql = format!(
+                "DELETE FROM entity_tags
+                 WHERE entity_type = 'excerpt' AND entity_id = ? AND tag_id NOT IN ({placeholders})"
+            );
+            let mut query = sqlx::query(&sql).bind(excerpt_id);
+
+            for tag in &tags {
+                query = query.bind(&tag.id);
+            }
+
+            query.execute(&mut *transaction).await?;
+        }
+
+        sqlx::query("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM entity_tags)")
+            .execute(&mut *transaction)
+            .await?;
+
+        transaction.commit().await?;
+
+        tags.sort_by(|left, right| {
+            left.name
+                .to_lowercase()
+                .cmp(&right.name.to_lowercase())
+                .then_with(|| left.name.cmp(&right.name))
+        });
+
+        Ok(tags)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    async fn test_pool() -> SqlitePool {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("memory database");
+
+        sqlx::migrate!("./migrations")
+            .run(&pool)
+            .await
+            .expect("migrations");
+
+        for (id, title) in [("book-1", "观澜"), ("book-2", "知微")] {
+            sqlx::query(
+                "INSERT INTO books
+                 (id, title, authors_json, source_format, is_favorite, created_at, updated_at)
+                 VALUES (?, ?, '[]', 'txt', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .bind(id)
+            .bind(title)
+            .execute(&pool)
+            .await
+            .expect("seed book");
+        }
+
+        for (id, book_id) in [("e1", "book-1"), ("e2", "book-1")] {
+            sqlx::query(
+                "INSERT INTO excerpts
+                 (id, book_id, source_locator_json, content, created_at, updated_at)
+                 VALUES (?, ?, '{}', '摘录', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .bind(id)
+            .bind(book_id)
+            .execute(&pool)
+            .await
+            .expect("seed excerpt");
+        }
+
+        pool
+    }
+
+    #[tokio::test]
+    async fn replaces_tags_reuses_case_insensitive_names_and_prunes_orphans() {
+        let pool = test_pool().await;
+        let repo = TagRepository::new(&pool);
+
+        let tags = repo
+            .replace_excerpt_tags(
+                "e1",
+                &["阅读".to_string(), "重点".to_string()],
+                "2026-02-01T00:00:00Z",
+            )
+            .await
+            .expect("tags");
+        assert_eq!(tags.len(), 2);
+        assert_eq!(tags[0].name, "重点");
+        assert_eq!(tags[1].name, "阅读");
+        let reading_tag_id = tags[1].id.clone();
+
+        // Same tag name must not create a second row.
+        let tags = repo
+            .replace_excerpt_tags("e2", &["阅读".to_string()], "2026-02-02T00:00:00Z")
+            .await
+            .expect("tags");
+        assert_eq!(tags.len(), 1);
+        assert_eq!(tags[0].id, reading_tag_id);
+        assert_eq!(tags[0].name, "阅读");
+
+        let usage = repo.list_usage().await.expect("usage");
+        assert_eq!(usage.len(), 2);
+        assert_eq!(usage[0].tag.name, "阅读");
+        assert_eq!(usage[0].excerpt_count, 2);
+        assert_eq!(usage[1].tag.name, "重点");
+        assert_eq!(usage[1].excerpt_count, 1);
+
+        // Removing the only user of a tag prunes it.
+        repo.replace_excerpt_tags("e1", &[], "2026-02-03T00:00:00Z")
+            .await
+            .expect("clear");
+        repo.replace_excerpt_tags("e2", &[], "2026-02-04T00:00:00Z")
+            .await
+            .expect("clear");
+
+        assert!(repo.list_usage().await.expect("usage").is_empty());
+    }
+
+    #[tokio::test]
+    async fn groups_tags_by_excerpt() {
+        let pool = test_pool().await;
+        let repo = TagRepository::new(&pool);
+
+        repo.replace_excerpt_tags(
+            "e1",
+            &["甲".to_string(), "乙".to_string()],
+            "2026-02-01T00:00:00Z",
+        )
+        .await
+        .expect("tags");
+        repo.replace_excerpt_tags("e2", &["乙".to_string()], "2026-02-01T00:00:00Z")
+            .await
+            .expect("tags");
+
+        let grouped = repo
+            .tags_for_excerpts(&["e1".to_string(), "e2".to_string()])
+            .await
+            .expect("grouped");
+
+        assert_eq!(grouped["e1"].len(), 2);
+        assert_eq!(grouped["e2"].len(), 1);
+        assert_eq!(grouped["e2"][0].name, "乙");
+    }
+
+    #[tokio::test]
+    async fn reuses_ascii_tag_names_case_insensitively() {
+        let pool = test_pool().await;
+        let repo = TagRepository::new(&pool);
+
+        let first = repo
+            .replace_excerpt_tags("e1", &["Book".to_string()], "2026-02-01T00:00:00Z")
+            .await
+            .expect("first");
+        let second = repo
+            .replace_excerpt_tags("e2", &["book".to_string()], "2026-02-02T00:00:00Z")
+            .await
+            .expect("second");
+
+        assert_eq!(first.len(), 1);
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0].id, first[0].id);
+
+        let usage = repo.list_usage().await.expect("usage");
+        assert_eq!(usage.len(), 1);
+        assert_eq!(usage[0].excerpt_count, 2);
+    }
+}

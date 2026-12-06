@@ -7,3 +7,4 @@ pub mod bookmark_repository;
 pub mod excerpt_repository;
 pub mod highlight_repository;
 pub mod reading_progress_repository;
+pub mod tag_repository;

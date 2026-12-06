@@ -135,6 +135,17 @@ export interface Excerpt {
   bookFormat: string | null
   createdAt: string
   updatedAt: string
+  tags: Tag[]
+}
+
+export interface Tag {
+  id: string
+  name: string
+  createdAt: string
+}
+
+export interface TagUsage extends Tag {
+  excerptCount: number
 }
 
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'

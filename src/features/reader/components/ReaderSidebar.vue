@@ -224,6 +224,15 @@ watch(
                   >
                     {{ item.excerpt.note }}
                   </span>
+                  <span v-if="item.excerpt.tags.length > 0" class="mt-1 flex flex-wrap gap-1">
+                    <span
+                      v-for="tag in item.excerpt.tags"
+                      :key="tag.id"
+                      class="rounded-full border border-line px-1.5 py-0.5 text-[10px] text-ink/45"
+                    >
+                      {{ tag.name }}
+                    </span>
+                  </span>
                 </button>
                 <button
                   type="button"

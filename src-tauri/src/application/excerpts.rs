@@ -6,10 +6,14 @@ use crate::domain::excerpt::Excerpt;
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::database::repositories::excerpt_repository::ExcerptRepository;
+use crate::infrastructure::database::repositories::tag_repository::TagRepository;
 
 const MAX_CONTENT_CHARS: usize = 20_000;
 const MAX_NOTE_CHARS: usize = 4_000;
 const MAX_LOCATOR_CHARS: usize = 8_192;
+const MAX_QUERY_CHARS: usize = 100;
+const MAX_TAGS: usize = 8;
+const MAX_TAG_CHARS: usize = 24;
 const DEFAULT_LIMIT: i64 = 100;
 const MAX_LIMIT: i64 = 200;
 
@@ -18,6 +22,13 @@ pub struct CreateExcerptInput {
     pub locator_json: String,
     pub content: String,
     pub note: Option<String>,
+}
+
+pub struct ListExcerptsInput {
+    pub book_id: Option<String>,
+    pub tag_id: Option<String>,
+    pub query: Option<String>,
+    pub limit: Option<u32>,
 }
 
 pub struct ExcerptService<'a> {
@@ -66,6 +77,7 @@ impl<'a> ExcerptService<'a> {
             created_at: now.clone(),
             updated_at: now,
             deleted_at: None,
+            tags: Vec::new(),
         };
 
         ExcerptRepository::new(self.pool).create(&excerpt).await?;
@@ -76,19 +88,53 @@ impl<'a> ExcerptService<'a> {
             .ok_or_else(|| AppError::business("EXCERPT_NOT_FOUND", "摘录不存在或已删除"))
     }
 
-    pub async fn list(
-        &self,
-        book_id: Option<&str>,
-        limit: Option<u32>,
-    ) -> Result<Vec<Excerpt>, AppError> {
-        let limit = clamp_limit(limit);
-        let book_id = book_id.map(str::trim).filter(|value| !value.is_empty());
+    pub async fn list(&self, input: ListExcerptsInput) -> Result<Vec<Excerpt>, AppError> {
+        let limit = clamp_limit(input.limit);
+        let book_id = normalize_optional_id(input.book_id, "书籍 ID")?;
+        let tag_id = normalize_optional_id(input.tag_id, "标签 ID")?;
+        let query = normalize_query(input.query)?;
 
-        if let Some(book_id) = book_id {
-            ensure_id(book_id, "书籍 ID")?;
+        ExcerptRepository::new(self.pool)
+            .list(
+                book_id.as_deref(),
+                tag_id.as_deref(),
+                query.as_deref(),
+                limit,
+            )
+            .await
+    }
+
+    pub async fn set_tags(
+        &self,
+        book_id: &str,
+        excerpt_id: &str,
+        tags: Vec<String>,
+    ) -> Result<Excerpt, AppError> {
+        let book_id = book_id.trim();
+        let excerpt_id = excerpt_id.trim();
+        ensure_id(book_id, "书籍 ID")?;
+        ensure_id(excerpt_id, "摘录 ID")?;
+
+        if ExcerptRepository::new(self.pool)
+            .get(book_id, excerpt_id)
+            .await?
+            .is_none()
+        {
+            return Err(AppError::business(
+                "EXCERPT_NOT_FOUND",
+                "摘录不存在或已删除",
+            ));
         }
 
-        ExcerptRepository::new(self.pool).list(book_id, limit).await
+        let names = normalize_tags(tags)?;
+        TagRepository::new(self.pool)
+            .replace_excerpt_tags(excerpt_id, &names, &Utc::now().to_rfc3339())
+            .await?;
+
+        ExcerptRepository::new(self.pool)
+            .get(book_id, excerpt_id)
+            .await?
+            .ok_or_else(|| AppError::business("EXCERPT_NOT_FOUND", "摘录不存在或已删除"))
     }
 
     pub async fn update_note(
@@ -188,6 +234,74 @@ fn normalize_note(note: Option<String>) -> Result<Option<String>, AppError> {
     Ok(Some(note.to_string()))
 }
 
+fn normalize_optional_id(value: Option<String>, field: &str) -> Result<Option<String>, AppError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+
+    let value = value.trim();
+
+    if value.is_empty() {
+        return Ok(None);
+    }
+
+    ensure_id(value, field)?;
+    Ok(Some(value.to_string()))
+}
+
+fn normalize_query(query: Option<String>) -> Result<Option<String>, AppError> {
+    let Some(query) = query else {
+        return Ok(None);
+    };
+
+    let query = query.trim();
+
+    if query.is_empty() {
+        return Ok(None);
+    }
+
+    if query.chars().count() > MAX_QUERY_CHARS {
+        return Err(invalid(format!("搜索词超过 {MAX_QUERY_CHARS} 个字符")));
+    }
+
+    Ok(Some(query.to_string()))
+}
+
+fn normalize_tags(tags: Vec<String>) -> Result<Vec<String>, AppError> {
+    let mut normalized: Vec<String> = Vec::new();
+
+    for raw in tags {
+        let name = raw.trim();
+
+        if name.is_empty() {
+            continue;
+        }
+
+        if name.chars().count() > MAX_TAG_CHARS {
+            return Err(invalid(format!("标签名超过 {MAX_TAG_CHARS} 个字符")));
+        }
+
+        if name.chars().any(char::is_control) {
+            return Err(invalid("标签名包含控制字符"));
+        }
+
+        if normalized
+            .iter()
+            .any(|existing| existing.to_lowercase() == name.to_lowercase())
+        {
+            continue;
+        }
+
+        normalized.push(name.to_string());
+    }
+
+    if normalized.len() > MAX_TAGS {
+        return Err(invalid(format!("单条摘录最多 {MAX_TAGS} 个标签")));
+    }
+
+    Ok(normalized)
+}
+
 fn clamp_limit(limit: Option<u32>) -> i64 {
     match limit {
         Some(value) => i64::from(value).clamp(1, MAX_LIMIT),
@@ -237,6 +351,15 @@ mod tests {
         }
     }
 
+    fn list_input(book_id: Option<&str>, limit: Option<u32>) -> ListExcerptsInput {
+        ListExcerptsInput {
+            book_id: book_id.map(str::to_string),
+            tag_id: None,
+            query: None,
+            limit,
+        }
+    }
+
     #[tokio::test]
     async fn creates_lists_updates_and_deletes_excerpt() {
         let pool = test_pool().await;
@@ -249,8 +372,12 @@ mod tests {
         assert_eq!(excerpt.content, "一段摘录");
         assert_eq!(excerpt.note.as_deref(), Some("备注"));
         assert_eq!(excerpt.book_title.as_deref(), Some("观澜"));
+        assert!(excerpt.tags.is_empty());
 
-        let list = service.list(Some("book-1"), Some(10)).await.expect("list");
+        let list = service
+            .list(list_input(Some("book-1"), Some(10)))
+            .await
+            .expect("list");
         assert_eq!(list.len(), 1);
 
         let updated = service
@@ -261,10 +388,88 @@ mod tests {
 
         service.delete("book-1", &excerpt.id).await.expect("delete");
         assert!(service
-            .list(Some("book-1"), None)
+            .list(list_input(Some("book-1"), None))
             .await
             .expect("list")
             .is_empty());
+    }
+
+    #[tokio::test]
+    async fn sets_tags_and_filters_excerpts() {
+        let pool = test_pool().await;
+        let service = ExcerptService::new(&pool);
+
+        let excerpt = service
+            .create(input("需要牢记的一句", None))
+            .await
+            .expect("create");
+
+        let tagged = service
+            .set_tags(
+                "book-1",
+                &excerpt.id,
+                vec![
+                    " 重点 ".to_string(),
+                    "重点".to_string(),
+                    "阅读".to_string(),
+                    "  ".to_string(),
+                ],
+            )
+            .await
+            .expect("set tags");
+        assert_eq!(tagged.tags.len(), 2);
+        assert_eq!(tagged.tags[0].name, "重点");
+        assert_eq!(tagged.tags[1].name, "阅读");
+
+        let tag_id = tagged.tags[0].id.clone();
+        let by_tag = service
+            .list(ListExcerptsInput {
+                book_id: None,
+                tag_id: Some(tag_id),
+                query: None,
+                limit: Some(10),
+            })
+            .await
+            .expect("tag filter");
+        assert_eq!(by_tag.len(), 1);
+        assert_eq!(by_tag[0].id, excerpt.id);
+
+        let by_query = service
+            .list(ListExcerptsInput {
+                book_id: None,
+                tag_id: None,
+                query: Some(" 牢记 ".to_string()),
+                limit: Some(10),
+            })
+            .await
+            .expect("query filter");
+        assert_eq!(by_query.len(), 1);
+
+        let cleared = service
+            .set_tags("book-1", &excerpt.id, Vec::new())
+            .await
+            .expect("clear tags");
+        assert!(cleared.tags.is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejects_too_many_or_too_long_tags() {
+        let pool = test_pool().await;
+        let service = ExcerptService::new(&pool);
+        let excerpt = service.create(input("内容", None)).await.expect("create");
+
+        let too_many: Vec<String> = (0..9).map(|index| format!("标签{index}")).collect();
+        let error = service
+            .set_tags("book-1", &excerpt.id, too_many)
+            .await
+            .expect_err("too many");
+        assert_eq!(error.code(), "EXCERPT_INVALID_INPUT");
+
+        let error = service
+            .set_tags("book-1", &excerpt.id, vec!["长".repeat(25)])
+            .await
+            .expect_err("too long");
+        assert_eq!(error.code(), "EXCERPT_INVALID_INPUT");
     }
 
     #[tokio::test]

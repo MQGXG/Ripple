@@ -94,17 +94,22 @@
 - `excerpts_list`
 - `excerpts_create`
 - `excerpts_update_note`
+- `excerpts_set_tags`
 - `excerpts_delete`
+- `tags_list`
 
 摘录命令约定：
 
-- `excerpts_list`：`{ bookId?: string, limit?: number }` → `Excerpt[]`；`bookId` 为空时返回最近摘录。
+- `excerpts_list`：`{ bookId?, tagId?, query?, limit? }` → `Excerpt[]`；`bookId` 为空时返回全部最近摘录；`query` 同时匹配正文与备注。
 - `excerpts_create`：`{ input: { bookId, locatorJson, content, note? } }` → `Excerpt`。
 - `excerpts_update_note`：`{ input: { bookId, excerptId, note } }` → `Excerpt`。
+- `excerpts_set_tags`：`{ input: { bookId, excerptId, tags: string[] } }` → `Excerpt`，整体替换标签。
 - `excerpts_delete`：`{ bookId, excerptId }` → `void`，软删除。
-- 返回字段：`id`、`bookId`、`locatorJson`、`content`、`note`、`bookTitle`、`bookFormat`、`createdAt`、`updatedAt`。
+- `tags_list`：`{}` → `TagUsage[]`，按摘录使用数倒序，返回 `id`、`name`、`createdAt`、`excerptCount`。
+- 返回字段：`id`、`bookId`、`locatorJson`、`content`、`note`、`bookTitle`、`bookFormat`、`createdAt`、`updatedAt`、`tags`。
 - `content` ≤ 20,000 字符；`note` ≤ 4,000 字符；`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
-- `limit` 默认 100，最大 200。
+- 单条摘录最多 8 个标签；标签名 ≤ 24 字符，忽略大小写去重；无引用标签自动清理。
+- `query` ≤ 100 字符；`limit` 默认 100，最大 200。
 - 错误码：`EXCERPT_BOOK_NOT_FOUND`、`EXCERPT_NOT_FOUND`、`EXCERPT_INVALID_INPUT`。
 
 ### 写作

@@ -481,7 +481,7 @@ async function openReader() {
     }
 
     try {
-      excerpts.value = await listExcerpts(bookId.value)
+      excerpts.value = await listExcerpts({ bookId: bookId.value })
     } catch {
       excerpts.value = []
     }

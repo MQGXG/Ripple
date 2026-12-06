@@ -1,0 +1,65 @@
+{
+  "book": {
+    "id": "9f0065f3-fdf1-4360-a9d9-d26db267b2fb",
+    "title": "readest-e2e-sample"
+  },
+  "selection": {
+    "ok": true,
+    "selected": "his is a syn"
+  },
+  "excerptCreated": true,
+  "tagsAfterAdd": [
+    "重点",
+    "阅读"
+  ],
+  "usageAfterAdd": [
+    {
+      "name": "重点",
+      "count": 1
+    },
+    {
+      "name": "阅读",
+      "count": 1
+    }
+  ],
+  "filterChipCount": [
+    "重点 1",
+    "阅读 1"
+  ],
+  "tagFilterResult": true,
+  "searchHit": true,
+  "searchMiss": true,
+  "bookFilterMiss": true,
+  "clearFilters": true,
+  "afterReload": {
+    "tagLabels": [
+      "重点",
+      "阅读"
+    ]
+  },
+  "sidebarTags": {
+    "hasCore": true,
+    "hasReading": true,
+    "text": "目录 1书签 0标注 0摘录 1 × 全文his is a syn重点阅读 删除 查看全部摘录 共 1 条摘录"
+  },
+  "tagRemoved": true,
+  "usageAfterRemove": [
+    {
+      "name": "重点",
+      "count": 1
+    }
+  ],
+  "consoleErrors": [],
+  "typedTagInput": true,
+  "excerptTagsAfterReload": [
+    "重点",
+    "阅读"
+  ],
+  "tagsAfterRemove": [
+    "重点"
+  ],
+  "bookDeleted": true,
+  "remaining": [
+    "龙族"
+  ]
+}

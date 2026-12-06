@@ -124,6 +124,18 @@ export const HighlightSchema = z.object({
 
 export const HighlightListSchema = z.array(HighlightSchema)
 
+export const TagSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+})
+
+export const TagUsageSchema = TagSchema.extend({
+  excerptCount: z.number().int().nonnegative(),
+})
+
+export const TagUsageListSchema = z.array(TagUsageSchema)
+
 export const ExcerptSchema = z.object({
   id: z.string(),
   bookId: z.string().nullable(),
@@ -136,6 +148,7 @@ export const ExcerptSchema = z.object({
   bookFormat: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  tags: z.array(TagSchema),
 })
 
 export const ExcerptListSchema = z.array(ExcerptSchema)

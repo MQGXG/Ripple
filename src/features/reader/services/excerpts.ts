@@ -3,10 +3,19 @@ import { invokeCommand } from '@/services/ipc/invoke'
 import { ExcerptListSchema, ExcerptSchema } from '@/services/ipc/schemas'
 import type { Excerpt } from '@/types/app'
 
-export async function listExcerpts(bookId?: string, limit?: number): Promise<Excerpt[]> {
+export interface ExcerptFilters {
+  bookId?: string
+  tagId?: string
+  query?: string
+  limit?: number
+}
+
+export async function listExcerpts(filters: ExcerptFilters = {}): Promise<Excerpt[]> {
   const raw = await invokeCommand<unknown>(Commands.excerptsList, {
-    bookId: bookId ?? null,
-    limit: limit ?? null,
+    bookId: filters.bookId ?? null,
+    tagId: filters.tagId ?? null,
+    query: filters.query ?? null,
+    limit: filters.limit ?? null,
   })
 
   return ExcerptListSchema.parse(raw)
@@ -32,6 +41,18 @@ export async function updateExcerptNote(
 ): Promise<Excerpt> {
   const raw = await invokeCommand<unknown>(Commands.excerptsUpdateNote, {
     input: { bookId, excerptId, note },
+  })
+
+  return ExcerptSchema.parse(raw)
+}
+
+export async function setExcerptTags(
+  bookId: string,
+  excerptId: string,
+  tags: string[],
+): Promise<Excerpt> {
+  const raw = await invokeCommand<unknown>(Commands.excerptsSetTags, {
+    input: { bookId, excerptId, tags },
   })
 
   return ExcerptSchema.parse(raw)

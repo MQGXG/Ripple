@@ -44,6 +44,8 @@ import {
   HighlightSchema,
   ReadingProgressSchema,
   RecentBookSchema,
+  TagSchema,
+  TagUsageListSchema,
 } from '@/services/ipc/schemas'
 
 describe('reader helpers', () => {
@@ -194,6 +196,7 @@ describe('reader helpers', () => {
   })
 
   it('accepts excerpt payloads from the reader and knowledge view', () => {
+    const tag = { id: 'tag-1', name: '重点', createdAt: '2026-01-02T00:00:00Z' }
     const excerpt = {
       id: 'excerpt-1',
       bookId: 'book-1',
@@ -206,12 +209,19 @@ describe('reader helpers', () => {
       bookFormat: 'txt',
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
+      tags: [tag],
     }
 
+    expect(TagSchema.parse(tag)).toEqual(tag)
     expect(ExcerptSchema.parse(excerpt)).toEqual(excerpt)
     expect(ExcerptListSchema.parse([excerpt])).toEqual([excerpt])
     expect(ExcerptSchema.safeParse({ ...excerpt, content: '' }).success).toBe(true)
     expect(ExcerptSchema.safeParse({ ...excerpt, locatorJson: null }).success).toBe(true)
+    expect(ExcerptSchema.safeParse({ ...excerpt, tags: undefined }).success).toBe(false)
+
+    const usage = { ...tag, excerptCount: 2 }
+    expect(TagUsageListSchema.parse([usage])).toEqual([usage])
+    expect(TagUsageListSchema.safeParse([{ ...tag, excerptCount: -1 }]).success).toBe(false)
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {

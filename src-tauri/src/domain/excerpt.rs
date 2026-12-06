@@ -12,4 +12,5 @@ pub struct Excerpt {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+    pub tags: Vec<crate::domain::tag::Tag>,
 }

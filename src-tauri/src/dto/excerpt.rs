@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::excerpt::Excerpt;
+use crate::dto::tag::TagDto;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +17,7 @@ pub struct ExcerptDto {
     pub book_format: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub tags: Vec<TagDto>,
 }
 
 impl From<Excerpt> for ExcerptDto {
@@ -32,6 +34,7 @@ impl From<Excerpt> for ExcerptDto {
             book_format: excerpt.book_format,
             created_at: excerpt.created_at,
             updated_at: excerpt.updated_at,
+            tags: excerpt.tags.into_iter().map(TagDto::from).collect(),
         }
     }
 }
@@ -51,4 +54,12 @@ pub struct UpdateExcerptNoteInputDto {
     pub book_id: String,
     pub excerpt_id: String,
     pub note: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetExcerptTagsInputDto {
+    pub book_id: String,
+    pub excerpt_id: String,
+    pub tags: Vec<String>,
 }

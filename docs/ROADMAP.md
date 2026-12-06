@@ -64,7 +64,7 @@
 
 ## M3：标注与知识整理
 
-> 进度：M3.1 EPUB 高亮与批注已完成，见 [高亮验证记录](validation/m3-highlights/README.md)；M3.2 摘录与知微入口已完成——选区摘录、备注、侧栏摘录页签、最近摘录与原文回跳均可用，见 [摘录与知微验证](validation/reader-excerpts/README.md)。下一步是笔记与标签。
+> 进度：M3.1 EPUB 高亮与批注已完成，见 [高亮验证记录](validation/m3-highlights/README.md)；M3.2 摘录与知微入口已完成，见 [摘录与知微验证](validation/reader-excerpts/README.md)；M3.3 摘录标签、知微筛选与摘录搜索已完成，见 [摘录标签验证](validation/reader-tags/README.md)。下一步是笔记与引用关系。
 
 - 实现高亮与批注。
 - 实现摘录。

@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 
 use crate::domain::excerpt::Excerpt;
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::tag_repository::TagRepository;
 
 #[derive(sqlx::FromRow)]
 struct ExcerptRow {
@@ -34,6 +35,7 @@ impl From<ExcerptRow> for Excerpt {
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
+            tags: Vec::new(),
         }
     }
 }
@@ -76,31 +78,57 @@ impl<'a> ExcerptRepository<'a> {
         Ok(())
     }
 
-    pub async fn list(&self, book_id: Option<&str>, limit: i64) -> Result<Vec<Excerpt>, AppError> {
-        let rows: Vec<ExcerptRow> = if let Some(book_id) = book_id {
-            sqlx::query_as(&format!(
-                "{SELECT_COLUMNS}
-                 WHERE e.book_id = ? AND e.deleted_at IS NULL AND b.deleted_at IS NULL
-                 ORDER BY e.created_at DESC, e.id DESC
-                 LIMIT ?"
-            ))
-            .bind(book_id)
-            .bind(limit)
-            .fetch_all(self.pool)
-            .await?
-        } else {
-            sqlx::query_as(&format!(
-                "{SELECT_COLUMNS}
-                 WHERE e.deleted_at IS NULL AND b.deleted_at IS NULL
-                 ORDER BY e.created_at DESC, e.id DESC
-                 LIMIT ?"
-            ))
-            .bind(limit)
-            .fetch_all(self.pool)
-            .await?
-        };
+    pub async fn list(
+        &self,
+        book_id: Option<&str>,
+        tag_id: Option<&str>,
+        query_text: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<Excerpt>, AppError> {
+        let mut sql = String::from(SELECT_COLUMNS);
+        sql.push_str(" WHERE e.deleted_at IS NULL AND b.deleted_at IS NULL");
 
-        Ok(rows.into_iter().map(Excerpt::from).collect())
+        if book_id.is_some() {
+            sql.push_str(" AND e.book_id = ?");
+        }
+
+        if tag_id.is_some() {
+            sql.push_str(
+                " AND EXISTS (SELECT 1 FROM entity_tags et
+                   WHERE et.entity_type = 'excerpt' AND et.entity_id = e.id AND et.tag_id = ?)",
+            );
+        }
+
+        if query_text.is_some() {
+            sql.push_str(
+                " AND (e.content LIKE ? ESCAPE '\\' OR COALESCE(e.note, '') LIKE ? ESCAPE '\\')",
+            );
+        }
+
+        sql.push_str(" ORDER BY e.created_at DESC, e.id DESC LIMIT ?");
+
+        let mut query = sqlx::query_as::<_, ExcerptRow>(&sql);
+
+        if let Some(book_id) = book_id {
+            query = query.bind(book_id);
+        }
+
+        if let Some(tag_id) = tag_id {
+            query = query.bind(tag_id);
+        }
+
+        if let Some(query_text) = query_text {
+            let pattern = like_pattern(query_text);
+            query = query.bind(pattern.clone()).bind(pattern);
+        }
+
+        query = query.bind(limit);
+
+        let rows = query.fetch_all(self.pool).await?;
+        let mut excerpts: Vec<Excerpt> = rows.into_iter().map(Excerpt::from).collect();
+        self.attach_tags(&mut excerpts).await?;
+
+        Ok(excerpts)
     }
 
     pub async fn get(&self, book_id: &str, excerpt_id: &str) -> Result<Option<Excerpt>, AppError> {
@@ -113,7 +141,31 @@ impl<'a> ExcerptRepository<'a> {
         .fetch_optional(self.pool)
         .await?;
 
-        Ok(row.map(Excerpt::from))
+        let Some(row) = row else {
+            return Ok(None);
+        };
+
+        let mut excerpts = vec![Excerpt::from(row)];
+        self.attach_tags(&mut excerpts).await?;
+
+        Ok(excerpts.pop())
+    }
+
+    async fn attach_tags(&self, excerpts: &mut [Excerpt]) -> Result<(), AppError> {
+        if excerpts.is_empty() {
+            return Ok(());
+        }
+
+        let ids: Vec<String> = excerpts.iter().map(|excerpt| excerpt.id.clone()).collect();
+        let mut grouped = TagRepository::new(self.pool)
+            .tags_for_excerpts(&ids)
+            .await?;
+
+        for excerpt in excerpts {
+            excerpt.tags = grouped.remove(&excerpt.id).unwrap_or_default();
+        }
+
+        Ok(())
     }
 
     pub async fn update_note(
@@ -158,6 +210,15 @@ impl<'a> ExcerptRepository<'a> {
 
         Ok(result.rows_affected() > 0)
     }
+}
+
+fn like_pattern(query: &str) -> String {
+    let escaped = query
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+
+    format!("%{escaped}%")
 }
 
 #[cfg(test)]
@@ -207,6 +268,7 @@ mod tests {
             created_at: created_at.to_string(),
             updated_at: created_at.to_string(),
             deleted_at: None,
+            tags: Vec::new(),
         }
     }
 
@@ -225,14 +287,73 @@ mod tests {
             .await
             .expect("create");
 
-        let list = repo.list(Some("book-1"), 10).await.expect("list");
+        let list = repo
+            .list(Some("book-1"), None, None, 10)
+            .await
+            .expect("list");
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].id, "e2");
         assert_eq!(list[0].book_title.as_deref(), Some("观澜"));
 
-        let recent = repo.list(None, 10).await.expect("recent");
+        let recent = repo.list(None, None, None, 10).await.expect("recent");
         assert_eq!(recent.len(), 3);
         assert_eq!(recent[0].id, "e3");
+    }
+
+    #[tokio::test]
+    async fn filters_by_tag_and_keyword_with_attached_tags() {
+        let pool = test_pool().await;
+        let repo = ExcerptRepository::new(&pool);
+
+        repo.create(&excerpt("e1", "book-1", "2026-01-01T00:00:00Z"))
+            .await
+            .expect("create");
+        repo.create(&excerpt("e2", "book-1", "2026-01-02T00:00:00Z"))
+            .await
+            .expect("create");
+
+        sqlx::query(
+            "UPDATE excerpts SET content = '需要牢记的一句', note = '来源备注' WHERE id = 'e1'",
+        )
+        .execute(&pool)
+        .await
+        .expect("update content");
+        sqlx::query("UPDATE excerpts SET content = '另一段内容' WHERE id = 'e2'")
+            .execute(&pool)
+            .await
+            .expect("update content");
+
+        let tags = TagRepository::new(&pool)
+            .replace_excerpt_tags("e1", &["重点".to_string()], "2026-02-01T00:00:00Z")
+            .await
+            .expect("tags");
+        let tag_id = tags[0].id.clone();
+
+        let tagged = repo
+            .list(None, Some(&tag_id), None, 10)
+            .await
+            .expect("tag filter");
+        assert_eq!(tagged.len(), 1);
+        assert_eq!(tagged[0].id, "e1");
+        assert_eq!(tagged[0].tags.len(), 1);
+        assert_eq!(tagged[0].tags[0].name, "重点");
+
+        let by_content = repo
+            .list(None, None, Some("牢记"), 10)
+            .await
+            .expect("content");
+        assert_eq!(by_content.len(), 1);
+        assert_eq!(by_content[0].id, "e1");
+
+        let by_note = repo.list(None, None, Some("来源"), 10).await.expect("note");
+        assert_eq!(by_note.len(), 1);
+        assert_eq!(by_note[0].id, "e1");
+
+        let by_like_wildcard = repo
+            .list(None, None, Some("%"), 10)
+            .await
+            .expect("wildcard");
+        assert!(by_like_wildcard.is_empty());
     }
 
     #[tokio::test]
@@ -263,7 +384,7 @@ mod tests {
             .await
             .expect("delete"));
         assert!(repo
-            .list(Some("book-1"), 10)
+            .list(Some("book-1"), None, None, 10)
             .await
             .expect("list")
             .is_empty());
