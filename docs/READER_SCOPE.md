@@ -15,9 +15,9 @@
 
 ## 1. 结论
 
-- **现在做**：阅读侧栏、选中文字浮条、标注卡片、摘录与标签、TXT / Markdown 排版、章节规则、底部状态、阅读器 More 菜单。
-- **以后做**：阅读尺、全文搜索、PDF 增强、背景纹理、阅读统计、TTS、词典、翻译、WebDAV、**AI 模型、插件 / 技能、向量模型**。
-- **不建议做**：Monaco 作为主阅读引擎、9 色语义上色、5 万文件树、阅读器内完整编辑、盗版水印清理、把摸鱼 / 隐身窗口作为 V1 功能。
+- **现在做**：阅读侧栏、选中文字浮条、标注卡片、摘录与标签、TXT / Markdown 排版、章节规则、底部状态、阅读器 More 菜单、内容上色（用户定义术语组）。
+- **以后做**：TTS、词典、翻译、WebDAV、**AI 模型、插件 / 技能、向量模型**。
+- **不建议做**：Monaco 作为主阅读引擎、自动 9 色语义上色、5 万文件树、阅读器内完整编辑、盗版水印清理、把摸鱼 / 隐身窗口作为 V1 功能。
 
 明确一点：
 
@@ -41,6 +41,7 @@
 - PDF 旋转与 PDF 元数据信息。
 - 阅读统计：阅读时长、连续天数、内容积累与最近阅读。
 - 摘录多选、批量加标签、批量删除，以及 Markdown / JSON 导出。
+- 内容上色：用户定义术语组，支持本书 / 全局与 8 色，TXT / EPUB / PDF 同时生效。
 
 还没做：
 
@@ -150,7 +151,7 @@ P1 第一版状态：阅读侧栏、选区浮条、标注卡片已落地，见 [
 
 ### P2：TXT / Markdown 阅读面与章节规则
 
-P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；PDF 旋转与元数据已接入，见 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。摘录、侧栏摘录页签与知微最近摘录已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)；独立笔记、标签筛选与搜索已接入，见 [笔记验证](validation/reader-notes/README.md)；笔记引用摘录与来源回溯已接入，见 [引用验证](validation/reader-citations/README.md)。PDF 旋转与元数据已接入，见 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)。阅读统计已接入，见 [阅读统计验证](validation/reader-stats/README.md)。摘录批量操作与导出已接入，见 [导出与批量操作验证](validation/excerpt-export/README.md)。快捷键自定义仍后置。
+P2 第一版状态：字间距、左右边距、中文换行、粘性章节标题、章节规则、TXT 文件信息、More 菜单与统一快捷键已落地，见 [排版与章节规则验证](validation/reader-p2/README.md) 和 [命令层验证](validation/reader-commands/README.md)。TXT / Markdown 选区与高亮已接入，见 [文本选区验证](validation/reader-text-selection/README.md)。PDF 页码跳转、缩放、大纲、文本层与选区已接入，见 [PDF 验证](validation/reader-pdf/README.md) 和 [PDF 文本层验证](validation/reader-pdf-text/README.md)；PDF 旋转与元数据已接入，见 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)。阅读器内搜索已接入，见 [搜索验证](validation/reader-search/README.md)。阅读尺已接入，见 [阅读尺验证](validation/reader-ruler/README.md)。摘录、侧栏摘录页签与知微最近摘录已接入，见 [摘录与知微验证](validation/reader-excerpts/README.md)；独立笔记、标签筛选与搜索已接入，见 [笔记验证](validation/reader-notes/README.md)；笔记引用摘录与来源回溯已接入，见 [引用验证](validation/reader-citations/README.md)。PDF 旋转与元数据已接入，见 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)。阅读统计已接入，见 [阅读统计验证](validation/reader-stats/README.md)。摘录批量操作与导出已接入，见 [导出与批量操作验证](validation/excerpt-export/README.md)。内容上色已接入，见 [内容上色验证](validation/term-highlights/README.md)。快捷键自定义仍后置。
 
 | 功能         | 范围                                                      | 验收                           |
 | ------------ | --------------------------------------------------------- | ------------------------------ |
@@ -172,6 +173,7 @@ P2 第一版状态：字间距、左右边距、中文换行、粘性章节标�
 | PDF 旋转 / 元数据          | 已做，见 [PDF 旋转与元数据验证](validation/reader-pdf-info/README.md)              |
 | 背景纹理 / 自定义背景图    | 后做                                                                               |
 | 阅读统计                   | 已做，见 [阅读统计验证](validation/reader-stats/README.md)                           |
+| 内容上色（术语组）         | 已做，见 [内容上色验证](validation/term-highlights/README.md)                        |
 | 专注模式 / 全屏宽度        | 后做                                                                               |
 | 笔记导出 / 导入            | 后做                                                                               |
 | 偏好迁移到 `app_settings`  | 后做                                                                               |
@@ -229,7 +231,7 @@ V1 保持纯本地，架构预留，不实现。
 | 功能                            | 原因                                                 |
 | ------------------------------- | ---------------------------------------------------- |
 | Monaco 作为主阅读引擎           | 适合文本工作台，不适合 EPUB 的 DOM、CSS、脚注和图片  |
-| 9 色语义上色 / 高亮词体系       | 属于 ColorTxt 的文本染色产品，不是 Ripple 的通用标注 |
+| 9 色自动语义上色               | 不自动猜测词性或角色；用户定义术语组 + 8 色上色已落地 |
 | 5 万文件文件树 / 本地文件浏览器 | Ripple 是托管资料库，不是文件管理器                  |
 | 阅读器内完整编辑模式            | 写作是独立板块，阅读器不承担编辑器职责               |
 | 盗版水印清理 / 广告清理         | 不属于通用阅读产品能力                               |

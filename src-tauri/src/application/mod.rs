@@ -9,3 +9,4 @@ pub mod reader;
 pub mod stats;
 pub mod tags;
 pub mod tasks;
+pub mod term_highlights;

@@ -5,6 +5,8 @@ import type { ReaderLocation, ReaderTocItem, ReaderSearchMatch } from './readerT
 import { pdfProgress } from './readerUtils'
 import { rangeFromTextOffsets } from './pdfText'
 import { findTextMatches, makeSnippet } from './textSearch'
+import { applyTermHighlights } from './termHighlights'
+import type { TermHighlight } from '@/types/app'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -52,6 +54,7 @@ export class PdfReaderAdapter {
   private highlightItems: PdfHighlightOverlay[] = []
   private pageTextCache = new Map<number, string>()
   private searchHighlight: PdfSearchHighlight | null = null
+  private termHighlights: TermHighlight[] = []
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -144,6 +147,17 @@ export class PdfReaderAdapter {
   ): void {
     this.searchHighlight = item
     this.paintHighlights()
+  }
+
+  setTermHighlights(groups: TermHighlight[]): void {
+    this.termHighlights = groups
+    this.paintTermHighlights()
+  }
+
+  private paintTermHighlights(): void {
+    if (!this.textLayer) return
+
+    applyTermHighlights(this.textLayer, this.termHighlights)
   }
 
   async search(query: string, limit = 200): Promise<ReaderSearchMatch[]> {
@@ -257,6 +271,7 @@ export class PdfReaderAdapter {
     this.textLayer = null
     this.highlightItems = []
     this.searchHighlight = null
+    this.termHighlights = []
     this.pageTextCache.clear()
     const doc = this.doc
     this.doc = null
@@ -407,6 +422,7 @@ export class PdfReaderAdapter {
     if (token !== this.renderToken || this.doc !== doc) return
 
     this.paintHighlights()
+    this.paintTermHighlights()
     this.handler?.(this.location())
   }
 

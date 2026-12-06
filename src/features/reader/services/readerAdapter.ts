@@ -13,6 +13,8 @@ import type {
 import { buildEpubReaderCss } from './readerStyles'
 import { flattenToc, toReaderLocation } from './readerUtils'
 import { makeSnippet } from './textSearch'
+import { applyTermHighlights } from './termHighlights'
+import type { TermHighlight } from '@/types/app'
 
 interface EpubSearchSection {
   href: string
@@ -68,6 +70,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private themeRegistered = false
   private locationsReady = false
   private searchHighlight: string | null = null
+  private termHighlights: TermHighlight[] = []
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -89,6 +92,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.rendition = rendition
 
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
+      applyTermHighlights(view.document, this.termHighlights)
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
       view.document.addEventListener('keydown', (event) => {
         if (event.isComposing) return
@@ -379,8 +383,28 @@ export class EpubReaderAdapter implements ReaderAdapter {
     }
   }
 
+  setTermHighlights(groups: TermHighlight[]): void {
+    this.termHighlights = groups
+    this.applyTermHighlightsToContents()
+  }
+
+  private applyTermHighlightsToContents(): void {
+    const contents = this.rendition?.getContents() as Contents | Contents[] | undefined
+
+    if (!contents) return
+
+    const list = Array.isArray(contents) ? contents : [contents]
+
+    for (const item of list) {
+      if (item.document) {
+        applyTermHighlights(item.document, this.termHighlights)
+      }
+    }
+  }
+
   destroy(): void {
     this.handler = null
+    this.termHighlights = []
     this.rendition?.destroy()
     this.book?.destroy()
     this.rendition = null

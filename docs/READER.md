@@ -496,3 +496,30 @@ IPC：
 | `src/features/stats/services/statsFormat.ts`                           | 时长与日期格式化 |
 
 验证记录见 [阅读统计验证](validation/reader-stats/README.md)。
+
+## 17. 内容上色
+
+- 用户定义术语组，每组选择一个颜色与作用域：
+  - 本书：只作用于当前书籍；
+  - 全局：作用于所有书籍。
+- 本书分组优先于全局分组；同一术语出现在多处时，以本书颜色为准。
+- 8 个原创颜色键：朱砂、琥珀、橄榄、青玉、青碧、天青、靛蓝、紫梅；只作为阅读器语义 token，不写死到页面。
+- 阅读器 More 菜单「内容上色」打开管理面板，可新建、编辑、删除分组；选区浮条新增「上色」，把选中文字带入新建表单。
+- 渲染使用 CSS Custom Highlight API：
+  - TXT / Markdown 直接作用于正文容器；
+  - EPUB 注入 iframe 文档，并在每次 `rendered` 后重新应用；
+  - PDF 作用于当前页文本层，翻页后重新应用。
+- 上色只改变文字颜色，不修改原文、DOM 结构、CFI 或选区偏移；不支持时静默降级为不上色。
+
+相关文件：
+
+| 位置                                                                    | 内容                 |
+| ----------------------------------------------------------------------- | -------------------- |
+| `src-tauri/src/application/term_highlights.rs`                          | 上色分组校验与编排   |
+| `src-tauri/src/infrastructure/database/repositories/term_highlight_repository.rs` | 上色分组持久化 |
+| `src/features/reader/services/termHighlights.ts`                        | 匹配、Range 与高亮应用 |
+| `src/features/reader/components/ReaderTermHighlightPanel.vue`           | 内容上色管理面板     |
+| `src/theme/termColors.ts`                                               | 颜色键与中文名       |
+| `src/styles/tokens.css`                                                 | 上色 token 与 `::highlight` 规则 |
+
+验证记录见 [内容上色验证](validation/term-highlights/README.md)。

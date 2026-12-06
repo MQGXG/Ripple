@@ -8,3 +8,4 @@ pub mod stats;
 pub mod system;
 pub mod tags;
 pub mod tasks;
+pub mod term_highlights;

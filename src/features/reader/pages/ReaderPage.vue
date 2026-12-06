@@ -31,6 +31,7 @@ import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
+import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHighlightPanel.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
@@ -56,6 +57,10 @@ import {
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import { recordReadingSession } from '@/features/stats/services/stats'
 import {
+  applyTermHighlights,
+  listTermHighlights,
+} from '@/features/reader/services/termHighlights'
+import {
   createAnnotation,
   createHighlight,
   deleteAnnotation,
@@ -77,6 +82,7 @@ import type {
   Excerpt,
   Highlight,
   HighlightAnnotation,
+  TermHighlight,
 } from '@/types/app'
 import { formatBytes } from '@/utils/format'
 import { highlightColorNames, type HighlightColorName } from '@/theme/highlightColors'
@@ -107,6 +113,9 @@ const pdfOutline = ref<ReaderTocItem[]>([])
 const pdfPageInput = ref('1')
 const pdfMetadata = ref<PdfMetadata | null>(null)
 const pdfInfoOpen = ref(false)
+const termHighlights = ref<TermHighlight[]>([])
+const termHighlightsOpen = ref(false)
+const termInitialTerms = ref('')
 const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
@@ -562,6 +571,14 @@ async function openReader() {
       excerpts.value = []
     }
 
+    try {
+      termHighlights.value = await listTermHighlights(bookId.value)
+    } catch {
+      termHighlights.value = []
+    }
+
+    applyTermColoring()
+
     const queryLocator =
       typeof route.query.locator === 'string' ? parseReaderLocator(route.query.locator) : null
 
@@ -605,6 +622,9 @@ function handleBookChange(next: string, previous: string) {
   pdfPageInput.value = '1'
   pdfMetadata.value = null
   pdfInfoOpen.value = false
+  termHighlights.value = []
+  termHighlightsOpen.value = false
+  termInitialTerms.value = ''
   textSource.value = ''
   textChapters.value = []
   textChapterIndex.value = 0
@@ -736,6 +756,45 @@ function openPdfInfo() {
 
   moreMenuOpen.value = false
   pdfInfoOpen.value = true
+}
+
+function applyTermColoring() {
+  if (mode.value === 'text' && textViewer.value) {
+    applyTermHighlights(textViewer.value, termHighlights.value)
+    return
+  }
+
+  if (mode.value === 'pdf') {
+    pdfAdapter.setTermHighlights(termHighlights.value)
+    return
+  }
+
+  if (mode.value === 'epub') {
+    adapter.setTermHighlights(termHighlights.value)
+  }
+}
+
+function openTermHighlights() {
+  if (!mode.value) return
+
+  moreMenuOpen.value = false
+  termInitialTerms.value = ''
+  termHighlightsOpen.value = true
+}
+
+function openTermHighlightsFromSelection() {
+  const text = selection.value?.text.trim()
+
+  if (!text) return
+
+  termInitialTerms.value = text.slice(0, 50)
+  termHighlightsOpen.value = true
+  cancelSelection()
+}
+
+function onTermHighlightsChanged(groups: TermHighlight[]) {
+  termHighlights.value = groups
+  applyTermColoring()
 }
 
 function commitPdfPage() {
@@ -1138,7 +1197,9 @@ watch(searchQuery, () => {
 })
 
 function closeTopLayer() {
-  if (pdfInfoOpen.value) {
+  if (termHighlightsOpen.value) {
+    termHighlightsOpen.value = false
+  } else if (pdfInfoOpen.value) {
     pdfInfoOpen.value = false
   } else if (searchOpen.value) {
     closeSearch()
@@ -1173,6 +1234,7 @@ function hasOpenReaderPanel(): boolean {
     chapterRulesOpen.value ||
     moreMenuOpen.value ||
     pdfInfoOpen.value ||
+    termHighlightsOpen.value ||
     searchOpen.value
   )
 }
@@ -1909,6 +1971,7 @@ const readerCommands = computed<ReaderCommand[]>(() => [
       !chapterRulesOpen.value &&
       !moreMenuOpen.value &&
       !pdfInfoOpen.value &&
+      !termHighlightsOpen.value &&
       !selection.value,
     run: nextPage,
   },
@@ -1921,6 +1984,7 @@ const readerCommands = computed<ReaderCommand[]>(() => [
       !chapterRulesOpen.value &&
       !moreMenuOpen.value &&
       !pdfInfoOpen.value &&
+      !termHighlightsOpen.value &&
       !selection.value,
     run: prevPage,
   },
@@ -2001,6 +2065,13 @@ const readerCommands = computed<ReaderCommand[]>(() => [
     run: openPdfInfo,
   },
   {
+    id: 'reader.termHighlights',
+    label: '内容上色',
+    keys: [],
+    when: () => mode.value !== null,
+    run: openTermHighlights,
+  },
+  {
     id: 'reader.toggleChromePin',
     label: preferences.value.chromePinned ? '取消固定工具栏' : '固定工具栏',
     keys: [],
@@ -2031,6 +2102,7 @@ const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
     'reader.pdfZoomReset',
     'reader.pdfRotate',
     'reader.pdfInfo',
+    'reader.termHighlights',
     'reader.toggleFullscreen',
     'reader.toggleChromePin',
   ]
@@ -2107,7 +2179,45 @@ watch(readerPalette, () => {
   if (mode.value === 'epub') {
     renderHighlights()
   }
+
+  applyTermColoring()
 })
+
+watch(
+  termHighlights,
+  () => {
+    applyTermColoring()
+  },
+  { deep: true },
+)
+
+watch(
+  () => textParagraphs.value,
+  () => {
+    if (mode.value === 'text') applyTermColoring()
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => textChapterIndex.value,
+  () => {
+    if (mode.value === 'text') applyTermColoring()
+  },
+  { flush: 'post' },
+)
+
+watch(effectiveTheme, () => {
+  applyTermColoring()
+})
+
+watch(
+  mode,
+  () => {
+    if (mode.value) applyTermColoring()
+  },
+  { flush: 'post' },
+)
 
 watch(
   chapterRules,
@@ -2119,7 +2229,7 @@ watch(
   { deep: true },
 )
 
-watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, pdfInfoOpen, searchOpen], () => {
+watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, pdfInfoOpen, termHighlightsOpen, searchOpen], () => {
   if (hasOpenReaderPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
@@ -2422,6 +2532,16 @@ onUnmounted(() => {
         @close="pdfInfoOpen = false"
       />
 
+      <ReaderTermHighlightPanel
+        v-if="termHighlightsOpen && mode"
+        :key="termInitialTerms"
+        :book-id="bookId"
+        :book-title="detail?.title ?? '当前书籍'"
+        :initial-terms="termInitialTerms"
+        @close="termHighlightsOpen = false"
+        @change="onTermHighlightsChanged"
+      />
+
       <ReaderSelectionToolbar
         v-if="selection"
         :selection="selection"
@@ -2433,6 +2553,7 @@ onUnmounted(() => {
         @highlight="highlightSelection"
         @excerpt="createExcerptFromSelection"
         @annotate="annotateSelection"
+        @color-term="openTermHighlightsFromSelection"
         @cancel="cancelSelection"
       />
 

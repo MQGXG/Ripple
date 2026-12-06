@@ -9,3 +9,4 @@ pub mod reader;
 pub mod stats;
 pub mod system;
 pub mod tag;
+pub mod term_highlight;

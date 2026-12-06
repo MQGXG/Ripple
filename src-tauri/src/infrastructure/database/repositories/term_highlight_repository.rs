@@ -1,0 +1,158 @@
+use sqlx::SqlitePool;
+
+use crate::domain::term_highlight::TermHighlight;
+use crate::error::AppError;
+
+#[derive(sqlx::FromRow)]
+struct TermHighlightRow {
+    id: String,
+    book_id: Option<String>,
+    color: String,
+    terms_json: String,
+    created_at: String,
+    updated_at: String,
+}
+
+impl TryFrom<TermHighlightRow> for TermHighlight {
+    type Error = AppError;
+
+    fn try_from(row: TermHighlightRow) -> Result<Self, Self::Error> {
+        let terms = serde_json::from_str::<Vec<String>>(&row.terms_json)
+            .map_err(|_| AppError::business("TERM_HIGHLIGHT_INVALID_INPUT", "上色术语数据损坏"))?;
+
+        Ok(Self {
+            id: row.id,
+            book_id: row.book_id,
+            color: row.color,
+            terms,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+    }
+}
+
+const SELECT_COLUMNS: &str = "SELECT id, book_id, color, terms_json, created_at, updated_at
+     FROM term_highlights";
+
+pub struct TermHighlightRepository<'a> {
+    pool: &'a SqlitePool,
+}
+
+impl<'a> TermHighlightRepository<'a> {
+    pub fn new(pool: &'a SqlitePool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn list(&self, book_id: Option<&str>) -> Result<Vec<TermHighlight>, AppError> {
+        let rows = match book_id {
+            Some(book_id) => {
+                sqlx::query_as::<_, TermHighlightRow>(&format!(
+                    "{SELECT_COLUMNS}
+                     WHERE (book_id IS NULL OR book_id = ?)
+                       AND (book_id IS NULL OR EXISTS (
+                         SELECT 1 FROM books b WHERE b.id = term_highlights.book_id AND b.deleted_at IS NULL
+                       ))
+                     ORDER BY created_at ASC, id ASC"
+                ))
+                .bind(book_id)
+                .fetch_all(self.pool)
+                .await?
+            }
+            None => {
+                sqlx::query_as::<_, TermHighlightRow>(&format!(
+                    "{SELECT_COLUMNS} WHERE book_id IS NULL ORDER BY created_at ASC, id ASC"
+                ))
+                .fetch_all(self.pool)
+                .await?
+            }
+        };
+
+        rows.into_iter()
+            .map(TermHighlight::try_from)
+            .collect::<Result<Vec<_>, _>>()
+    }
+
+    pub async fn count(&self, book_id: Option<&str>) -> Result<i64, AppError> {
+        let count = match book_id {
+            Some(book_id) => {
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM term_highlights WHERE book_id = ?",
+                )
+                .bind(book_id)
+                .fetch_one(self.pool)
+                .await?
+            }
+            None => {
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM term_highlights WHERE book_id IS NULL",
+                )
+                .fetch_one(self.pool)
+                .await?
+            }
+        };
+
+        Ok(count)
+    }
+
+    pub async fn get(&self, id: &str) -> Result<Option<TermHighlight>, AppError> {
+        let row = sqlx::query_as::<_, TermHighlightRow>(
+            "SELECT id, book_id, color, terms_json, created_at, updated_at
+             FROM term_highlights WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(self.pool)
+        .await?;
+
+        row.map(TermHighlight::try_from).transpose()
+    }
+
+    pub async fn create(&self, highlight: &TermHighlight) -> Result<(), AppError> {
+        let terms_json = serde_json::to_string(&highlight.terms)
+            .map_err(|_| AppError::business("TERM_HIGHLIGHT_INVALID_INPUT", "术语序列化失败"))?;
+
+        sqlx::query(
+            "INSERT INTO term_highlights
+             (id, book_id, color, terms_json, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&highlight.id)
+        .bind(&highlight.book_id)
+        .bind(&highlight.color)
+        .bind(terms_json)
+        .bind(&highlight.created_at)
+        .bind(&highlight.updated_at)
+        .execute(self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    pub async fn update(&self, highlight: &TermHighlight) -> Result<bool, AppError> {
+        let terms_json = serde_json::to_string(&highlight.terms)
+            .map_err(|_| AppError::business("TERM_HIGHLIGHT_INVALID_INPUT", "术语序列化失败"))?;
+
+        let result = sqlx::query(
+            "UPDATE term_highlights
+             SET book_id = ?, color = ?, terms_json = ?, updated_at = ?
+             WHERE id = ?",
+        )
+        .bind(&highlight.book_id)
+        .bind(&highlight.color)
+        .bind(terms_json)
+        .bind(&highlight.updated_at)
+        .bind(&highlight.id)
+        .execute(self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn delete(&self, id: &str) -> Result<bool, AppError> {
+        let result = sqlx::query("DELETE FROM term_highlights WHERE id = ?")
+            .bind(id)
+            .execute(self.pool)
+            .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+}

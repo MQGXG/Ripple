@@ -57,6 +57,7 @@ import {
   formatStatsPercent,
   statsWeekdayLabel,
 } from '@/features/stats/services/statsFormat'
+import { applyTermHighlights } from '@/features/reader/services/termHighlights'
 
 describe('reader helpers', () => {
   it('clamps progress into the 0..1 range', () => {
@@ -318,8 +319,59 @@ describe('reader helpers', () => {
     expect(formatStatsPercent(2)).toBe('100%')
   })
 
-  it('normalizes reader preferences and clamps unsafe values', () => {
-    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)
+  it('applies term highlights with book scope taking precedence', () => {
+    const registry = new Map<string, { ranges: Range[] }>()
+    class FakeHighlight {
+      ranges: Range[]
+
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges
+      }
+    }
+
+    Object.defineProperty(window, 'CSS', {
+      value: { highlights: registry },
+      configurable: true,
+    })
+    Object.defineProperty(window, 'Highlight', {
+      value: FakeHighlight,
+      configurable: true,
+    })
+
+    const root = document.createElement('div')
+    root.innerHTML = '<p>路明非走进卡塞尔学院，路明非抬头。</p>'
+    document.body.append(root)
+
+    const groups = [
+      {
+        id: 'global',
+        bookId: null,
+        color: 'azure',
+        terms: ['卡塞尔学院', '路明非'],
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'book',
+        bookId: 'book-1',
+        color: 'cinnabar',
+        terms: ['路明非'],
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ]
+
+    const result = applyTermHighlights(root, groups)
+
+    expect(result.terms).toBe(2)
+    expect(result.ranges).toBe(3)
+    expect(registry.get('ripple-term-cinnabar')?.ranges.length).toBe(2)
+    expect(registry.get('ripple-term-azure')?.ranges.length).toBe(1)
+
+    root.remove()
+  })
+
+  it('normalizes reader preferences and clamps unsafe values', () => {    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)
 
     const normalized = normalizeReaderPreferences({
       fontFamily: 'unknown',

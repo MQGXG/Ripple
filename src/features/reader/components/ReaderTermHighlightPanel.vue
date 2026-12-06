@@ -1,0 +1,349 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  createTermHighlight,
+  deleteTermHighlight,
+  listTermHighlights,
+  updateTermHighlight,
+} from '@/features/reader/services/termHighlights'
+import { termColors, termColorVar, isTermColor } from '@/theme/termColors'
+import { toIpcError } from '@/services/ipc/invoke'
+import type { TermHighlight } from '@/types/app'
+
+const props = defineProps<{
+  bookId: string
+  bookTitle: string
+  initialTerms?: string
+}>()
+
+const emit = defineEmits<{
+  close: []
+  change: [groups: TermHighlight[]]
+}>()
+
+const groups = ref<TermHighlight[]>([])
+const loading = ref(true)
+const error = ref<string | null>(null)
+const saving = ref(false)
+const deletingId = ref<string | null>(null)
+
+const form = reactive({
+  id: null as string | null,
+  terms: props.initialTerms?.trim() ?? '',
+  color: termColors[0]?.key ?? 'cinnabar',
+  scope: 'book' as 'book' | 'global',
+})
+
+const editing = computed(() => Boolean(form.id))
+const globalGroups = computed(() => groups.value.filter((group) => !group.bookId))
+const bookGroups = computed(() => groups.value.filter((group) => group.bookId))
+
+async function load() {
+  loading.value = true
+  error.value = null
+
+  try {
+    groups.value = await listTermHighlights(props.bookId)
+    emit('change', groups.value)
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    loading.value = false
+  }
+}
+
+function parseTerms(raw: string): string[] {
+  const terms: string[] = []
+
+  for (const part of raw.split(/[,，、;；\n]/)) {
+    const term = part.trim()
+
+    if (!term) continue
+
+    if (!terms.some((existing) => existing.toLowerCase() === term.toLowerCase())) {
+      terms.push(term)
+    }
+  }
+
+  return terms
+}
+
+function resetForm() {
+  form.id = null
+  form.terms = ''
+  form.color = termColors[0]?.key ?? 'cinnabar'
+  form.scope = 'book'
+}
+
+function openEdit(group: TermHighlight) {
+  form.id = group.id
+  form.terms = group.terms.join(', ')
+  form.color = isTermColor(group.color) ? group.color : 'cinnabar'
+  form.scope = group.bookId ? 'book' : 'global'
+}
+
+async function save() {
+  if (saving.value) return
+
+  const terms = parseTerms(form.terms)
+
+  if (terms.length === 0) {
+    error.value = '至少输入一个术语。'
+    return
+  }
+
+  saving.value = true
+  error.value = null
+
+  try {
+    const draft = {
+      bookId: form.scope === 'book' ? props.bookId : null,
+      color: form.color,
+      terms,
+    }
+
+    if (form.id) await updateTermHighlight(form.id, draft)
+    else await createTermHighlight(draft)
+
+    resetForm()
+    groups.value = await listTermHighlights(props.bookId)
+    emit('change', groups.value)
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(group: TermHighlight) {
+  if (deletingId.value) return
+
+  if (!window.confirm(`删除上色分组「${group.terms.join('、')}」？`)) return
+
+  deletingId.value = group.id
+  error.value = null
+
+  try {
+    await deleteTermHighlight(group.id)
+    groups.value = await listTermHighlights(props.bookId)
+    emit('change', groups.value)
+
+    if (form.id === group.id) resetForm()
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    deletingId.value = null
+  }
+}
+
+function scopeLabel(group: TermHighlight): string {
+  return group.bookId ? '本书' : '全局'
+}
+
+function colorLabel(color: string): string {
+  return termColors.find((item) => item.key === color)?.label ?? color
+}
+
+onMounted(() => {
+  void load()
+})
+</script>
+
+<template>
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 p-6"
+    @click.self="emit('close')"
+  >
+    <section
+      data-reader-term-highlights
+      class="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-canvas shadow-xl"
+      role="dialog"
+      aria-modal="true"
+      aria-label="内容上色"
+    >
+      <header class="flex items-center justify-between border-b border-line px-5 py-3">
+        <div>
+          <h2 class="text-sm font-medium">内容上色</h2>
+          <p class="mt-1 text-[11px] text-ink/40">
+            按术语给正文上色。本书分组优先于全局分组，只改变文字颜色，不写入原文。
+          </p>
+        </div>
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          @click="emit('close')"
+        >
+          关闭
+        </button>
+      </header>
+
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <form class="space-y-3 rounded-lg border border-accent/30 bg-accent/5 p-4" @submit.prevent="save">
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-xs font-medium text-ink/70">{{ editing ? '编辑分组' : '新建分组' }}</p>
+            <span class="text-[11px] text-ink/35">术语用逗号、顿号或换行分隔</span>
+          </div>
+
+          <textarea
+            v-model="form.terms"
+            rows="2"
+            placeholder="路明非, 楚子航, 卡塞尔学院"
+            aria-label="上色术语"
+            class="w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-sm leading-6 outline-none focus:border-accent"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1.5" role="radiogroup" aria-label="上色颜色">
+              <button
+                v-for="color in termColors"
+                :key="color.key"
+                type="button"
+                role="radio"
+                :aria-checked="form.color === color.key"
+                :aria-label="color.label"
+                :title="color.label"
+                class="h-6 w-6 rounded-full border transition hover:scale-110"
+                :class="form.color === color.key ? 'border-ink/60 ring-2 ring-accent/40' : 'border-line'"
+                :style="{ backgroundColor: `var(${termColorVar(color.key)})` }"
+                @click="form.color = color.key"
+              ></button>
+            </div>
+
+            <select
+              v-model="form.scope"
+              aria-label="上色作用范围"
+              class="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink/70 outline-none focus:border-accent"
+            >
+              <option value="book">本书：{{ bookTitle }}</option>
+              <option value="global">全局：所有书籍</option>
+            </select>
+
+            <div class="ml-auto flex items-center gap-2">
+              <button
+                v-if="editing"
+                type="button"
+                class="rounded-md border border-line px-2.5 py-1 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink"
+                @click="resetForm"
+              >
+                取消编辑
+              </button>
+              <button
+                type="submit"
+                class="rounded-md bg-accent px-3 py-1 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:opacity-50"
+                :disabled="saving"
+              >
+                {{ saving ? '保存中…' : editing ? '保存分组' : '添加上色' }}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <p v-if="error" class="text-xs text-danger">{{ error }}</p>
+        <p v-if="loading" class="py-8 text-center text-sm text-ink/40">正在读取上色分组…</p>
+
+        <template v-else>
+          <section v-if="bookGroups.length > 0" class="space-y-2">
+            <h3 class="text-xs font-medium text-ink/55">本书</h3>
+            <ul class="space-y-2">
+              <li
+                v-for="group in bookGroups"
+                :key="group.id"
+                class="rounded-lg border border-line bg-surface/60 px-3 py-2.5"
+              >
+                <div class="flex items-start gap-3">
+                  <span
+                    class="mt-1 h-3 w-3 shrink-0 rounded-full"
+                    :style="{ backgroundColor: `var(${termColorVar(group.color)})` }"
+                  ></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-for="term in group.terms"
+                        :key="term"
+                        class="rounded-full border border-line bg-surface-muted/60 px-2 py-0.5 text-[11px] text-ink/65"
+                      >
+                        {{ term }}
+                      </span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-ink/35">{{ scopeLabel(group) }} · {{ colorLabel(group.color) }}</p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      class="rounded px-2 py-1 text-xs text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+                      @click="openEdit(group)"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                      :disabled="deletingId === group.id"
+                      @click="remove(group)"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+          <section v-if="globalGroups.length > 0" class="space-y-2">
+            <h3 class="text-xs font-medium text-ink/55">全局</h3>
+            <ul class="space-y-2">
+              <li
+                v-for="group in globalGroups"
+                :key="group.id"
+                class="rounded-lg border border-line bg-surface/60 px-3 py-2.5"
+              >
+                <div class="flex items-start gap-3">
+                  <span
+                    class="mt-1 h-3 w-3 shrink-0 rounded-full"
+                    :style="{ backgroundColor: `var(${termColorVar(group.color)})` }"
+                  ></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-for="term in group.terms"
+                        :key="term"
+                        class="rounded-full border border-line bg-surface-muted/60 px-2 py-0.5 text-[11px] text-ink/65"
+                      >
+                        {{ term }}
+                      </span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-ink/35">{{ scopeLabel(group) }} · {{ colorLabel(group.color) }}</p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      class="rounded px-2 py-1 text-xs text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+                      @click="openEdit(group)"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                      :disabled="deletingId === group.id"
+                      @click="remove(group)"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+          <p
+            v-if="groups.length === 0"
+            class="rounded-lg border border-dashed border-line bg-surface/40 px-6 py-10 text-center text-sm text-ink/45"
+          >
+            还没有上色分组。输入术语并选择颜色即可开始。
+          </p>
+        </template>
+      </div>
+    </section>
+  </div>
+</template>

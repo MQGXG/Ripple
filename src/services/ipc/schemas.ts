@@ -205,6 +205,17 @@ export const ExcerptExportResultSchema = z.object({
   path: z.string(),
 })
 
+export const TermHighlightSchema = z.object({
+  id: z.string(),
+  bookId: z.string().nullable(),
+  color: z.string(),
+  terms: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const TermHighlightListSchema = z.array(TermHighlightSchema)
+
 export const CitedExcerptSchema = z.object({
   id: z.string(),
   bookId: z.string().nullable(),

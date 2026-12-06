@@ -8,3 +8,4 @@ pub mod note;
 pub mod reading;
 pub mod stats;
 pub mod tag;
+pub mod term_highlight;

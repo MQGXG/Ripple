@@ -149,6 +149,24 @@
 - `query` ≤ 100 字符；`limit` 默认 100，最大 200。
 - 错误码：`NOTE_NOT_FOUND`、`NOTE_INVALID_INPUT`、`CITATION_EXCERPT_NOT_FOUND`、`CITATION_INVALID_INPUT`。
 
+### 内容上色
+
+- `term_highlights_list`
+- `term_highlights_create`
+- `term_highlights_update`
+- `term_highlights_delete`
+
+内容上色命令约定：
+
+- `term_highlights_list`：`{ bookId? }` → `TermHighlight[]`；有 `bookId` 时返回全局 + 本书分组，无 `bookId` 时只返回全局分组。
+- `term_highlights_create`：`{ input: { bookId?, color, terms: string[] } }` → `TermHighlight`。
+- `term_highlights_update`：`{ input: { id, bookId?, color, terms: string[] } }` → `TermHighlight`。
+- `term_highlights_delete`：`{ id }` → `void`，硬删除分组。
+- 返回字段：`id`、`bookId`、`color`、`terms`、`createdAt`、`updatedAt`；`bookId` 为空表示全局。
+- `color` 只允许 `cinnabar` / `amber` / `olive` / `jade` / `teal` / `azure` / `indigo` / `plum`；每组最多 30 个术语，单个术语 ≤ 50 字符。
+- 每组作用域最多 100 个分组；书籍不存在返回 `TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
+- 错误码：`TERM_HIGHLIGHT_INVALID_INPUT`、`TERM_HIGHLIGHT_NOT_FOUND`、`TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
+
 ### 写作
 
 - `documents_create`

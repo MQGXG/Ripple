@@ -174,6 +174,15 @@ export interface ExcerptExportResult {
   path: string
 }
 
+export interface TermHighlight {
+  id: string
+  bookId: string | null
+  color: string
+  terms: string[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Excerpt {
   id: string
   bookId: string | null
