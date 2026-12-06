@@ -356,20 +356,24 @@ mod tests {
         let pool = test_pool().await;
         let service = ReadingStatsService::new(&pool);
 
-        let mut first = input(
-            "2026-12-06T01:00:00+00:00",
-            "2026-12-06T01:10:00+00:00",
-            600,
-        );
+        let day_start = Local::now()
+            .date_naive()
+            .and_hms_opt(1, 0, 0)
+            .expect("valid time")
+            .and_local_timezone(Local)
+            .single()
+            .expect("local time");
+        let first_start = day_start.to_rfc3339();
+        let first_end = (day_start + Duration::minutes(10)).to_rfc3339();
+        let second_start = (day_start + Duration::hours(1)).to_rfc3339();
+        let second_end = (day_start + Duration::hours(1) + Duration::minutes(5)).to_rfc3339();
+
+        let mut first = input(&first_start, &first_end, 600);
         first.characters_read = 6_000;
         first.pages_read = 4;
         service.record(first).await.expect("first");
         service
-            .record(input(
-                "2026-12-06T02:00:00+00:00",
-                "2026-12-06T02:05:00+00:00",
-                300,
-            ))
+            .record(input(&second_start, &second_end, 300))
             .await
             .expect("second");
 
