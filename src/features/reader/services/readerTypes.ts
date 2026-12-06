@@ -43,6 +43,7 @@ export interface ReaderContentStyle {
   textAlign: 'left' | 'justify'
   cjkWrapOptimize: boolean
   hideScrollbar: boolean
+  transparentBackground: boolean
   topInset: number
   bottomInset: number
 }

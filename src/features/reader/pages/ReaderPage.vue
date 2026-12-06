@@ -46,6 +46,7 @@ import {
   useReaderPreferences,
 } from '@/features/reader/services/readerPreferences'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
+import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import {
   splitTextChaptersWithRules,
   useReaderChapterRules,
@@ -217,6 +218,11 @@ const readingSession = {
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 const { chapterRules } = useReaderChapterRules()
+const {
+  active: backgroundActive,
+  layerStyle: backgroundLayerStyle,
+  load: loadBackground,
+} = useReaderBackground()
 
 const CURSOR_IDLE_DELAY = 1500
 const cursorIdle = ref(false)
@@ -423,6 +429,7 @@ const readerContentStyle = computed<ReaderContentStyle>(() => ({
   textAlign: preferences.value.textAlign,
   cjkWrapOptimize: preferences.value.cjkWrapOptimize,
   hideScrollbar: preferences.value.hideScrollbar,
+  transparentBackground: backgroundActive.value,
   topInset: chromeTopInset.value + preferences.value.verticalInset,
   bottomInset: chromeBottomInset.value + preferences.value.verticalInset,
 }))
@@ -2897,6 +2904,7 @@ watch(
 
 onMounted(() => {
   void openReader()
+  void loadBackground()
   void syncFullscreen()
   if (!preferences.value.chromePinned) {
     scheduleChromeHide(3000)
@@ -2949,6 +2957,13 @@ onUnmounted(() => {
     @pointermove="handleReaderPointerMove"
     @pointerleave="handleReaderPointerLeave"
   >
+    <div
+      v-if="backgroundActive && backgroundLayerStyle"
+      class="reader-background-layer pointer-events-none absolute inset-0"
+      :style="backgroundLayerStyle"
+      aria-hidden="true"
+    ></div>
+
     <div
       v-if="preferences.readingRuler && rulerVisible"
       class="reader-ruler pointer-events-none absolute z-[15] rounded-sm border-y border-accent/20 bg-accent/10"
@@ -3120,8 +3135,11 @@ onUnmounted(() => {
       <div
         v-else-if="mode === 'pdf'"
         ref="pdfViewer"
-        class="h-full overflow-auto bg-pdf px-4"
-        :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
+        class="h-full overflow-auto px-4"
+        :class="{
+          'reader-hide-scrollbar': preferences.hideScrollbar,
+          'bg-pdf': !backgroundActive,
+        }"
         :style="pdfViewerStyle"
         @scroll.passive="onPdfScroll"
         @wheel="handleReverseWheel"

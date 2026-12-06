@@ -58,6 +58,7 @@ import {
   NoteSchema,
   ReadingProgressSchema,
   ReadingStatsSchema,
+  ReaderBackgroundSchema,
   ReaderNoteListSchema,
   ReaderNoteSchema,
   RecentBookSchema,
@@ -655,6 +656,21 @@ describe('reader helpers', () => {
     expect(normalized.chromePinned).toBe(defaultReaderPreferences.chromePinned)
   })
 
+  it('validates reader background settings', () => {
+    const settings = {
+      enabled: true,
+      relativePath: 'backgrounds/a.png',
+      opacity: 0.4,
+      fill: 'tile',
+      blur: 8,
+    }
+    expect(ReaderBackgroundSchema.parse(settings)).toEqual(settings)
+    expect(ReaderBackgroundSchema.safeParse({ ...settings, fill: 'stretch' }).success).toBe(false)
+    expect(ReaderBackgroundSchema.safeParse({ ...settings, opacity: 2 }).success).toBe(false)
+    expect(ReaderBackgroundSchema.safeParse({ ...settings, blur: 30 }).success).toBe(false)
+    expect(ReaderBackgroundSchema.safeParse({ ...settings, relativePath: null }).success).toBe(true)
+  })
+
   it('normalizes selection toolbar actions', () => {
     expect(normalizeSelectionActions(undefined)).toEqual(defaultSelectionActions)
     expect(normalizeSelectionActions(['note', 'copy', 'note', 'bogus'])).toEqual(['copy', 'note'])
@@ -713,11 +729,12 @@ describe('reader helpers', () => {
       textAlign: 'justify',
       cjkWrapOptimize: true,
       hideScrollbar: true,
+      transparentBackground: true,
       topInset: 56,
       bottomInset: 44,
     })
 
-    expect(css).toContain('background-color:')
+    expect(css).toContain('background-color: transparent')
     expect(css).toContain('font-size: 20px')
     expect(css).toContain('font-weight: 500')
     expect(css).toContain('font-family:')
@@ -759,6 +776,7 @@ describe('reader helpers', () => {
       textAlign: 'left',
       cjkWrapOptimize: false,
       hideScrollbar: false,
+      transparentBackground: false,
       topInset: 56,
       bottomInset: 44,
     })

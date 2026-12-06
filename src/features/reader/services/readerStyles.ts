@@ -19,7 +19,7 @@ export function readerFontStack(family: ReaderFontFamily): string {
 export function buildEpubReaderCss(style: ReaderContentStyle): string {
   return `
 html, body {
-  background-color: ${style.background} !important;
+  background-color: ${style.transparentBackground ? 'transparent' : style.background} !important;
   color: ${style.text} !important;
   ${style.hideScrollbar ? 'scrollbar-width: none !important;' : ''}
 }

@@ -19,7 +19,7 @@
 
 | 领域 | 表 | 用途 |
 |---|---|---|
-| 系统 | `app_settings` | 应用设置 |
+| 系统 | `app_settings` | 应用设置（键值 JSON；阅读器背景图使用 `reader.background`） |
 | 系统 | `schema_metadata` | 数据库与数据格式版本元信息 |
 | 书库 | `books` | 书籍元数据 |
 | 书库 | `book_files` | 书籍文件及托管路径 |

@@ -18,6 +18,7 @@ AppData/
    │  ├─ books/
    │  ├─ attachments/
    │  ├─ covers/
+   │  ├─ backgrounds/
    │  └─ exports/
    ├─ cache/
    │  ├─ thumbnails/
@@ -54,6 +55,7 @@ AppData/
 | `library/books/` | 是 | 是 | 书籍原文件 |
 | `library/attachments/` | 是 | 是 | 文档引用的通用附件 |
 | `library/covers/` | 是 | 是 | 持久化封面 |
+| `library/backgrounds/` | 是 | 是 | 阅读器背景图 |
 | `library/exports/` | 是 | 否 | 用户导出的中间产物 |
 | `cache/` | 否 | 否 | 可重建 |
 | `backups/` | 是 | — | 备份目标 |
@@ -91,6 +93,7 @@ AppData/
 | `infrastructure/database/repositories/book_repository.rs` | `BookRepository`：书籍列表与计数，软删除过滤 |
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
 | `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
+| `application/reader_background.rs` | `ReaderBackgroundService`：校验图片魔数与大小、托管到 `library/backgrounds/`、读写 `app_settings`、替换与清理旧图 |
 | `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
 
 路径规则：

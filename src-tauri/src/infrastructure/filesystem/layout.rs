@@ -12,6 +12,8 @@ pub struct StorageLayout {
     pub attachments_dir: PathBuf,
     pub covers_dir: PathBuf,
     #[allow(dead_code)]
+    pub backgrounds_dir: PathBuf,
+    #[allow(dead_code)]
     pub exports_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub backups_dir: PathBuf,
@@ -27,6 +29,7 @@ impl StorageLayout {
         let books_dir = library_dir.join("books");
         let attachments_dir = library_dir.join("attachments");
         let covers_dir = library_dir.join("covers");
+        let backgrounds_dir = library_dir.join("backgrounds");
         let exports_dir = library_dir.join("exports");
         let cache_dir = root.join("cache");
         let backups_dir = root.join("backups");
@@ -38,6 +41,7 @@ impl StorageLayout {
             &books_dir,
             &attachments_dir,
             &covers_dir,
+            &backgrounds_dir,
             &exports_dir,
             &cache_dir,
             &backups_dir,
@@ -53,6 +57,7 @@ impl StorageLayout {
             books_dir,
             attachments_dir,
             covers_dir,
+            backgrounds_dir,
             exports_dir,
             cache_dir,
             backups_dir,

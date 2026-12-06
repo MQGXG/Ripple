@@ -39,6 +39,10 @@
 - `reader_get_progress`
 - `reader_save_progress`
 - `reader_get_recent`
+- `reader_background_get`
+- `reader_background_save`
+- `reader_background_set_image`
+- `reader_background_clear`
 - `reader_notes_list`
 - `reader_notes_create`
 - `reader_notes_update`
@@ -56,6 +60,15 @@
 - 返回：`{ bookId, locatorJson, progressPercent, lastReadAt, updatedAt }`。
 - 错误码：`READER_BOOK_NOT_FOUND`、`READER_INVALID_PROGRESS`、`READER_INVALID_INPUT`。
 - 阅读器通过 `books_get_files` 取得 `relativePath`，再拼 `asset` URL。
+
+阅读器背景图约定：
+
+- `reader_background_get`：`{}` → `{ enabled, relativePath, opacity, fill, blur }`。
+- `reader_background_save`：`{ settings: { enabled, opacity, fill, blur } }` → 同上；`relativePath` 不能由前端改写。
+- `reader_background_set_image`：`{ input: { path } }` → 同上；只接受 PNG / JPG / WebP，≤ 10 MB，校验文件魔数后复制到 `library/backgrounds/`。
+- `reader_background_clear`：`{}` → 设置清空并删除托管文件。
+- `opacity` 0.05–1，`blur` 0–24，`fill` 为 `cover` / `contain` / `tile`。
+- 错误码：`READER_BACKGROUND_INVALID`。
 
 `reader_get_recent` 约定：
 

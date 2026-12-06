@@ -230,6 +230,16 @@ export interface ReaderNote {
   updatedAt: string
 }
 
+export type ReaderBackgroundFill = 'cover' | 'contain' | 'tile'
+
+export interface ReaderBackground {
+  enabled: boolean
+  relativePath: string | null
+  opacity: number
+  fill: ReaderBackgroundFill
+  blur: number
+}
+
 export interface ContentColorSettings {
   enabled: boolean
   quote: boolean

@@ -1,0 +1,31 @@
+{
+  "scope": "global",
+  "bookTxt": "龙族",
+  "bookEpub": "临时最小书籍（验证后删除）",
+  "txt": {
+    "opacity": 0.55,
+    "fill": "cover",
+    "blur": 4,
+    "backgroundSize": "cover",
+    "backgroundRepeat": "no-repeat",
+    "layerVisible": true
+  },
+  "epub": {
+    "opacity": 0.45,
+    "fill": "cover",
+    "blur": 0,
+    "iframeBodyBackground": "rgba(0, 0, 0, 0)",
+    "iframeHtmlBackground": "rgba(0, 0, 0, 0)",
+    "paragraphCount": 3
+  },
+  "storage": {
+    "imageDir": "library/backgrounds",
+    "settingsKey": "reader.background",
+    "maxBytes": 10485760,
+    "formats": ["png", "jpg", "webp"]
+  },
+  "cleanup": {
+    "backgroundFilesAfterClear": 0,
+    "settingsRowAfterClear": false
+  }
+}

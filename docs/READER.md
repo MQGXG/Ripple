@@ -155,6 +155,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - 阅读配色为项目原创：宣纸、青禾、墨色、雪白；每套有亮色与暗色两侧。
 - 配色模式：跟随外观 / 浅色 / 深色。阅读页可以使用与应用皮肤不同的明暗配色。
 - 自定义背景色：在预设配色之外可选取任意背景色；正文、强调色、边框、选区色按对比度自动推导，保证正文对比度 ≥ 4.5、强调色对比度 ≥ 3；选择任一预设配色会自动关闭自定义背景。只作用于阅读页根节点，不写入其他页面。
+- 阅读器背景图（全局）：图片复制到 `library/backgrounds/`，支持开关、透明度、铺满 / 完整 / 平铺、模糊；EPUB iframe 背景设为透明，正文显示在图片上层。按书籍单独设置、亮色 / 深色分别使用不同图片暂未实现。
 - 阅读页只在根节点局部覆盖语义 token，不修改 `App.vue` 或其他页面。
 - EPUB：`EpubReaderAdapter.setReaderStyle()` 通过 epub.js `themes.registerCss()` + `select()` / `update()` 注入 iframe，并在新 section 渲染时重新应用。
 - TXT / Markdown：同一套字号、行距、页宽、对齐、段间距作用在正文；章节按空行拆段。
@@ -175,6 +176,8 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/services/selectionToolbar.ts`       | 选区工具栏动作清单与归一化         |
 | `src/features/reader/services/readerStyles.ts`           | EPUB 样式生成、字体栈              |
 | `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板                  |
+| `src/features/reader/components/ReaderBackgroundPanel.vue` | 阅读器背景图设置          |
+| `src/features/reader/services/readerBackground.ts`       | 背景图 IPC 与共享状态               |
 | `src/features/reader/services/readerAdapter.ts`          | iframe 主题注入                    |
 | `src/features/reader/pages/ReaderPage.vue`               | 阅读页状态、TXT 排版、状态栏、全屏 |
 

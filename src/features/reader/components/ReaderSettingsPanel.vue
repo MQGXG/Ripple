@@ -10,6 +10,7 @@ import {
   readerSelectionActions,
   type ReaderSelectionAction,
 } from '@/features/reader/services/selectionToolbar'
+import ReaderBackgroundPanel from '@/features/reader/components/ReaderBackgroundPanel.vue'
 import {
   readerPalettes,
   resolveReaderPalette,
@@ -557,6 +558,8 @@ function toggleBehavior(
           <span class="text-[11px] text-ink/30">背景已覆盖当前配色</span>
         </div>
       </section>
+
+      <ReaderBackgroundPanel />
 
       <section>
         <p class="text-xs text-ink/50">配色模式</p>
