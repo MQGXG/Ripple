@@ -27,7 +27,11 @@
     "bandTop": 389.84375
   },
   "wheelSmall": {
-    "events": [40, 40, 40],
+    "events": [
+      40,
+      40,
+      40
+    ],
     "scrollTop": 332,
     "bandTop": 389.84375
   },
@@ -45,5 +49,18 @@
   "freeScroll": {
     "before": 0,
     "after": 120
+  },
+  "mask": {
+    "dim": 0.2,
+    "clearTop": 282.203,
+    "clearHeight": 32.296875,
+    "gradient": "linear-gradient(rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 282.203px, rgb(0,0,0) 282.203px, rgb(0,0,0) 314.5px, rgba(0,0,0,0.2) 314.5px, rgba(0,0,0,0.2) 100%)"
+  },
+  "colorTxtReference": {
+    "version": "3.8.14",
+    "dim": "0.2",
+    "method": "view-line opacity",
+    "background": "#f4ead7",
+    "text": "#000000"
   }
 }

@@ -260,6 +260,7 @@ const searchActiveIndex = ref(0)
 const searchBusy = ref(false)
 const searchError = ref<string | null>(null)
 const rulerTop = ref(0)
+const rulerMaskVersion = ref(0)
 let rulerWheelAccumulator = 0
 let rulerWheelTarget: number | null = null
 let rulerWheelResetTimer: number | null = null
@@ -275,6 +276,77 @@ const rulerHeight = computed(() =>
 const rulerLineHeight = computed(() =>
   Math.max(1, preferences.value.fontSize * preferences.value.lineHeight),
 )
+
+/** 找聚焦带中心附近真实文本行盒，避免遮罩切在半行上。 */
+function nearestTextLineRect(): { top: number; bottom: number; height: number } | null {
+  const viewer = textViewer.value
+  const page = pageRef.value
+
+  if (!viewer || !page) return null
+
+  const pageRect = page.getBoundingClientRect()
+  const viewerRect = viewer.getBoundingClientRect()
+  const x = viewerRect.left + viewerRect.width / 2
+  const y = pageRect.top + rulerTop.value + rulerHeight.value / 2
+  const element = document.elementFromPoint(x, y)
+  const paragraph = element?.closest?.('[data-text-start]')
+
+  if (!(paragraph instanceof HTMLElement)) return null
+
+  const range = document.createRange()
+  range.selectNodeContents(paragraph)
+  const rects = [...range.getClientRects()].filter(
+    (rect) => rect.width > 1 && rect.height > 1,
+  )
+
+  if (rects.length === 0) return null
+
+  const containing = rects.find((rect) => y >= rect.top && y <= rect.bottom)
+  const rect =
+    containing ??
+    rects.reduce((best, item) =>
+      Math.abs((item.top + item.bottom) / 2 - y) <
+      Math.abs((best.top + best.bottom) / 2 - y)
+        ? item
+        : best,
+    )
+
+  return { top: rect.top, bottom: rect.bottom, height: rect.height }
+}
+
+const textRulerMaskStyle = computed<Record<string, string> | undefined>(() => {
+  void rulerMaskVersion.value
+
+  if (!preferences.value.readingRuler || mode.value !== 'text') return undefined
+
+  const viewer = textViewer.value
+  const page = pageRef.value
+
+  if (!viewer || !page) return undefined
+
+  const viewerRect = viewer.getBoundingClientRect()
+  const pageRect = page.getBoundingClientRect()
+  const height = Math.max(1, viewerRect.height)
+  const offsetTop = viewerRect.top - pageRect.top
+  const lineRect = nearestTextLineRect()
+  const fixedTop = rulerTop.value - offsetTop
+  const top = Math.min(
+    height,
+    Math.max(0, lineRect ? lineRect.top - viewerRect.top : fixedTop),
+  )
+  const clearHeight = lineRect
+    ? Math.max(lineRect.height, rulerLineHeight.value) *
+      Math.max(1, preferences.value.rulerFocusLines)
+    : rulerHeight.value
+  const bottom = Math.min(height, Math.max(top, top + clearHeight))
+  const dim = Math.min(1, Math.max(0, preferences.value.rulerDimOpacity))
+  const gradient = `linear-gradient(to bottom, rgba(0, 0, 0, ${dim}) 0px, rgba(0, 0, 0, ${dim}) ${top}px, rgba(0, 0, 0, 1) ${top}px, rgba(0, 0, 0, 1) ${bottom}px, rgba(0, 0, 0, ${dim}) ${bottom}px, rgba(0, 0, 0, ${dim}) 100%)`
+
+  return {
+    maskImage: gradient,
+    WebkitMaskImage: gradient,
+  }
+})
 const fullscreen = ref(false)
 const chromeVisible = ref(true)
 let chromeHideTimer: number | null = null
@@ -1763,6 +1835,7 @@ function centerRuler() {
   const contentBottom = rect.height - chromeBottomInset.value
 
   setRulerTop(contentTop + (contentBottom - contentTop - rulerHeight.value) / 2)
+  rulerMaskVersion.value += 1
 }
 
 function resetRulerWheelState() {
@@ -1782,6 +1855,7 @@ function scheduleRulerWheelReset() {
     rulerWheelResetTimer = null
     rulerWheelAccumulator = 0
     rulerWheelTarget = null
+    rulerMaskVersion.value += 1
   }, 220)
 }
 
@@ -1923,6 +1997,7 @@ watch(
   () => preferences.value.readingRuler,
   (enabled) => {
     resetRulerWheelState()
+    rulerMaskVersion.value += 1
 
     if (enabled) void nextTick(centerRuler)
   },
@@ -1930,10 +2005,14 @@ watch(
 
 watch([rulerHeight, () => preferences.value.rulerFocusLines], () => {
   if (preferences.value.readingRuler) setRulerTop(rulerTop.value)
+
+  rulerMaskVersion.value += 1
 })
 
 function clampRuler() {
   if (preferences.value.readingRuler) setRulerTop(rulerTop.value)
+
+  rulerMaskVersion.value += 1
 }
 
 function searchTextBook(query: string): ReaderSearchMatch[] {
@@ -3957,6 +4036,18 @@ watch(
   },
 )
 
+watch(
+  [
+    () => preferences.value.chromePinned,
+    () => preferences.value.stickyChapterTitle,
+    chromeVisible,
+  ],
+  async () => {
+    await nextTick()
+    rulerMaskVersion.value += 1
+  },
+)
+
 onMounted(() => {
   void openReader()
   void loadBackground(bookId.value)
@@ -4060,33 +4151,36 @@ onUnmounted(() => {
     ></div>
 
     <template v-if="preferences.readingRuler">
-      <div
-        class="pointer-events-none absolute inset-x-0 top-0 z-[12]"
-        :style="{
-          height: `${rulerTop}px`,
-          backgroundColor: 'var(--ripple-canvas)',
-          opacity: 1 - preferences.rulerDimOpacity,
-          transition: preferences.rulerTransitionEnabled
-            ? 'height 180ms ease, opacity 180ms ease'
-            : undefined,
-        }"
-        aria-hidden="true"
-      ></div>
-      <div
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-[12]"
-        :style="{
-          top: `${rulerTop + rulerHeight}px`,
-          backgroundColor: 'var(--ripple-canvas)',
-          opacity: 1 - preferences.rulerDimOpacity,
-          transition: preferences.rulerTransitionEnabled
-            ? 'top 180ms ease, opacity 180ms ease'
-            : undefined,
-        }"
-        aria-hidden="true"
-      ></div>
+      <template v-if="mode !== 'text'">
+        <div
+          class="pointer-events-none absolute inset-x-0 top-0 z-[12]"
+          :style="{
+            height: `${rulerTop}px`,
+            backgroundColor: 'var(--ripple-canvas)',
+            opacity: 1 - preferences.rulerDimOpacity,
+            transition: preferences.rulerTransitionEnabled
+              ? 'height 180ms ease, opacity 180ms ease'
+              : undefined,
+          }"
+          aria-hidden="true"
+        ></div>
+        <div
+          class="pointer-events-none absolute inset-x-0 bottom-0 z-[12]"
+          :style="{
+            top: `${rulerTop + rulerHeight}px`,
+            backgroundColor: 'var(--ripple-canvas)',
+            opacity: 1 - preferences.rulerDimOpacity,
+            transition: preferences.rulerTransitionEnabled
+              ? 'top 180ms ease, opacity 180ms ease'
+              : undefined,
+          }"
+          aria-hidden="true"
+        ></div>
+      </template>
       <div
         data-reader-ruler
-        class="pointer-events-none absolute inset-x-0 z-[13] border-y border-line/40"
+        class="pointer-events-none absolute inset-x-0 z-[13]"
+        :class="mode === 'text' ? '' : 'border-y border-line/40'"
         :style="{
           top: `${rulerTop}px`,
           height: `${rulerHeight}px`,
@@ -4297,6 +4391,11 @@ onUnmounted(() => {
           :style="{
             paddingLeft: `${preferences.horizontalInset}px`,
             paddingRight: `${preferences.horizontalInset}px`,
+            opacity:
+              preferences.readingRuler && preferences.rulerDimStickyTitle
+                ? preferences.rulerDimOpacity
+                : 1,
+            transition: preferences.rulerTransitionEnabled ? 'opacity 180ms ease' : undefined,
           }"
         >
           <h2
@@ -4315,7 +4414,7 @@ onUnmounted(() => {
           data-text-viewer
           class="min-h-0 flex-1 overflow-y-auto"
           :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
-          :style="textViewerStyle"
+          :style="[textViewerStyle, textRulerMaskStyle]"
           @scroll.passive="onTextScroll"
           @wheel="onTextViewerWheel"
           @pointerdown="pauseAutoScrollOnInteraction"
