@@ -220,6 +220,16 @@ export interface TermHighlight {
   updatedAt: string
 }
 
+export interface ReaderNote {
+  id: string
+  bookId: string
+  locatorJson: string
+  quote: string
+  content: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ContentColorSettings {
   enabled: boolean
   quote: boolean

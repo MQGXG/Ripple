@@ -47,6 +47,8 @@ import {
   NoteSchema,
   ReadingProgressSchema,
   ReadingStatsSchema,
+  ReaderNoteListSchema,
+  ReaderNoteSchema,
   RecentBookSchema,
   TagSchema,
   TagUsageListSchema,
@@ -527,6 +529,23 @@ describe('reader helpers', () => {
     expect(registry.get('ripple-term-rose')?.ranges[0]?.toString()).toBe('你好')
 
     root.remove()
+  })
+
+  it('accepts reader note payloads', () => {
+    const note = {
+      id: 'reader-note-1',
+      bookId: 'book-1',
+      locatorJson: '{"type":"text","chapter":0,"offset":1,"length":4}',
+      quote: '一段原文',
+      content: '我的想法',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+
+    expect(ReaderNoteSchema.parse(note)).toEqual(note)
+    expect(ReaderNoteListSchema.parse([note])).toEqual([note])
+    expect(ReaderNoteSchema.safeParse({ ...note, quote: undefined }).success).toBe(false)
+    expect(ReaderNoteSchema.safeParse({ ...note, content: '' }).success).toBe(true)
   })
 
   it('normalizes reader preferences and clamps unsafe values', () => {    expect(normalizeReaderPreferences(null)).toEqual(defaultReaderPreferences)

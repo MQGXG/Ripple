@@ -8,6 +8,7 @@ pub mod citation_repository;
 pub mod excerpt_repository;
 pub mod highlight_repository;
 pub mod note_repository;
+pub mod reader_note_repository;
 pub mod reading_progress_repository;
 pub mod reading_stats_repository;
 pub mod tag_repository;

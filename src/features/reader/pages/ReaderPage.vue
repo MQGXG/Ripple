@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Commands } from '@/services/ipc/commands'
@@ -33,6 +33,7 @@ import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterR
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
 import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHighlightPanel.vue'
 import TermHighlightEditDialog from '@/features/reader/components/TermHighlightEditDialog.vue'
+import ReaderNoteComposer from '@/features/reader/components/ReaderNoteComposer.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
@@ -56,6 +57,12 @@ import {
   type ReaderCommand,
 } from '@/features/reader/services/readerCommands'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
+import {
+  createReaderNote,
+  deleteReaderNote,
+  listReaderNotes,
+  updateReaderNote,
+} from '@/features/reader/services/readerNotes'
 import { recordReadingSession } from '@/features/stats/services/stats'
 import {
   applyContentColors,
@@ -92,6 +99,7 @@ import type {
   Excerpt,
   Highlight,
   HighlightAnnotation,
+  ReaderNote,
   TermHighlight,
 } from '@/types/app'
 import { formatBytes } from '@/utils/format'
@@ -153,6 +161,19 @@ const excerptBusy = ref(false)
 const excerptError = ref<string | null>(null)
 const editingExcerptId = ref<string | null>(null)
 const excerptNoteDraft = ref('')
+const readerNotes = ref<ReaderNote[]>([])
+const readerNoteBusy = ref(false)
+const readerNoteError = ref<string | null>(null)
+const editingReaderNoteId = ref<string | null>(null)
+const readerNoteDraft = ref('')
+const noteComposer = reactive({
+  open: false,
+  editingId: null as string | null,
+  quote: '',
+  content: '',
+  locatorJson: '',
+  rect: undefined as ReaderSelection['rect'],
+})
 const readerSettingsOpen = ref(false)
 const chapterRulesOpen = ref(false)
 const moreMenuOpen = ref(false)
@@ -474,6 +495,20 @@ const excerptItems = computed<ReaderExcerptItem[]>(() =>
   })),
 )
 
+const readerNoteGroups = computed(() => {
+  const groups = new Map<string, { key: string; label: string; notes: ReaderNote[] }>()
+
+  for (const note of readerNotes.value) {
+    const label = locatorLabel(parseReaderLocator(note.locatorJson))
+    const key = label
+    const group = groups.get(key) ?? { key, label, notes: [] }
+    group.notes.push(note)
+    groups.set(key, group)
+  }
+
+  return [...groups.values()]
+})
+
 function beginReadingSession(bookId: string) {
   stopReadingSession()
   const now = Date.now()
@@ -648,6 +683,12 @@ async function openReader() {
     }
 
     try {
+      readerNotes.value = await listReaderNotes(bookId.value)
+    } catch {
+      readerNotes.value = []
+    }
+
+    try {
       termHighlights.value = await listTermHighlights(bookId.value)
     } catch {
       termHighlights.value = []
@@ -713,6 +754,10 @@ function handleBookChange(next: string, previous: string) {
   bookmarks.value = []
   highlights.value = []
   excerpts.value = []
+  readerNotes.value = []
+  editingReaderNoteId.value = null
+  readerNoteDraft.value = ''
+  noteComposer.open = false
   editingHighlightId.value = null
   annotationDraft.value = ''
   editingExcerptId.value = null
@@ -1967,8 +2012,114 @@ async function annotateSelection() {
   }
 }
 
-async function createExcerptFromSelection() {
+function openReaderNoteComposer() {
   const selected = selection.value
+
+  if (!selected) return
+
+  const locator = selectionLocator(selected)
+
+  if (!locator) return
+
+  noteComposer.open = true
+  noteComposer.editingId = null
+  noteComposer.quote = selected.text.slice(0, 2_000)
+  noteComposer.content = ''
+  noteComposer.locatorJson = JSON.stringify(locator)
+  noteComposer.rect = selected.rect
+  selection.value = null
+  adapter.clearSelection()
+  window.getSelection()?.removeAllRanges()
+}
+
+async function saveReaderNoteFromComposer(content: string) {
+  if (readerNoteBusy.value) return
+
+  readerNoteBusy.value = true
+  readerNoteError.value = null
+
+  try {
+    if (noteComposer.editingId) {
+      const updated = await updateReaderNote(noteComposer.editingId, content)
+      readerNotes.value = readerNotes.value.map((note) =>
+        note.id === updated.id ? updated : note,
+      )
+    } else {
+      const created = await createReaderNote({
+        bookId: bookId.value,
+        locatorJson: noteComposer.locatorJson,
+        quote: noteComposer.quote,
+        content,
+      })
+      readerNotes.value = [...readerNotes.value, created]
+      openSidebar('notes')
+    }
+
+    noteComposer.open = false
+  } catch (cause) {
+    readerNoteError.value = toIpcError(cause).message
+  } finally {
+    readerNoteBusy.value = false
+  }
+}
+
+async function selectReaderNote(note: ReaderNote) {
+  const locator = parseReaderLocator(note.locatorJson)
+
+  if (locator) {
+    await applyLocator(locator)
+  }
+}
+
+function editReaderNote(note: ReaderNote) {
+  editingReaderNoteId.value = note.id
+  readerNoteDraft.value = note.content
+}
+
+async function saveReaderNote(note: ReaderNote) {
+  if (readerNoteBusy.value) return
+
+  readerNoteBusy.value = true
+  readerNoteError.value = null
+
+  try {
+    const updated = await updateReaderNote(note.id, readerNoteDraft.value)
+    readerNotes.value = readerNotes.value.map((item) =>
+      item.id === updated.id ? updated : item,
+    )
+    editingReaderNoteId.value = null
+    readerNoteDraft.value = ''
+  } catch (cause) {
+    readerNoteError.value = toIpcError(cause).message
+  } finally {
+    readerNoteBusy.value = false
+  }
+}
+
+async function deleteReaderNoteItem(note: ReaderNote) {
+  if (readerNoteBusy.value) return
+
+  if (!window.confirm('删除这条阅读笔记？')) return
+
+  readerNoteBusy.value = true
+  readerNoteError.value = null
+
+  try {
+    await deleteReaderNote(note.id)
+    readerNotes.value = readerNotes.value.filter((item) => item.id !== note.id)
+
+    if (editingReaderNoteId.value === note.id) {
+      editingReaderNoteId.value = null
+      readerNoteDraft.value = ''
+    }
+  } catch (cause) {
+    readerNoteError.value = toIpcError(cause).message
+  } finally {
+    readerNoteBusy.value = false
+  }
+}
+
+async function createExcerptFromSelection() {  const selected = selection.value
 
   if (!selected || excerptBusy.value) return
 
@@ -2754,6 +2905,12 @@ onUnmounted(() => {
       :bookmarks="bookmarks"
       :highlight-groups="highlightGroups"
       :excerpt-items="excerptItems"
+      :reader-notes="readerNotes"
+      :reader-note-groups="readerNoteGroups"
+      :reader-note-busy="readerNoteBusy"
+      :reader-note-error="readerNoteError"
+      :editing-reader-note-id="editingReaderNoteId"
+      :reader-note-draft="readerNoteDraft"
       :term-groups="termHighlights"
       :content-color-enabled="contentColorSettings.enabled"
       :term-busy="termGroupBusy"
@@ -2785,8 +2942,13 @@ onUnmounted(() => {
       @delete-excerpt="deleteExcerptItem"
       @update:annotation-draft="annotationDraft = $event"
       @update:excerpt-note-draft="excerptNoteDraft = $event"
+      @update:reader-note-draft="readerNoteDraft = $event"
       @save-annotation="saveAnnotation"
       @save-excerpt-note="saveExcerptNote"
+      @select-reader-note="selectReaderNote"
+      @edit-reader-note="editReaderNote"
+      @delete-reader-note="deleteReaderNoteItem"
+      @save-reader-note="saveReaderNote"
       @create-term-group="openCreateTermGroup"
       @edit-term-group="openEditTermGroup"
       @delete-term-group="deleteTermGroup"
@@ -2937,6 +3099,17 @@ onUnmounted(() => {
         @split="splitTermGroup"
       />
 
+      <ReaderNoteComposer
+        v-if="noteComposer.open"
+        :quote="noteComposer.quote"
+        :content="noteComposer.content"
+        :busy="readerNoteBusy"
+        :error="readerNoteError"
+        :rect="noteComposer.rect"
+        @save="saveReaderNoteFromComposer"
+        @cancel="noteComposer.open = false"
+      />
+
       <ReaderSelectionToolbar
         v-if="selection"
         :selection="selection"
@@ -2948,6 +3121,7 @@ onUnmounted(() => {
         @highlight="highlightSelection"
         @excerpt="createExcerptFromSelection"
         @annotate="annotateSelection"
+        @note="openReaderNoteComposer"
         @color-term="openTermHighlightsFromSelection"
         @cancel="cancelSelection"
       />

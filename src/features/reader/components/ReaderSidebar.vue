@@ -2,9 +2,13 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
-import type { Bookmark, Excerpt, Highlight, HighlightAnnotation, TermHighlight } from '@/types/app'
+import type { Bookmark, Excerpt, Highlight, HighlightAnnotation, ReaderNote, TermHighlight } from '@/types/app'
 import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
-import type { ReaderExcerptItem, ReaderSidebarTab } from './readerSidebarTypes'
+import type {
+  ReaderExcerptItem,
+  ReaderNoteGroup,
+  ReaderSidebarTab,
+} from './readerSidebarTypes'
 import { termColorVar } from '@/theme/termColors'
 
 interface HighlightGroup {
@@ -20,6 +24,12 @@ const props = defineProps<{
   bookmarks: Bookmark[]
   highlightGroups: HighlightGroup[]
   excerptItems: ReaderExcerptItem[]
+  readerNotes: ReaderNote[]
+  readerNoteGroups: ReaderNoteGroup[]
+  readerNoteBusy: boolean
+  readerNoteError: string | null
+  editingReaderNoteId: string | null
+  readerNoteDraft: string
   termGroups: TermHighlight[]
   contentColorEnabled: boolean
   termBusy: boolean
@@ -53,8 +63,13 @@ const emit = defineEmits<{
   deleteExcerpt: [excerpt: Excerpt]
   'update:annotationDraft': [value: string]
   'update:excerptNoteDraft': [value: string]
+  'update:readerNoteDraft': [value: string]
   saveAnnotation: [highlight: Highlight]
   saveExcerptNote: [excerpt: Excerpt]
+  selectReaderNote: [note: ReaderNote]
+  editReaderNote: [note: ReaderNote]
+  deleteReaderNote: [note: ReaderNote]
+  saveReaderNote: [note: ReaderNote]
   removeAnnotation: [highlight: Highlight, annotation: HighlightAnnotation]
   updateHighlightColor: [highlight: Highlight, color: string]
   createTermGroup: []
@@ -89,6 +104,7 @@ const tabs = computed(() => [
     count: props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
   },
   { id: 'excerpts' as const, label: '摘录', count: props.excerptItems.length },
+  { id: 'notes' as const, label: '笔记', count: props.readerNotes.length },
   { id: 'terms' as const, label: '高亮词', count: props.termGroups.length },
 ])
 
@@ -114,6 +130,10 @@ function onAnnotationInput(event: Event) {
 
 function onExcerptNoteInput(event: Event) {
   emit('update:excerptNoteDraft', (event.target as HTMLTextAreaElement).value)
+}
+
+function onReaderNoteInput(event: Event) {
+  emit('update:readerNoteDraft', (event.target as HTMLTextAreaElement).value)
 }
 
 async function scrollActiveIntoView() {
@@ -300,6 +320,75 @@ watch(
           >
             查看全部摘录
           </RouterLink>
+        </div>
+      </template>
+
+      <template v-else-if="tab === 'notes'">
+        <p v-if="readerNoteError" class="mb-2 text-xs text-danger">{{ readerNoteError }}</p>
+        <p v-if="readerNotes.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
+          选中正文后点「笔记」，即可把想法锚定到原文。
+        </p>
+        <div v-else class="space-y-4">
+          <section v-for="group in readerNoteGroups" :key="group.key">
+            <h3 class="mb-1 px-1 text-[11px] tracking-wide text-ink/35">{{ group.label }}</h3>
+            <ul class="space-y-2">
+              <li
+                v-for="note in group.notes"
+                :key="note.id"
+                class="rounded-md border border-line p-2"
+              >
+                <button
+                  type="button"
+                  class="w-full text-left"
+                  @click="emit('selectReaderNote', note)"
+                >
+                  <span class="block border-l-2 border-accent/40 pl-2 text-xs leading-5 text-ink/45">
+                    {{ note.quote }}
+                  </span>
+                  <span class="mt-1.5 block text-sm leading-6 text-ink/75">
+                    {{ note.content }}
+                  </span>
+                </button>
+                <div class="mt-1.5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    :disabled="readerNoteBusy"
+                    @click="emit('editReaderNote', note)"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                    :disabled="readerNoteBusy"
+                    @click="emit('deleteReaderNote', note)"
+                  >
+                    删除
+                  </button>
+                </div>
+
+                <div v-if="editingReaderNoteId === note.id" class="mt-2 space-y-2">
+                  <textarea
+                    :value="readerNoteDraft"
+                    rows="3"
+                    class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+                    placeholder="修改笔记…"
+                    @input="onReaderNoteInput"
+                  ></textarea>
+                  <div class="flex justify-end">
+                    <Button
+                      size="sm"
+                      :disabled="readerNoteBusy"
+                      @click="emit('saveReaderNote', note)"
+                    >
+                      保存笔记
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
         </div>
       </template>
 
@@ -531,6 +620,7 @@ watch(
         <template v-if="tab === 'toc'">共 {{ tocItems.length }} 章</template>
         <template v-else-if="tab === 'bookmarks'">共 {{ bookmarks.length }} 条书签</template>
         <template v-else-if="tab === 'excerpts'">共 {{ excerptItems.length }} 条摘录</template>
+        <template v-else-if="tab === 'notes'">共 {{ readerNotes.length }} 条笔记</template>
         <template v-else-if="tab === 'terms'">共 {{ termGroups.length }} 个高亮词</template>
         <template v-else>共 {{ totalHighlights }} 条标注</template>
       </span>

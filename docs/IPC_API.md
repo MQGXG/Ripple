@@ -39,6 +39,10 @@
 - `reader_get_progress`
 - `reader_save_progress`
 - `reader_get_recent`
+- `reader_notes_list`
+- `reader_notes_create`
+- `reader_notes_update`
+- `reader_notes_delete`
 - `reading_session_record`
 - `reading_stats_get`
 - `reading_goals_set`
@@ -57,6 +61,15 @@
 
 - 入参：`{ limit?: number }`，默认 20，最大 100。
 - 返回：`{ bookId, title, format, progressPercent, lastReadAt }[]`，按最后阅读时间倒序，只含未删除书籍。
+
+阅读笔记约定：
+
+- `reader_notes_list`：`{ bookId }` → `ReaderNote[]`，按创建时间正序。
+- `reader_notes_create`：`{ input: { bookId, locatorJson, quote, content } }` → `ReaderNote`。
+- `reader_notes_update`：`{ input: { id, content } }` → `ReaderNote`。
+- `reader_notes_delete`：`{ id }` → `void`，软删除。
+- `quote` ≤ 2,000 字符，`content` 1–10,000 字符，`locatorJson` 必须是合法 JSON 且 ≤ 8 KB。
+- 错误码：`READER_NOTE_BOOK_NOT_FOUND`、`READER_NOTE_NOT_FOUND`、`READER_NOTE_INVALID_INPUT`。
 
 阅读统计约定：
 

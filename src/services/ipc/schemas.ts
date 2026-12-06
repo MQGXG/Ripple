@@ -102,6 +102,18 @@ export const RecentBookSchema = z.object({
 
 export const RecentBookListSchema = z.array(RecentBookSchema)
 
+export const ReaderNoteSchema = z.object({
+  id: z.string(),
+  bookId: z.string(),
+  locatorJson: z.string(),
+  quote: z.string(),
+  content: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const ReaderNoteListSchema = z.array(ReaderNoteSchema)
+
 export const DailyReadingSchema = z.object({
   date: z.string(),
   seconds: z.number().int().nonnegative(),

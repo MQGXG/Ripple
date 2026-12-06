@@ -15,6 +15,7 @@ const emit = defineEmits<{
   highlight: []
   excerpt: []
   annotate: []
+  note: []
   colorTerm: []
   cancel: []
 }>()
@@ -132,6 +133,14 @@ onMounted(() => {
       @click="emit('annotate')"
     >
       批注
+    </button>
+    <button
+      type="button"
+      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      :disabled="busy"
+      @click="emit('note')"
+    >
+      笔记
     </button>
     <button
       type="button"

@@ -38,6 +38,7 @@
 | 写作 | `document_assets` | 文档引用的图片等资源 |
 | 知识 | `excerpts` | 从书籍或资料中摘录的内容 |
 | 知识 | `notes` | 独立笔记 |
+| 阅读 | `reader_notes` | 锚定原文的阅读笔记 |
 | 知识 | `knowledge_cards` | 知识卡片 |
 | 知识 | `tags` | 标签 |
 | 知识 | `entity_tags` | 标签与实体关联 |
@@ -122,6 +123,12 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 `id`、`highlight_id`、`book_id`、`content`、`created_at`、`updated_at`、`deleted_at`
 
+### `reader_notes`
+
+`id`、`book_id`、`locator_json`、`quote`、`content`、`created_at`、`updated_at`、`deleted_at`
+
+锚定原文的阅读笔记。`locator_json` 复用阅读定位结构，`quote` 保存选中的原文片段，`content` 是用户笔记正文；与知微独立笔记 `notes` 分开。
+
 ## 4. 多态关系表的完整性
 
 `entity_tags`、`relations`、`citations` 等表可能关联多种实体类型。SQLite 普通外键无法校验多态目标是否真实存在。
@@ -183,7 +190,7 @@ V1 可评估：
 - 版本：`schema_metadata.schema_version = '1'`
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
-- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

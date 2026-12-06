@@ -1,0 +1,30 @@
+{
+  "createdNote": {
+    "quote": "路明非",
+    "content": "这是我的阅读笔记",
+    "group": "第一章 测试"
+  },
+  "selectionComposer": {
+    "selectedText": "路明非",
+    "opened": true
+  },
+  "sidebar": {
+    "tab": "笔记",
+    "groupedByChapter": true,
+    "showsQuote": true,
+    "showsContent": true,
+    "actions": ["编辑", "删除"]
+  },
+  "edit": {
+    "before": "这是我的阅读笔记",
+    "after": "修改后的笔记"
+  },
+  "delete": {
+    "remaining": 0
+  },
+  "cleanup": {
+    "remainingNotes": 0,
+    "remainingSessions": 0,
+    "books": ["龙族"]
+  }
+}

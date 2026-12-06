@@ -545,3 +545,28 @@ IPC：
 | `src/styles/tokens.css`                                                 | 上色 token 与 `::highlight` 规则 |
 
 验证记录见 [内容上色验证](validation/term-highlights/README.md)。
+
+## 18. 阅读笔记（锚定原文）
+
+- 与知微独立笔记分开，阅读笔记必须关联书籍与原文定位。
+- 数据使用 `reader_notes`：`book_id`、`locator_json`、`quote`、`content`。
+- 选区浮条新增「笔记」：
+  - 打开浮动笔记框，显示引用文字与正文输入；
+  - `Ctrl / Cmd + Enter` 保存，`Esc` 取消。
+- 侧栏新增「笔记」页签：
+  - 按章节 / 页码分组，显示引用与笔记正文；
+  - 点击笔记回到原文定位；
+  - 支持编辑与删除。
+- 新建笔记后自动打开侧栏笔记页签。
+- 支持 TXT / Markdown、EPUB、PDF，定位复用现有 `ReaderLocator`。
+
+相关文件：
+
+| 位置                                                                    | 内容               |
+| ----------------------------------------------------------------------- | ------------------ |
+| `src-tauri/src/application/reader_notes.rs`                             | 阅读笔记校验与编排 |
+| `src-tauri/src/infrastructure/database/repositories/reader_note_repository.rs` | 阅读笔记持久化 |
+| `src/features/reader/services/readerNotes.ts`                           | 前端阅读笔记 service |
+| `src/features/reader/components/ReaderNoteComposer.vue`                 | 选区浮动笔记框     |
+
+验证记录见 [阅读笔记验证](validation/reader-notes-anchored/README.md)。
