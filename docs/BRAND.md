@@ -143,19 +143,21 @@
 
 | 用途 | 文件 |
 | --- | --- |
-| 原始 SVG | `docs/images/app-icon.svg`（1147×860） |
-| 方形裁切 SVG | `docs/images/app-icon-square.svg` |
-| 应用内 Logo | `src/assets/logo.svg` |
-| 1024 母版 PNG | `docs/images/app-icon.png` |
+| 原始 SVG | `docs/images/app-icon.svg`（1147×860，奶油底原稿） |
+| 透明方形 SVG | `docs/images/app-icon-square.svg`（镂空遮罩，透明底） |
+| 应用内 Logo | `src/assets/logo.svg`（透明底） |
+| 1024 母版 PNG | `docs/images/app-icon.png`（透明底） |
 | Tauri 图标集 | `src-tauri/icons/`（ICO / ICNS / PNG） |
 
 重新生成：
 
 ```powershell
-pnpm tauri icon docs/images/app-icon-square.svg -o src-tauri/icons
+pnpm tauri icon docs/images/app-icon-square.svg -o src-tauri/icons --ios-color '#e4dfc2'
 ```
 
-应用内 Logo 用于侧栏展开态与收起态，使用方形裁切版本，圆角容器内显示。
+- Windows / macOS 保留透明通道。
+- iOS 图标要求不透明，使用 `--ios-color '#e4dfc2'` 补奶油底。
+- 应用内 Logo 使用透明方形版本，侧栏展开态与收起态都直接显示 R 形丝带，不再带奶油方块。
 
 ## 8. 字体
 
