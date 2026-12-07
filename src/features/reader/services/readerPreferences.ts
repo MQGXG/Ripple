@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { defaultReaderPaletteId, readerPalettes } from '@/theme/readerPalettes'
 import { normalizeHexColor } from '@/theme/colorMath'
 import {
@@ -122,7 +123,7 @@ export const defaultReaderPreferences: ReaderPreferences = {
   selectionActions: [...defaultSelectionActions],
 }
 
-const STORAGE_KEY = 'ripple.reader.preferences'
+const STORAGE_KEY = SettingsKeys.readerPreferences
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
@@ -385,19 +386,19 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
 }
 
 export function loadReaderPreferences(): ReaderPreferences {
-  if (typeof localStorage === 'undefined') return { ...defaultReaderPreferences }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? normalizeReaderPreferences(JSON.parse(raw)) : { ...defaultReaderPreferences }
+    const raw = getSetting(STORAGE_KEY)
+    return raw
+      ? normalizeReaderPreferences(JSON.parse(raw))
+      : { ...defaultReaderPreferences }
   } catch {
     return { ...defaultReaderPreferences }
   }
 }
 
 export function saveReaderPreferences(preferences: ReaderPreferences): void {
-  if (typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences))
+    setSetting(STORAGE_KEY, JSON.stringify(preferences))
   } catch {
     // 阅读偏好写入失败不阻断阅读。
   }

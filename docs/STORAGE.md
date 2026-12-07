@@ -94,6 +94,7 @@ AppData/
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
 | `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
 | `application/reader_background.rs` | `ReaderBackgroundService`：校验图片魔数与大小、托管到 `library/backgrounds/`、读写 `app_settings`、替换与清理旧图 |
+| `application/settings.rs` | `SettingsService`：只读写 `ui.` 前缀的前端设置，白名单键 + JSON 校验，值上限 64 KB |
 | `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
 
 路径规则：
@@ -103,3 +104,11 @@ AppData/
 - 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
 
 测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、PDF 头校验、重复导入拦截、解析失败无残留。
+
+## 8. 设置存储
+
+- 用户设置（外观、阅读排版、章节规则、伴读窗口开关）写入 SQLite `app_settings`，键统一使用 `ui.` 前缀，值为 JSON 文本。
+- 前端启动时通过 `settings_get_all` 一次读取，写入经 250ms 合并后调用 `settings_set`；后端只接受白名单键。
+- 旧版 `localStorage` 键（`ripple.appearance`、`ripple.reader.preferences`、`ripple.reader.chapterRules`、`ripple.reader.companion.*`）在首次启动时迁移到数据库，写入成功后才删除旧键；迁移失败保留旧键，下次启动重试。
+- `localStorage` 只保留纯 UI 状态：侧栏、书库视图/排序/分组、窗口位置、临时面板开关。
+- 备份只需覆盖 `app.sqlite` 即可包含全部用户设置；`localStorage` 中的 UI 状态不进入备份。

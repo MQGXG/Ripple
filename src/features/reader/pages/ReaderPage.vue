@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
+import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { libraryAssetUrl } from '@/services/ipc/assets'
 import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
 import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
@@ -147,13 +148,13 @@ const detached = isDetachedReaderWindow()
 const companion = isCompanionWindow()
 const windowBoundsKey = companion ? 'companion' : bookId.value
 
-const COMPANION_TOP_KEY = 'ripple.reader.companion.alwaysOnTop'
-const COMPANION_TASKBAR_KEY = 'ripple.reader.companion.skipTaskbar'
-const COMPANION_DIM_KEY = 'ripple.reader.companion.dimOnLeave'
+const COMPANION_TOP_KEY = SettingsKeys.companionAlwaysOnTop
+const COMPANION_TASKBAR_KEY = SettingsKeys.companionSkipTaskbar
+const COMPANION_DIM_KEY = SettingsKeys.companionDimOnLeave
 
 function loadCompanionFlag(key: string, fallback: boolean): boolean {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = getSetting(key)
     return raw === null ? fallback : raw === 'true'
   } catch {
     return fallback
@@ -162,7 +163,7 @@ function loadCompanionFlag(key: string, fallback: boolean): boolean {
 
 function saveCompanionFlag(key: string, value: boolean): void {
   try {
-    localStorage.setItem(key, String(value))
+    setSetting(key, String(value))
   } catch {
     // 偏好持久化失败不影响窗口行为。
   }

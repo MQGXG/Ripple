@@ -1,5 +1,6 @@
 import { computed, ref, watchEffect } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { findSkin, skins, type Skin } from './skins'
 
 export type ThemeMode = 'light' | 'dark' | 'auto'
@@ -9,7 +10,7 @@ interface StoredAppearance {
   skin?: string
 }
 
-const STORAGE_KEY = 'ripple.appearance'
+const STORAGE_KEY = SettingsKeys.appearance
 
 const theme = ref<ThemeMode>('light')
 const skinId = ref('default')
@@ -17,7 +18,7 @@ const systemDark = ref(false)
 
 function loadStored(): StoredAppearance {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = getSetting(STORAGE_KEY)
     return raw ? (JSON.parse(raw) as StoredAppearance) : {}
   } catch {
     return {}
@@ -85,7 +86,7 @@ watchEffect(() => {
   }
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: theme.value, skin: skinId.value }))
+    setSetting(STORAGE_KEY, JSON.stringify({ theme: theme.value, skin: skinId.value }))
   } catch {
     // 主题偏好写入失败不阻断界面。
   }

@@ -17,6 +17,10 @@ export const StorageInfoSchema = z.object({
   bookCount: z.number().int().nonnegative(),
 })
 
+export const SettingsValuesSchema = z.object({
+  values: z.record(z.string(), z.string()),
+})
+
 export const BookSummarySchema = z.object({
   id: z.string(),
   title: z.string(),

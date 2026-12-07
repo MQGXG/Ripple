@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { splitTextChaptersBy, type ChapterTitleMatcher, type TextChapter } from './textReader'
 
 export interface ChapterMatchRule {
@@ -45,7 +46,7 @@ export const defaultChapterRules: ChapterMatchRule[] = [
   },
 ]
 
-const STORAGE_KEY = 'ripple.reader.chapterRules'
+const STORAGE_KEY = SettingsKeys.readerChapterRules
 
 function cloneRule(rule: ChapterMatchRule): ChapterMatchRule {
   return { ...rule, examples: [...rule.examples] }
@@ -162,10 +163,8 @@ export function previewChapterRule(
 }
 
 export function loadChapterRules(): ChapterMatchRule[] {
-  if (typeof localStorage === 'undefined') return cloneChapterRules(defaultChapterRules)
-
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = getSetting(STORAGE_KEY)
     return raw ? normalizeChapterRules(JSON.parse(raw)) : cloneChapterRules(defaultChapterRules)
   } catch {
     return cloneChapterRules(defaultChapterRules)
@@ -173,10 +172,8 @@ export function loadChapterRules(): ChapterMatchRule[] {
 }
 
 export function saveChapterRules(rules: ChapterMatchRule[]): void {
-  if (typeof localStorage === 'undefined') return
-
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(rules))
+    setSetting(STORAGE_KEY, JSON.stringify(rules))
   } catch {
     // 章节规则写入失败不阻断阅读。
   }

@@ -52,8 +52,10 @@ AppShell
 - 页面使用 `bg-canvas`、`bg-surface`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义类。
 - 按钮、卡片、输入框、错误提示、空状态、页头统一使用 `src/components/ui/` 下的组件。
 - 高亮名称与兜底色在 `src/theme/highlightColors.ts`；阅读器实际高亮色由当前阅读配色的 `highlight` 集合提供。
-- 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换，偏好写入 `localStorage` 的 `ripple.appearance`。
-- 阅读排版与阅读配色在 `src/theme/readerPalettes.ts`、`src/features/reader/services/readerPreferences.ts`，偏好写入 `localStorage` 的 `ripple.reader.preferences`；阅读页局部覆盖语义 token，不影响应用皮肤。`chromePinned` 控制阅读页顶栏/底栏固定或自动隐藏。
+- 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换；偏好经 `settings_set` 写入 `app_settings` 的 `ui.appearance`。
+- 阅读排版与阅读配色在 `src/theme/readerPalettes.ts`、`src/features/reader/services/readerPreferences.ts`，偏好经 `settings_set` 写入 `app_settings` 的 `ui.reader.preferences`；阅读页局部覆盖语义 token，不影响应用皮肤。`chromePinned` 控制阅读页顶栏/底栏固定或自动隐藏。
+- 启动时由 `src/services/settings.ts` 调用 `settings_get_all` 一次性加载 `ui.` 前缀设置，并把旧 `localStorage` 键迁移到数据库；旧键仅在写入成功后删除。
+- 保留在 `localStorage` 的只有 UI 状态：侧栏 `ripple.shell.sidebar`、书库视图/排序/分组、窗口位置、RSVP 面板开关等。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
 - 新增页面必须同时适配浅色、深色和至少一套皮肤；阅读器新表面要单独处理 iframe/canvas 主题。
 
