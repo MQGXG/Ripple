@@ -45,7 +45,6 @@ import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHig
 import TermHighlightEditDialog from '@/features/reader/components/TermHighlightEditDialog.vue'
 import ReaderNoteComposer from '@/features/reader/components/ReaderNoteComposer.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
-import type { ReaderMoreMenuItem } from '@/features/reader/components/readerMoreMenuTypes'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
 import type {
   ReaderExcerptItem,
@@ -65,11 +64,8 @@ import {
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
-import {
-  formatShortcut,
-  useReaderCommandHandler,
-  type ReaderCommand,
-} from '@/features/reader/services/readerCommands'
+import type { ReaderCommand } from '@/features/reader/services/readerCommands'
+import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
 import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
 import {
   createReaderNote,
@@ -3691,68 +3687,18 @@ const readerCommands = computed<ReaderCommand[]>(() => [
   },
 ])
 
-function commandFor(id: string): ReaderCommand {
-  return readerCommands.value.find((command) => command.id === id) ?? readerCommands.value[0]!
-}
-
-const moreMenuItems = computed<ReaderMoreMenuItem[]>(() => {
-  const ids = [
-    'reader.toggleSidebar',
-    'reader.toggleSettings',
-    'reader.search',
-    'reader.toggleRuler',
-    'reader.openChapterRules',
-    'reader.pdfZoomIn',
-    'reader.pdfZoomOut',
-    'reader.pdfZoomReset',
-    'reader.pdfRotate',
-    'reader.pdfInfo',
-    'reader.termHighlights',
-    'reader.rsvp',
-    'reader.paragraphMode',
-    'reader.autoScroll',
-    'reader.toggleFlow',
-    'reader.companionTop',
-    'reader.companionTaskbar',
-    'reader.companionDim',
-    'reader.openCompanion',
-    'reader.openWindow',
-    'reader.dockWindow',
-    'reader.toggleFullscreen',
-    'reader.toggleChromePin',
-  ]
-
-  return ids
-    .map((id) => commandFor(id))
-    .filter((command) => !command.when || command.when())
-    .map((command) => ({
-      id: command.id,
-      label: command.label,
-      shortcut: command.keys[0] ? formatShortcut(command.keys[0]) : '',
-      active:
-        command.id === 'reader.toggleSidebar'
-          ? sidebarOpen.value
-          : command.id === 'reader.toggleSettings'
-            ? readerSettingsOpen.value
-            : command.id === 'reader.search'
-              ? searchOpen.value
-              : command.id === 'reader.toggleRuler'
-                ? preferences.value.readingRuler
-                : command.id === 'reader.toggleFullscreen'
-                  ? fullscreen.value
-                  : command.id === 'reader.toggleChromePin'
-                    ? preferences.value.chromePinned
-                    : false,
-      command,
-    }))
+const { moreMenuItems, onMoreSelect } = useReaderCommandBridge({
+  commands: readerCommands,
+  sidebarOpen,
+  readerSettingsOpen,
+  searchOpen,
+  readingRuler: computed(() => preferences.value.readingRuler),
+  fullscreen,
+  chromePinned: computed(() => preferences.value.chromePinned),
+  closeMenu: () => {
+    moreMenuOpen.value = false
+  },
 })
-
-function onMoreSelect(item: ReaderMoreMenuItem) {
-  moreMenuOpen.value = false
-  item.command.run()
-}
-
-useReaderCommandHandler(() => readerCommands.value)
 
 watch(
   pdfHighlightOverlays,
