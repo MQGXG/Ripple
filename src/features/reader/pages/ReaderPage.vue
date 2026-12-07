@@ -66,7 +66,7 @@ import { useReaderChapterRules } from '@/features/reader/composables/useReaderCh
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import type { ReaderCommand } from '@/features/reader/services/readerCommands'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
-import { createBookmark, deleteBookmark, listBookmarks } from '@/features/reader/services/bookmarks'
+import { useReaderBookmarks } from '@/features/reader/composables/useReaderBookmarks'
 import {
   createReaderNote,
   deleteReaderNote,
@@ -109,7 +109,6 @@ import {
 import type {
   BookDetail,
   BookFile,
-  Bookmark,
   ContentColorSettings,
   Excerpt,
   Highlight,
@@ -203,9 +202,6 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const percentage = ref(0)
 const currentHref = ref<string | null>(null)
-const bookmarks = ref<Bookmark[]>([])
-const bookmarkBusy = ref(false)
-const bookmarkError = ref<string | null>(null)
 const hasLocation = ref(false)
 const highlights = ref<Highlight[]>([])
 const highlightBusy = ref(false)
@@ -415,6 +411,22 @@ const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRu
     if (textViewer.value) textViewer.value.scrollTop = 0
   },
   onApplied: () => updateTextProgress(),
+})
+
+const {
+  bookmarks,
+  busy: bookmarkBusy,
+  error: bookmarkError,
+  load: loadBookmarks,
+  reset: resetBookmarks,
+  add: addBookmark,
+  remove: removeBookmark,
+  open: openBookmark,
+} = useReaderBookmarks({
+  bookId,
+  currentLocator: () => lastLocation?.locator ?? null,
+  label: bookmarkLabel,
+  applyLocator,
 })
 
 const CURSOR_IDLE_DELAY = 1500
@@ -844,11 +856,7 @@ async function openReader() {
 
     await restoreProgress()
 
-    try {
-      bookmarks.value = await listBookmarks(bookId.value)
-    } catch {
-      bookmarks.value = []
-    }
+    await loadBookmarks()
 
     try {
       highlights.value = await listHighlights(bookId.value)
@@ -935,7 +943,7 @@ function handleBookChange(next: string, previous: string) {
   textSource.value = ''
   textChapters.value = []
   textChapterIndex.value = 0
-  bookmarks.value = []
+  resetBookmarks()
   highlights.value = []
   excerpts.value = []
   readerNotes.value = []
@@ -2151,45 +2159,6 @@ function bookmarkLabel(): string {
   const item = toc.value.find((entry) => entry.href === href || entry.href.split('#')[0] === target)
 
   return item?.label ?? href.split('/').pop() ?? '当前阅读位置'
-}
-
-async function addBookmark() {
-  if (bookmarkBusy.value || !lastLocation) return
-
-  bookmarkBusy.value = true
-  bookmarkError.value = null
-
-  try {
-    const saved = await createBookmark(
-      bookId.value,
-      JSON.stringify(lastLocation.locator),
-      bookmarkLabel(),
-    )
-    bookmarks.value = [saved, ...bookmarks.value]
-  } catch (cause) {
-    bookmarkError.value = toIpcError(cause).message
-  } finally {
-    bookmarkBusy.value = false
-  }
-}
-
-async function removeBookmark(bookmark: Bookmark) {
-  bookmarkError.value = null
-
-  try {
-    await deleteBookmark(bookId.value, bookmark.id)
-    bookmarks.value = bookmarks.value.filter((item) => item.id !== bookmark.id)
-  } catch (cause) {
-    bookmarkError.value = toIpcError(cause).message
-  }
-}
-
-async function openBookmark(bookmark: Bookmark) {
-  const locator = parseReaderLocator(bookmark.locatorJson)
-
-  if (!locator) return
-
-  await applyLocator(locator)
 }
 
 function highlightCfi(highlight: Highlight): string | null {
