@@ -27,12 +27,7 @@ import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelection
 import ReaderAutoScrollBar from '@/features/reader/components/ReaderAutoScrollBar.vue'
 import ReaderParagraphBar from '@/features/reader/components/ReaderParagraphBar.vue'
 import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vue'
-import {
-  normalizeRsvpWpm,
-  rsvpWordDuration,
-  splitRsvpWords,
-  type RsvpWord,
-} from '@/features/reader/services/rsvp'
+import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
 import ReaderTermHighlightPanel from '@/features/reader/components/ReaderTermHighlightPanel.vue'
@@ -136,16 +131,6 @@ const paragraphIndex = ref(0)
 const paragraphSection = ref(0)
 const paragraphItems = ref<ReaderParagraph[]>([])
 const paragraphLoading = ref(false)
-const rsvpActive = ref(false)
-const rsvpPaused = ref(false)
-const rsvpLoading = ref(false)
-const rsvpWords = ref<RsvpWord[]>([])
-const rsvpText = ref('')
-const rsvpIndex = ref(0)
-const rsvpSection = ref(0)
-const rsvpEpubChapters = ref<{ value: number; label: string }[]>([])
-const rsvpChapter = ref(0)
-const rsvpTitle = ref('')
 const textPercent = ref(0)
 const pdfPage = ref(1)
 const pdfPageCount = ref(0)
@@ -650,7 +635,6 @@ let unsubscribeSelection: (() => void) | null = null
 let windowBoundsCleanup: (() => void) | null = null
 let textWheelAccumulator = 0
 let textWheelResetTimer: number | null = null
-let rsvpTimer: number | null = null
 
 const displayPercent = computed(() =>
   mode.value === 'text' ? textPercent.value : percentage.value,
@@ -662,6 +646,61 @@ const percentLabel = computed(() => {
   return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
 })
 const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
+
+const {
+  active: rsvpActive,
+  paused: rsvpPaused,
+  loading: rsvpLoading,
+  words: rsvpWords,
+  text: rsvpText,
+  index: rsvpIndex,
+  chapter: rsvpChapter,
+  currentWord: rsvpCurrentWord,
+  total: rsvpTotal,
+  label: rsvpLabel,
+  chapters: rsvpChapters,
+  start: startRsvp,
+  exit: exitRsvp,
+  seek: seekRsvp,
+  togglePause: toggleRsvpPause,
+  selectChapter: selectRsvpChapter,
+  setWpm: setRsvpWpm,
+  setFontSize: setRsvpFontSize,
+  setPunctuationPause: setRsvpPunctuationPause,
+  clearTimer: clearRsvpTimer,
+} = useReaderRsvp({
+  mode,
+  textChapters,
+  textChapterIndex,
+  currentTextChapter: () => currentTextChapter.value,
+  currentTextOffset: () => {
+    const location = lastLocation.value
+
+    return location?.locator.type === 'text' &&
+      location.locator.chapter === textChapterIndex.value
+      ? location.locator.offset
+      : 0
+  },
+  applyLocator,
+  preferences,
+  updatePreferences,
+  autoScrollActive,
+  stopAutoScroll,
+  paragraphMode,
+  exitParagraphMode,
+  engine: {
+    sectionCount: () => adapter.sectionCount(),
+    sectionItems: () => adapter.sectionItems(),
+    currentSectionIndex: () => adapter.currentSectionIndex(),
+    sectionText: (index) => adapter.sectionText(index),
+    sectionLabel: (index) => adapter.sectionLabel(index),
+    cfiAtTextOffset: (section, start, length) =>
+      adapter.cfiAtTextOffset(section, start, length),
+    displayCfi: (cfi) => adapter.displayCfi(cfi),
+  },
+  epubTocLabel: (sectionIndex) => toc.value[sectionIndex]?.label,
+  showNotice,
+})
 const currentTextHighlights = computed(() => {
   return highlights.value.flatMap((highlight) => {
     const locator = parseReaderLocator(highlight.locatorJson)
@@ -769,27 +808,6 @@ const paragraphList = computed<ReaderParagraph[]>(() =>
 )
 const currentParagraph = computed(() => paragraphList.value[paragraphIndex.value] ?? null)
 const paragraphTotal = computed(() => paragraphList.value.length)
-const rsvpCurrentWord = computed(() => rsvpWords.value[rsvpIndex.value] ?? null)
-const rsvpTotal = computed(() => rsvpWords.value.length)
-const rsvpLabel = computed(() => {
-  if (mode.value === 'text') return textChapters.value[rsvpChapter.value]?.title ?? '快读'
-
-  if (mode.value === 'epub') {
-    return rsvpTitle.value || toc.value[rsvpSection.value]?.label || '快读'
-  }
-
-  return '快读'
-})
-const rsvpChapters = computed(() => {
-  if (mode.value === 'epub') return rsvpEpubChapters.value
-  if (mode.value !== 'text') return []
-
-  return textChapters.value.map((chapter, index) => ({
-    value: index,
-    label: chapter.title || `第 ${index + 1} 章`,
-  }))
-})
-
 const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
   highlights.value.flatMap((highlight) => {
     const locator = parseReaderLocator(highlight.locatorJson)
@@ -2336,268 +2354,6 @@ async function prevParagraph() {
     }
 
     showNotice('已到开头')
-  }
-}
-
-function clearRsvpTimer() {
-  if (rsvpTimer !== null) {
-    window.clearTimeout(rsvpTimer)
-    rsvpTimer = null
-  }
-}
-
-function loadRsvpWords(text: string, startOffset: number) {
-  rsvpText.value = text
-  rsvpWords.value = splitRsvpWords(text)
-
-  const index = rsvpWords.value.findIndex((word) => word.end > startOffset)
-  rsvpIndex.value = index >= 0 ? index : 0
-}
-
-function scheduleRsvpNext() {
-  clearRsvpTimer()
-
-  if (!rsvpActive.value || rsvpPaused.value || rsvpLoading.value) return
-
-  const word = rsvpCurrentWord.value
-
-  if (!word) return
-
-  rsvpTimer = window.setTimeout(() => {
-    rsvpTimer = null
-    advanceRsvp(1)
-  }, rsvpWordDuration(word, preferences.value.rsvpWpm, preferences.value.rsvpPunctuationPause))
-}
-
-function advanceRsvp(delta: number) {
-  if (!rsvpActive.value) return
-
-  const next = rsvpIndex.value + delta
-
-  if (next >= rsvpWords.value.length) {
-    void loadNextRsvpSection()
-    return
-  }
-
-  rsvpIndex.value = Math.max(0, next)
-  scheduleRsvpNext()
-}
-
-function seekRsvp(index: number) {
-  if (!rsvpActive.value) return
-
-  rsvpIndex.value = Math.min(
-    Math.max(0, rsvpWords.value.length - 1),
-    Math.max(0, Math.round(index)),
-  )
-
-  if (!rsvpPaused.value) scheduleRsvpNext()
-}
-
-function setRsvpWpm(value: number) {
-  updatePreferences({ rsvpWpm: normalizeRsvpWpm(value) })
-
-  if (!rsvpPaused.value) scheduleRsvpNext()
-}
-
-function setRsvpFontSize(value: number) {
-  updatePreferences({ rsvpFontSize: value })
-}
-
-function setRsvpPunctuationPause(value: number) {
-  updatePreferences({ rsvpPunctuationPause: value })
-
-  if (!rsvpPaused.value) scheduleRsvpNext()
-}
-
-async function selectRsvpChapter(index: number) {
-  if (!rsvpActive.value) return
-
-  if (mode.value === 'text') {
-    if (index < 0 || index >= textChapters.value.length) return
-
-    rsvpChapter.value = index
-    loadRsvpWords(textChapters.value[index]?.content ?? '', 0)
-
-    if (!rsvpPaused.value) scheduleRsvpNext()
-    return
-  }
-
-  if (mode.value !== 'epub' || index < 0 || index >= adapter.sectionCount()) return
-
-  rsvpSection.value = index
-  rsvpLoading.value = true
-
-  try {
-    const text = await adapter.sectionText(index)
-
-    if (!text) {
-      rsvpPaused.value = true
-      showNotice('当前章节没有可快读的文字')
-      return
-    }
-
-    loadRsvpWords(text, 0)
-    rsvpTitle.value = (await adapter.sectionLabel(index)) ?? ''
-
-    if (!rsvpPaused.value) scheduleRsvpNext()
-  } catch (cause) {
-    rsvpPaused.value = true
-    showNotice(toIpcError(cause).message)
-  } finally {
-    rsvpLoading.value = false
-  }
-}
-
-function toggleRsvpPause() {
-  if (!rsvpActive.value) return
-
-  rsvpPaused.value = !rsvpPaused.value
-
-  if (rsvpPaused.value) clearRsvpTimer()
-  else scheduleRsvpNext()
-}
-
-async function startRsvp() {
-  if (rsvpActive.value) return
-
-  if (mode.value === 'pdf') {
-    showNotice('PDF 暂不支持快读')
-    return
-  }
-
-  if (autoScrollActive.value) stopAutoScroll()
-  if (paragraphMode.value) exitParagraphMode()
-
-  rsvpActive.value = true
-  rsvpPaused.value = false
-  rsvpLoading.value = mode.value === 'epub'
-
-  try {
-    if (mode.value === 'text') {
-      rsvpChapter.value = textChapterIndex.value
-      rsvpTitle.value = ''
-
-      const offset =
-        lastLocation.value?.locator.type === 'text' &&
-        lastLocation.value.locator.chapter === textChapterIndex.value
-          ? lastLocation.value.locator.offset
-          : 0
-
-      loadRsvpWords(currentTextChapter.value, offset)
-    } else if (mode.value === 'epub') {
-      const section = adapter.currentSectionIndex()
-      rsvpSection.value = section >= 0 ? section : 0
-      rsvpEpubChapters.value = adapter.sectionItems().map((item) => ({
-        value: item.index,
-        label: item.label,
-      }))
-
-      const text = await adapter.sectionText(rsvpSection.value)
-
-      if (!text) {
-        exitRsvp(false)
-        showNotice('当前章节没有可快读的文字')
-        return
-      }
-
-      loadRsvpWords(text, 0)
-      rsvpTitle.value = (await adapter.sectionLabel(rsvpSection.value)) ?? ''
-    }
-
-    if (rsvpWords.value.length === 0) {
-      exitRsvp(false)
-      showNotice('当前章节没有可快读的文字')
-      return
-    }
-
-    scheduleRsvpNext()
-  } catch (cause) {
-    exitRsvp(false)
-    showNotice(toIpcError(cause).message)
-  } finally {
-    rsvpLoading.value = false
-  }
-}
-
-async function loadNextRsvpSection() {
-  if (mode.value === 'text') {
-    if (rsvpChapter.value >= textChapters.value.length - 1) {
-      finishRsvp()
-      return
-    }
-
-    rsvpChapter.value += 1
-    loadRsvpWords(textChapters.value[rsvpChapter.value]?.content ?? '', 0)
-    scheduleRsvpNext()
-    return
-  }
-
-  if (mode.value === 'epub') {
-    if (rsvpSection.value + 1 >= adapter.sectionCount()) {
-      finishRsvp()
-      return
-    }
-
-    rsvpSection.value += 1
-    rsvpLoading.value = true
-
-    try {
-      const text = await adapter.sectionText(rsvpSection.value)
-
-      if (!text) {
-        finishRsvp()
-        return
-      }
-
-      loadRsvpWords(text, 0)
-      rsvpTitle.value = (await adapter.sectionLabel(rsvpSection.value)) ?? ''
-    } finally {
-      rsvpLoading.value = false
-    }
-
-    scheduleRsvpNext()
-  }
-}
-
-function finishRsvp() {
-  clearRsvpTimer()
-  rsvpPaused.value = true
-  showNotice('已到末尾')
-}
-
-function exitRsvp(persistPosition = true) {
-  const word = rsvpCurrentWord.value
-  const chapter = rsvpChapter.value
-  const section = rsvpSection.value
-
-  clearRsvpTimer()
-  rsvpActive.value = false
-  rsvpPaused.value = false
-  rsvpLoading.value = false
-  rsvpWords.value = []
-  rsvpText.value = ''
-  rsvpEpubChapters.value = []
-  rsvpIndex.value = 0
-  rsvpTitle.value = ''
-
-  if (!persistPosition || !word) return
-
-  if (mode.value === 'text') {
-    void applyLocator({ type: 'text', chapter, offset: word.start })
-    return
-  }
-
-  if (mode.value === 'epub') {
-    void (async () => {
-      const cfi = await adapter.cfiAtTextOffset(
-        section,
-        word.start,
-        Math.max(1, word.end - word.start),
-      )
-
-      if (cfi) await adapter.displayCfi(cfi)
-    })()
   }
 }
 
