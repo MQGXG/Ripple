@@ -33,6 +33,7 @@ import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vu
 import ReaderFooter from '@/features/reader/components/ReaderFooter.vue'
 import ReaderHeader from '@/features/reader/components/ReaderHeader.vue'
 import ReaderRulerOverlay from '@/features/reader/components/ReaderRulerOverlay.vue'
+import ReaderTextBody from '@/features/reader/components/ReaderTextBody.vue'
 import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
@@ -1992,48 +1993,16 @@ onUnmounted(() => {
           @mouseup="captureTextSelection"
           @keyup="captureTextSelection"
         >
-          <article class="mx-auto" :style="{ maxWidth: `${preferences.pageWidth}px` }">
-            <h2
-              v-if="!preferences.stickyChapterTitle"
-              class="mb-4 text-lg font-medium"
-              :style="{ color: 'var(--ripple-reader-heading)' }"
-            >
-              {{ textChapters[textChapterIndex]?.title ?? '' }}
-            </h2>
-            <div :style="readerTextStyle">
-              <p
-                v-for="paragraph in textParagraphs"
-                :key="paragraph.start"
-                class="whitespace-pre-wrap break-words"
-                :data-text-start="paragraph.start"
-                :style="{
-                  marginBottom: `${preferences.paragraphSpacing}em`,
-                  textIndent: preferences.firstLineIndent
-                    ? `${preferences.firstLineIndent}em`
-                    : undefined,
-                }"
-              >
-                <span
-                  v-for="(segment, segmentIndex) in paragraph.segments"
-                  :key="segmentIndex"
-                  :class="
-                    segment.search
-                      ? 'rounded-sm bg-accent/20'
-                      : segment.color
-                        ? 'rounded-sm'
-                        : undefined
-                  "
-                  :style="
-                    !segment.search && segment.color
-                      ? { backgroundColor: highlightFill(segment.color), color: 'inherit' }
-                      : undefined
-                  "
-                  :data-search-match="segment.search ? 'true' : undefined"
-                  v-text="segment.text"
-                ></span>
-              </p>
-            </div>
-          </article>
+            <ReaderTextBody
+              :chapter-title="textChapters[textChapterIndex]?.title ?? ''"
+              :show-chapter-title="!preferences.stickyChapterTitle"
+              :page-width="preferences.pageWidth"
+              :paragraphs="textParagraphs"
+              :text-style="readerTextStyle"
+              :paragraph-spacing="preferences.paragraphSpacing"
+              :first-line-indent="preferences.firstLineIndent"
+              :highlight-fill="highlightFill"
+            />
         </div>
       </div>
 
