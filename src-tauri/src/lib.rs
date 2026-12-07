@@ -53,6 +53,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
+            commands::settings::settings_get_all,
+            commands::settings::settings_set,
             commands::books::books_list,
             commands::books::books_import,
             commands::books::books_get,

@@ -22,6 +22,20 @@ impl<'a> AppSettingsRepository<'a> {
         Ok(value)
     }
 
+    /// 按前缀读取键值，用于批量加载前端设置。
+    pub async fn list_by_prefix(&self, prefix: &str) -> Result<Vec<(String, String)>, AppError> {
+        let rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT key, value_json FROM app_settings
+             WHERE substr(key, 1, length(?)) = ?",
+        )
+        .bind(prefix)
+        .bind(prefix)
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows)
+    }
+
     pub async fn set(&self, key: &str, value_json: &str, updated_at: &str) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO app_settings (key, value_json, updated_at)
