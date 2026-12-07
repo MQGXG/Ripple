@@ -75,7 +75,7 @@ pnpm check:structure
 
 | 步骤 | 内容 | 提交 | 手动冒烟 |
 |---|---|---|---|
-| E2-1 | 抽出 `useReaderStats` | `79cc7d0` | 未测 |
+| E2-1 | 抽出 `useReaderStats` | `1b887f6` | 未测 |
 | E2-2 | 抽出 `useReaderPreferencesBridge` | 待填 | 未测 |
 | E2-3 | 抽出 `useReaderChapterRules` | 待填 | 未测 |
 | E2-4 | 抽出 `useReaderCommandBridge` | 待填 | 未测 |
