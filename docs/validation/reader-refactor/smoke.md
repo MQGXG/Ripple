@@ -88,3 +88,6 @@ pnpm check:structure
 | E3-7 | 抽出 `useReaderAnnotations` | `8dc36b8` | 未测 |
 | E3-8 | 抽出 `useReaderTermHighlights` | `c75c258` | 未测 |
 | E3-9 | 抽出 `useReaderRsvp` | `39dcb4f` | 未测 |
+| E4-1 | 抽出 `useReaderEngine` | `24fbd9f` | 未测 |
+| E4-2 | 抽出 `useReaderWindow` | `24fbd9f` | 未测 |
+| E5-1 | 新增 `readerStore` 并接入术语面板 | `88adb0d` | 未测 |
