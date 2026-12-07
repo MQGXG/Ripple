@@ -43,10 +43,11 @@
 - URI path 只做一次百分号解码，再收敛到资料库 `library/`；拒绝绝对路径、`..`、盘符、反斜杠穿越与 `\0`（见 [ADR 0007](ADR/0007-asset-protocol.md)）。
 - 只读取文件，不执行内容；非法编码 400，越界 403，未命中 404，Range 不可满足 416。
 - 支持 `GET` / `HEAD` / `OPTIONS` 与单段 `Range`（206），供 PDF.js 分块读取。
+- CORS 仅对白名单来源返回 `Access-Control-Allow-Origin`：`http://localhost:1420`、`http://127.0.0.1:1420`、`http://tauri.localhost`、`https://tauri.localhost`、`tauri://localhost`；其他来源不返回该头。
 - CSP 已允许 `asset:` 与 `http://asset.localhost` 到 `connect-src`、`img-src`、`media-src`、`font-src`、`frame-src`、`worker-src`。
 - 实现：`src-tauri/src/infrastructure/protocol/mod.rs`；前端 URL 生成：`src/services/ipc/assets.ts`。
 - S1-3 已在真实 Tauri WebView2 中验证 epub.js 与 PDF.js 加载，见 [验证记录](validation/s1-3-asset-protocol/README.md)。
-- M2 待补：大文件流式读取、`Access-Control-Allow-Origin` 收紧为应用来源白名单、缓存校验头。
+- M2 待补：大文件流式读取、缓存校验头。
 
 ## 2. 可靠性
 

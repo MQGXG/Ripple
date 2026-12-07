@@ -20,10 +20,19 @@ pub fn handle_asset_request<R: tauri::Runtime>(
     ctx: tauri::UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok());
+
     let library = match ctx.app_handle().path().app_data_dir() {
         Ok(dir) => dir.join("library"),
         Err(error) => {
-            return error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string());
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &error.to_string(),
+                origin,
+            );
         }
     };
 
@@ -37,6 +46,7 @@ pub fn handle_asset_request<R: tauri::Runtime>(
         request.method().as_str(),
         request.uri().path(),
         range,
+        origin,
     )
 }
 
@@ -50,9 +60,10 @@ pub fn serve_asset(
     method: &str,
     raw_path: &str,
     range: Option<&str>,
+    origin: Option<&str>,
 ) -> Response<Vec<u8>> {
     if method.eq_ignore_ascii_case("OPTIONS") {
-        return with_cors(Response::builder())
+        return with_cors(Response::builder(), origin)
             .status(StatusCode::NO_CONTENT)
             .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
             .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range")
@@ -62,23 +73,23 @@ pub fn serve_asset(
 
     let decoded = match percent_decode(raw_path) {
         Some(value) => value,
-        None => return error_response(StatusCode::BAD_REQUEST, "invalid path encoding"),
+        None => return error_response(StatusCode::BAD_REQUEST, "invalid path encoding", origin),
     };
 
     let relative = decoded.trim_start_matches('/');
 
     if relative.is_empty() || relative.contains('\0') {
-        return error_response(StatusCode::NOT_FOUND, "file not found");
+        return error_response(StatusCode::NOT_FOUND, "file not found", origin);
     }
 
     let target = match resolve_within(root, relative) {
         Ok(path) => path,
-        Err(_) => return error_response(StatusCode::FORBIDDEN, "path escape"),
+        Err(_) => return error_response(StatusCode::FORBIDDEN, "path escape", origin),
     };
 
     let metadata = match std::fs::metadata(&target) {
         Ok(metadata) if metadata.is_file() => metadata,
-        _ => return error_response(StatusCode::NOT_FOUND, "file not found"),
+        _ => return error_response(StatusCode::NOT_FOUND, "file not found", origin),
     };
 
     let length = metadata.len();
@@ -96,12 +107,13 @@ pub fn serve_asset(
                         return error_response(
                             StatusCode::INTERNAL_SERVER_ERROR,
                             &error.to_string(),
+                            origin,
                         );
                     }
                 }
             };
 
-            with_cors(Response::builder())
+            with_cors(Response::builder(), origin)
                 .status(StatusCode::PARTIAL_CONTENT)
                 .header(header::CONTENT_TYPE, content_type)
                 .header(header::CONTENT_LENGTH, (end - start + 1).to_string())
@@ -116,10 +128,11 @@ pub fn serve_asset(
                     error_response(
                         StatusCode::INTERNAL_SERVER_ERROR,
                         "failed to build response",
+                        origin,
                     )
                 })
         }
-        Some(RangeOutcome::Unsatisfiable) => with_cors(Response::builder())
+        Some(RangeOutcome::Unsatisfiable) => with_cors(Response::builder(), origin)
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
             .header(header::CONTENT_RANGE, format!("bytes */{length}"))
             .header(header::ACCEPT_RANGES, "bytes")
@@ -128,6 +141,7 @@ pub fn serve_asset(
                 error_response(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "failed to build response",
+                    origin,
                 )
             }),
         Some(RangeOutcome::Full) | None => {
@@ -136,11 +150,13 @@ pub fn serve_asset(
             } else {
                 match std::fs::read(&target) {
                     Ok(bytes) => bytes,
-                    Err(_) => return error_response(StatusCode::NOT_FOUND, "file not found"),
+                    Err(_) => {
+                        return error_response(StatusCode::NOT_FOUND, "file not found", origin)
+                    }
                 }
             };
 
-            with_cors(Response::builder())
+            with_cors(Response::builder(), origin)
                 .status(StatusCode::OK)
                 .header(header::CONTENT_TYPE, content_type)
                 .header(header::CONTENT_LENGTH, length.to_string())
@@ -151,6 +167,7 @@ pub fn serve_asset(
                     error_response(
                         StatusCode::INTERNAL_SERVER_ERROR,
                         "failed to build response",
+                        origin,
                     )
                 })
         }
@@ -292,14 +309,35 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-fn with_cors(builder: Builder) -> Builder {
-    builder
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, EXPOSE_HEADERS)
+/// 只允许 Tauri 自身与本地开发服务器读取资产，避免向任意来源开放 `*`。
+const ALLOWED_ORIGINS: [&str; 5] = [
+    "http://localhost:1420",
+    "http://127.0.0.1:1420",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+];
+
+fn allowed_origin(origin: Option<&str>) -> Option<&str> {
+    let origin = origin?;
+
+    ALLOWED_ORIGINS
+        .iter()
+        .copied()
+        .find(|allowed| allowed.eq_ignore_ascii_case(origin))
 }
 
-fn error_response(status: StatusCode, message: &str) -> Response<Vec<u8>> {
-    with_cors(Response::builder())
+fn with_cors(builder: Builder, origin: Option<&str>) -> Builder {
+    let builder = builder.header(header::ACCESS_CONTROL_EXPOSE_HEADERS, EXPOSE_HEADERS);
+
+    match allowed_origin(origin) {
+        Some(allowed) => builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, allowed),
+        None => builder,
+    }
+}
+
+fn error_response(status: StatusCode, message: &str, origin: Option<&str>) -> Response<Vec<u8>> {
+    with_cors(Response::builder(), origin)
         .status(status)
         .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
         .body(message.as_bytes().to_vec())
@@ -334,7 +372,13 @@ mod tests {
         let root = temp_root();
         write_file(&root, "books/hello.txt", b"hello world");
 
-        let response = serve_asset(&root, "GET", "/books/hello.txt", None);
+        let response = serve_asset(
+            &root,
+            "GET",
+            "/books/hello.txt",
+            None,
+            Some("http://tauri.localhost"),
+        );
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(body(&response), "hello world");
@@ -357,11 +401,25 @@ mod tests {
         write_file(&root, "books/书名.epub", b"zh");
 
         assert_eq!(
-            serve_asset(&root, "GET", "/books/a%20b.epub", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/books/a%20b.epub",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::OK
         );
         assert_eq!(
-            serve_asset(&root, "GET", "/books/%E4%B9%A6%E5%90%8D.epub", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/books/%E4%B9%A6%E5%90%8D.epub",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::OK
         );
 
@@ -374,15 +432,36 @@ mod tests {
         write_file(&root, "secret.txt", b"secret");
 
         assert_eq!(
-            serve_asset(&root, "GET", "/../secret.txt", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/../secret.txt",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::FORBIDDEN
         );
         assert_eq!(
-            serve_asset(&root, "GET", "/%2e%2e/secret.txt", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/%2e%2e/secret.txt",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::FORBIDDEN
         );
         assert_eq!(
-            serve_asset(&root, "GET", "/books/%2e%2e/%2e%2e/secret.txt", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/books/%2e%2e/%2e%2e/secret.txt",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::FORBIDDEN
         );
 
@@ -394,11 +473,18 @@ mod tests {
         let root = temp_root();
 
         assert_eq!(
-            serve_asset(&root, "GET", "/bad%2", None).status(),
+            serve_asset(&root, "GET", "/bad%2", None, Some("http://tauri.localhost")).status(),
             StatusCode::BAD_REQUEST
         );
         assert_eq!(
-            serve_asset(&root, "GET", "/missing.epub", None).status(),
+            serve_asset(
+                &root,
+                "GET",
+                "/missing.epub",
+                None,
+                Some("http://tauri.localhost")
+            )
+            .status(),
             StatusCode::NOT_FOUND
         );
 
@@ -410,7 +496,13 @@ mod tests {
         let root = temp_root();
         write_file(&root, "sample.pdf", b"0123456789");
 
-        let first = serve_asset(&root, "GET", "/sample.pdf", Some("bytes=0-3"));
+        let first = serve_asset(
+            &root,
+            "GET",
+            "/sample.pdf",
+            Some("bytes=0-3"),
+            Some("http://tauri.localhost"),
+        );
         assert_eq!(first.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(body(&first), "0123");
         assert_eq!(
@@ -418,10 +510,22 @@ mod tests {
             "bytes 0-3/10"
         );
 
-        let open = serve_asset(&root, "GET", "/sample.pdf", Some("bytes=6-"));
+        let open = serve_asset(
+            &root,
+            "GET",
+            "/sample.pdf",
+            Some("bytes=6-"),
+            Some("http://tauri.localhost"),
+        );
         assert_eq!(body(&open), "6789");
 
-        let suffix = serve_asset(&root, "GET", "/sample.pdf", Some("bytes=-4"));
+        let suffix = serve_asset(
+            &root,
+            "GET",
+            "/sample.pdf",
+            Some("bytes=-4"),
+            Some("http://tauri.localhost"),
+        );
         assert_eq!(body(&suffix), "6789");
 
         let _ = std::fs::remove_dir_all(root);
@@ -432,7 +536,13 @@ mod tests {
         let root = temp_root();
         write_file(&root, "sample.pdf", b"0123456789");
 
-        let response = serve_asset(&root, "GET", "/sample.pdf", Some("bytes=99-"));
+        let response = serve_asset(
+            &root,
+            "GET",
+            "/sample.pdf",
+            Some("bytes=99-"),
+            Some("http://tauri.localhost"),
+        );
 
         assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
         assert_eq!(
@@ -448,7 +558,13 @@ mod tests {
         let root = temp_root();
         write_file(&root, "sample.epub", b"epub-bytes");
 
-        let response = serve_asset(&root, "HEAD", "/sample.epub", None);
+        let response = serve_asset(
+            &root,
+            "HEAD",
+            "/sample.epub",
+            None,
+            Some("http://tauri.localhost"),
+        );
 
         assert_eq!(response.status(), StatusCode::OK);
         assert!(response.body().is_empty());
@@ -465,13 +581,19 @@ mod tests {
         let root = temp_root();
         write_file(&root, "sample.epub", b"epub-bytes");
 
-        let response = serve_asset(&root, "GET", "/sample.epub", None);
+        let response = serve_asset(
+            &root,
+            "GET",
+            "/sample.epub",
+            None,
+            Some("http://tauri.localhost"),
+        );
         assert_eq!(
             response
                 .headers()
                 .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
                 .unwrap(),
-            "*"
+            "http://tauri.localhost"
         );
         assert!(response
             .headers()
@@ -481,7 +603,13 @@ mod tests {
             .unwrap()
             .contains("Content-Range"));
 
-        let preflight = serve_asset(&root, "OPTIONS", "/sample.epub", None);
+        let preflight = serve_asset(
+            &root,
+            "OPTIONS",
+            "/sample.epub",
+            None,
+            Some("http://tauri.localhost"),
+        );
         assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
         assert_eq!(
             preflight
@@ -497,6 +625,28 @@ mod tests {
                 .unwrap(),
             "Range"
         );
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn omits_cors_headers_for_unknown_origin() {
+        let root = temp_root();
+        write_file(&root, "sample.epub", b"epub-bytes");
+
+        let response = serve_asset(
+            &root,
+            "GET",
+            "/sample.epub",
+            None,
+            Some("https://evil.example"),
+        );
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
 
         let _ = std::fs::remove_dir_all(root);
     }
