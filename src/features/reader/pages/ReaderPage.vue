@@ -18,6 +18,7 @@ import {
 } from '@/features/reader/services/readerAdapter'
 import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { useReaderEngine } from '@/features/reader/composables/useReaderEngine'
+import { useReaderChrome } from '@/features/reader/composables/useReaderChrome'
 import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
 import { textOffsetAtPoint } from '@/features/reader/services/pdfText'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
@@ -44,6 +45,7 @@ import { useAutoScroll } from '@/features/reader/services/autoScroll'
 import {
   isCompanionWindow,
   isDetachedReaderWindow,
+  isTauriRuntime,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import type { ReaderCommand } from '@/features/reader/services/readerCommands'
@@ -247,9 +249,6 @@ function scheduleRulerLineSnap() {
   }, 140)
 }
 
-const fullscreen = ref(false)
-const chromeVisible = ref(true)
-let chromeHideTimer: number | null = null
 const notice = ref<string | null>(null)
 let noticeTimer: number | null = null
 
@@ -276,6 +275,24 @@ const {
   companion,
   effectiveTheme,
   backgroundEffective,
+})
+
+const {
+  visible: chromeVisible,
+  fullscreen,
+  cleanup: cleanupChrome,
+  scheduleHide: scheduleChromeHide,
+  revealChrome,
+  onChromeEnter,
+  onChromeLeave,
+  toggleChromePin,
+  syncFullscreen,
+  toggleFullscreen,
+  onFullscreenChange,
+} = useReaderChrome({
+  preferences,
+  updatePreferences,
+  hasOpenPanel: hasOpenReaderPanel,
 })
 
 const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRules({
@@ -1246,6 +1263,18 @@ function handlePdfLocation(location: ReaderLocation) {
   scheduleSave(location)
 }
 
+function hasOpenReaderPanel(): boolean {
+  return (
+    readerSettingsOpen.value ||
+    sidebarOpen.value ||
+    chapterRulesOpen.value ||
+    moreMenuOpen.value ||
+    pdfInfoOpen.value ||
+    termHighlightsOpen.value ||
+    searchOpen.value
+  )
+}
+
 function openSidebar(tab: ReaderSidebarTab) {
   sidebarTab.value = tab
   sidebarOpen.value = true
@@ -1537,111 +1566,6 @@ function closeTopLayer() {
 
   if (!preferences.value.chromePinned) {
     scheduleChromeHide(200)
-  }
-}
-
-function clearChromeHideTimer() {
-  if (chromeHideTimer !== null) {
-    window.clearTimeout(chromeHideTimer)
-    chromeHideTimer = null
-  }
-}
-
-function hasOpenReaderPanel(): boolean {
-  return (
-    readerSettingsOpen.value ||
-    sidebarOpen.value ||
-    chapterRulesOpen.value ||
-    moreMenuOpen.value ||
-    pdfInfoOpen.value ||
-    termHighlightsOpen.value ||
-    searchOpen.value
-  )
-}
-
-function hideChrome(): void {
-  if (preferences.value.chromePinned || hasOpenReaderPanel()) return
-  chromeVisible.value = false
-}
-
-function scheduleChromeHide(delay = 500): void {
-  clearChromeHideTimer()
-
-  if (preferences.value.chromePinned) return
-
-  chromeHideTimer = window.setTimeout(() => {
-    chromeHideTimer = null
-    hideChrome()
-  }, delay)
-}
-
-function revealChrome(autoHideDelay = 0): void {
-  clearChromeHideTimer()
-  chromeVisible.value = true
-
-  if (autoHideDelay > 0) {
-    scheduleChromeHide(autoHideDelay)
-  }
-}
-
-function onChromeEnter(): void {
-  clearChromeHideTimer()
-  chromeVisible.value = true
-}
-
-function onChromeLeave(): void {
-  scheduleChromeHide(420)
-}
-
-function toggleChromePin(): void {
-  const next = !preferences.value.chromePinned
-  updatePreferences({ chromePinned: next })
-
-  if (next) {
-    revealChrome()
-  } else {
-    scheduleChromeHide(1000)
-  }
-}
-
-function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-}
-
-async function syncFullscreen(): Promise<void> {
-  if (!isTauriRuntime()) {
-    fullscreen.value = Boolean(document.fullscreenElement)
-    return
-  }
-
-  try {
-    fullscreen.value = await getCurrentWindow().isFullscreen()
-  } catch {
-    fullscreen.value = false
-  }
-}
-
-async function toggleFullscreen(): Promise<void> {
-  if (isTauriRuntime()) {
-    try {
-      const next = !fullscreen.value
-      await getCurrentWindow().setFullscreen(next)
-      fullscreen.value = await getCurrentWindow().isFullscreen()
-    } catch {
-      fullscreen.value = false
-    }
-    return
-  }
-
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await document.documentElement.requestFullscreen()
-    }
-    fullscreen.value = Boolean(document.fullscreenElement)
-  } catch {
-    fullscreen.value = false
   }
 }
 
@@ -2329,12 +2253,6 @@ function scrollText(direction: 1 | -1) {
   })
 }
 
-function onFullscreenChange() {
-  if (!isTauriRuntime()) {
-    fullscreen.value = Boolean(document.fullscreenElement)
-  }
-}
-
 const readerCommands = computed<ReaderCommand[]>(() => [
   {
     id: 'reader.nextPage',
@@ -2749,7 +2667,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  clearChromeHideTimer()
+  cleanupChrome()
   resetCursorIdle()
   resetTextWheelAccumulator()
   clearRsvpTimer()
