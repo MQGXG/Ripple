@@ -62,6 +62,8 @@ describe('normalizeWriterTypography', () => {
       firstLineIndent: true,
       ruledLines: true,
       ruleStyle: 'dashed',
+      ruleThickness: 1,
+      ruleTone: 'border',
     })
   })
 
@@ -88,8 +90,26 @@ describe('useWriterTypography', () => {
 
     expect(typography.style.value['--writer-font-family']).toContain('PingFang SC')
     expect(typography.style.value['--writer-font-size']).toBe('18px')
-    expect(typography.style.value['--writer-content-width']).toBe('760px')
+    expect(typography.style.value['--writer-content-width']).toBe('1400px')
     expect(typography.style.value['--writer-first-line-indent']).toBe('2em')
+    expect(typography.style.value['--writer-rule-thickness']).toBe('1px')
+    expect(typography.style.value['--writer-rule-color']).toBe('var(--ripple-border)')
+  })
+
+  it('upgrades the legacy 760px default width', () => {
+    getSetting.mockReturnValue(
+      JSON.stringify({
+        fontSize: 18,
+        lineHeight: 1.9,
+        contentWidth: 760,
+        paragraphSpacing: 0,
+        firstLineIndent: true,
+      }),
+    )
+
+    const typography = useWriterTypography()
+
+    expect(typography.typography.value.contentWidth).toBe(1400)
   })
 
   it('uses the serif stack and removes indent when configured', () => {

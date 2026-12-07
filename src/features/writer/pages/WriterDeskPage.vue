@@ -8,6 +8,9 @@ import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
 import WriterWorkDialog, {
   type WriterWorkFormValue,
 } from '@/features/writer/components/WriterWorkDialog.vue'
+import WriterWorkExportDialog, {
+  type WriterWorkExportMode,
+} from '@/features/writer/components/WriterWorkExportDialog.vue'
 import WriterWorkGroupCard from '@/features/writer/components/WriterWorkGroupCard.vue'
 import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupDialog.vue'
 import WriterWorkGroupPicker from '@/features/writer/components/WriterWorkGroupPicker.vue'
@@ -76,13 +79,17 @@ const editingGroup = ref<WriterWorkGroup | null>(null)
 const groupSaving = ref(false)
 const groupError = ref<string | null>(null)
 
+const exportDialogOpen = ref(false)
+const exportWorkTarget = ref<WriterWork | null>(null)
+const exportSaving = ref(false)
+const exportError = ref<string | null>(null)
+
 const pickerOpen = ref(false)
 const pickerTarget = ref<'single' | 'batch'>('single')
 const pickerWorkId = ref<string | null>(null)
 const pickerCurrentGroupId = ref<string | null>(null)
 const pickerSaving = ref(false)
 const pickerError = ref<string | null>(null)
-const reopenPickerAfterGroupCreate = ref(false)
 
 const selectedSet = computed(() => new Set(selectedIds.value))
 const visibleGroups = computed(() =>
@@ -479,37 +486,54 @@ async function toggleWorkHidden(work: WriterWork) {
   }
 }
 
-async function exportWork(work: WriterWork) {
-  error.value = null
-  notice.value = null
-
-  try {
-    const result = await exportWriterWork(work)
-    if (!result) return
-
-    notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
-    if (result.warnings.length > 0) {
-      notice.value += `；${result.warnings.length} 处格式可能丢失`
-    }
-  } catch (cause) {
-    error.value = messageOf(cause)
-  }
+function openExportDialog(work: WriterWork) {
+  exportWorkTarget.value = work
+  exportError.value = null
+  exportDialogOpen.value = true
 }
 
-async function exportWorkFolder(work: WriterWork) {
+async function submitExport(mode: WriterWorkExportMode) {
+  const work = exportWorkTarget.value
+  if (!work) return
+
+  exportSaving.value = true
+  exportError.value = null
   error.value = null
   notice.value = null
 
   try {
-    const result = await exportWriterWorkFolder(work)
-    if (!result) return
+    if (mode === 'single') {
+      const result = await exportWriterWork(work)
+      if (!result) {
+        exportDialogOpen.value = false
+        return
+      }
 
+      exportDialogOpen.value = false
+      notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+
+      if (result.warnings.length > 0) {
+        notice.value += `；${result.warnings.length} 处格式可能丢失`
+      }
+      return
+    }
+
+    const result = await exportWriterWorkFolder(work)
+    if (!result) {
+      exportDialogOpen.value = false
+      return
+    }
+
+    exportDialogOpen.value = false
     notice.value = `已导出 ${result.files} 个文件到 ${result.directory}`
+
     if (result.warnings.length > 0) {
       notice.value += `；${result.warnings.length} 处格式可能丢失`
     }
   } catch (cause) {
-    error.value = messageOf(cause)
+    exportError.value = messageOf(cause)
+  } finally {
+    exportSaving.value = false
   }
 }
 
@@ -538,11 +562,6 @@ async function submitGroup(name: string) {
 
     groupDialogOpen.value = false
     await load()
-
-    if (reopenPickerAfterGroupCreate.value) {
-      reopenPickerAfterGroupCreate.value = false
-      pickerOpen.value = true
-    }
   } catch (cause) {
     groupError.value = messageOf(cause)
   } finally {
@@ -590,6 +609,21 @@ function openBatchMove() {
   pickerOpen.value = true
 }
 
+async function createGroupFromPicker(name: string) {
+  pickerSaving.value = true
+  pickerError.value = null
+
+  try {
+    const group = await createWriterWorkGroup(name)
+    await load()
+    pickerSaving.value = false
+    await pickGroup(group.id)
+  } catch (cause) {
+    pickerError.value = messageOf(cause)
+    pickerSaving.value = false
+  }
+}
+
 async function pickGroup(groupId: string | null) {
   pickerSaving.value = true
   pickerError.value = null
@@ -617,15 +651,8 @@ async function pickGroup(groupId: string | null) {
   }
 }
 
-function onPickerCreateGroup() {
-  pickerOpen.value = false
-  reopenPickerAfterGroupCreate.value = true
-  openCreateGroup()
-}
-
 function closeGroupDialog() {
   groupDialogOpen.value = false
-  reopenPickerAfterGroupCreate.value = false
 }
 
 function toggleShowHidden() {
@@ -962,8 +989,7 @@ function messageOf(cause: unknown): string {
                 @edit="openEdit"
                 @remove="removeWork"
                 @hide="toggleWorkHidden"
-                @export="exportWork"
-                @export-folder="exportWorkFolder"
+                @export="openExportDialog"
                 @move-group="openMoveGroup"
                 @toggle-select="toggleSelect"
               />
@@ -1000,7 +1026,16 @@ function messageOf(cause: unknown): string {
       :error="pickerError"
       @close="pickerOpen = false"
       @pick="pickGroup"
-      @create-group="onPickerCreateGroup"
+      @create="createGroupFromPicker"
+    />
+
+    <WriterWorkExportDialog
+      :open="exportDialogOpen"
+      :work="exportWorkTarget"
+      :saving="exportSaving"
+      :error="exportError"
+      @close="exportDialogOpen = false"
+      @submit="submitExport"
     />
 
     <div

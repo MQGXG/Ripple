@@ -4,6 +4,7 @@ import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 
 export type WriterFontFamily = 'sans' | 'serif'
 export type WriterRuleStyle = 'solid' | 'dashed'
+export type WriterRuleTone = 'border' | 'accent' | 'muted' | 'ink'
 
 export interface WriterTypography {
   fontFamily: WriterFontFamily
@@ -14,18 +15,24 @@ export interface WriterTypography {
   firstLineIndent: boolean
   ruledLines: boolean
   ruleStyle: WriterRuleStyle
+  ruleThickness: 1 | 2
+  ruleTone: WriterRuleTone
 }
 
 export const DEFAULT_WRITER_TYPOGRAPHY: WriterTypography = {
   fontFamily: 'sans',
   fontSize: 18,
   lineHeight: 1.9,
-  contentWidth: 760,
+  contentWidth: 1400,
   paragraphSpacing: 0,
   firstLineIndent: true,
   ruledLines: true,
   ruleStyle: 'dashed',
+  ruleThickness: 1,
+  ruleTone: 'border',
 }
+
+const LEGACY_DEFAULT_CONTENT_WIDTHS = new Set([720, 760, 1100])
 
 // 只用系统字体：中文优先，英文回退；不打包商业字体。
 export const WRITER_FONT_STACKS: Record<WriterFontFamily, string> = {
@@ -35,7 +42,7 @@ export const WRITER_FONT_STACKS: Record<WriterFontFamily, string> = {
 
 const FONT_SIZE_RANGE = [14, 28] as const
 const LINE_HEIGHT_RANGE = [1.4, 2.4] as const
-const CONTENT_WIDTH_RANGE = [520, 1100] as const
+const CONTENT_WIDTH_RANGE = [520, 1600] as const
 const PARAGRAPH_SPACING_RANGE = [0, 2] as const
 
 const STORAGE_KEY = SettingsKeys.writerTypography
@@ -84,6 +91,13 @@ export function normalizeWriterTypography(raw: unknown): WriterTypography {
         ? value.ruledLines
         : DEFAULT_WRITER_TYPOGRAPHY.ruledLines,
     ruleStyle: value.ruleStyle === 'solid' ? 'solid' : 'dashed',
+    ruleThickness: value.ruleThickness === 2 ? 2 : 1,
+    ruleTone:
+      value.ruleTone === 'accent' ||
+      value.ruleTone === 'muted' ||
+      value.ruleTone === 'ink'
+        ? value.ruleTone
+        : 'border',
   }
 }
 
@@ -100,9 +114,31 @@ function clampNumber(
 function loadTypography(): WriterTypography {
   try {
     const raw = getSetting(STORAGE_KEY)
-    return raw ? normalizeWriterTypography(JSON.parse(raw)) : { ...DEFAULT_WRITER_TYPOGRAPHY }
+    if (!raw) return { ...DEFAULT_WRITER_TYPOGRAPHY }
+
+    const normalized = normalizeWriterTypography(JSON.parse(raw))
+
+    // 旧默认行宽是 720 / 760 / 1100；升级后默认改为接近参考软件的宽版面。
+    if (LEGACY_DEFAULT_CONTENT_WIDTHS.has(normalized.contentWidth)) {
+      normalized.contentWidth = DEFAULT_WRITER_TYPOGRAPHY.contentWidth
+    }
+
+    return normalized
   } catch {
     return { ...DEFAULT_WRITER_TYPOGRAPHY }
+  }
+}
+
+function ruleColor(tone: WriterRuleTone): string {
+  switch (tone) {
+    case 'accent':
+      return 'var(--ripple-accent)'
+    case 'muted':
+      return 'var(--ripple-muted)'
+    case 'ink':
+      return 'color-mix(in srgb, var(--ripple-text) 24%, transparent)'
+    default:
+      return 'var(--ripple-border)'
   }
 }
 
@@ -117,6 +153,8 @@ export function useWriterTypography() {
     '--writer-paragraph-spacing': `${typography.value.paragraphSpacing}em`,
     '--writer-first-line-indent': typography.value.firstLineIndent ? '2em' : '0',
     '--writer-grid-size': `${typography.value.fontSize * typography.value.lineHeight}px`,
+    '--writer-rule-thickness': `${typography.value.ruleThickness}px`,
+    '--writer-rule-color': ruleColor(typography.value.ruleTone),
   }))
 
   function update(next: WriterTypography): void {

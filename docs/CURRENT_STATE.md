@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | W1 升级中 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始） |
+| M4 写作系统 | W1 升级中 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始） |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
@@ -54,7 +54,7 @@
 
 以下为 2026-12-07 在当前工作区的实际结果：
 
-- 前端：50 个测试文件，297 个用例通过。
+- 前端：51 个测试文件，302 个用例通过。
 - Rust：195 个测试通过。
 - `pnpm check:theme`：通过。
 - `pnpm check:structure`：0 个错误，0 个提示。

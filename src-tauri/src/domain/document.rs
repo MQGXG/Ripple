@@ -93,31 +93,10 @@ pub fn document_text(value: &Value) -> String {
     output.trim_end().to_string()
 }
 
-/// 混合中文字数统计：CJK 逐字计数，连续字母 / 数字串按 1 个词，忽略空白与标点。
+/// 中文字数统计：按非空白字符计数，标点、数字和字母都各算 1 个字。
+/// 这是参考写作软件“本章字数”的口径，不再把连续英文 / 数字串压成 1 个词。
 pub fn count_words(text: &str) -> i64 {
-    let mut count = 0i64;
-    let mut in_word = false;
-
-    for ch in text.chars() {
-        if is_cjk(ch) {
-            if in_word {
-                count += 1;
-                in_word = false;
-            }
-            count += 1;
-        } else if ch.is_alphanumeric() {
-            in_word = true;
-        } else if in_word {
-            count += 1;
-            in_word = false;
-        }
-    }
-
-    if in_word {
-        count += 1;
-    }
-
-    count
+    text.chars().filter(|ch| !ch.is_whitespace()).count() as i64
 }
 
 fn walk_node(node: &Value, output: &mut String) {
@@ -164,18 +143,6 @@ fn is_block(node: &Value) -> bool {
                 | "codeBlock"
                 | "horizontalRule"
         )
-    )
-}
-
-fn is_cjk(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{3040}'..='\u{30ff}'
-            | '\u{3400}'..='\u{4dbf}'
-            | '\u{4e00}'..='\u{9fff}'
-            | '\u{f900}'..='\u{faff}'
-            | '\u{ac00}'..='\u{d7af}'
-            | '\u{20000}'..='\u{2fa1f}'
     )
 }
 
@@ -235,9 +202,9 @@ mod tests {
 
     #[test]
     fn counts_mixed_chinese_and_english() {
-        assert_eq!(count_words("观澜 Ripple 写作"), 5);
-        assert_eq!(count_words("你好，世界！"), 4);
-        assert_eq!(count_words("hello-world 2026"), 3);
+        assert_eq!(count_words("观澜 Ripple 写作"), 10);
+        assert_eq!(count_words("你好，世界！"), 6);
+        assert_eq!(count_words("hello-world 2026"), 15);
         assert_eq!(count_words("   "), 0);
     }
 }

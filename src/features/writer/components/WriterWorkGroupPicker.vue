@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
 import type { WriterWorkGroup } from '@/types/app'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   groups: WriterWorkGroup[]
   currentGroupId?: string | null
@@ -12,8 +14,31 @@ defineProps<{
 const emit = defineEmits<{
   close: []
   pick: [groupId: string | null]
-  createGroup: []
+  create: [name: string]
 }>()
+
+const newName = ref('')
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) newName.value = ''
+  },
+  { immediate: true },
+)
+
+const trimmedName = computed(() => newName.value.trim())
+const canCreate = computed(
+  () =>
+    trimmedName.value.length > 0 &&
+    trimmedName.value.length <= 40 &&
+    !props.saving,
+)
+
+function create() {
+  if (!canCreate.value) return
+  emit('create', trimmedName.value)
+}
 </script>
 
 <template>
@@ -75,25 +100,46 @@ const emit = defineEmits<{
       </div>
 
       <p v-if="groups.length === 0" class="mt-3 text-xs text-ink/40">
-        还没有分组，可以先新建一个。
+        还没有分组，可以在下面新建。
       </p>
+
+      <div class="mt-4 border-t border-line pt-3">
+        <label class="block text-xs">
+          <span class="flex items-center justify-between text-ink/45">
+            <span>新建分组</span>
+            <span class="text-[10px] text-ink/35">{{ newName.length }}/40</span>
+          </span>
+          <div class="mt-1 flex items-center gap-2">
+            <input
+              v-model="newName"
+              type="text"
+              maxlength="40"
+              class="h-8 min-w-0 flex-1 rounded border border-line bg-surface/70 px-2.5 text-sm text-ink outline-none focus:border-accent"
+              placeholder="请输入新分组名称"
+              :disabled="saving"
+              @keydown.enter.prevent="create"
+            />
+            <button
+              type="button"
+              class="h-8 shrink-0 rounded px-2.5 text-xs text-accent transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+              :disabled="!canCreate"
+              @click="create"
+            >
+              创建
+            </button>
+          </div>
+        </label>
+      </div>
 
       <p v-if="error" class="mt-3 text-xs text-danger">{{ error }}</p>
 
-      <footer class="mt-5 flex justify-between border-t border-line pt-4">
-        <button
-          type="button"
-          class="rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
-          @click="emit('createGroup')"
-        >
-          ＋ 新建分组
-        </button>
+      <footer class="mt-5 flex justify-end border-t border-line pt-4">
         <button
           type="button"
           class="rounded border border-line px-3 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink"
           @click="emit('close')"
         >
-          关闭
+          取消
         </button>
       </footer>
     </section>

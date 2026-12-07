@@ -60,11 +60,14 @@ AppShell
 - 作品与分组回收站分开；作品支持恢复与彻底删除，彻底删除会清理封面与章节图片文件。
 - 更多菜单「导入书籍」以及拖拽支持 `.md` / `.markdown` / `.txt`，按单章导入为新作品；EPUB/PDF 仍在书库导入。
 
-**WriterPage** 位于 `/writer/works/:workId`，采用三栏布局：
+**WriterPage** 位于 `/writer/works/:workId`，是隐藏全局导航的全屏写作台：
 
-- 左侧：文件夹树（最多 3 层）、未分组、回收站、文档列表与新建入口；顶部用「章节 / 回收站」标签切换，文档列表只显示标题、字数与日期。
-- 中间：一行可横向滚动的格式工具栏（左侧返回码字台 / 作品名；文档移动、版本、导入、导出、删除放在右端）、TipTap 正文与底部状态栏；章节标题嵌在正文版心上方。
-- 右侧：排版与视图抽屉（字体、字号、行高、行宽、段间距、首行缩进、稿纸横线、打字机 / 专注开关）或版本历史抽屉，二者按需显示。
+- 左侧：目录面板顶部为「章节 / 大纲 / 角色 / 伏笔」标签；后三个后续接入，以禁用态和提示明确标注。`＋` 新建章节，`⋯` 提供新建文件夹与回收站入口。
+- 目录面板可折叠，顶部工具栏提供「目录」开关；回收站有独立的返回入口。
+- 中间：一行可横向滚动的格式工具栏（左侧返回码字台 / 目录 / 作品名；文档移动、版本、导入、导出、删除放在右端）、TipTap 正文与底部状态栏；章节标题嵌在正文版心上方。
+- 没有选中章节时，显示淡化的文档图标和「请新建或选择目录中的章节进行编辑」，不显示大块空状态卡片。
+- 右侧：排版与视图抽屉（字体、字号、行高、行宽、段间距、首行缩进、打字机 / 专注开关）、「更多」抽屉（系统时间、底部信息栏、码字速度、目录自动定位、稿纸线条）或版本历史抽屉，按需显示。
+- 行宽默认 1400px，接近参考软件的宽版面；旧 760px 默认值会自动升级。
 
 页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
 
@@ -200,6 +203,7 @@ features/writer/
 │  ├─ WriterEditor.vue
 │  ├─ WriterStatusBar.vue
 │  ├─ WriterTypographyPanel.vue
+│  ├─ WriterMorePanel.vue
 │  ├─ WriterWorkCard.vue
 │  ├─ WriterWorkDialog.vue
 │  ├─ WriterWorkGroupCard.vue
@@ -212,6 +216,7 @@ features/writer/
 │  ├─ useWriterWorkspace.ts
 │  ├─ useWriterAutoSave.ts
 │  ├─ useWriterTypography.ts
+│  ├─ useWriterViewSettings.ts
 │  └─ useWriterSidebarFolds.ts
 └─ services/
    ├─ writerWorks.ts

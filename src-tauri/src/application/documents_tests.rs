@@ -60,9 +60,9 @@ async fn creates_lists_updates_and_auto_snapshots() {
     assert_eq!(created.title, "第一篇文章");
     assert_eq!(created.folder_id.as_deref(), Some(folder.id.as_str()));
     assert_eq!(created.content_text, "你好 world");
-    assert_eq!(created.word_count, 3);
+    assert_eq!(created.word_count, 7);
     assert_eq!(created.revision, 0);
-    assert_eq!(service.total_word_count(None).await.expect("total"), 3);
+    assert_eq!(service.total_word_count(None).await.expect("total"), 7);
 
     let list = service
         .list(ListDocumentsInput {

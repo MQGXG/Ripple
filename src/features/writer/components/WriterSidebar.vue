@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
 import type { FolderScope } from '@/features/writer/composables/useWriterWorkspace'
@@ -12,6 +12,7 @@ const props = defineProps<{
   showTrash: boolean
   activeDocumentId: string | null
   loading: boolean
+  autoLocate?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +33,20 @@ interface FolderRow extends DocumentFolder {
 }
 
 const folds = useWriterSidebarFolds()
+const menuOpen = ref(false)
+const root = ref<HTMLElement | null>(null)
+
+watch(
+  () => props.activeDocumentId,
+  async (id) => {
+    if (!id || !props.autoLocate) return
+    await nextTick()
+    const target = root.value?.querySelector<HTMLElement>(
+      `[data-document-id="${CSS.escape(id)}"]`,
+    )
+    target?.scrollIntoView({ block: 'nearest' })
+  },
+)
 
 const folderRows = computed<FolderRow[]>(() => {
   const build = (parentId: string | null, depth: number, visited: Set<string>): FolderRow[] => {
@@ -60,6 +75,7 @@ function folderButtonClass(scope: FolderScope): string {
 }
 
 function promptCreateFolder(parentId: string | null) {
+  menuOpen.value = false
   const name = window.prompt(parentId ? '新建子文件夹名称' : '新建文件夹名称')
   if (!name?.trim()) return
   emit('createFolder', name.trim(), parentId)
@@ -93,54 +109,109 @@ function formatDate(value: string): string {
 function formatCount(value: number): string {
   return value.toLocaleString('zh-CN')
 }
+
+function createDocument() {
+  menuOpen.value = false
+  emit('createDocument')
+}
+
+function openTrash() {
+  menuOpen.value = false
+  emit('setTrash', true)
+}
+
+function backToDocuments() {
+  emit('setTrash', false)
+}
 </script>
 
 <template>
-  <aside class="flex w-64 shrink-0 flex-col border-r border-line bg-sidebar">
-    <div class="flex items-center gap-1 border-b border-line px-2 pt-1.5">
-      <button
-        type="button"
-        class="border-b-2 px-2 py-2 text-xs font-medium transition"
-        :class="
-          showTrash
-            ? 'border-transparent text-ink/45 hover:text-ink'
-            : 'border-accent text-ink'
-        "
-        @click="emit('setTrash', false)"
-      >
-        章节
-      </button>
-      <button
-        type="button"
-        class="border-b-2 px-2 py-2 text-xs font-medium transition"
-        :class="
-          showTrash
-            ? 'border-accent text-ink'
-            : 'border-transparent text-ink/45 hover:text-ink'
-        "
-        @click="emit('setTrash', true)"
-      >
-        回收站
-      </button>
-
-      <div class="ml-auto flex items-center gap-0.5 pb-0.5">
+  <aside ref="root" class="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar">
+    <div class="relative border-b border-line">
+      <div v-if="!showTrash" class="flex items-end gap-0.5 px-2 pt-1.5">
         <button
           type="button"
-          class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-          title="新建文档"
-          aria-label="新建文档"
-          @click="emit('createDocument')"
+          class="border-b-2 border-accent px-2 py-2 text-xs font-medium text-ink"
+          @click="emit('setTrash', false)"
         >
-          ＋
+          章节
+        </button>
+        <button
+          v-for="tab in ['大纲', '角色', '伏笔']"
+          :key="tab"
+          type="button"
+          class="cursor-not-allowed border-b-2 border-transparent px-2 py-2 text-xs text-ink/25"
+          disabled
+          :title="`${tab}功能后续接入`"
+        >
+          {{ tab }}
+        </button>
+
+        <div class="ml-auto flex items-center gap-0.5 pb-0.5">
+          <button
+            type="button"
+            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            title="新建章节"
+            aria-label="新建章节"
+            @click="createDocument"
+          >
+            ＋
+          </button>
+          <button
+            type="button"
+            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            title="更多"
+            aria-label="更多"
+            @click="menuOpen = !menuOpen"
+          >
+            ⋯
+          </button>
+        </div>
+      </div>
+
+      <div v-else class="flex items-center gap-2 px-3 py-2.5 text-xs">
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          @click="backToDocuments"
+        >
+          ← 章节
+        </button>
+        <span class="text-ink/20">/</span>
+        <span class="font-medium text-ink">回收站</span>
+      </div>
+
+      <button
+        v-if="menuOpen"
+        type="button"
+        class="fixed inset-0 z-20 cursor-default"
+        aria-label="关闭菜单"
+        @click="menuOpen = false"
+      />
+      <div
+        v-if="menuOpen && !showTrash"
+        class="absolute right-2 top-10 z-30 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+      >
+        <button
+          type="button"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+          @click="createDocument"
+        >
+          新建章节
         </button>
         <button
           type="button"
-          class="flex h-7 w-7 items-center justify-center rounded text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-          title="新建文件夹"
-          aria-label="新建文件夹"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
           @click="promptCreateFolder(null)"
         >
-          ▣
+          新建文件夹
+        </button>
+        <button
+          type="button"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+          @click="openTrash"
+        >
+          回收站
         </button>
       </div>
     </div>
@@ -225,11 +296,12 @@ function formatCount(value: number): string {
 
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
-        {{ showTrash ? '回收站为空。' : '这个分类下还没有文档。' }}
+        {{ showTrash ? '回收站为空。' : '这个分类下还没有章节。' }}
       </div>
       <ul v-else class="space-y-0.5">
         <li v-for="document in documents" :key="document.id">
           <div
+            :data-document-id="document.id"
             class="group relative rounded-md transition"
             :class="
               activeDocumentId === document.id && !showTrash
@@ -243,7 +315,8 @@ function formatCount(value: number): string {
             />
             <button
               type="button"
-              class="block w-full px-2.5 py-1.5 text-left"
+              class="block w-full px-2.5 py-1.5 text-left disabled:cursor-default"
+              :disabled="showTrash"
               @click="emit('openDocument', document.id)"
             >
               <div class="truncate text-[13px] font-medium">{{ document.title }}</div>

@@ -126,7 +126,7 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: var(--writer-content-width, 760px);
+  max-width: var(--writer-content-width, 1400px);
   min-height: 100%;
   margin-inline: auto;
 }
@@ -202,9 +202,9 @@ body {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent calc(var(--writer-grid-size, 34px) - 1px),
-    color-mix(in srgb, var(--ripple-border) 58%, transparent) calc(var(--writer-grid-size, 34px) - 1px),
-    color-mix(in srgb, var(--ripple-border) 58%, transparent) var(--writer-grid-size, 34px)
+    transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-thickness, 1px)),
+    var(--writer-rule-color, var(--ripple-border)) calc(var(--writer-grid-size, 34px) - var(--writer-rule-thickness, 1px)),
+    var(--writer-rule-color, var(--ripple-border)) var(--writer-grid-size, 34px)
   );
 }
 

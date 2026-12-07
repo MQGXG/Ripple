@@ -2,17 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
-import { buttonVariants } from '@/components/ui/buttonStyles'
 import VersionHistoryPanel from '@/features/writer/components/VersionHistoryPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
+import WriterMorePanel from '@/features/writer/components/WriterMorePanel.vue'
 import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import WriterTypographyPanel from '@/features/writer/components/WriterTypographyPanel.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
+import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
 import {
   useWriterWorkspace,
   type FolderScope,
@@ -55,15 +55,38 @@ const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
 const actionError = ref<string | null>(null)
 const focusMode = ref(false)
+const sidebarOpen = ref(true)
 const typewriterMode = ref(false)
 const typographyOpen = ref(false)
 const typography = useWriterTypography()
+const viewSettings = useWriterViewSettings()
+const morePanelOpen = ref(false)
+const now = ref(new Date())
+const sessionStart = Date.now()
+const chapterBaseWords = ref(0)
+let clockTimer: number | null = null
 const liveWordCount = ref(0)
 const totalWordCount = ref<number | null>(null)
 let closeUnlisten: (() => void) | null = null
 let allowClose = false
 
 const documentId = computed(() => workspace.activeDocument.value?.id ?? null)
+
+const typedWords = computed(() =>
+  Math.max(0, liveWordCount.value - chapterBaseWords.value),
+)
+const elapsedSeconds = computed(() =>
+  Math.max(0, Math.floor((now.value.getTime() - sessionStart) / 1000)),
+)
+const elapsedLabel = computed(() => formatDuration(elapsedSeconds.value))
+const wordSpeed = computed(() =>
+  elapsedSeconds.value < 3
+    ? 0
+    : Math.round(typedWords.value / (elapsedSeconds.value / 3600)),
+)
+const currentTimeLabel = computed(() =>
+  now.value.toLocaleString('zh-CN', { hour12: false }),
+)
 
 const autoSave = useWriterAutoSave({
   documentId,
@@ -93,6 +116,9 @@ watch(
 
 onMounted(async () => {
   window.addEventListener('keydown', onWriterKeydown)
+  clockTimer = window.setInterval(() => {
+    now.value = new Date()
+  }, 1000)
 
   if (!workId) {
     await router.replace({ name: 'writer-desk' })
@@ -144,6 +170,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWriterKeydown)
+  if (clockTimer !== null) window.clearInterval(clockTimer)
+  clockTimer = null
   autoSave.dispose()
   closeUnlisten?.()
 })
@@ -168,6 +196,7 @@ function syncActiveDocument() {
     editorKey.value += 1
     versions.value = []
     liveWordCount.value = 0
+    chapterBaseWords.value = 0
     return
   }
 
@@ -178,6 +207,7 @@ function syncActiveDocument() {
   editorKey.value += 1
   versions.value = []
   liveWordCount.value = document.wordCount
+  chapterBaseWords.value = document.wordCount
 
   if (versionOpen.value) {
     void loadVersions()
@@ -277,8 +307,13 @@ function toggleFocusMode() {
   focusMode.value = !focusMode.value
   if (focusMode.value) {
     typographyOpen.value = false
+    morePanelOpen.value = false
     versionOpen.value = false
   }
+}
+
+function toggleSidebar() {
+  sidebarOpen.value = !sidebarOpen.value
 }
 
 function onWriterKeydown(event: KeyboardEvent) {
@@ -295,6 +330,11 @@ function onWriterKeydown(event: KeyboardEvent) {
     return
   }
 
+  if (morePanelOpen.value) {
+    morePanelOpen.value = false
+    return
+  }
+
   if (focusMode.value) {
     focusMode.value = false
   }
@@ -306,6 +346,25 @@ function toggleTypewriterMode() {
 
 function toggleTypography() {
   typographyOpen.value = !typographyOpen.value
+  if (typographyOpen.value) {
+    morePanelOpen.value = false
+    versionOpen.value = false
+  }
+}
+
+function toggleMorePanel() {
+  morePanelOpen.value = !morePanelOpen.value
+  if (morePanelOpen.value) {
+    typographyOpen.value = false
+    versionOpen.value = false
+  }
+}
+
+function formatDuration(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
 async function commitTitle() {
@@ -494,6 +553,7 @@ async function restoreVersion(version: DocumentVersionSummary) {
     title.value = restored.title
     savedTitle.value = restored.title
     liveWordCount.value = restored.wordCount
+    chapterBaseWords.value = restored.wordCount
     if (totalWordCount.value !== null) {
       totalWordCount.value += restored.wordCount - previousWordCount
     }
@@ -560,13 +620,14 @@ function sanitizeFilename(value: string): string {
 <template>
   <section class="flex h-full min-h-0" :class="{ 'writer-focus-mode': focusMode }">
     <WriterSidebar
-      v-if="!focusMode"
+      v-if="!focusMode && sidebarOpen"
       :folders="workspace.folders.value"
       :documents="workspace.documents.value"
       :active-folder="workspace.activeFolder.value"
       :show-trash="workspace.showTrash.value"
       :active-document-id="workspace.activeDocument.value?.id ?? null"
       :loading="workspace.loading.value"
+      :auto-locate="viewSettings.settings.value.autoLocateDocument"
       @select-folder="onSelectFolder"
       @open-document="onOpenDocument"
       @create-document="onCreateDocument"
@@ -600,6 +661,24 @@ function sanitizeFilename(value: string): string {
         </button>
         <span class="text-ink/20">/</span>
         <span class="truncate text-ink/60">{{ workTitle }}</span>
+        <span class="mx-1 h-4 w-px bg-line" />
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          title="显示 / 隐藏目录"
+          @click="toggleSidebar"
+        >
+          ☰ 目录
+        </button>
+        <span class="mx-1 h-4 w-px bg-line" />
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          title="更多写作设置"
+          @click="toggleMorePanel"
+        >
+          更多
+        </button>
       </div>
 
       <template v-if="workspace.activeDocument.value">
@@ -617,6 +696,14 @@ function sanitizeFilename(value: string): string {
               @click="goToDesk"
             >
               ← 码字台
+            </button>
+            <button
+              type="button"
+              class="flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+              title="显示 / 隐藏目录"
+              @click="toggleSidebar"
+            >
+              ☰ 目录
             </button>
             <span
               class="max-w-40 truncate text-[11px] font-medium text-ink/70"
@@ -670,6 +757,19 @@ function sanitizeFilename(value: string): string {
             </button>
             <button
               type="button"
+              class="h-7 rounded px-2 text-[11px] transition"
+              :class="
+                morePanelOpen
+                  ? 'bg-surface-muted text-ink'
+                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+              "
+              title="更多写作设置"
+              @click="toggleMorePanel"
+            >
+              更多
+            </button>
+            <button
+              type="button"
               class="h-7 rounded px-2 text-[11px] text-danger/80 transition hover:bg-danger-soft hover:text-danger"
               @click="deleteCurrentDocument"
             >
@@ -715,6 +815,15 @@ function sanitizeFilename(value: string): string {
             @toggle-focus="toggleFocusMode"
           />
 
+          <WriterMorePanel
+            v-if="morePanelOpen && !focusMode"
+            :view="viewSettings.settings.value"
+            :typography="typography.typography.value"
+            @update:view="viewSettings.update"
+            @update:typography="typography.update"
+            @close="morePanelOpen = false"
+          />
+
           <VersionHistoryPanel
             v-if="versionOpen && !focusMode"
             :versions="versions"
@@ -728,6 +837,7 @@ function sanitizeFilename(value: string): string {
         </div>
 
         <WriterStatusBar
+          v-if="!viewSettings.settings.value.hideStatusBar"
           :word-count="liveWordCount"
           :total-word-count="totalWordCount"
           :save-status="autoSave.status.value"
@@ -737,6 +847,12 @@ function sanitizeFilename(value: string): string {
           :focus-mode="focusMode"
           :typewriter-mode="typewriterMode"
           :typography-open="typographyOpen"
+          :show-time="viewSettings.settings.value.showSystemTime"
+          :current-time="currentTimeLabel"
+          :show-speed="viewSettings.settings.value.showWordSpeed"
+          :typed-words="typedWords"
+          :speed="wordSpeed"
+          :elapsed="elapsedLabel"
           @retry="autoSave.retry"
           @reload="reloadFromServer"
           @copy="copyConflictToNewDocument"
@@ -746,20 +862,37 @@ function sanitizeFilename(value: string): string {
         />
       </template>
 
-      <div v-else class="flex flex-1 items-center justify-center px-8">
-        <EmptyState
-          title="选择一篇文档，或开始新的写作。"
-          description="左侧可以创建文件夹、整理文档、进入回收站。写作内容会自动保存，并保留版本。"
-        >
+      <div v-else class="flex min-h-0 flex-1">
+        <div class="flex flex-1 flex-col items-center justify-center px-8 text-center">
+          <svg
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            class="h-16 w-16 text-ink/10"
+            aria-hidden="true"
+          >
+            <rect x="12" y="6" width="24" height="36" rx="2" />
+            <path d="M18 16h12M18 22h12M18 28h8" />
+          </svg>
+          <p class="mt-4 text-sm text-ink/35">请新建或选择目录中的章节进行编辑</p>
           <button
             type="button"
-            :class="buttonVariants('primary', 'md')"
-            class="mt-6"
+            class="mt-3 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
             @click="onCreateDocument"
           >
-            新建文档
+            新建章节
           </button>
-        </EmptyState>
+        </div>
+
+        <WriterMorePanel
+          v-if="morePanelOpen && !focusMode"
+          :view="viewSettings.settings.value"
+          :typography="typography.typography.value"
+          @update:view="viewSettings.update"
+          @update:typography="typography.update"
+          @close="morePanelOpen = false"
+        />
       </div>
     </main>
   </section>

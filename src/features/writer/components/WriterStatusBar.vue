@@ -12,6 +12,12 @@ defineProps<{
   focusMode: boolean
   typewriterMode: boolean
   typographyOpen: boolean
+  showTime?: boolean
+  currentTime?: string
+  showSpeed?: boolean
+  typedWords?: number
+  speed?: number
+  elapsed?: string
 }>()
 
 const emit = defineEmits<{
@@ -61,9 +67,28 @@ function formatCount(value: number): string {
         <strong class="font-medium text-ink/70">{{ formatCount(totalWordCount) }}</strong>
         字
       </span>
+
+      <template v-if="showSpeed">
+        <span class="hidden h-3 w-px bg-line sm:block" />
+        <span class="hidden items-center gap-1 sm:flex">
+          码字
+          <strong class="font-medium text-ink/70">{{ formatCount(typedWords ?? 0) }}</strong>
+          字
+        </span>
+        <span class="hidden items-center gap-1 md:flex">
+          速度
+          <strong class="font-medium text-ink/70">{{ formatCount(speed ?? 0) }}</strong>
+          字/时
+        </span>
+        <span class="hidden items-center gap-1 lg:flex">
+          时长
+          <strong class="font-medium text-ink/70">{{ elapsed ?? '0:00:00' }}</strong>
+        </span>
+      </template>
     </div>
 
-    <div class="flex shrink-0 items-center gap-1">
+    <div class="flex shrink-0 items-center gap-3">
+      <span v-if="showTime" class="hidden text-ink/40 sm:inline">{{ currentTime }}</span>
       <button
         v-if="!focusMode"
         type="button"

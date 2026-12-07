@@ -10,13 +10,16 @@ use crate::infrastructure::database::repositories::app_settings_repository::AppS
 pub const SETTINGS_PREFIX: &str = "ui.";
 
 /// 允许前端写入的设置键白名单，避免任意键污染数据库。
-pub const ALLOWED_KEYS: [&str; 6] = [
+pub const ALLOWED_KEYS: [&str; 9] = [
     "ui.appearance",
     "ui.reader.preferences",
     "ui.reader.chapterRules",
     "ui.reader.companion.alwaysOnTop",
     "ui.reader.companion.skipTaskbar",
     "ui.reader.companion.dimOnLeave",
+    "ui.writer.typography",
+    "ui.writer.sidebarFolds",
+    "ui.writer.view",
 ];
 
 const MAX_KEY_CHARS: usize = 64;
@@ -153,6 +156,14 @@ mod tests {
             .set("ui.reader.companion.alwaysOnTop", "false")
             .await
             .expect("save");
+        service
+            .set("ui.writer.typography", r#"{"contentWidth":1100}"#)
+            .await
+            .expect("save writer typography");
+        service
+            .set("ui.writer.view", r#"{"showSystemTime":true}"#)
+            .await
+            .expect("save writer view");
 
         let values = service.get_all().await.expect("load");
         assert_eq!(
@@ -160,6 +171,14 @@ mod tests {
                 .get("ui.reader.companion.alwaysOnTop")
                 .map(String::as_str),
             Some("false")
+        );
+        assert_eq!(
+            values.get("ui.writer.typography").map(String::as_str),
+            Some(r#"{"contentWidth":1100}"#)
+        );
+        assert_eq!(
+            values.get("ui.writer.view").map(String::as_str),
+            Some(r#"{"showSystemTime":true}"#)
         );
     }
 }

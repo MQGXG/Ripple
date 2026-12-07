@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type {
   WriterFontFamily,
-  WriterRuleStyle,
   WriterTypography,
 } from '@/features/writer/composables/useWriterTypography'
 
@@ -24,10 +23,6 @@ const LINE_HEIGHTS = [1.6, 1.8, 1.9, 2.0, 2.2]
 const FONT_FAMILIES: Array<{ value: WriterFontFamily; label: string }> = [
   { value: 'sans', label: '黑体' },
   { value: 'serif', label: '宋体' },
-]
-const RULE_STYLES: Array<{ value: WriterRuleStyle; label: string }> = [
-  { value: 'solid', label: '实线' },
-  { value: 'dashed', label: '虚线' },
 ]
 
 function update<K extends keyof WriterTypography>(key: K, value: WriterTypography[K]) {
@@ -115,7 +110,7 @@ function segmentClass(active: boolean): string {
         <input
           type="range"
           min="520"
-          max="1100"
+          max="1600"
           step="20"
           class="mt-1 w-full accent-[var(--ripple-accent)]"
           :value="modelValue.contentWidth"
@@ -148,37 +143,6 @@ function segmentClass(active: boolean): string {
           @change="update('firstLineIndent', ($event.target as HTMLInputElement).checked)"
         />
       </label>
-    </section>
-
-    <section class="border-b border-line px-4 py-4">
-      <h3 class="mb-3 text-xs font-medium text-ink/45">稿纸</h3>
-
-      <label class="mb-3 flex items-center justify-between gap-3">
-        <span class="text-ink/60">显示横线</span>
-        <input
-          type="checkbox"
-          class="h-4 w-4 accent-[var(--ripple-accent)]"
-          :checked="modelValue.ruledLines"
-          @change="update('ruledLines', ($event.target as HTMLInputElement).checked)"
-        />
-      </label>
-
-      <div class="flex items-center justify-between gap-3" :class="{ 'opacity-40': !modelValue.ruledLines }">
-        <span class="text-ink/60">线条</span>
-        <div class="flex rounded-md border border-line bg-canvas p-0.5">
-          <button
-            v-for="style in RULE_STYLES"
-            :key="style.value"
-            type="button"
-            class="rounded px-2.5 py-1 text-xs transition disabled:cursor-not-allowed"
-            :class="segmentClass(modelValue.ruleStyle === style.value)"
-            :disabled="!modelValue.ruledLines"
-            @click="update('ruleStyle', style.value)"
-          >
-            {{ style.label }}
-          </button>
-        </div>
-      </div>
     </section>
 
     <section class="px-4 py-4">

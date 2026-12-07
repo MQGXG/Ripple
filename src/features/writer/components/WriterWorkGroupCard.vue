@@ -16,10 +16,30 @@ const emit = defineEmits<{
 }>()
 
 const menuOpen = ref(false)
+const menuPosition = ref({ left: 0, top: 0 })
+
+function setMenuPosition(clientX: number, clientY: number) {
+  menuPosition.value = {
+    left: Math.max(8, Math.min(clientX, window.innerWidth - 152)),
+    top: Math.max(8, Math.min(clientY, window.innerHeight - 160)),
+  }
+}
+
+function openMenuAt(event: MouseEvent) {
+  event.preventDefault()
+  setMenuPosition(event.clientX, event.clientY)
+  menuOpen.value = true
+}
+
+function openMenuFromButton(event: MouseEvent) {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  setMenuPosition(rect.right - 8, rect.bottom + 4)
+  menuOpen.value = true
+}
 </script>
 
 <template>
-  <article class="relative">
+  <article class="relative" @contextmenu.prevent="openMenuAt">
     <div class="group relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface">
       <button
         type="button"
@@ -48,21 +68,24 @@ const menuOpen = ref(false)
         type="button"
         class="absolute right-1.5 top-1.5 z-20 flex h-6 w-6 items-center justify-center rounded bg-surface/80 text-sm text-ink/50 opacity-0 transition hover:bg-surface hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
         title="分组操作"
-        @click.stop="menuOpen = !menuOpen"
+        @click.stop="openMenuFromButton"
       >
         ⋯
       </button>
+    </div>
 
+    <Teleport to="body">
       <button
         v-if="menuOpen"
         type="button"
-        class="fixed inset-0 z-10 cursor-default"
+        class="fixed inset-0 z-40 cursor-default"
         aria-label="关闭菜单"
         @click="menuOpen = false"
       />
       <div
         v-if="menuOpen"
-        class="absolute right-1.5 top-9 z-20 w-28 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+        class="fixed z-50 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+        :style="{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }"
       >
         <button
           type="button"
@@ -86,7 +109,7 @@ const menuOpen = ref(false)
           解散分组
         </button>
       </div>
-    </div>
+    </Teleport>
 
     <button
       type="button"

@@ -20,12 +20,12 @@ const emit = defineEmits<{
   purge: [work: WriterWork]
   hide: [work: WriterWork]
   export: [work: WriterWork]
-  exportFolder: [work: WriterWork]
   moveGroup: [work: WriterWork]
   toggleSelect: [id: string]
 }>()
 
 const menuOpen = ref(false)
+const menuPosition = ref({ left: 0, top: 0 })
 
 const coverUrl = computed(() =>
   props.work.coverPath ? libraryAssetUrl(props.work.coverPath) : null,
@@ -41,13 +41,33 @@ function activate() {
   emit('open', props.work.id)
 }
 
+function setMenuPosition(clientX: number, clientY: number) {
+  menuPosition.value = {
+    left: Math.max(8, Math.min(clientX, window.innerWidth - 168)),
+    top: Math.max(8, Math.min(clientY, window.innerHeight - 220)),
+  }
+}
+
+function openMenuAt(event: MouseEvent) {
+  if (props.deleted || props.selectMode) return
+  event.preventDefault()
+  setMenuPosition(event.clientX, event.clientY)
+  menuOpen.value = true
+}
+
+function openMenuFromButton(event: MouseEvent) {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  setMenuPosition(rect.right - 8, rect.bottom + 4)
+  menuOpen.value = true
+}
+
 function formatCount(value: number): string {
   return value.toLocaleString('zh-CN')
 }
 </script>
 
 <template>
-  <article class="relative">
+  <article class="relative" @contextmenu.prevent="openMenuAt">
     <div
       class="group relative aspect-[3/4] overflow-hidden rounded-md border bg-surface transition"
       :class="
@@ -122,35 +142,38 @@ function formatCount(value: number): string {
         type="button"
         class="absolute right-1.5 top-1.5 z-20 flex h-6 w-6 items-center justify-center rounded bg-surface/80 text-sm text-ink/50 opacity-0 transition hover:bg-surface hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
         title="作品操作"
-        @click.stop="menuOpen = !menuOpen"
+        @click.stop="openMenuFromButton"
       >
         ⋯
       </button>
+    </div>
 
+    <Teleport to="body">
       <button
         v-if="menuOpen"
         type="button"
-        class="fixed inset-0 z-10 cursor-default"
+        class="fixed inset-0 z-40 cursor-default"
         aria-label="关闭菜单"
         @click="menuOpen = false"
       />
       <div
         v-if="menuOpen"
-        class="absolute right-1.5 top-9 z-20 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+        class="fixed z-50 w-36 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+        :style="{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }"
       >
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('edit', work)"
-        >
-          修改信息
-        </button>
         <button
           type="button"
           class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
           @click="menuOpen = false; emit('hide', work)"
         >
           {{ work.hiddenAt ? '取消隐藏' : '隐藏作品' }}
+        </button>
+        <button
+          type="button"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+          @click="menuOpen = false; emit('edit', work)"
+        >
+          修改信息
         </button>
         <button
           type="button"
@@ -164,14 +187,7 @@ function formatCount(value: number): string {
           class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
           @click="menuOpen = false; emit('export', work)"
         >
-          导出单文件
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('exportFolder', work)"
-        >
-          导出分章文件夹
+          导出书籍
         </button>
         <button
           type="button"
@@ -181,7 +197,7 @@ function formatCount(value: number): string {
           移入回收站
         </button>
       </div>
-    </div>
+    </Teleport>
 
     <button
       type="button"

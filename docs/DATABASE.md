@@ -102,7 +102,7 @@
 
 `revision` 用于自动保存的乐观锁：每次成功保存递增，旧版本写入被拒绝。保存时 `content_json`、`content_text`、`word_count`、`revision`、`updated_at` 必须在同一事务内更新。
 
-`content_text` 与 `word_count` 由服务端从 `content_json` 派生，前端不直接写入：文本节点拼接，块级节点之间换行，硬换行转 `\n`，图片取 alt 文本；字数按 CJK 字符逐字、连续字母 / 数字串按 1 个词统计，忽略空白与标点。内容 JSON 上限 10 MB，派生文本上限 2,000,000 字符。
+`content_text` 与 `word_count` 由服务端从 `content_json` 派生，前端不直接写入：文本节点拼接，块级节点之间换行，硬换行转 `\n`，图片取 alt 文本；字数按**非空白字符**计数，标点、数字和字母各算 1 个字，空白与换行不计。内容 JSON 上限 10 MB，派生文本上限 2,000,000 字符。
 
 TipTap 内容使用合法的空文档结构作为默认值：
 
@@ -252,7 +252,7 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -262,7 +262,7 @@ V1 可评估：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 仍为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
-- `0002`–`0011` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段。
+- `0002`–`0012` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 
