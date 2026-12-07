@@ -370,13 +370,24 @@ export interface WriterWork {
   author: string | null
   description: string | null
   coverPath: string | null
+  groupId: string | null
   sortOrder: number
+  hiddenAt: string | null
   volumeCount: number
   chapterCount: number
   wordCount: number
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+}
+
+export interface WriterWorkGroup {
+  id: string
+  name: string
+  sortOrder: number
+  hiddenAt: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface DocumentDetail extends DocumentSummary {
@@ -409,6 +420,12 @@ export interface DocumentFolderDeleteResult {
 export interface MarkdownFile {
   filename: string
   text: string
+}
+
+export interface MarkdownFolderExportResult {
+  directory: string
+  files: number
+  bytes: number
 }
 
 export interface MarkdownExportResult {

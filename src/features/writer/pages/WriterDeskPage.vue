@@ -1,31 +1,69 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
 import WriterWorkDialog, {
   type WriterWorkFormValue,
 } from '@/features/writer/components/WriterWorkDialog.vue'
+import WriterWorkGroupCard from '@/features/writer/components/WriterWorkGroupCard.vue'
+import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupDialog.vue'
+import WriterWorkGroupPicker from '@/features/writer/components/WriterWorkGroupPicker.vue'
 import {
   clearWriterWorkCover,
   createWriterWork,
   deleteWriterWork,
   listWriterWorks,
+  moveWriterWorkToGroup,
+  purgeWriterWork,
   restoreWriterWork,
   setWriterWorkCover,
+  setWriterWorkHidden,
   updateWriterWork,
 } from '@/features/writer/services/writerWorks'
+import {
+  createWriterWorkGroup,
+  deleteWriterWorkGroup,
+  listWriterWorkGroups,
+  renameWriterWorkGroup,
+  setWriterWorkGroupHidden,
+} from '@/features/writer/services/writerWorkGroups'
+import { readMarkdownFile, readTextFile } from '@/features/writer/services/documentMarkdown'
+import { createDocument } from '@/features/writer/services/documents'
+import { parseMarkdownToDocument } from '@/features/writer/services/editor/markdownConversion'
+import { plainTextToDocument } from '@/features/writer/services/plainText'
+import { exportWriterWork, exportWriterWorkFolder } from '@/features/writer/services/workExport'
+import { open as openDialog } from '@/platform/dialog'
+import type { UnlistenFn } from '@/platform/events'
+import { getCurrentWebview } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { WriterWork } from '@/types/app'
+import type { WriterWork, WriterWorkGroup } from '@/types/app'
 
 const router = useRouter()
 
 const activeWorks = ref<WriterWork[]>([])
 const deletedWorks = ref<WriterWork[]>([])
+const groups = ref<WriterWorkGroup[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
+const notice = ref<string | null>(null)
 const view = ref<'desk' | 'trash'>('desk')
+const showHidden = ref(false)
+const activeGroupId = ref<string | 'all'>('all')
+const sortMode = ref<'default' | 'updated' | 'created' | 'title'>('default')
+const moreOpen = ref(false)
+const importing = ref(false)
+const dragActive = ref(false)
+let dragUnlisten: UnlistenFn | null = null
+
+const IMPORT_EXTENSIONS = ['.md', '.markdown', '.txt']
+const MAX_IMPORT_TEXT_CHARS = 2_000_000
+
+const selectMode = ref(false)
+const selectedIds = ref<string[]>([])
+const batchPending = ref(false)
 
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
@@ -33,25 +71,237 @@ const editingWork = ref<WriterWork | null>(null)
 const saving = ref(false)
 const formError = ref<string | null>(null)
 
-const moreOpen = ref(false)
+const groupDialogOpen = ref(false)
+const editingGroup = ref<WriterWorkGroup | null>(null)
+const groupSaving = ref(false)
+const groupError = ref<string | null>(null)
 
-const displayedWorks = computed(() =>
-  view.value === 'desk' ? activeWorks.value : deletedWorks.value,
+const pickerOpen = ref(false)
+const pickerTarget = ref<'single' | 'batch'>('single')
+const pickerWorkId = ref<string | null>(null)
+const pickerCurrentGroupId = ref<string | null>(null)
+const pickerSaving = ref(false)
+const pickerError = ref<string | null>(null)
+const reopenPickerAfterGroupCreate = ref(false)
+
+const selectedSet = computed(() => new Set(selectedIds.value))
+const visibleGroups = computed(() =>
+  groups.value.filter((group) => showHidden.value || !group.hiddenAt),
+)
+const activeGroup = computed(
+  () => groups.value.find((group) => group.id === activeGroupId.value) ?? null,
 )
 
-onMounted(load)
+const visibleWorks = computed(() =>
+  activeWorks.value.filter((work) => showHidden.value || !work.hiddenAt),
+)
+
+const groupCounts = computed(() => {
+  const counts = new Map<string, number>()
+
+  for (const work of visibleWorks.value) {
+    if (!work.groupId) continue
+    counts.set(work.groupId, (counts.get(work.groupId) ?? 0) + 1)
+  }
+
+  return counts
+})
+
+const displayedWorks = computed(() => {
+  if (view.value === 'trash') {
+    return sortWorks(deletedWorks.value)
+  }
+
+  const filtered =
+    activeGroupId.value === 'all'
+      ? visibleWorks.value
+      : visibleWorks.value.filter((work) => work.groupId === activeGroupId.value)
+
+  return sortWorks(filtered)
+})
+
+interface DeskItem {
+  kind: 'work' | 'group'
+  id: string
+  orderIndex: number
+  work?: WriterWork
+  group?: WriterWorkGroup
+}
+
+const deskItems = computed<DeskItem[]>(() => {
+  if (view.value === 'trash') return []
+
+  const groupItems: DeskItem[] =
+    activeGroupId.value === 'all' && !selectMode.value
+      ? visibleGroups.value.map((group) => ({
+          kind: 'group' as const,
+          id: group.id,
+          orderIndex: group.sortOrder,
+          group,
+        }))
+      : []
+
+  const workItems: DeskItem[] = displayedWorks.value.map((work) => ({
+    kind: 'work' as const,
+    id: work.id,
+    orderIndex: work.sortOrder,
+    work,
+  }))
+
+  const items = [...groupItems, ...workItems]
+
+  if (sortMode.value !== 'default') return items
+
+  return items.sort(
+    (a, b) =>
+      a.orderIndex - b.orderIndex ||
+      (a.kind === b.kind ? 0 : a.kind === 'group' ? -1 : 1),
+  )
+})
+
+onMounted(() => {
+  void load()
+  void setupDragDrop()
+})
+
+onUnmounted(() => {
+  dragUnlisten?.()
+  dragUnlisten = null
+})
+
+async function setupDragDrop() {
+  if (!isTauriRuntime()) return
+
+  dragUnlisten = await getCurrentWebview().onDragDropEvent((event) => {
+    const payload = event.payload
+
+    if (payload.type === 'enter' || payload.type === 'over') {
+      dragActive.value = true
+      return
+    }
+
+    if (payload.type === 'leave') {
+      dragActive.value = false
+      return
+    }
+
+    if (payload.type === 'drop') {
+      dragActive.value = false
+      const paths = payload.paths.filter(isImportFile)
+
+      if (paths.length > 0) {
+        void importPaths(paths)
+      } else {
+        error.value = '只支持拖入 .md / .markdown / .txt 文件。'
+      }
+    }
+  })
+}
+
+function isImportFile(path: string): boolean {
+  const lower = path.toLowerCase()
+  return IMPORT_EXTENSIONS.some((extension) => lower.endsWith(extension))
+}
+
+function baseName(path: string): string {
+  const name = path.split(/[\\/]/).pop() ?? path
+  return name.replace(/\.(md|markdown|txt)$/i, '')
+}
+
+async function chooseImportFiles() {
+  moreOpen.value = false
+  const paths = await openDialog({
+    multiple: true,
+    filters: [{ name: 'Markdown / 文本', extensions: ['md', 'markdown', 'txt'] }],
+  })
+
+  if (!paths) return
+  await importPaths(Array.isArray(paths) ? paths : [paths])
+}
+
+async function importPaths(paths: string[]) {
+  if (importing.value) return
+
+  importing.value = true
+  error.value = null
+  notice.value = null
+  let imported = 0
+  let warnings = 0
+  const failures: string[] = []
+
+  try {
+    for (const path of paths) {
+      const title = baseName(path)
+      const lower = path.toLowerCase()
+
+      try {
+        let contentJson: Record<string, unknown>
+
+        if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
+          const file = await readMarkdownFile(path)
+          const parsed = parseMarkdownToDocument(file.text)
+          contentJson = parsed.contentJson
+          warnings += parsed.warnings.length
+        } else {
+          const file = await readTextFile(path)
+
+          if (file.text.length > MAX_IMPORT_TEXT_CHARS) {
+            throw new Error('文本超过 200 万字符，请先拆分后再导入。')
+          }
+
+          contentJson = plainTextToDocument(file.text)
+        }
+
+        const work = await createWriterWork({ title })
+
+        try {
+          await createDocument({ workId: work.id, title, contentJson })
+        } catch (cause) {
+          await deleteWriterWork(work.id).catch(() => {})
+          await purgeWriterWork(work.id).catch(() => {})
+          throw cause
+        }
+
+        if (activeGroupId.value !== 'all') {
+          await moveWriterWorkToGroup(work.id, activeGroupId.value).catch(() => {})
+        }
+
+        imported += 1
+      } catch (cause) {
+        failures.push(`${title}：${messageOf(cause)}`)
+      }
+    }
+
+    await load()
+
+    if (imported > 0) {
+      notice.value = `已导入 ${imported} 个作品（单章）`
+      if (warnings > 0) {
+        notice.value += `；${warnings} 处 Markdown 格式可能丢失`
+      }
+    }
+
+    if (failures.length > 0) {
+      error.value = failures.join('；')
+    }
+  } finally {
+    importing.value = false
+  }
+}
 
 async function load() {
   loading.value = true
   error.value = null
 
   try {
-    const [active, deleted] = await Promise.all([
-      listWriterWorks(false),
-      listWriterWorks(true),
+    const [active, deleted, nextGroups] = await Promise.all([
+      listWriterWorks(false, true),
+      listWriterWorks(true, true),
+      listWriterWorkGroups(true),
     ])
     activeWorks.value = active
     deletedWorks.value = deleted
+    groups.value = nextGroups
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -59,9 +309,61 @@ async function load() {
   }
 }
 
+function sortWorks(works: WriterWork[]): WriterWork[] {
+  const sorted = [...works]
+
+  switch (sortMode.value) {
+    case 'updated':
+      return sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    case 'created':
+      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    case 'title':
+      return sorted.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'))
+    default:
+      return sorted.sort(
+        (a, b) =>
+          a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt),
+      )
+  }
+}
+
 function openWork(id: string) {
-  if (view.value === 'trash') return
+  if (view.value === 'trash' || selectMode.value) return
   void router.push({ name: 'writer-work', params: { workId: id } })
+}
+
+function groupName(work: WriterWork): string | null {
+  if (!work.groupId) return null
+  return groups.value.find((group) => group.id === work.groupId)?.name ?? null
+}
+
+function openGroup(id: string) {
+  activeGroupId.value = id
+  showHidden.value = false
+  clearSelection()
+}
+
+function showAll() {
+  activeGroupId.value = 'all'
+  clearSelection()
+}
+
+function showDesk() {
+  view.value = 'desk'
+  activeGroupId.value = 'all'
+  clearSelection()
+  moreOpen.value = false
+}
+
+function showTrash() {
+  view.value = 'trash'
+  clearSelection()
+  moreOpen.value = false
+}
+
+function openSortPage() {
+  moreOpen.value = false
+  void router.push({ name: 'writer-sort' })
 }
 
 function openCreate() {
@@ -84,7 +386,7 @@ async function submitWork(value: WriterWorkFormValue) {
   formError.value = null
 
   try {
-    const work =
+    let work =
       dialogMode.value === 'create'
         ? await createWriterWork({
             title: value.title,
@@ -98,7 +400,16 @@ async function submitWork(value: WriterWorkFormValue) {
             description: value.description,
           })
 
-    // 作品已经保存；封面失败不能把弹窗留在原地，否则重试会重复创建作品。
+    let auxiliaryError: string | null = null
+
+    if (dialogMode.value === 'create' && activeGroupId.value !== 'all') {
+      try {
+        work = await moveWriterWorkToGroup(work.id, activeGroupId.value)
+      } catch (cause) {
+        auxiliaryError = `作品已保存，但移动分组失败：${messageOf(cause)}`
+      }
+    }
+
     let coverError: string | null = null
 
     try {
@@ -108,7 +419,7 @@ async function submitWork(value: WriterWorkFormValue) {
         await clearWriterWorkCover(work.id)
       }
     } catch (cause) {
-      coverError = toIpcError(cause).message
+      coverError = messageOf(cause)
     }
 
     dialogOpen.value = false
@@ -116,9 +427,11 @@ async function submitWork(value: WriterWorkFormValue) {
 
     if (coverError) {
       error.value = `作品已保存，但封面更新失败：${coverError}`
+    } else if (auxiliaryError) {
+      error.value = auxiliaryError
     }
   } catch (cause) {
-    formError.value = toIpcError(cause).message
+    formError.value = messageOf(cause)
   } finally {
     saving.value = false
   }
@@ -131,7 +444,7 @@ async function removeWork(work: WriterWork) {
     await deleteWriterWork(work.id)
     await load()
   } catch (cause) {
-    error.value = toIpcError(cause).message
+    error.value = messageOf(cause)
   }
 }
 
@@ -140,18 +453,250 @@ async function restoreWork(id: string) {
     await restoreWriterWork(id)
     await load()
   } catch (cause) {
-    error.value = toIpcError(cause).message
+    error.value = messageOf(cause)
   }
 }
 
-function showDesk() {
-  view.value = 'desk'
-  moreOpen.value = false
+async function purgeWork(work: WriterWork) {
+  if (!window.confirm(`彻底删除「${work.title}」？章节、封面和版本都会删除，此操作不可恢复。`)) {
+    return
+  }
+
+  try {
+    await purgeWriterWork(work.id)
+    await load()
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
 }
 
-function showTrash() {
-  view.value = 'trash'
+async function toggleWorkHidden(work: WriterWork) {
+  try {
+    await setWriterWorkHidden(work.id, !work.hiddenAt)
+    await load()
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
+}
+
+async function exportWork(work: WriterWork) {
+  error.value = null
+  notice.value = null
+
+  try {
+    const result = await exportWriterWork(work)
+    if (!result) return
+
+    notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+    if (result.warnings.length > 0) {
+      notice.value += `；${result.warnings.length} 处格式可能丢失`
+    }
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
+}
+
+async function exportWorkFolder(work: WriterWork) {
+  error.value = null
+  notice.value = null
+
+  try {
+    const result = await exportWriterWorkFolder(work)
+    if (!result) return
+
+    notice.value = `已导出 ${result.files} 个文件到 ${result.directory}`
+    if (result.warnings.length > 0) {
+      notice.value += `；${result.warnings.length} 处格式可能丢失`
+    }
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
+}
+
+function openCreateGroup() {
+  groupError.value = null
+  editingGroup.value = null
+  groupDialogOpen.value = true
+}
+
+function openRenameGroup(group: WriterWorkGroup) {
+  groupError.value = null
+  editingGroup.value = group
+  groupDialogOpen.value = true
+}
+
+async function submitGroup(name: string) {
+  groupSaving.value = true
+  groupError.value = null
+
+  try {
+    if (editingGroup.value) {
+      await renameWriterWorkGroup(editingGroup.value.id, name)
+    } else {
+      await createWriterWorkGroup(name)
+    }
+
+    groupDialogOpen.value = false
+    await load()
+
+    if (reopenPickerAfterGroupCreate.value) {
+      reopenPickerAfterGroupCreate.value = false
+      pickerOpen.value = true
+    }
+  } catch (cause) {
+    groupError.value = messageOf(cause)
+  } finally {
+    groupSaving.value = false
+  }
+}
+
+async function toggleGroupHidden(group: WriterWorkGroup) {
+  try {
+    await setWriterWorkGroupHidden(group.id, !group.hiddenAt)
+    await load()
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
+}
+
+async function dissolveGroup(group: WriterWorkGroup) {
+  if (!window.confirm(`解散分组「${group.name}」？作品会回到未分组。`)) return
+
+  try {
+    await deleteWriterWorkGroup(group.id)
+    if (activeGroupId.value === group.id) {
+      activeGroupId.value = 'all'
+    }
+    await load()
+  } catch (cause) {
+    error.value = messageOf(cause)
+  }
+}
+
+function openMoveGroup(work: WriterWork) {
+  pickerTarget.value = 'single'
+  pickerWorkId.value = work.id
+  pickerCurrentGroupId.value = work.groupId
+  pickerError.value = null
+  pickerOpen.value = true
+}
+
+function openBatchMove() {
+  if (selectedIds.value.length === 0) return
+  pickerTarget.value = 'batch'
+  pickerWorkId.value = null
+  pickerCurrentGroupId.value = null
+  pickerError.value = null
+  pickerOpen.value = true
+}
+
+async function pickGroup(groupId: string | null) {
+  pickerSaving.value = true
+  pickerError.value = null
+
+  try {
+    let failed = 0
+
+    if (pickerTarget.value === 'single' && pickerWorkId.value) {
+      await moveWriterWorkToGroup(pickerWorkId.value, groupId)
+    } else {
+      failed = await runBatch((id) => moveWriterWorkToGroup(id, groupId))
+    }
+
+    pickerOpen.value = false
+    clearSelection()
+    await load()
+
+    if (failed > 0) {
+      error.value = `${failed} 部作品移动分组失败，请刷新后重试。`
+    }
+  } catch (cause) {
+    pickerError.value = messageOf(cause)
+  } finally {
+    pickerSaving.value = false
+  }
+}
+
+function onPickerCreateGroup() {
+  pickerOpen.value = false
+  reopenPickerAfterGroupCreate.value = true
+  openCreateGroup()
+}
+
+function closeGroupDialog() {
+  groupDialogOpen.value = false
+  reopenPickerAfterGroupCreate.value = false
+}
+
+function toggleShowHidden() {
+  showHidden.value = !showHidden.value
   moreOpen.value = false
+
+  if (!showHidden.value && activeGroup.value?.hiddenAt) {
+    activeGroupId.value = 'all'
+  }
+}
+
+function toggleSelectMode() {
+  moreOpen.value = false
+  selectMode.value = !selectMode.value
+  selectedIds.value = []
+}
+
+function toggleSelect(id: string) {
+  selectedIds.value = selectedSet.value.has(id)
+    ? selectedIds.value.filter((item) => item !== id)
+    : [...selectedIds.value, id]
+}
+
+function clearSelection() {
+  selectMode.value = false
+  selectedIds.value = []
+}
+
+async function runBatch(operation: (id: string) => Promise<unknown>): Promise<number> {
+  const results = await Promise.allSettled(selectedIds.value.map(operation))
+  return results.filter((result) => result.status === 'rejected').length
+}
+
+async function batchHide() {
+  if (selectedIds.value.length === 0) return
+  batchPending.value = true
+
+  try {
+    const failed = await runBatch((id) => setWriterWorkHidden(id, true))
+    clearSelection()
+    await load()
+    if (failed > 0) {
+      error.value = `${failed} 部作品隐藏失败，请刷新后重试。`
+    }
+  } finally {
+    batchPending.value = false
+  }
+}
+
+async function batchDelete() {
+  if (selectedIds.value.length === 0) return
+  if (!window.confirm(`将选中的 ${selectedIds.value.length} 部作品移入回收站？章节不会被删除。`)) {
+    return
+  }
+
+  batchPending.value = true
+
+  try {
+    const failed = await runBatch((id) => deleteWriterWork(id))
+    clearSelection()
+    await load()
+    if (failed > 0) {
+      error.value = `${failed} 部作品移入回收站失败，请刷新后重试。`
+    }
+  } finally {
+    batchPending.value = false
+  }
+}
+
+function messageOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : toIpcError(cause).message
 }
 </script>
 
@@ -177,7 +722,18 @@ function showTrash() {
         </button>
       </div>
 
-      <div class="ml-auto flex items-center gap-4">
+      <div class="ml-auto flex items-center gap-3">
+        <select
+          v-model="sortMode"
+          class="h-7 rounded border border-line bg-canvas px-1.5 text-[11px] text-ink/60 outline-none"
+          title="作品排序"
+        >
+          <option value="default">默认顺序</option>
+          <option value="updated">最近更新</option>
+          <option value="created">创建时间</option>
+          <option value="title">名称</option>
+        </select>
+
         <span class="flex items-center gap-1.5 text-xs text-ink/40" title="V1 数据只保存在本机">
           <span class="h-1.5 w-1.5 rounded-full bg-accent/60" />
           本地保存
@@ -201,23 +757,61 @@ function showTrash() {
           />
           <div
             v-if="moreOpen"
-            class="absolute right-0 top-8 z-30 w-40 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
+            class="absolute right-0 top-8 z-30 w-44 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
           >
-            <button
-              type="button"
-              class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-              @click="openCreate"
-            >
-              新建作品
-            </button>
-            <button
-              v-if="view === 'desk'"
-              type="button"
-              class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-              @click="showTrash"
-            >
-              作品回收
-            </button>
+            <template v-if="view === 'desk'">
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="openCreate"
+              >
+                新建作品
+              </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="moreOpen = false; openCreateGroup()"
+              >
+                新建分组
+              </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="chooseImportFiles"
+              >
+                导入书籍
+              </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="openSortPage"
+              >
+                作品排序
+              </button>
+              <button
+                type="button"
+                class="flex w-full items-center justify-between px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="toggleShowHidden"
+              >
+                <span>显示隐藏</span>
+                <span v-if="showHidden" class="text-accent">✓</span>
+              </button>
+              <button
+                type="button"
+                class="flex w-full items-center justify-between px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="toggleSelectMode"
+              >
+                <span>{{ selectMode ? '退出批量' : '批量操作' }}</span>
+                <span v-if="selectMode" class="text-accent">✓</span>
+              </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="showTrash"
+              >
+                作品回收
+              </button>
+            </template>
             <button
               v-else
               type="button"
@@ -232,18 +826,87 @@ function showTrash() {
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
+      <div v-if="notice" class="mb-4 flex items-start justify-between gap-3 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60">
+        <span class="break-all">{{ notice }}</span>
+        <button
+          type="button"
+          class="shrink-0 text-ink/35 transition hover:text-ink"
+          title="关闭"
+          @click="notice = null"
+        >
+          ×
+        </button>
+      </div>
+
       <div v-if="error" class="mb-4">
         <ErrorBanner :message="error" />
+      </div>
+
+      <div v-if="view === 'desk' && activeGroupId !== 'all'" class="mb-5 flex items-center gap-2 text-sm">
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          @click="showAll"
+        >
+          ← 全部分组
+        </button>
+        <span class="text-ink/20">/</span>
+        <span class="truncate font-medium text-ink">{{ activeGroup?.name }}</span>
+      </div>
+
+      <div
+        v-if="selectMode"
+        class="sticky top-0 z-10 mb-5 flex flex-wrap items-center gap-2 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60 shadow-sm"
+      >
+        <span>已选 {{ selectedIds.length }} 部作品</span>
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+          :disabled="selectedIds.length === 0 || batchPending"
+          @click="openBatchMove"
+        >
+          移动到分组
+        </button>
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+          :disabled="selectedIds.length === 0 || batchPending"
+          @click="batchHide"
+        >
+          隐藏
+        </button>
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-danger/80 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+          :disabled="selectedIds.length === 0 || batchPending"
+          @click="batchDelete"
+        >
+          移入回收站
+        </button>
+        <button
+          type="button"
+          class="ml-auto rounded px-2 py-1 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          @click="clearSelection"
+        >
+          取消
+        </button>
       </div>
 
       <div v-if="loading" class="py-20 text-center text-sm text-ink/40">正在加载作品…</div>
 
       <template v-else>
         <p
-          v-if="view === 'desk' && displayedWorks.length === 0"
+          v-if="view === 'desk' && activeGroupId === 'all' && visibleWorks.length === 0 && visibleGroups.length === 0"
           class="mb-4 text-sm text-ink/45"
         >
           还没有作品，先建一本；章节会自动归入这本作品。
+        </p>
+
+        <p
+          v-else-if="view === 'desk' && activeGroupId !== 'all' && displayedWorks.length === 0"
+          class="mb-4 text-sm text-ink/45"
+        >
+          这个分组还没有作品。
         </p>
 
         <div
@@ -257,7 +920,7 @@ function showTrash() {
           class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
         >
           <button
-            v-if="view === 'desk'"
+            v-if="view === 'desk' && !selectMode"
             type="button"
             class="flex aspect-[3/4] flex-col items-center justify-center rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/60 hover:bg-surface-muted hover:text-accent"
             @click="openCreate"
@@ -266,16 +929,46 @@ function showTrash() {
             <span class="mt-3 text-xs">新建作品</span>
           </button>
 
-          <WriterWorkCard
-            v-for="work in displayedWorks"
-            :key="work.id"
-            :work="work"
-            :deleted="view === 'trash'"
-            @open="openWork"
-            @edit="openEdit"
-            @remove="removeWork"
-            @restore="restoreWork"
-          />
+          <template v-if="view === 'trash'">
+            <WriterWorkCard
+              v-for="work in displayedWorks"
+              :key="work.id"
+              :work="work"
+              deleted
+              @restore="restoreWork"
+              @purge="purgeWork"
+            />
+          </template>
+
+          <template v-else>
+            <template v-for="item in deskItems" :key="`${item.kind}:${item.id}`">
+              <WriterWorkGroupCard
+                v-if="item.kind === 'group' && item.group"
+                :group="item.group"
+                :count="groupCounts.get(item.group.id) ?? 0"
+                @open="openGroup"
+                @rename="openRenameGroup"
+                @hide="toggleGroupHidden"
+                @dissolve="dissolveGroup"
+              />
+
+              <WriterWorkCard
+                v-else-if="item.kind === 'work' && item.work"
+                :work="item.work"
+                :group-name="groupName(item.work)"
+                :select-mode="selectMode"
+                :selected="selectedSet.has(item.work.id)"
+                @open="openWork"
+                @edit="openEdit"
+                @remove="removeWork"
+                @hide="toggleWorkHidden"
+                @export="exportWork"
+                @export-folder="exportWorkFolder"
+                @move-group="openMoveGroup"
+                @toggle-select="toggleSelect"
+              />
+            </template>
+          </template>
         </div>
       </template>
     </div>
@@ -289,5 +982,44 @@ function showTrash() {
       @close="dialogOpen = false"
       @submit="submitWork"
     />
+
+    <WriterWorkGroupDialog
+      :open="groupDialogOpen"
+      :group="editingGroup"
+      :saving="groupSaving"
+      :error="groupError"
+      @close="closeGroupDialog"
+      @submit="submitGroup"
+    />
+
+    <WriterWorkGroupPicker
+      :open="pickerOpen"
+      :groups="visibleGroups"
+      :current-group-id="pickerCurrentGroupId"
+      :saving="pickerSaving"
+      :error="pickerError"
+      @close="pickerOpen = false"
+      @pick="pickGroup"
+      @create-group="onPickerCreateGroup"
+    />
+
+    <div
+      v-if="dragActive"
+      class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-canvas/40 backdrop-blur-[2px]"
+    >
+      <div class="rounded-lg border border-dashed border-accent bg-surface px-8 py-6 text-center shadow-lg">
+        <p class="text-sm font-medium text-ink">松开导入作品</p>
+        <p class="mt-1 text-xs text-ink/50">支持 .md / .markdown / .txt，按单章导入</p>
+      </div>
+    </div>
+
+    <div
+      v-if="importing"
+      class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-canvas/30 backdrop-blur-[1px]"
+    >
+      <div class="rounded border border-line bg-surface px-4 py-2 text-xs text-ink/60 shadow">
+        正在导入作品…
+      </div>
+    </div>
   </section>
 </template>

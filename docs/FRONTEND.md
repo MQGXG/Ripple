@@ -52,9 +52,13 @@ AppShell
 
 - 顶部「码字台 / 备忘录」标签；备忘录下一轮接入，当前以禁用态明确标注。
 - 卡片显示封面（无封面时竖排书名占位）、作品名、作者、卷数 / 章数 / 总字数。
-- 「＋」卡片打开新建作品弹窗；作品卡片菜单支持编辑信息与移入作品回收站。
-- 作品回收视图支持恢复；本轮不提供作品彻底删除。
-- 右上角「更多操作」只放已实现项：新建作品、作品回收 / 返回码字台；不显示未实现的云同步。
+- 「＋」卡片打开新建作品弹窗；作品卡片菜单支持修改信息、隐藏、移动到分组、导出作品、移入作品回收站。
+- 分组卡片支持进入筛选、隐藏、改名、解散；作品与分组都支持隐藏，更多菜单「显示隐藏」控制是否展示。
+- 顶部排序支持默认顺序、最近更新、创建时间、名称；批量模式支持隐藏、删除、移动到分组。
+- 「作品排序」是独立页 `/writer/sort`，作品与分组混合拖拽；排序只保存 `order_index`，不改变最近更新时间。
+- 导出作品支持单文件或分章文件夹；分章导出写入 `0000-目录.md` 与 `0001-章节.md`。
+- 作品与分组回收站分开；作品支持恢复与彻底删除，彻底删除会清理封面与章节图片文件。
+- 更多菜单「导入书籍」以及拖拽支持 `.md` / `.markdown` / `.txt`，按单章导入为新作品；EPUB/PDF 仍在书库导入。
 
 **WriterPage** 位于 `/writer/works/:workId`，采用三栏布局：
 
@@ -188,6 +192,7 @@ export interface DocumentVersionSummary {
 features/writer/
 ├─ pages/
 │  ├─ WriterDeskPage.vue
+│  ├─ WriterSortPage.vue
 │  └─ WriterPage.vue
 ├─ components/
 │  ├─ WriterSidebar.vue
@@ -197,6 +202,10 @@ features/writer/
 │  ├─ WriterTypographyPanel.vue
 │  ├─ WriterWorkCard.vue
 │  ├─ WriterWorkDialog.vue
+│  ├─ WriterWorkGroupCard.vue
+│  ├─ WriterWorkGroupDialog.vue
+│  ├─ WriterWorkGroupPicker.vue
+│  ├─ WriterSortCard.vue
 │  ├─ SaveStatus.vue
 │  └─ VersionHistoryPanel.vue
 ├─ composables/
@@ -206,6 +215,9 @@ features/writer/
 │  └─ useWriterSidebarFolds.ts
 └─ services/
    ├─ writerWorks.ts
+   ├─ writerWorkGroups.ts
+   ├─ workExport.ts
+   ├─ plainText.ts
    ├─ documents.ts
    ├─ documentFolders.ts
    ├─ documentVersions.ts

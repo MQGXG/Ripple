@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::writer_work::WriterWorkSummary;
+use crate::domain::writer_work::{WriterWorkGroup, WriterWorkSummary};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,7 +10,9 @@ pub struct WriterWorkDto {
     pub author: Option<String>,
     pub description: Option<String>,
     pub cover_path: Option<String>,
+    pub group_id: Option<String>,
     pub sort_order: i64,
+    pub hidden_at: Option<String>,
     pub volume_count: i64,
     pub chapter_count: i64,
     pub word_count: i64,
@@ -27,7 +29,9 @@ impl From<WriterWorkSummary> for WriterWorkDto {
             author: summary.work.author,
             description: summary.work.description,
             cover_path: summary.work.cover_path,
+            group_id: summary.work.group_id,
             sort_order: summary.work.sort_order,
+            hidden_at: summary.work.hidden_at,
             volume_count: summary.volume_count,
             chapter_count: summary.chapter_count,
             word_count: summary.word_count,
@@ -43,6 +47,8 @@ impl From<WriterWorkSummary> for WriterWorkDto {
 pub struct ListWriterWorksInputDto {
     #[serde(default)]
     pub include_deleted: Option<bool>,
+    #[serde(default)]
+    pub include_hidden: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -71,4 +77,83 @@ pub struct UpdateWriterWorkInputDto {
 pub struct SetWriterWorkCoverInputDto {
     pub id: String,
     pub source_path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetWriterWorkHiddenInputDto {
+    pub id: String,
+    pub hidden: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveWriterWorkGroupInputDto {
+    pub id: String,
+    #[serde(default)]
+    pub group_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterWorkGroupDto {
+    pub id: String,
+    pub name: String,
+    pub sort_order: i64,
+    pub hidden_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<WriterWorkGroup> for WriterWorkGroupDto {
+    fn from(group: WriterWorkGroup) -> Self {
+        Self {
+            id: group.id,
+            name: group.name,
+            sort_order: group.sort_order,
+            hidden_at: group.hidden_at,
+            created_at: group.created_at,
+            updated_at: group.updated_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListWriterWorkGroupsInputDto {
+    #[serde(default)]
+    pub include_hidden: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateWriterWorkGroupInputDto {
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameWriterWorkGroupInputDto {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetWriterWorkGroupHiddenInputDto {
+    pub id: String,
+    pub hidden: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReorderWriterDeskItemDto {
+    pub kind: String,
+    pub id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReorderWriterDeskInputDto {
+    pub items: Vec<ReorderWriterDeskItemDto>,
 }

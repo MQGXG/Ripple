@@ -249,22 +249,48 @@
 
 | 命令 | 入参 | 返回 |
 |---|---|---|
-| `writer_works_list` | `{ input: { includeDeleted?: boolean } }` | `WriterWork[]` |
+| `writer_works_list` | `{ input: { includeDeleted?: boolean, includeHidden?: boolean } }` | `WriterWork[]` |
 | `writer_works_create` | `{ input: { title, author?, description? } }` | `WriterWork` |
 | `writer_works_update` | `{ input: { id, title, author?, description? } }` | `WriterWork` |
 | `writer_works_delete` | `{ id }` | `void` |
 | `writer_works_restore` | `{ id }` | `WriterWork` |
 | `writer_works_set_cover` | `{ input: { id, sourcePath } }` | `WriterWork` |
 | `writer_works_clear_cover` | `{ id }` | `WriterWork` |
+| `writer_works_set_hidden` | `{ input: { id, hidden } }` | `WriterWork` |
+| `writer_works_move_to_group` | `{ input: { id, groupId: string \| null } }` | `WriterWork` |
+| `writer_works_purge` | `{ id }` | `void` |
+| `writer_desk_reorder` | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }` | `void` |
 
 约定：
 
 - 码字台默认只取 `includeDeleted = false` 的作品；回收站取 `true`。
+- `includeHidden = true` 时返回隐藏作品；默认只返回未隐藏作品。
 - `WriterWork` 包含 `volumeCount`、`chapterCount`、`wordCount` 聚合值；卷数按作品内根文件夹统计，章数与字数按未删除章节统计。
+- `group_id` 为空表示未分组；`writer_works_move_to_group` 会校验分组存在。
 - 标题 1–40 字符；作者名 ≤ 40 字符；简介 ≤ 600 字符；拒绝控制字符。
-- `writer_works_delete` 只软删除作品，章节与卷保留；`restore` 恢复。本轮不做作品彻底删除。
+- `writer_works_delete` 只软删除作品，章节与卷保留；`restore` 恢复并清除隐藏标记。
+- `writer_works_purge` 只允许回收站中的作品，彻底删除章节、版本、资源、卷与作品，并清理封面文件。
+- `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
+- 隐藏只写 `hidden_at`，不影响章节与回收站。
 - 封面复制到 `library/covers/works/<uuid>.<ext>`；支持 PNG / JPG / WebP，≤ 10 MB，校验文件魔数。
-- 错误码：`WRITER_WORK_NOT_FOUND`、`WRITER_WORK_INVALID_INPUT`、`WRITER_WORK_COVER_INVALID`。
+- 错误码：`WRITER_WORK_NOT_FOUND`、`WRITER_WORK_INVALID_INPUT`、`WRITER_WORK_COVER_INVALID`、`WRITER_WORK_GROUP_NOT_FOUND`。
+
+#### 作品分组
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `writer_work_groups_list` | `{ input: { includeHidden?: boolean } }` | `WriterWorkGroup[]` |
+| `writer_work_groups_create` | `{ input: { name } }` | `WriterWorkGroup` |
+| `writer_work_groups_rename` | `{ input: { id, name } }` | `WriterWorkGroup` |
+| `writer_work_groups_set_hidden` | `{ input: { id, hidden } }` | `WriterWorkGroup` |
+| `writer_work_groups_delete` | `{ id }` | `void` |
+
+约定：
+
+- 名称 1–40 字符，大小写不敏感去重。
+- 分组隐藏只影响分组卡片是否默认展示，不隐藏组内作品。
+- 解散分组时作品 `group_id` 置空，作品保留。
+- 错误码：`WRITER_WORK_GROUP_NOT_FOUND`、`WRITER_WORK_GROUP_INVALID_INPUT`、`WRITER_WORK_GROUP_NAME_CONFLICT`。
 
 #### 文件夹
 
@@ -334,13 +360,17 @@
 | 命令 | 入参 | 返回 |
 |---|---|---|
 | `documents_read_markdown` | `{ path }` | `{ filename, text }` |
+| `documents_read_text` | `{ path }` | `{ filename, text }` |
 | `documents_export_markdown` | `{ input: { path, markdown } }` | `{ path, bytes }` |
+| `documents_export_markdown_folder` | `{ input: { directory, folderName, files: Array<{ filename, markdown }> } }` | `{ directory, files, bytes }` |
 | `documents_upload_asset` | `{ input: { documentId, path } }` | `DocumentAsset` |
 
 约定：
 
 - Markdown 转换在前端 `EditorAdapter` / feature service 完成；Rust 只负责受控文件读写。
+- `documents_read_text` 读取 `.txt`，≤ 5 MB，UTF-8；用于码字台拖拽导入。
 - `documents_read_markdown` 只接受 `.md` / `.markdown`，≤ 5 MB，UTF-8；`documents_export_markdown` 只接受 `.md` / `.markdown`，内容 ≤ 5 MB，父目录必须存在。
+- `documents_export_markdown_folder` 在用户选择目录下创建作品子目录，每章一个 `.md`；单章 ≤ 5 MB，总计 ≤ 50 MB，文件名拒绝路径分隔符与重复。
 - `documents_upload_asset` 只接受 PNG / JPEG / WebP / GIF，≤ 10 MB，校验文件魔数；写入 `attachments/<sha256>.<ext>`，元数据写 `document_assets`。
 - 图片 `src` 只保存 `attachments/` 开头的相对路径；拒绝绝对路径、`..`、`file://`、`javascript:`、`data:`。
 - 错误码：`DOCUMENT_MARKDOWN_INVALID`、`DOCUMENT_EXPORT_FAILED`、`DOCUMENT_ASSET_INVALID`、`DOCUMENT_NOT_FOUND`、`STORAGE_PATH_ESCAPE`。
@@ -354,13 +384,24 @@ interface WriterWork {
   author: string | null
   description: string | null
   coverPath: string | null
+  groupId: string | null
   sortOrder: number
+  hiddenAt: string | null
   volumeCount: number
   chapterCount: number
   wordCount: number
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+}
+
+interface WriterWorkGroup {
+  id: string
+  name: string
+  sortOrder: number
+  hiddenAt: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 interface DocumentFolder {

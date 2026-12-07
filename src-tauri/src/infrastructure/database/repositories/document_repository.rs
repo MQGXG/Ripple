@@ -392,6 +392,34 @@ impl<'a> DocumentRepository<'a> {
         Self::hard_delete_in(&mut conn, id).await
     }
 
+    pub async fn delete_by_work_in(
+        conn: &mut SqliteConnection,
+        work_id: &str,
+    ) -> Result<(), AppError> {
+        sqlx::query(
+            "DELETE FROM document_versions
+             WHERE document_id IN (SELECT id FROM documents WHERE work_id = ?)",
+        )
+        .bind(work_id)
+        .execute(&mut *conn)
+        .await?;
+
+        sqlx::query(
+            "DELETE FROM document_assets
+             WHERE document_id IN (SELECT id FROM documents WHERE work_id = ?)",
+        )
+        .bind(work_id)
+        .execute(&mut *conn)
+        .await?;
+
+        sqlx::query("DELETE FROM documents WHERE work_id = ?")
+            .bind(work_id)
+            .execute(&mut *conn)
+            .await?;
+
+        Ok(())
+    }
+
     pub async fn hard_delete_in(conn: &mut SqliteConnection, id: &str) -> Result<bool, AppError> {
         let result = sqlx::query("DELETE FROM documents WHERE id = ? AND deleted_at IS NOT NULL")
             .bind(id)

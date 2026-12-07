@@ -232,6 +232,18 @@ impl<'a> DocumentFolderRepository<'a> {
         Ok(result.rows_affected() > 0)
     }
 
+    pub async fn delete_by_work_in(
+        conn: &mut SqliteConnection,
+        work_id: &str,
+    ) -> Result<(), AppError> {
+        sqlx::query("DELETE FROM document_folders WHERE work_id = ?")
+            .bind(work_id)
+            .execute(&mut *conn)
+            .await?;
+
+        Ok(())
+    }
+
     #[cfg(test)]
     pub async fn delete_with_documents(&self, id: &str) -> Result<Option<i64>, AppError> {
         let mut conn = self.pool.acquire().await?;

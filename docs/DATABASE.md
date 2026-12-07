@@ -148,12 +148,25 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 ### `writer_works`
 
-`id`、`title`、`author`、`description`、`cover_path`、`order_index`、`created_at`、`updated_at`、`deleted_at`
+`id`、`title`、`author`、`description`、`cover_path`、`group_id`、`order_index`、`hidden_at`、`created_at`、`updated_at`、`deleted_at`
 
 - 码字台的作品卡片；`cover_path` 是资料库内相对路径（`covers/works/<uuid>.<ext>`）。
 - 章节与文件夹通过 `work_id` 归属作品；统计卷数（根文件夹）、章数与总字数时按 `work_id` 聚合。
-- 作品软删除只写 `deleted_at`，章节与卷保留，可恢复；本轮不做作品彻底删除。
+- `group_id` 指向 `writer_work_groups`；一个作品最多属于一个分组。
+- 作品软删除只写 `deleted_at`，章节与卷保留，可恢复；恢复时清除 `hidden_at`。
+- 彻底删除只允许回收站中的作品：同一事务删除章节、版本、资源、卷与作品行，提交后按引用计数清理章节图片，并删除作品封面文件；文件删除失败写入 `pending_cleanup`。
+- 隐藏只写 `hidden_at`，不是删除；默认列表不返回隐藏作品，码字台「显示隐藏」才展示。
+- 作品与分组的 `order_index` 共享同一排序空间，码字台排序页可以混合拖拽；排序只改 `order_index`，不改 `updated_at`；新建作品 / 分组追加到混合顺序末尾。
 - 标题 1–40 字，作者名 ≤ 40 字，简介 ≤ 600 字；校验在 application 层完成。
+
+### `writer_work_groups`
+
+`id`、`name`、`order_index`、`hidden_at`、`created_at`、`updated_at`
+
+- 码字台的作品分组；名称 1–40 字，大小写不敏感去重。
+- 解散分组时先把作品的 `group_id` 置空，再删除分组行；不依赖隐式 `ON DELETE SET NULL`。
+- 分组隐藏只影响分组卡片是否默认展示，不隐藏组内作品。
+- 分组没有软删除；解散即删除分组行，作品保留。
 
 ### 写作事务边界
 
@@ -239,7 +252,7 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -249,7 +262,7 @@ V1 可评估：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 仍为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
-- `0002`–`0010` 为增量 migration；`0010_writer_works.sql` 新增 `writer_works` 表，并给 `documents`、`document_folders` 增加 `work_id`，旧数据归入默认作品。
+- `0002`–`0011` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

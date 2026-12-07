@@ -10,7 +10,9 @@ struct WriterWorkRow {
     author: Option<String>,
     description: Option<String>,
     cover_path: Option<String>,
+    group_id: Option<String>,
     sort_order: i64,
+    hidden_at: Option<String>,
     created_at: String,
     updated_at: String,
     deleted_at: Option<String>,
@@ -24,7 +26,9 @@ impl From<WriterWorkRow> for WriterWork {
             author: row.author,
             description: row.description,
             cover_path: row.cover_path,
+            group_id: row.group_id,
             sort_order: row.sort_order,
+            hidden_at: row.hidden_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
@@ -39,7 +43,9 @@ struct WriterWorkSummaryRow {
     author: Option<String>,
     description: Option<String>,
     cover_path: Option<String>,
+    group_id: Option<String>,
     sort_order: i64,
+    hidden_at: Option<String>,
     created_at: String,
     updated_at: String,
     deleted_at: Option<String>,
@@ -57,7 +63,9 @@ impl From<WriterWorkSummaryRow> for WriterWorkSummary {
                 author: row.author,
                 description: row.description,
                 cover_path: row.cover_path,
+                group_id: row.group_id,
                 sort_order: row.sort_order,
+                hidden_at: row.hidden_at,
                 created_at: row.created_at,
                 updated_at: row.updated_at,
                 deleted_at: row.deleted_at,
@@ -78,16 +86,23 @@ impl<'a> WriterWorkRepository<'a> {
         Self { pool }
     }
 
-    pub async fn list(&self, include_deleted: bool) -> Result<Vec<WriterWorkSummary>, AppError> {
+    pub async fn list(
+        &self,
+        include_deleted: bool,
+        include_hidden: bool,
+    ) -> Result<Vec<WriterWorkSummary>, AppError> {
         let status = if include_deleted {
             "w.deleted_at IS NOT NULL"
-        } else {
+        } else if include_hidden {
             "w.deleted_at IS NULL"
+        } else {
+            "w.deleted_at IS NULL AND w.hidden_at IS NULL"
         };
 
         let sql = format!(
             "SELECT w.id, w.title, w.author, w.description, w.cover_path,
-                    w.order_index AS sort_order, w.created_at, w.updated_at, w.deleted_at,
+                    w.group_id, w.order_index AS sort_order, w.hidden_at,
+                    w.created_at, w.updated_at, w.deleted_at,
                     (SELECT COUNT(*) FROM document_folders f
                      WHERE f.work_id = w.id AND f.parent_id IS NULL) AS volume_count,
                     (SELECT COUNT(*) FROM documents d
@@ -106,8 +121,8 @@ impl<'a> WriterWorkRepository<'a> {
     /// 返回作品，包含已软删除的记录，供恢复和封面操作使用。
     pub async fn get(&self, id: &str) -> Result<Option<WriterWork>, AppError> {
         let row: Option<WriterWorkRow> = sqlx::query_as(
-            "SELECT id, title, author, description, cover_path,
-                    order_index AS sort_order, created_at, updated_at, deleted_at
+            "SELECT id, title, author, description, cover_path, group_id,
+                    order_index AS sort_order, hidden_at, created_at, updated_at, deleted_at
              FROM writer_works WHERE id = ?",
         )
         .bind(id)
@@ -124,7 +139,8 @@ impl<'a> WriterWorkRepository<'a> {
     pub async fn get_summary(&self, id: &str) -> Result<Option<WriterWorkSummary>, AppError> {
         let row: Option<WriterWorkSummaryRow> = sqlx::query_as(
             "SELECT w.id, w.title, w.author, w.description, w.cover_path,
-                    w.order_index AS sort_order, w.created_at, w.updated_at, w.deleted_at,
+                    w.group_id, w.order_index AS sort_order, w.hidden_at,
+                    w.created_at, w.updated_at, w.deleted_at,
                     (SELECT COUNT(*) FROM document_folders f
                      WHERE f.work_id = w.id AND f.parent_id IS NULL) AS volume_count,
                     (SELECT COUNT(*) FROM documents d
@@ -142,10 +158,15 @@ impl<'a> WriterWorkRepository<'a> {
     }
 
     pub async fn next_sort_order(&self) -> Result<i64, AppError> {
-        let (next,): (i64,) =
-            sqlx::query_as("SELECT COALESCE(MAX(order_index), -1) + 1 FROM writer_works")
-                .fetch_one(self.pool)
-                .await?;
+        let (next,): (i64,) = sqlx::query_as(
+            "SELECT COALESCE(MAX(order_index), -1) + 1 FROM (
+                 SELECT order_index FROM writer_works
+                 UNION ALL
+                 SELECT order_index FROM writer_work_groups
+             )",
+        )
+        .fetch_one(self.pool)
+        .await?;
 
         Ok(next)
     }
@@ -153,16 +174,18 @@ impl<'a> WriterWorkRepository<'a> {
     pub async fn create_in(conn: &mut SqliteConnection, work: &WriterWork) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO writer_works
-             (id, title, author, description, cover_path, order_index,
-              created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, title, author, description, cover_path, group_id, order_index,
+              hidden_at, created_at, updated_at, deleted_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&work.id)
         .bind(&work.title)
         .bind(&work.author)
         .bind(&work.description)
         .bind(&work.cover_path)
+        .bind(&work.group_id)
         .bind(work.sort_order)
+        .bind(&work.hidden_at)
         .bind(&work.created_at)
         .bind(&work.updated_at)
         .bind(&work.deleted_at)
@@ -216,6 +239,46 @@ impl<'a> WriterWorkRepository<'a> {
         Ok(result.rows_affected() > 0)
     }
 
+    pub async fn set_hidden_in(
+        conn: &mut SqliteConnection,
+        id: &str,
+        hidden_at: Option<&str>,
+        updated_at: &str,
+    ) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE writer_works
+             SET hidden_at = ?, updated_at = ?
+             WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(hidden_at)
+        .bind(updated_at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn set_group_in(
+        conn: &mut SqliteConnection,
+        id: &str,
+        group_id: Option<&str>,
+        updated_at: &str,
+    ) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE writer_works
+             SET group_id = ?, updated_at = ?
+             WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(group_id)
+        .bind(updated_at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn soft_delete_in(
         conn: &mut SqliteConnection,
         id: &str,
@@ -239,10 +302,38 @@ impl<'a> WriterWorkRepository<'a> {
         updated_at: &str,
     ) -> Result<bool, AppError> {
         let result = sqlx::query(
-            "UPDATE writer_works SET deleted_at = NULL, updated_at = ?
+            "UPDATE writer_works
+             SET deleted_at = NULL, hidden_at = NULL, updated_at = ?
              WHERE id = ? AND deleted_at IS NOT NULL",
         )
         .bind(updated_at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn hard_delete_in(conn: &mut SqliteConnection, id: &str) -> Result<bool, AppError> {
+        let result =
+            sqlx::query("DELETE FROM writer_works WHERE id = ? AND deleted_at IS NOT NULL")
+                .bind(id)
+                .execute(&mut *conn)
+                .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn set_order_in(
+        conn: &mut SqliteConnection,
+        id: &str,
+        order_index: i64,
+    ) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE writer_works SET order_index = ?
+             WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(order_index)
         .bind(id)
         .execute(&mut *conn)
         .await?;
@@ -281,7 +372,9 @@ mod tests {
             author: Some("作者".to_string()),
             description: None,
             cover_path: None,
+            group_id: None,
             sort_order: 0,
+            hidden_at: None,
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,
@@ -343,7 +436,7 @@ mod tests {
             .await
             .expect("doc 3");
 
-        let works = repo.list(false).await.expect("list");
+        let works = repo.list(false, false).await.expect("list");
         assert_eq!(works.len(), 2);
         let long = works.iter().find(|item| item.work.id == "work-1").unwrap();
         assert_eq!(long.volume_count, 1);
@@ -390,8 +483,8 @@ mod tests {
         );
         tx.commit().await.expect("commit");
         assert!(repo.get_active("work-1").await.expect("active").is_none());
-        assert_eq!(repo.list(false).await.expect("active list").len(), 0);
-        assert_eq!(repo.list(true).await.expect("deleted list").len(), 1);
+        assert_eq!(repo.list(false, false).await.expect("active list").len(), 0);
+        assert_eq!(repo.list(true, false).await.expect("deleted list").len(), 1);
 
         let mut tx = pool.begin().await.expect("tx");
         assert!(

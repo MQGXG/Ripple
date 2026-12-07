@@ -90,7 +90,9 @@ export const WriterWorkSchema = z.object({
   author: z.string().nullable(),
   description: z.string().nullable(),
   coverPath: z.string().nullable(),
+  groupId: z.string().nullable(),
   sortOrder: z.number().int(),
+  hiddenAt: z.string().nullable(),
   volumeCount: z.number().int().nonnegative(),
   chapterCount: z.number().int().nonnegative(),
   wordCount: z.number().int().nonnegative(),
@@ -100,6 +102,17 @@ export const WriterWorkSchema = z.object({
 })
 
 export const WriterWorkListSchema = z.array(WriterWorkSchema)
+
+export const WriterWorkGroupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  hiddenAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const WriterWorkGroupListSchema = z.array(WriterWorkGroupSchema)
 
 export const DocumentDetailSchema = DocumentSummarySchema.extend({
   contentJson: z.record(z.string(), z.unknown()),
@@ -133,6 +146,12 @@ export const MarkdownFileSchema = z.object({
 
 export const MarkdownExportResultSchema = z.object({
   path: z.string(),
+  bytes: z.number().int().nonnegative(),
+})
+
+export const MarkdownFolderExportResultSchema = z.object({
+  directory: z.string(),
+  files: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
 })
 

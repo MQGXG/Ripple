@@ -179,6 +179,29 @@ pub struct MarkdownExportResultDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MarkdownFolderFileInputDto {
+    pub filename: String,
+    pub markdown: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportMarkdownFolderInputDto {
+    pub directory: String,
+    pub folder_name: String,
+    pub files: Vec<MarkdownFolderFileInputDto>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkdownFolderExportResultDto {
+    pub directory: String,
+    pub files: usize,
+    pub bytes: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ListDocumentFoldersInputDto {
     /// 作品 ID；省略表示返回全部（兼容旧数据）。
     #[serde(default)]

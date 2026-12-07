@@ -27,6 +27,7 @@ import {
   StorageInfoSchema,
   TagUsageListSchema,
   TermHighlightListSchema,
+  WriterWorkGroupListSchema,
   WriterWorkListSchema,
 } from '@/services/ipc/schemas'
 
@@ -47,6 +48,7 @@ const CONTRACTS: Array<{ file: string; schema: ZodType }> = [
   { file: 'document_version_list.json', schema: DocumentVersionSummaryListSchema },
   { file: 'document_asset.json', schema: DocumentAssetSchema },
   { file: 'writer_work_list.json', schema: WriterWorkListSchema },
+  { file: 'writer_work_group_list.json', schema: WriterWorkGroupListSchema },
   { file: 'markdown_file.json', schema: MarkdownFileSchema },
   { file: 'markdown_export_result.json', schema: MarkdownExportResultSchema },
   { file: 'bookmark_list.json', schema: BookmarkListSchema },

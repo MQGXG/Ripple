@@ -13,9 +13,12 @@ export interface UpdateWriterWorkDraft extends WriterWorkDraft {
   id: string
 }
 
-export async function listWriterWorks(includeDeleted = false): Promise<WriterWork[]> {
+export async function listWriterWorks(
+  includeDeleted = false,
+  includeHidden = false,
+): Promise<WriterWork[]> {
   const raw = await invokeCommand<unknown>(Commands.writerWorksList, {
-    input: { includeDeleted },
+    input: { includeDeleted, includeHidden },
   })
   return WriterWorkListSchema.parse(raw)
 }
@@ -65,4 +68,36 @@ export async function setWriterWorkCover(
 export async function clearWriterWorkCover(id: string): Promise<WriterWork> {
   const raw = await invokeCommand<unknown>(Commands.writerWorksClearCover, { id })
   return WriterWorkSchema.parse(raw)
+}
+
+export async function setWriterWorkHidden(
+  id: string,
+  hidden: boolean,
+): Promise<WriterWork> {
+  const raw = await invokeCommand<unknown>(Commands.writerWorksSetHidden, {
+    input: { id, hidden },
+  })
+  return WriterWorkSchema.parse(raw)
+}
+
+export async function moveWriterWorkToGroup(
+  id: string,
+  groupId: string | null,
+): Promise<WriterWork> {
+  const raw = await invokeCommand<unknown>(Commands.writerWorksMoveToGroup, {
+    input: { id, groupId },
+  })
+  return WriterWorkSchema.parse(raw)
+}
+
+export async function purgeWriterWork(id: string): Promise<void> {
+  await invokeCommand<void>(Commands.writerWorksPurge, { id })
+}
+
+export async function reorderWriterDesk(
+  items: Array<{ kind: 'work' | 'group'; id: string }>,
+): Promise<void> {
+  await invokeCommand<void>(Commands.writerDeskReorder, {
+    input: { items },
+  })
 }

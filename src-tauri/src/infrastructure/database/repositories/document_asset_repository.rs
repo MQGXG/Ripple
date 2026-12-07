@@ -50,6 +50,21 @@ impl<'a> DocumentAssetRepository<'a> {
         Ok(rows.into_iter().map(DocumentAsset::from).collect())
     }
 
+    pub async fn list_by_work(&self, work_id: &str) -> Result<Vec<DocumentAsset>, AppError> {
+        let rows: Vec<DocumentAssetRow> = sqlx::query_as(
+            "SELECT a.id, a.document_id, a.relative_path, a.mime_type, a.created_at
+             FROM document_assets a
+             JOIN documents d ON d.id = a.document_id
+             WHERE d.work_id = ?
+             ORDER BY a.created_at ASC, a.id ASC",
+        )
+        .bind(work_id)
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(DocumentAsset::from).collect())
+    }
+
     #[cfg(test)]
     pub async fn exists_for_document(
         &self,

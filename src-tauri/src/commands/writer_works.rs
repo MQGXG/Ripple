@@ -3,10 +3,11 @@ use tauri::State;
 use crate::app::state::AppState;
 use crate::application::writer_work_covers::WriterWorkCoverService;
 use crate::application::writer_works::{
-    CreateWriterWorkInput, UpdateWriterWorkInput, WriterWorkService,
+    CreateWriterWorkInput, DeskOrderItem, UpdateWriterWorkInput, WriterWorkService,
 };
 use crate::dto::writer_work::{
-    CreateWriterWorkInputDto, ListWriterWorksInputDto, SetWriterWorkCoverInputDto,
+    CreateWriterWorkInputDto, ListWriterWorksInputDto, MoveWriterWorkGroupInputDto,
+    ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto,
     UpdateWriterWorkInputDto, WriterWorkDto,
 };
 
@@ -16,7 +17,10 @@ pub async fn writer_works_list(
     input: ListWriterWorksInputDto,
 ) -> Result<Vec<WriterWorkDto>, crate::error::AppError> {
     let works = WriterWorkService::new(&state.pool)
-        .list(input.include_deleted.unwrap_or(false))
+        .list(
+            input.include_deleted.unwrap_or(false),
+            input.include_hidden.unwrap_or(false),
+        )
         .await?;
 
     Ok(works.into_iter().map(WriterWorkDto::from).collect())
@@ -98,4 +102,53 @@ pub async fn writer_works_clear_cover(
 
     let work = WriterWorkService::new(&state.pool).get_summary(&id).await?;
     Ok(WriterWorkDto::from(work))
+}
+
+#[tauri::command]
+pub async fn writer_works_set_hidden(
+    state: State<'_, AppState>,
+    input: SetWriterWorkHiddenInputDto,
+) -> Result<WriterWorkDto, crate::error::AppError> {
+    let work = WriterWorkService::new(&state.pool)
+        .set_hidden(&input.id, input.hidden)
+        .await?;
+    Ok(WriterWorkDto::from(work))
+}
+
+#[tauri::command]
+pub async fn writer_works_move_to_group(
+    state: State<'_, AppState>,
+    input: MoveWriterWorkGroupInputDto,
+) -> Result<WriterWorkDto, crate::error::AppError> {
+    let work = WriterWorkService::new(&state.pool)
+        .move_to_group(&input.id, input.group_id)
+        .await?;
+    Ok(WriterWorkDto::from(work))
+}
+
+#[tauri::command]
+pub async fn writer_works_purge(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), crate::error::AppError> {
+    WriterWorkService::new(&state.pool)
+        .purge(&id, &state.storage)
+        .await
+}
+
+#[tauri::command]
+pub async fn writer_desk_reorder(
+    state: State<'_, AppState>,
+    input: ReorderWriterDeskInputDto,
+) -> Result<(), crate::error::AppError> {
+    let items = input
+        .items
+        .into_iter()
+        .map(|item| DeskOrderItem {
+            kind: item.kind,
+            id: item.id,
+        })
+        .collect();
+
+    WriterWorkService::new(&state.pool).reorder(items).await
 }

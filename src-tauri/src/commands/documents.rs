@@ -9,13 +9,14 @@ use crate::application::documents::{
     CreateDocumentInput, DocumentService, ListDocumentsInput, MoveDocumentInput,
     RenameDocumentInput, UpdateDocumentInput,
 };
-use crate::application::documents_markdown::DocumentMarkdownService;
+use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
     DocumentSummaryDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
-    ExportMarkdownInputDto, ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto,
-    MoveDocumentInputDto, RenameDocumentInputDto, RestoreDocumentVersionInputDto,
-    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ListDocumentsInputDto,
+    MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
+    RenameDocumentInputDto, RestoreDocumentVersionInputDto, UpdateDocumentInputDto,
+    UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -209,6 +210,16 @@ pub async fn documents_read_markdown(
 }
 
 #[tauri::command]
+pub async fn documents_read_text(path: String) -> Result<MarkdownFileDto, crate::error::AppError> {
+    let file = DocumentMarkdownService::read_text(&path)?;
+
+    Ok(MarkdownFileDto {
+        filename: file.filename,
+        text: file.text,
+    })
+}
+
+#[tauri::command]
 pub async fn documents_export_markdown(
     input: ExportMarkdownInputDto,
 ) -> Result<MarkdownExportResultDto, crate::error::AppError> {
@@ -216,6 +227,29 @@ pub async fn documents_export_markdown(
 
     Ok(MarkdownExportResultDto {
         path: result.path,
+        bytes: result.bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_export_markdown_folder(
+    input: ExportMarkdownFolderInputDto,
+) -> Result<MarkdownFolderExportResultDto, crate::error::AppError> {
+    let files: Vec<MarkdownFolderFile> = input
+        .files
+        .into_iter()
+        .map(|file| MarkdownFolderFile {
+            filename: file.filename,
+            markdown: file.markdown,
+        })
+        .collect();
+
+    let result =
+        DocumentMarkdownService::export_folder(&input.directory, &input.folder_name, &files)?;
+
+    Ok(MarkdownFolderExportResultDto {
+        directory: result.directory,
+        files: result.files,
         bytes: result.bytes,
     })
 }
