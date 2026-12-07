@@ -30,6 +30,8 @@ import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelection
 import ReaderAutoScrollBar from '@/features/reader/components/ReaderAutoScrollBar.vue'
 import ReaderParagraphBar from '@/features/reader/components/ReaderParagraphBar.vue'
 import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vue'
+import ReaderFooter from '@/features/reader/components/ReaderFooter.vue'
+import ReaderHeader from '@/features/reader/components/ReaderHeader.vue'
 import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
@@ -73,11 +75,8 @@ import type {
   Highlight,
   ReaderNote,
 } from '@/types/app'
-import { formatBytes } from '@/utils/format'
 import type { HighlightColorName } from '@/theme/highlightColors'
 import { useAppearance } from '@/theme/useAppearance'
-import Button from '@/components/ui/Button.vue'
-import { buttonVariants } from '@/components/ui/buttonStyles'
 
 const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
@@ -1868,68 +1867,26 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <header
-      class="absolute inset-x-0 top-0 z-30 flex items-center border-b border-line bg-canvas/95 shadow-sm backdrop-blur transition-all duration-300"
-      :class="[
-        companion ? 'gap-1 px-2 py-1.5' : 'gap-3 px-4 py-2',
-        companion || chromeVisible
-          ? 'translate-y-0 opacity-100'
-          : 'pointer-events-none -translate-y-full opacity-0',
-      ]"
-      @mouseenter="onChromeEnter"
-      @mouseleave="onChromeLeave"
-      @focusin="revealChrome()"
-      @pointerdown="onCompanionHeaderPointerDown"
-    >
-      <template v-if="companion">
-        <span class="min-w-0 flex-1 truncate text-xs font-medium">
-          {{ detail?.title ?? '伴读' }}
-        </span>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
-          Aa
-        </Button>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu">更多</Button>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">收回</Button>
-      </template>
-      <template v-else>
-        <RouterLink v-if="!detached" to="/library" :class="buttonVariants('ghost', 'xs')">
-          ← 书库
-        </RouterLink>
-        <Button v-else variant="ghost" size="xs" :disabled="loading" @click="dockToMainWindow">
-          收回主窗
-        </Button>
-        <span class="min-w-0 flex-1 truncate text-sm font-medium">
-          {{ detail?.title ?? '阅读' }}
-        </span>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSidebar()"> 侧栏 </Button>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleSearch"> 搜索 </Button>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleReaderSettings">
-          Aa
-        </Button>
-        <Button
-          variant="ghost"
-          size="xs"
-          :disabled="loading"
-          :class="contentColorSettings.enabled ? 'text-accent' : ''"
-          title="内容上色"
-          aria-label="内容上色"
-          :aria-pressed="contentColorSettings.enabled"
-          @click="toggleContentColoring"
-        >
-          上色
-        </Button>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="toggleMoreMenu"> 更多 </Button>
-        <Button
-          variant="ghost"
-          size="xs"
-          :disabled="loading"
-          :aria-label="preferences.chromePinned ? '取消固定工具栏' : '固定工具栏'"
-          @click="toggleChromePin"
-        >
-          {{ preferences.chromePinned ? '已固定' : '固定' }}
-        </Button>
-      </template>
-    </header>
+    <ReaderHeader
+      :companion="companion"
+      :detached="detached"
+      :loading="loading"
+      :chrome-visible="chromeVisible"
+      :title="detail?.title ?? ''"
+      :content-color-enabled="contentColorSettings.enabled"
+      :chrome-pinned="preferences.chromePinned"
+      @chrome-enter="onChromeEnter"
+      @chrome-leave="onChromeLeave"
+      @reveal="revealChrome()"
+      @drag="onCompanionHeaderPointerDown"
+      @settings="toggleReaderSettings"
+      @more="toggleMoreMenu"
+      @dock="dockToMainWindow"
+      @sidebar="toggleSidebar()"
+      @search="toggleSearch"
+      @coloring="toggleContentColoring"
+      @pin="toggleChromePin"
+    />
 
     <ReaderMoreMenu
       v-if="moreMenuOpen"
@@ -2224,63 +2181,28 @@ onUnmounted(() => {
       @mouseenter="revealChrome(1200)"
     ></div>
 
-    <footer
-      class="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-line bg-canvas/95 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
-      :class="[
-        companion ? 'gap-2 px-2 py-1' : 'gap-4 px-4 py-1.5',
-        companion || chromeVisible
-          ? 'translate-y-0 opacity-100'
-          : 'pointer-events-none translate-y-full opacity-0',
-      ]"
-      @mouseenter="onChromeEnter"
-      @mouseleave="onChromeLeave"
-      @focusin="revealChrome()"
-    >
-      <span class="flex min-w-0 items-center gap-2">
-        <Button variant="ghost" size="xs" :disabled="loading" @click="prevPage">上一页</Button>
-        <span v-if="mode === 'pdf'" class="flex items-center gap-1 tabular-nums">
-          第
-          <input
-            v-model="pdfPageInput"
-            type="text"
-            inputmode="numeric"
-            class="w-11 rounded border border-line bg-canvas px-1 py-0.5 text-center text-[11px] text-ink/70 focus:outline-none focus:ring-1 focus:ring-accent"
-            aria-label="跳转页码"
-            @keydown.enter.prevent="commitPdfPage"
-            @blur="commitPdfPage"
-          />
-          / {{ pdfPageCount }} 页
-        </span>
-        <span v-else class="min-w-0 truncate">{{ currentLabel }}</span>
-      </span>
-      <span class="flex shrink-0 items-center gap-3 tabular-nums">
-        <span v-if="!companion && mode === 'text'">{{ textWordCount.toLocaleString() }} 字</span>
-        <span v-if="!companion && activeFile">{{ formatBytes(activeFile.fileSize) }}</span>
-        <span v-if="!companion && mode === 'text'">UTF-8</span>
-        <span v-if="!companion && mode === 'pdf'" class="flex items-center gap-1">
-          <button
-            type="button"
-            class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-            aria-label="缩小 PDF"
-            @click="zoomPdf(-1)"
-          >
-            −
-          </button>
-          <span class="w-10 text-center">{{ pdfZoomLabel }}</span>
-          <button
-            type="button"
-            class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-            aria-label="放大 PDF"
-            @click="zoomPdf(1)"
-          >
-            +
-          </button>
-        </span>
-        <span>{{ percentLabel }}</span>
-        <span v-if="!companion">{{ modeLabel }}</span>
-        <Button variant="ghost" size="xs" :disabled="loading" @click="nextPage">下一页</Button>
-      </span>
-    </footer>
+    <ReaderFooter
+      v-model:pdf-page-input="pdfPageInput"
+      :companion="companion"
+      :chrome-visible="chromeVisible"
+      :loading="loading"
+      :mode="mode"
+      :pdf-page-count="pdfPageCount"
+      :current-label="currentLabel"
+      :text-word-count="textWordCount"
+      :file-size="activeFile?.fileSize ?? null"
+      :pdf-zoom-label="pdfZoomLabel"
+      :percent-label="percentLabel"
+      :mode-label="modeLabel"
+      @prev="prevPage"
+      @next="nextPage"
+      @commit-page="commitPdfPage"
+      @zoom-in="zoomPdf(1)"
+      @zoom-out="zoomPdf(-1)"
+      @chrome-enter="onChromeEnter"
+      @chrome-leave="onChromeLeave"
+      @reveal="revealChrome()"
+    />
 
     <ReaderParagraphBar
       v-if="paragraphMode"
