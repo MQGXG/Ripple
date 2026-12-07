@@ -75,7 +75,7 @@
 
 ## M4：写作系统
 
-> 进度：M4.1 基础闭环已接入（document repository / application / DTO / command、前端 service / Zod、TipTap、Writer 页面、自动保存与 revision 冲突、Markdown 导入导出）；M4.2 版本 / 图片 / 回收站后端与主要 UI 已接入。未完成：S0-1 / S0-2 正式样本验证、`pnpm tauri dev` 手动冒烟、边缘用例与最终验收。V1 不新增 migration；源码模式与 CodeMirror 仍延后。
+> 进度：M4.1 基础闭环与 M4.2 版本 / 图片 / 回收站主链路已实现并提交（`c9dadea`）；自动化门禁通过，用户已确认测试完毕。S0-1 / S0-2 正式样本、验证记录归档与最终验收待补。V1 不新增 migration；源码模式与 CodeMirror 仍延后。
 
 - 集成 TipTap 3，封装在 `EditorAdapter` 后；源码模式与 CodeMirror 延后。
 - 实现文档与文件夹 CRUD、移动、软删除、恢复与彻底删除。

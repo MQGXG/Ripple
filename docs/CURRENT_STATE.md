@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
 > 更新时间：2026-12-07
-> 基线提交：`b68ada3`
-> 当前阶段：Windows V1；M3 已完成，M4 实现中（基础链路已接入），M5 未开始
-> 工作区状态：M4 实现改动未提交（后端写作模块、前端 Writer 页面、TipTap 依赖与测试）
+> 基线提交：`c9dadea`
+> 当前阶段：Windows V1；M3 已完成，M4 主链路已提交（最终验收记录待补），M5 未开始
+> 工作区状态：M4 写作主链路已提交；无代码未提交改动
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | 实现中 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。未完成：S0-1 / S0-2 正式样本验证、`pnpm tauri dev` 手动冒烟、边缘用例与最终验收。V1 不新增 migration |
+| M4 写作系统 | 实现中（主链路已提交） | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。自动化门禁通过；用户已确认测试完毕，S0-1 / S0-2 正式样本与验证记录归档待补。V1 不新增 migration |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
