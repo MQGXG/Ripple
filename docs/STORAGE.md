@@ -101,6 +101,7 @@ AppData/
 
 - `resolve_in_library("books/a.epub")` 返回 `library/books/a.epub`。
 - `resolve_in_library("../a.epub")`、绝对路径、含盘符路径一律返回 `STORAGE_PATH_ESCAPE`。
+- 通过词法检查后还会 `canonicalize` 最近的已存在祖先，确认解析结果仍位于资料库内，防止符号链接逃逸；尚未创建的目标文件同样适用。
 - 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
 
 测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、PDF 头校验、重复导入拦截、解析失败无残留。

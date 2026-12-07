@@ -106,7 +106,40 @@ pub(crate) fn resolve_within(base: &Path, relative: &str) -> Result<PathBuf, App
         }
     }
 
-    Ok(base.join(rel))
+    let target = base.join(rel);
+    ensure_within_base(base, &target)?;
+
+    Ok(target)
+}
+
+/// 通过 canonicalize 校验目标仍在资料库内，防止符号链接等绕过词法检查。
+/// 目标可能尚未创建，因此向上查找最近的已存在祖先。
+fn ensure_within_base(base: &Path, target: &Path) -> Result<(), AppError> {
+    let canonical_base = std::fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
+    let mut probe = target;
+
+    loop {
+        if let Ok(canonical) = std::fs::canonicalize(probe) {
+            if canonical.starts_with(&canonical_base) {
+                return Ok(());
+            }
+
+            return Err(AppError::business(
+                "STORAGE_PATH_ESCAPE",
+                "路径解析后超出资料库目录",
+            ));
+        }
+
+        match probe.parent() {
+            Some(parent) if parent.starts_with(base) => probe = parent,
+            _ => {
+                return Err(AppError::business(
+                    "STORAGE_PATH_ESCAPE",
+                    "路径解析后超出资料库目录",
+                ));
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -134,6 +167,31 @@ mod tests {
             .resolve_in_library("books/example.epub")
             .expect("relative path should resolve");
         assert!(path.starts_with(&layout.books_dir));
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn resolves_nonexistent_nested_path_inside_library() {
+        let layout = temp_layout();
+        let path = layout
+            .resolve_in_library("books/new-book/chapter-1.xhtml")
+            .expect("nonexistent nested path should resolve");
+        assert!(path.starts_with(&layout.books_dir));
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_escape() {
+        use std::os::unix::fs::symlink;
+
+        let layout = temp_layout();
+        let outside = layout.root.join("outside");
+        std::fs::create_dir_all(&outside).expect("outside dir");
+        symlink(&outside, layout.library_dir.join("link")).expect("symlink");
+
+        let result = layout.resolve_in_library("link/escaped.epub");
+        assert!(result.is_err());
         let _ = std::fs::remove_dir_all(&layout.root);
     }
 }
