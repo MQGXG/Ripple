@@ -339,3 +339,62 @@ export interface TaskSnapshot {
   total: number | null
   message: string | null
 }
+
+export interface DocumentFolder {
+  id: string
+  parentId: string | null
+  name: string
+  sortOrder: number
+  documentCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DocumentSummary {
+  id: string
+  folderId: string | null
+  title: string
+  wordCount: number
+  revision: number
+  preview: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  contentJson: Record<string, unknown>
+  contentText: string
+}
+
+export interface DocumentVersionSummary {
+  id: string
+  documentId: string
+  versionNumber: number
+  isAuto: boolean
+  changeSummary: string | null
+  preview: string
+  createdAt: string
+}
+
+export interface DocumentAsset {
+  id: string
+  documentId: string
+  relativePath: string
+  mimeType: string | null
+  createdAt: string
+}
+
+export interface DocumentFolderDeleteResult {
+  movedDocuments: number
+}
+
+export interface MarkdownFile {
+  filename: string
+  text: string
+}
+
+export interface MarkdownExportResult {
+  path: string
+  bytes: number
+}

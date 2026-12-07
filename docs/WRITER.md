@@ -1,6 +1,6 @@
 # 写作与知识整理
 
-> 状态：V1.0 基线；M4 方案已定，待实现
+> 状态：V1.0 基线；M4 实现中（基础链路已接入）
 > 读者：前端、后端开发
 > 上游：[ARCHITECTURE.md](ARCHITECTURE.md)
 > 下游：[DATABASE.md](DATABASE.md)、[IPC_API.md](IPC_API.md)、[FRONTEND.md](FRONTEND.md)
@@ -45,16 +45,16 @@ V1 不做：表格、任务列表、脚注、批注、协同编辑、AI 能力�
 
 ### 1.2 依赖与许可证
 
-V1 计划安装：
+V1 已安装：
 
-- `@tiptap/vue-3`
-- `@tiptap/starter-kit`（已包含 Link、Underline、UndoRedo 等）
-- `@tiptap/pm`
-- `@tiptap/extension-image`
-- `@tiptap/extension-placeholder`
-- `@tiptap/markdown`
+- `@tiptap/vue-3` 3.35.2
+- `@tiptap/starter-kit` 3.35.2（已包含 Link、Underline、UndoRedo 等）
+- `@tiptap/pm` 3.35.2
+- `@tiptap/extension-image` 3.35.2
+- `@tiptap/extension-placeholder` 3.35.2
+- `@tiptap/markdown` 3.35.2
 
-全部为 MIT。不使用 TipTap Pro 扩展。`@tiptap/markdown` 目前为 Beta，必须在 M4 阶段 5 先完成 S0-2 验证。
+全部为 MIT。不使用 TipTap Pro 扩展。`@tiptap/markdown` 目前为 Beta；基础转换与测试已接入，S0-2 的 20 个真实样本验证仍待完成。
 
 V1 不安装 `@tiptap/extension-text-align`、`@tiptap/extension-highlight`、`@tiptap/extension-character-count`；不安装 CodeMirror。
 

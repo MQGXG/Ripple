@@ -36,7 +36,7 @@
 | 样式 | Tailwind CSS |
 | 状态管理 | Pinia（已接入，readerStore 已实现） |
 | UI 基础组件 | Reka UI（计划，未安装） |
-| 富文本 | TipTap 3（计划，未安装） |
+| 富文本 | TipTap 3.35（已接入） |
 | Markdown 编辑 | CodeMirror 6（计划，未安装） |
 | EPUB 阅读 | epub.js |
 | PDF 阅读 | PDF.js |
@@ -167,7 +167,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ### 当前进度
 
-当前已完成 M0.1–M0.4 工程骨架、M2 导入阅读与 M3 标注 / 知识整理；M4 写作系统方案已定、待实现，M5 全局搜索 / 备份尚未开始；阅读器收尾重构已提交。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
+当前已完成 M0.1–M0.4 工程骨架、M2 导入阅读与 M3 标注 / 知识整理；M4 写作系统实现中（基础链路已接入，正式冒烟待做），M5 全局搜索 / 备份尚未开始；阅读器收尾重构已提交。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
 
 ## 许可证
 

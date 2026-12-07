@@ -46,7 +46,7 @@ AppShell
 - 书库卡片使用 `BookCover`，有实际封面时显示封面，否则使用标题占位。
 - 书籍详情页与详情浮层支持选择 / 更换 / 移除封面；封面复制到 `library/covers/`，支持 PNG / JPG / WebP，最大 10 MB。
 
-### 1.0 WriterPage（M4 规划，未实现）
+### 1.0 WriterPage（M4 已接入）
 
 写作页采用三栏布局：
 
@@ -54,7 +54,7 @@ AppShell
 - 中间：TipTap 编辑器 + 工具栏 + 保存状态。
 - 右侧：版本历史抽屉，可手动快照与恢复。
 
-页面只做布局与组合；文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。当前 `WriterPage.vue` 仍是占位空状态。
+页面只做布局与组合；文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。当前已接入基础闭环；文件夹重命名/删除等使用原生确认框，后续可替换为共享弹窗组件。
 
 ### 1.1 设计 Token 与基础组件
 
@@ -106,7 +106,7 @@ export async function invokeCommand<T>(
 export const Commands = {
   booksImport: 'books_import',
   booksList: 'books_list',
-  // M4 规划；当前尚未注册
+  // M4 已接入
   documentsCreate: 'documents_create',
   documentsUpdate: 'documents_update',
   // M5 规划；当前尚未注册
@@ -174,7 +174,7 @@ export interface DocumentVersionSummary {
 
 前后端字段命名通过序列化规则统一：Rust snake_case、TypeScript camelCase，在 IPC 边界用 `#[serde(rename_all = "camelCase")]` 转换。
 
-### 4.1 写作前端模块（M4 规划）
+### 4.1 写作前端模块（M4 已接入）
 
 ```text
 features/writer/

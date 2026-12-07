@@ -7,7 +7,9 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use super::layout::StorageLayout;
+use crate::domain::cleanup::PendingCleanup;
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::pending_cleanup_repository::PendingCleanupRepository;
 
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
@@ -182,18 +184,15 @@ impl FileStorageService {
                     .to_string_lossy()
                     .into_owned();
 
-                sqlx::query(
-                    "INSERT INTO pending_cleanup
-                     (id, relative_path, reason, attempts, last_error, created_at)
-                     VALUES (?, ?, ?, 0, ?, ?)",
-                )
-                .bind(Uuid::new_v4().to_string())
-                .bind(relative)
-                .bind(reason)
-                .bind(error.to_string())
-                .bind(chrono::Utc::now().to_rfc3339())
-                .execute(pool)
-                .await?;
+                let item = PendingCleanup {
+                    id: Uuid::new_v4().to_string(),
+                    relative_path: relative,
+                    reason: Some(reason.to_string()),
+                    attempts: 0,
+                    last_error: Some(error.to_string()),
+                    created_at: chrono::Utc::now().to_rfc3339(),
+                };
+                PendingCleanupRepository::new(pool).enqueue(&item).await?;
 
                 Ok(())
             }

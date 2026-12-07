@@ -241,9 +241,9 @@
 - 每组作用域最多 100 个分组；书籍不存在返回 `TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
 - 错误码：`TERM_HIGHLIGHT_INVALID_INPUT`、`TERM_HIGHLIGHT_NOT_FOUND`、`TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
 
-### 写作（规划中，M4 实现）
+### 写作（M4 已实现）
 
-> 以下命令尚未注册到 `src-tauri/src/lib.rs`，当前没有 repository / service / command 实现。契约先按 M4 方案固定，实现后移除“规划中”标记。
+> 命令已注册到 `src-tauri/src/lib.rs`，前端 Writer 页面与 feature service 已接入；版本、图片与回收站命令也已落地。S0-1 / S0-2 正式验证与手动冒烟仍待完成。
 
 #### 文件夹
 
@@ -265,7 +265,7 @@
 
 | 命令 | 入参 | 返回 |
 |---|---|---|
-| `documents_list` | `{ folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? }` | `DocumentSummary[]` |
+| `documents_list` | `{ input: { folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]` |
 | `documents_create` | `{ input: { title?, folderId?, contentJson? } }` | `DocumentDetail` |
 | `documents_get` | `{ id }` | `DocumentDetail` |
 | `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |

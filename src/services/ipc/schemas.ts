@@ -50,6 +50,71 @@ export const BookGroupsSchema = z.object({
 
 export const BookSummaryListSchema = z.array(BookSummarySchema)
 
+export const DocumentFolderSchema = z.object({
+  id: z.string(),
+  parentId: z.string().nullable(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  documentCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const DocumentFolderListSchema = z.array(DocumentFolderSchema)
+
+export const DocumentFolderDeleteResultSchema = z.object({
+  movedDocuments: z.number().int().nonnegative(),
+})
+
+export const DocumentSummarySchema = z.object({
+  id: z.string(),
+  folderId: z.string().nullable(),
+  title: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative(),
+  preview: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+})
+
+export const DocumentSummaryListSchema = z.array(DocumentSummarySchema)
+
+export const DocumentDetailSchema = DocumentSummarySchema.extend({
+  contentJson: z.record(z.string(), z.unknown()),
+  contentText: z.string(),
+})
+
+export const DocumentVersionSummarySchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  versionNumber: z.number().int().positive(),
+  isAuto: z.boolean(),
+  changeSummary: z.string().nullable(),
+  preview: z.string(),
+  createdAt: z.string(),
+})
+
+export const DocumentVersionSummaryListSchema = z.array(DocumentVersionSummarySchema)
+
+export const DocumentAssetSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  relativePath: z.string(),
+  mimeType: z.string().nullable(),
+  createdAt: z.string(),
+})
+
+export const MarkdownFileSchema = z.object({
+  filename: z.string(),
+  text: z.string(),
+})
+
+export const MarkdownExportResultSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+})
+
 export const BookDetailSchema = z.object({
   id: z.string(),
   title: z.string(),

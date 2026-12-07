@@ -5,6 +5,7 @@ pub mod bookmark;
 pub mod citation;
 #[cfg(test)]
 mod contract;
+pub mod document;
 pub mod excerpt;
 pub mod note;
 pub mod reader;

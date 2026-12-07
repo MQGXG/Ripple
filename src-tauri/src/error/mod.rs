@@ -18,7 +18,11 @@ pub enum AppError {
 
     #[error("{message}")]
     #[allow(dead_code)]
-    Business { code: &'static str, message: String },
+    Business {
+        code: &'static str,
+        message: String,
+        details: Option<serde_json::Value>,
+    },
 }
 
 #[derive(Serialize)]
@@ -45,6 +49,20 @@ impl AppError {
         AppError::Business {
             code,
             message: message.into(),
+            details: None,
+        }
+    }
+
+    #[allow(dead_code)]
+    pub fn business_with_details(
+        code: &'static str,
+        message: impl Into<String>,
+        details: serde_json::Value,
+    ) -> Self {
+        AppError::Business {
+            code,
+            message: message.into(),
+            details: Some(details),
         }
     }
 }
@@ -57,7 +75,10 @@ impl Serialize for AppError {
         ErrorPayload {
             code: self.code().to_string(),
             message: self.to_string(),
-            details: None,
+            details: match self {
+                AppError::Business { details, .. } => details.clone(),
+                _ => None,
+            },
         }
         .serialize(serializer)
     }

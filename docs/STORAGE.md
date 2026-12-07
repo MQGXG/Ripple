@@ -115,12 +115,12 @@ AppData/
 
 测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、PDF 头校验、重复导入拦截、解析失败无残留。
 
-### 7.1 M4 写作存储计划（未实现）
+### 7.1 M4 写作存储（已接入）
 
-- 新增 `document_assets` 读写：上传、按文档列出、按路径引用计数、彻底删除。
-- 新增 `PendingCleanupRepository`，把 `FileStorageService::remove_or_queue` 中的 SQL 收敛到 repository。
+- `document_assets` 已接入上传、按文档列出、按路径引用计数与彻底删除。
+- `PendingCleanupRepository` 已接入，`FileStorageService::remove_or_queue` 的 SQL 已收敛到 repository。
 - 文档图片路径必须通过 `resolve_in_library`；只接受 `attachments/` 开头。
-- 文档版本与图片清理的测试使用临时目录，不触碰用户资料库。
+- 文档版本与图片清理测试使用临时目录，不触碰用户资料库。
 
 ## 8. 设置存储
 

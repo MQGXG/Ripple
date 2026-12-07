@@ -160,6 +160,13 @@
 
 必须处理快速连续输入导致的请求乱序：前端串行队列 + 后端 `revision` 乐观锁，两者同时使用。
 
+### 4.4 已落地的写作实现
+
+- `infrastructure/database/repositories/document_*_repository.rs`：文件夹、文档、版本、资源、`pending_cleanup`。
+- `application/document_folders.rs`、`documents.rs`、`document_versions.rs`、`document_assets.rs`、`documents_markdown.rs`：校验、事务、版本、资源与 Markdown 文件边界。
+- `dto/document.rs` + `commands/document_folders.rs` / `commands/documents.rs`：IPC 契约与命令注册。
+- 已覆盖 repository、application 与 DTO contract 测试；S0-1 / S0-2 正式样本与手动冒烟仍待补。
+
 ## 5. 事务边界
 
 - 一个用例一个事务，不跨用例复用事务。

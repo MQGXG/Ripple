@@ -4,6 +4,10 @@ use crate::dto::annotation::HighlightDto;
 use crate::dto::app::AppInfoDto;
 use crate::dto::book::{BookChapterDto, BookDetailDto, BookFileDto, BookGroupsDto, BookSummaryDto};
 use crate::dto::bookmark::BookmarkDto;
+use crate::dto::document::{
+    DocumentAssetDto, DocumentDetailDto, DocumentFolderDeleteDto, DocumentFolderDto,
+    DocumentSummaryDto, DocumentVersionSummaryDto, MarkdownExportResultDto, MarkdownFileDto,
+};
 use crate::dto::excerpt::ExcerptDto;
 use crate::dto::note::NoteDto;
 use crate::dto::reader_note::ReaderNoteDto;
@@ -117,5 +121,61 @@ fn content_color_settings_fixture_matches_dto() {
 fn settings_values_fixture_matches_dto() {
     let _: SettingsValuesDto = parse(include_str!(
         "../../../tests/fixtures/ipc/settings_values.json"
+    ));
+}
+
+#[test]
+fn document_folder_fixture_matches_dto() {
+    let _: Vec<DocumentFolderDto> = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_folder_list.json"
+    ));
+}
+
+#[test]
+fn document_folder_delete_fixture_matches_dto() {
+    let _: DocumentFolderDeleteDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_folder_delete.json"
+    ));
+}
+
+#[test]
+fn document_summary_fixture_matches_dto() {
+    let _: Vec<DocumentSummaryDto> = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_summary_list.json"
+    ));
+}
+
+#[test]
+fn document_detail_fixture_matches_dto() {
+    let _: DocumentDetailDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_detail.json"
+    ));
+}
+
+#[test]
+fn document_version_fixture_matches_dto() {
+    let _: Vec<DocumentVersionSummaryDto> = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_version_list.json"
+    ));
+}
+
+#[test]
+fn document_asset_fixture_matches_dto() {
+    let _: DocumentAssetDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/document_asset.json"
+    ));
+}
+
+#[test]
+fn markdown_file_fixture_matches_dto() {
+    let _: MarkdownFileDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/markdown_file.json"
+    ));
+}
+
+#[test]
+fn markdown_export_result_fixture_matches_dto() {
+    let _: MarkdownExportResultDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/markdown_export_result.json"
     ));
 }

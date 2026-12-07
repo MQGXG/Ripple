@@ -1,0 +1,13 @@
+[
+  {
+    "id": "doc-1",
+    "folderId": "folder-1",
+    "title": "第一篇文章",
+    "wordCount": 12,
+    "revision": 3,
+    "preview": "观澜而索源。",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-02T00:00:00Z",
+    "deletedAt": null
+  }
+]

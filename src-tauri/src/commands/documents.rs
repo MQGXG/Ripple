@@ -1,0 +1,223 @@
+use tauri::State;
+
+use crate::app::state::AppState;
+use crate::application::document_assets::{DocumentAssetService, UploadDocumentAssetInput};
+use crate::application::document_versions::{
+    CreateManualVersionInput, DocumentVersionService, RestoreVersionInput,
+};
+use crate::application::documents::{
+    CreateDocumentInput, DocumentService, ListDocumentsInput, MoveDocumentInput,
+    RenameDocumentInput, UpdateDocumentInput,
+};
+use crate::application::documents_markdown::DocumentMarkdownService;
+use crate::dto::document::{
+    CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
+    DocumentSummaryDto, DocumentVersionSummaryDto, ExportMarkdownInputDto, ListDocumentsInputDto,
+    MarkdownExportResultDto, MarkdownFileDto, MoveDocumentInputDto, RenameDocumentInputDto,
+    RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+};
+
+#[tauri::command]
+pub async fn documents_list(
+    state: State<'_, AppState>,
+    input: ListDocumentsInputDto,
+) -> Result<Vec<DocumentSummaryDto>, crate::error::AppError> {
+    let documents = DocumentService::new(&state.pool)
+        .list(ListDocumentsInput {
+            folder_id: input.folder_id,
+            status: input.status,
+            query: input.query,
+            limit: input.limit,
+        })
+        .await?;
+
+    Ok(documents
+        .into_iter()
+        .map(DocumentSummaryDto::from)
+        .collect())
+}
+
+#[tauri::command]
+pub async fn documents_create(
+    state: State<'_, AppState>,
+    input: CreateDocumentInputDto,
+) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let document = DocumentService::new(&state.pool)
+        .create(CreateDocumentInput {
+            title: input.title,
+            folder_id: input.folder_id,
+            content_json: input.content_json,
+        })
+        .await?;
+
+    DocumentDetailDto::try_from(document)
+}
+
+#[tauri::command]
+pub async fn documents_get(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let document = DocumentService::new(&state.pool).get(&id).await?;
+    DocumentDetailDto::try_from(document)
+}
+
+#[tauri::command]
+pub async fn documents_update(
+    state: State<'_, AppState>,
+    input: UpdateDocumentInputDto,
+) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let document = DocumentService::new(&state.pool)
+        .update(UpdateDocumentInput {
+            id: input.id,
+            base_revision: input.base_revision,
+            content_json: input.content_json,
+        })
+        .await?;
+
+    DocumentDetailDto::try_from(document)
+}
+
+#[tauri::command]
+pub async fn documents_rename(
+    state: State<'_, AppState>,
+    input: RenameDocumentInputDto,
+) -> Result<DocumentSummaryDto, crate::error::AppError> {
+    let summary = DocumentService::new(&state.pool)
+        .rename(RenameDocumentInput {
+            id: input.id,
+            title: input.title,
+        })
+        .await?;
+
+    Ok(DocumentSummaryDto::from(summary))
+}
+
+#[tauri::command]
+pub async fn documents_move(
+    state: State<'_, AppState>,
+    input: MoveDocumentInputDto,
+) -> Result<DocumentSummaryDto, crate::error::AppError> {
+    let summary = DocumentService::new(&state.pool)
+        .move_to_folder(MoveDocumentInput {
+            id: input.id,
+            folder_id: input.folder_id,
+        })
+        .await?;
+
+    Ok(DocumentSummaryDto::from(summary))
+}
+
+#[tauri::command]
+pub async fn documents_delete(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), crate::error::AppError> {
+    DocumentService::new(&state.pool).delete(&id).await
+}
+
+#[tauri::command]
+pub async fn documents_restore(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let document = DocumentService::new(&state.pool).restore(&id).await?;
+    DocumentDetailDto::try_from(document)
+}
+
+#[tauri::command]
+pub async fn documents_purge(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), crate::error::AppError> {
+    DocumentService::new(&state.pool)
+        .purge(&id, &state.storage)
+        .await
+}
+
+#[tauri::command]
+pub async fn documents_create_version(
+    state: State<'_, AppState>,
+    input: CreateDocumentVersionInputDto,
+) -> Result<DocumentVersionSummaryDto, crate::error::AppError> {
+    let version = DocumentVersionService::new(&state.pool)
+        .create_manual(CreateManualVersionInput {
+            document_id: input.id,
+            base_revision: input.base_revision,
+            change_summary: input.change_summary,
+        })
+        .await?;
+
+    Ok(DocumentVersionSummaryDto::from(version))
+}
+
+#[tauri::command]
+pub async fn documents_list_versions(
+    state: State<'_, AppState>,
+    document_id: String,
+    limit: Option<u32>,
+) -> Result<Vec<DocumentVersionSummaryDto>, crate::error::AppError> {
+    let versions = DocumentVersionService::new(&state.pool)
+        .list(&document_id, limit)
+        .await?;
+
+    Ok(versions
+        .into_iter()
+        .map(DocumentVersionSummaryDto::from)
+        .collect())
+}
+
+#[tauri::command]
+pub async fn documents_restore_version(
+    state: State<'_, AppState>,
+    input: RestoreDocumentVersionInputDto,
+) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let document = DocumentVersionService::new(&state.pool)
+        .restore(RestoreVersionInput {
+            document_id: input.id,
+            version_id: input.version_id,
+            base_revision: input.base_revision,
+        })
+        .await?;
+
+    DocumentDetailDto::try_from(document)
+}
+
+#[tauri::command]
+pub async fn documents_read_markdown(
+    path: String,
+) -> Result<MarkdownFileDto, crate::error::AppError> {
+    let file = DocumentMarkdownService::read(&path)?;
+
+    Ok(MarkdownFileDto {
+        filename: file.filename,
+        text: file.text,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_export_markdown(
+    input: ExportMarkdownInputDto,
+) -> Result<MarkdownExportResultDto, crate::error::AppError> {
+    let result = DocumentMarkdownService::export(&input.path, &input.markdown)?;
+
+    Ok(MarkdownExportResultDto {
+        path: result.path,
+        bytes: result.bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_upload_asset(
+    state: State<'_, AppState>,
+    input: UploadDocumentAssetInputDto,
+) -> Result<DocumentAssetDto, crate::error::AppError> {
+    let asset = DocumentAssetService::new(&state.pool, &state.storage)
+        .upload(UploadDocumentAssetInput {
+            document_id: input.document_id,
+            source_path: input.source_path,
+        })
+        .await?;
+
+    Ok(DocumentAssetDto::from(asset))
+}

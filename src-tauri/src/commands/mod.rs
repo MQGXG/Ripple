@@ -2,6 +2,8 @@ pub mod annotations;
 pub mod book_groups;
 pub mod bookmarks;
 pub mod books;
+pub mod document_folders;
+pub mod documents;
 pub mod excerpts;
 pub mod notes;
 pub mod reader;

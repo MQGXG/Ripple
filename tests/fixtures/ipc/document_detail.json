@@ -1,0 +1,21 @@
+{
+  "id": "doc-1",
+  "folderId": "folder-1",
+  "title": "第一篇文章",
+  "contentJson": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "观澜而索源。" }]
+      }
+    ]
+  },
+  "contentText": "观澜而索源。",
+  "wordCount": 5,
+  "revision": 3,
+  "preview": "观澜而索源。",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-02T00:00:00Z",
+  "deletedAt": null
+}

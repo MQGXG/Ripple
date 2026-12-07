@@ -1,6 +1,6 @@
 # ADR 0004：采用 TipTap 3 作为富文本编辑器
 
-- 状态：已接受（M4 实现前执行 S0-1 / S0-2 验证）
+- 状态：已接受（M4 已接入；S0-1 / S0-2 正式验证待做）
 - 日期：2026-12-04
 - 相关：[0003-rich-text-storage.md](0003-rich-text-storage.md)、[DEPENDENCIES.md](../DEPENDENCIES.md)、[SPIKES.md](../SPIKES.md)
 

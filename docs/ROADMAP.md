@@ -75,7 +75,7 @@
 
 ## M4：写作系统
 
-> 进度：方案设计完成，待实现。`WriterPage.vue` 仍为占位；TipTap 未安装；无 document repository / service / command。V1 方案见 [WRITER.md](WRITER.md)、[DATABASE.md](DATABASE.md)、[IPC_API.md](IPC_API.md)、[FRONTEND.md](FRONTEND.md)。结论：现有 `documents` / `document_folders` / `document_versions` / `document_assets` 表足够，**不新增 migration**；版本自动/手动通过 `document_versions.change_summary` 是否为 `NULL` 区分。实现按 M4.1 基础闭环、M4.2 版本 / 图片 / 回收站两阶段推进，每阶段独立验收与回滚。
+> 进度：M4.1 基础闭环已接入（document repository / application / DTO / command、前端 service / Zod、TipTap、Writer 页面、自动保存与 revision 冲突、Markdown 导入导出）；M4.2 版本 / 图片 / 回收站后端与主要 UI 已接入。未完成：S0-1 / S0-2 正式样本验证、`pnpm tauri dev` 手动冒烟、边缘用例与最终验收。V1 不新增 migration；源码模式与 CodeMirror 仍延后。
 
 - 集成 TipTap 3，封装在 `EditorAdapter` 后；源码模式与 CodeMirror 延后。
 - 实现文档与文件夹 CRUD、移动、软删除、恢复与彻底删除。

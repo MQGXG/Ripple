@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
 > 更新时间：2026-12-07
-> 基线提交：`f37bb2c`
-> 当前阶段：Windows V1；M3 已完成，M4 方案设计完成、待实现，M5 未开始
-> 工作区状态：干净；阅读器收尾拆分已提交（页面动作 / 生命周期 / 切书 / 状态遮罩 / 搜索与书签派生）
+> 基线提交：`b68ada3`
+> 当前阶段：Windows V1；M3 已完成，M4 实现中（基础链路已接入），M5 未开始
+> 工作区状态：M4 实现改动未提交（后端写作模块、前端 Writer 页面、TipTap 依赖与测试）
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | 方案已定，待实现 | `WriterPage.vue` 仍为占位空状态；TipTap 未安装；无 document repository / service / command；`documents` 等表仅存在于初始 migration。V1 方案见 [WRITER.md](WRITER.md)、[DATABASE.md](DATABASE.md)、[IPC_API.md](IPC_API.md)、[FRONTEND.md](FRONTEND.md)：不新增 migration，先完成 repository / application / command，再接入编辑器；源码模式与 CodeMirror 延后 |
+| M4 写作系统 | 实现中 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。未完成：S0-1 / S0-2 正式样本验证、`pnpm tauri dev` 手动冒烟、边缘用例与最终验收。V1 不新增 migration |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
@@ -35,7 +35,7 @@
 
 ## 3. 未完成或尚未使用的数据能力
 
-- `documents`、`document_folders`、`document_versions`、`document_assets`：M4 使用；当前仍无业务实现，方案已定，待实现。
+- `documents`、`document_folders`、`document_versions`、`document_assets`：M4 已接入，仍有手动冒烟与边缘用例待补。
 - `knowledge_cards`、`relations`：知识卡片与关系尚未实现。
 - `attachments`：通用附件仅建表，暂无读写代码。
 - `search_history`：全局搜索未实现。
@@ -54,8 +54,8 @@
 
 以下为 2026-12-07 在当前工作区的实际结果：
 
-- 前端：43 个测试文件，252 个用例通过。
-- Rust：148 个测试通过。
+- 前端：46 个测试文件，269 个用例通过。
+- Rust：183 个测试通过。
 - `pnpm check:theme`：通过。
 - `pnpm check:structure`：0 个错误，0 个提示。
 - `pnpm check:layers`：0 个错误，0 个提示。
@@ -64,7 +64,7 @@
 
 ## 6. 文档漂移提醒
 
-- 本次已修正：基线提交、工作区状态、`ReaderPage.vue` 行数、M4 当前状态、`docs/TESTING.md` 测试文件数与 IPC 写作命令标记；并同步 PRD / ACCEPTANCE / BACKEND / RISKS / SECURITY / STORAGE / BACKUP / UI_GUIDELINES / ARCHITECTURE 的 M4 范围与边界。
+- 本次已修正：基线提交、工作区状态、`ReaderPage.vue` 行数、M4 当前状态、测试基线、IPC 写作命令状态；并同步 PRD / ACCEPTANCE / BACKEND / RISKS / SECURITY / STORAGE / BACKUP / UI_GUIDELINES / ARCHITECTURE / DEPENDENCIES 的 M4 实现状态。
 - `docs/FRONTEND.md` 中的 `useWriterStore` 仍为规划；M4 首版使用 `WriterPage` + feature composable 管理页面状态，不提前引入全局 Store。
 - 发现文档与代码不一致时，先指出，再更新文档；不要按过时文档改代码。
 

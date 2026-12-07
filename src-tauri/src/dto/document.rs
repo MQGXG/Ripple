@@ -1,0 +1,266 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::domain::document::{
+    Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentVersionSummary,
+};
+use crate::error::AppError;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentFolderDto {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub name: String,
+    pub sort_order: i64,
+    pub document_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<DocumentFolderSummary> for DocumentFolderDto {
+    fn from(summary: DocumentFolderSummary) -> Self {
+        Self {
+            id: summary.folder.id,
+            parent_id: summary.folder.parent_id,
+            name: summary.folder.name,
+            sort_order: summary.folder.sort_order,
+            document_count: summary.document_count,
+            created_at: summary.folder.created_at,
+            updated_at: summary.folder.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentSummaryDto {
+    pub id: String,
+    pub folder_id: Option<String>,
+    pub title: String,
+    pub word_count: i64,
+    pub revision: i64,
+    pub preview: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+impl From<DocumentSummary> for DocumentSummaryDto {
+    fn from(summary: DocumentSummary) -> Self {
+        Self {
+            id: summary.id,
+            folder_id: summary.folder_id,
+            title: summary.title,
+            word_count: summary.word_count,
+            revision: summary.revision,
+            preview: summary.preview,
+            created_at: summary.created_at,
+            updated_at: summary.updated_at,
+            deleted_at: summary.deleted_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentDetailDto {
+    pub id: String,
+    pub folder_id: Option<String>,
+    pub title: String,
+    pub content_json: Value,
+    pub content_text: String,
+    pub word_count: i64,
+    pub revision: i64,
+    pub preview: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+impl TryFrom<Document> for DocumentDetailDto {
+    type Error = AppError;
+
+    fn try_from(document: Document) -> Result<Self, Self::Error> {
+        let content_json = serde_json::from_str(&document.content_json).map_err(|_| {
+            AppError::business("DOCUMENT_INVALID_INPUT", "文档内容已损坏，无法读取")
+        })?;
+        let preview = document.content_text.chars().take(200).collect();
+
+        Ok(Self {
+            id: document.id,
+            folder_id: document.folder_id,
+            title: document.title,
+            content_json,
+            content_text: document.content_text,
+            word_count: document.word_count,
+            revision: document.revision,
+            preview,
+            created_at: document.created_at,
+            updated_at: document.updated_at,
+            deleted_at: document.deleted_at,
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentVersionSummaryDto {
+    pub id: String,
+    pub document_id: String,
+    pub version_number: i64,
+    pub is_auto: bool,
+    pub change_summary: Option<String>,
+    pub preview: String,
+    pub created_at: String,
+}
+
+impl From<DocumentVersionSummary> for DocumentVersionSummaryDto {
+    fn from(summary: DocumentVersionSummary) -> Self {
+        Self {
+            id: summary.id,
+            document_id: summary.document_id,
+            version_number: summary.version_number,
+            is_auto: summary.is_auto,
+            change_summary: summary.change_summary,
+            preview: summary.preview,
+            created_at: summary.created_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentAssetDto {
+    pub id: String,
+    pub document_id: String,
+    pub relative_path: String,
+    pub mime_type: Option<String>,
+    pub created_at: String,
+}
+
+impl From<DocumentAsset> for DocumentAssetDto {
+    fn from(asset: DocumentAsset) -> Self {
+        Self {
+            id: asset.id,
+            document_id: asset.document_id,
+            relative_path: asset.relative_path,
+            mime_type: asset.mime_type,
+            created_at: asset.created_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentFolderDeleteDto {
+    pub moved_documents: i64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkdownFileDto {
+    pub filename: String,
+    pub text: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkdownExportResultDto {
+    pub path: String,
+    pub bytes: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDocumentFolderInputDto {
+    pub name: String,
+    #[serde(default)]
+    pub parent_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameDocumentFolderInputDto {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListDocumentsInputDto {
+    /// 省略表示全部；`null` 表示未分组；字符串表示指定文件夹。
+    #[serde(default)]
+    pub folder_id: Option<Option<String>>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDocumentInputDto {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    #[serde(default)]
+    pub content_json: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDocumentInputDto {
+    pub id: String,
+    pub base_revision: i64,
+    pub content_json: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameDocumentInputDto {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveDocumentInputDto {
+    pub id: String,
+    #[serde(default)]
+    pub folder_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDocumentVersionInputDto {
+    pub id: String,
+    pub base_revision: i64,
+    #[serde(default)]
+    pub change_summary: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreDocumentVersionInputDto {
+    pub id: String,
+    pub version_id: String,
+    pub base_revision: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadDocumentAssetInputDto {
+    pub document_id: String,
+    pub source_path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportMarkdownInputDto {
+    pub path: String,
+    pub markdown: String,
+}

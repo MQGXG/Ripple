@@ -132,7 +132,7 @@ Ripple/
 │  ├─ app/                  App 入口、路由
 │  ├─ assets/               前端静态资源
 │  ├─ components/ui/        共享 UI 组件（其余 layout / editor / reader / common 为规划）
-│  ├─ features/             业务模块（已实现：library / reader / settings / stats / tasks / zhiwei；占位：writer，M4 方案已定、待实现；规划：search / backup）
+│  ├─ features/             业务模块（已实现：library / reader / writer / settings / stats / tasks / zhiwei；规划：search / backup）
 │  ├─ pages/                顶层页面（如 NotFoundPage；HomePage 位于 features/library/pages）
 │  ├─ services/ipc/         IPC 封装（平台能力在 src/platform/）
 │  ├─ styles/               Tailwind 与全局样式

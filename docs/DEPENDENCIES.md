@@ -47,12 +47,12 @@
 | `lucide-vue-next` | 最新 | 线性图标 | ISC | ✅ | 保留 |
 | `@vueuse/core` | ^13 | 组合式工具 | MIT | ✅ | 可选 |
 | `zod` | ^4 | IPC 与表单校验 | MIT | ✅ | 保留 |
-| `@tiptap/vue-3` | ^3.35 | 富文本编辑器 | MIT | ✅ | M4 计划安装，当前未安装（见 ADR 0004） |
-| `@tiptap/starter-kit` | ^3.35 | 基础节点，已含 Link / Underline / UndoRedo | MIT | ✅ | M4 计划安装，当前未安装 |
-| `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | ✅ | M4 计划安装，当前未安装 |
-| `@tiptap/extension-image` | ^3.35 | 图片 | MIT | ✅ | M4 计划安装，当前未安装 |
-| `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | ✅ | M4 计划安装，当前未安装 |
-| `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | ✅ | M4 计划安装；Beta，先完成 S0-2 验证 |
+| `@tiptap/vue-3` | ^3.35 | 富文本编辑器 | MIT | ✅ | 已安装 3.35.2，M4 接入 |
+| `@tiptap/starter-kit` | ^3.35 | 基础节点，已含 Link / Underline / UndoRedo | MIT | ✅ | 已安装 3.35.2 |
+| `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | ✅ | 已安装 3.35.2 |
+| `@tiptap/extension-image` | ^3.35 | 图片 | MIT | ✅ | 已安装 3.35.2 |
+| `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | ✅ | 已安装 3.35.2 |
+| `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | ✅ | 已安装 3.35.2；Beta，S0-2 正式样本验证待做 |
 | `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议加载、M2.2 阅读器接入，包 `ReaderAdapter` |
 | `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | ✅ | 保留，S1-3 协议验证、M2.4 阅读器接入，保留 NOTICE |
 | `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | V1 不安装；源码模式延后 |
@@ -63,9 +63,9 @@ M4 依赖结论：
 
 - TipTap 3 `StarterKit` 已包含 Link、Underline、UndoRedo，**不单独安装** `@tiptap/extension-link`、`@tiptap/extension-underline`。
 - V1 不启用 `@tiptap/extension-text-align`、`@tiptap/extension-highlight`、`@tiptap/extension-character-count`。
-- `@tiptap/markdown` 是 Beta，`S0-2` 未完成前不得把 Markdown 往返写成已通过；若不达标，回退 `tiptap-markdown`（MIT）或自写 serializer。
+- `@tiptap/markdown` 是 Beta；基础转换与测试已接入，但 S0-2 的 20 个真实样本尚未完成，不能把 Markdown 往返写成完全无损。若不达标，回退 `tiptap-markdown`（MIT）或自写 serializer。
 - `@tiptap/markdown` 使用 MarkedJS（MIT）作为解析器；发版前用 `license-checker` 核对传递依赖，并更新 `THIRD_PARTY_NOTICES`。
-- 当前只记录计划，**尚未安装任何 TipTap / CodeMirror 包**。
+- TipTap 包已安装；CodeMirror 仍未安装，源码模式延后。
 
 ### 前端开发依赖
 
@@ -236,6 +236,7 @@ M4 依赖结论：
 - 升级前读 changelog，记录 breaking change。
 - 不为「顺手」升级大版本；大版本升级单独开任务。
 - pnpm 12 要求显式允许依赖的构建脚本；`pnpm-workspace.yaml` 的 `allowBuilds` 只列已确认安全项。当前为 `esbuild`、`core-js`、`es5-ext`（后两者是 epubjs 传递依赖，安装脚本仅打印提示信息，不写文件、不联网）。新增条目需说明理由。
+- 安装 TipTap 3.35.2 时 pnpm 将相关包写入 `minimumReleaseAgeExclude`，属于版本年龄策略的例外；升级 TipTap 时重新评估并清理不再需要的条目。
 - Rust MSRV 为 **1.94**：由 `tauri 2.13`（1.92）与 `tauri-plugin-dialog 2.9`（1.94）决定。低于该版本不保证可编译。
 
 ## 8. 新增依赖检查清单

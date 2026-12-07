@@ -1,0 +1,11 @@
+[
+  {
+    "id": "folder-1",
+    "parentId": null,
+    "name": "写作",
+    "sortOrder": 0,
+    "documentCount": 2,
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-01T00:00:00Z"
+  }
+]
