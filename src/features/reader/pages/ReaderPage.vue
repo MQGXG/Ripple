@@ -9,12 +9,12 @@ import { libraryAssetUrl } from '@/services/ipc/assets'
 import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
 import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
+import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
   EpubReaderAdapter,
   type ReaderLocation,
   type ReaderLocator,
   type ReaderParagraph,
-  type ReaderSearchMatch,
   type ReaderSelection,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
@@ -58,7 +58,6 @@ import {
   trackReaderWindowBounds,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
-import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import type { ReaderCommand } from '@/features/reader/services/readerCommands'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
 import { useReaderBookmarks } from '@/features/reader/composables/useReaderBookmarks'
@@ -201,12 +200,6 @@ const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
 const moreMenuOpen = ref(false)
-const searchOpen = ref(false)
-const searchQuery = ref('')
-const searchMatches = ref<ReaderSearchMatch[]>([])
-const searchActiveIndex = ref(0)
-const searchBusy = ref(false)
-const searchError = ref<string | null>(null)
 const rulerTop = ref(0)
 const rulerMaskVersion = ref(0)
 let rulerWheelAccumulator = 0
@@ -480,6 +473,43 @@ watch(cursorIdle, (hidden) => {
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
+
+const {
+  open: searchOpen,
+  query: searchQuery,
+  matches: searchMatches,
+  activeIndex: searchActiveIndex,
+  busy: searchBusy,
+  error: searchError,
+  openPanel: openSearchPanel,
+  closePanel: closeSearch,
+  run: runSearch,
+  select: selectSearchMatch,
+  next: nextSearchMatch,
+  previous: prevSearchMatch,
+} = useReaderSearch({
+  mode,
+  textChapters,
+  textViewer,
+  applyLocator,
+  epubSearch: (query) => adapter.search(query),
+  showEpubHighlight: (cfi) => adapter.showSearchHighlight(cfi),
+  pdfSearch: (query) => pdfAdapter.search(query),
+  showPdfHighlight: (match) => {
+    if (match.locator.type !== 'pdf') return
+
+    pdfAdapter.setSearchHighlight({
+      page: match.locator.page,
+      start: match.locator.start ?? 0,
+      length: match.locator.length ?? 0,
+      fill: readerPalette.value.accent,
+    })
+  },
+  clearSearchHighlights: () => {
+    adapter.clearSearchHighlight()
+    pdfAdapter.setSearchHighlight(null)
+  },
+})
 
 const {
   begin: beginReadingSession,
@@ -1629,34 +1659,13 @@ function toggleMoreMenu() {
   }
 }
 
-let searchTimer: number | null = null
-let searchToken = 0
-
 function openSearch() {
-  searchOpen.value = true
+  openSearchPanel()
   sidebarOpen.value = false
   readerSettingsOpen.value = false
   chapterRulesOpen.value = false
   moreMenuOpen.value = false
   revealChrome()
-}
-
-function closeSearch() {
-  searchOpen.value = false
-  searchQuery.value = ''
-  searchMatches.value = []
-  searchActiveIndex.value = 0
-  searchBusy.value = false
-  searchError.value = null
-  searchToken += 1
-
-  if (searchTimer !== null) {
-    window.clearTimeout(searchTimer)
-    searchTimer = null
-  }
-
-  adapter.clearSearchHighlight()
-  pdfAdapter.setSearchHighlight(null)
 }
 
 function toggleSearch() {
@@ -1876,134 +1885,6 @@ function clampRuler() {
 
   rulerMaskVersion.value += 1
 }
-
-function searchTextBook(query: string): ReaderSearchMatch[] {
-  const matches: ReaderSearchMatch[] = []
-
-  for (const [index, chapter] of textChapters.value.entries()) {
-    const remaining = 200 - matches.length
-
-    if (remaining <= 0) break
-
-    for (const item of findTextMatches(chapter.content, query, remaining)) {
-      matches.push({
-        id: `text-${index}-${item.offset}`,
-        locator: {
-          type: 'text',
-          chapter: index,
-          offset: item.offset,
-          length: item.length,
-        },
-        snippet: makeSnippet(chapter.content, item.offset, item.length),
-        label: chapter.title,
-      })
-    }
-  }
-
-  return matches
-}
-
-async function runSearch() {
-  const query = searchQuery.value.trim()
-
-  if (!searchOpen.value) return
-
-  if (query.length < 2) {
-    searchMatches.value = []
-    searchActiveIndex.value = 0
-    searchBusy.value = false
-    searchError.value = null
-    return
-  }
-
-  const token = ++searchToken
-  searchBusy.value = true
-  searchError.value = null
-
-  try {
-    let matches: ReaderSearchMatch[] = []
-
-    if (mode.value === 'text') {
-      matches = searchTextBook(query)
-    } else if (mode.value === 'pdf') {
-      matches = await pdfAdapter.search(query)
-    } else if (mode.value === 'epub') {
-      matches = await adapter.search(query)
-    }
-
-    if (token !== searchToken) return
-
-    searchMatches.value = matches
-    searchActiveIndex.value = 0
-
-    if (matches.length > 0) {
-      void selectSearchMatch(0)
-    }
-  } catch (cause) {
-    if (token === searchToken) {
-      searchMatches.value = []
-      searchError.value = toIpcError(cause).message
-    }
-  } finally {
-    if (token === searchToken) {
-      searchBusy.value = false
-    }
-  }
-}
-
-async function selectSearchMatch(index: number) {
-  const match = searchMatches.value[index]
-
-  if (!match) return
-
-  searchActiveIndex.value = index
-  await applyLocator(match.locator)
-
-  if (match.locator.type === 'epub') {
-    adapter.showSearchHighlight(match.locator.cfi)
-  } else if (match.locator.type === 'pdf') {
-    pdfAdapter.setSearchHighlight({
-      page: match.locator.page,
-      start: match.locator.start ?? 0,
-      length: match.locator.length ?? 0,
-      fill: readerPalette.value.accent,
-    })
-  } else {
-    await nextTick()
-    textViewer.value?.querySelector('[data-search-match]')?.scrollIntoView({
-      block: 'center',
-    })
-  }
-}
-
-function nextSearchMatch() {
-  const total = searchMatches.value.length
-
-  if (total === 0) return
-
-  void selectSearchMatch((searchActiveIndex.value + 1) % total)
-}
-
-function prevSearchMatch() {
-  const total = searchMatches.value.length
-
-  if (total === 0) return
-
-  void selectSearchMatch((searchActiveIndex.value - 1 + total) % total)
-}
-
-watch(searchQuery, () => {
-  if (!searchOpen.value) return
-
-  if (searchTimer !== null) {
-    window.clearTimeout(searchTimer)
-  }
-
-  searchTimer = window.setTimeout(() => {
-    searchTimer = null
-    void runSearch()
-  }, 250)
-})
 
 function closeTopLayer() {
   if (rsvpActive.value) {
