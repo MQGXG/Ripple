@@ -13,6 +13,7 @@ pub enum DocumentFolderFilter<'a> {
 #[derive(sqlx::FromRow)]
 struct DocumentRow {
     id: String,
+    work_id: Option<String>,
     folder_id: Option<String>,
     title: String,
     content_json: String,
@@ -28,6 +29,7 @@ impl From<DocumentRow> for Document {
     fn from(row: DocumentRow) -> Self {
         Self {
             id: row.id,
+            work_id: row.work_id,
             folder_id: row.folder_id,
             title: row.title,
             content_json: row.content_json,
@@ -44,6 +46,7 @@ impl From<DocumentRow> for Document {
 #[derive(sqlx::FromRow)]
 struct DocumentSummaryRow {
     id: String,
+    work_id: Option<String>,
     folder_id: Option<String>,
     title: String,
     preview: String,
@@ -58,6 +61,7 @@ impl From<DocumentSummaryRow> for DocumentSummary {
     fn from(row: DocumentSummaryRow) -> Self {
         Self {
             id: row.id,
+            work_id: row.work_id,
             folder_id: row.folder_id,
             title: row.title,
             preview: row.preview,
@@ -70,11 +74,11 @@ impl From<DocumentSummaryRow> for DocumentSummary {
     }
 }
 
-const SELECT_COLUMNS: &str = "SELECT id, folder_id, title, content_json, content_text,
+const SELECT_COLUMNS: &str = "SELECT id, work_id, folder_id, title, content_json, content_text,
         word_count, revision, created_at, updated_at, deleted_at
  FROM documents";
 
-const SUMMARY_COLUMNS: &str = "SELECT id, folder_id, title,
+const SUMMARY_COLUMNS: &str = "SELECT id, work_id, folder_id, title,
         substr(content_text, 1, 200) AS preview,
         word_count, revision, created_at, updated_at, deleted_at
  FROM documents";
@@ -90,6 +94,7 @@ impl<'a> DocumentRepository<'a> {
 
     pub async fn list(
         &self,
+        work_id: Option<&str>,
         folder: DocumentFolderFilter<'_>,
         status: DocumentStatus,
         query_text: Option<&str>,
@@ -97,6 +102,10 @@ impl<'a> DocumentRepository<'a> {
     ) -> Result<Vec<DocumentSummary>, AppError> {
         let mut sql = String::from(SUMMARY_COLUMNS);
         sql.push_str(" WHERE 1 = 1");
+
+        if work_id.is_some() {
+            sql.push_str(" AND work_id = ?");
+        }
 
         match status {
             DocumentStatus::Active => sql.push_str(" AND deleted_at IS NULL"),
@@ -120,6 +129,10 @@ impl<'a> DocumentRepository<'a> {
 
         let mut query = sqlx::query_as::<_, DocumentSummaryRow>(&sql);
 
+        if let Some(work_id) = work_id {
+            query = query.bind(work_id);
+        }
+
         if let DocumentFolderFilter::Folder(folder_id) = folder {
             query = query.bind(folder_id);
         }
@@ -132,6 +145,29 @@ impl<'a> DocumentRepository<'a> {
 
         let rows = query.fetch_all(self.pool).await?;
         Ok(rows.into_iter().map(DocumentSummary::from).collect())
+    }
+
+    /// 未删除文档的字数合计。传入作品时只统计该作品。
+    pub async fn total_word_count(&self, work_id: Option<&str>) -> Result<i64, AppError> {
+        let (total,): (i64,) =
+            match work_id {
+                Some(work_id) => {
+                    sqlx::query_as(
+                        "SELECT COALESCE(SUM(word_count), 0) FROM documents
+                     WHERE deleted_at IS NULL AND work_id = ?",
+                    )
+                    .bind(work_id)
+                    .fetch_one(self.pool)
+                    .await?
+                }
+                None => sqlx::query_as(
+                    "SELECT COALESCE(SUM(word_count), 0) FROM documents WHERE deleted_at IS NULL",
+                )
+                .fetch_one(self.pool)
+                .await?,
+            };
+
+        Ok(total)
     }
 
     pub async fn get(&self, id: &str) -> Result<Option<Document>, AppError> {
@@ -177,11 +213,12 @@ impl<'a> DocumentRepository<'a> {
     ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO documents
-             (id, folder_id, title, content_json, content_text, word_count,
+             (id, work_id, folder_id, title, content_json, content_text, word_count,
               revision, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&document.id)
+        .bind(&document.work_id)
         .bind(&document.folder_id)
         .bind(&document.title)
         .bind(&document.content_json)
@@ -399,6 +436,7 @@ mod tests {
     fn document(id: &str, folder_id: Option<&str>, title: &str) -> Document {
         Document {
             id: id.to_string(),
+            work_id: None,
             folder_id: folder_id.map(str::to_string),
             title: title.to_string(),
             content_json: EMPTY_DOCUMENT_JSON.to_string(),
@@ -415,6 +453,7 @@ mod tests {
         DocumentFolderRepository::new(pool)
             .create(&DocumentFolder {
                 id: id.to_string(),
+                work_id: None,
                 parent_id: None,
                 name: id.to_string(),
                 sort_order: 0,
@@ -442,13 +481,20 @@ mod tests {
             .expect("doc 3");
 
         let all = repo
-            .list(DocumentFolderFilter::All, DocumentStatus::Active, None, 10)
+            .list(
+                None,
+                DocumentFolderFilter::All,
+                DocumentStatus::Active,
+                None,
+                10,
+            )
             .await
             .expect("all");
         assert_eq!(all.len(), 3);
 
         let ungrouped = repo
             .list(
+                None,
                 DocumentFolderFilter::Ungrouped,
                 DocumentStatus::Active,
                 None,
@@ -461,6 +507,7 @@ mod tests {
 
         let folder = repo
             .list(
+                None,
                 DocumentFolderFilter::Folder("folder-1"),
                 DocumentStatus::Active,
                 None,
@@ -472,6 +519,7 @@ mod tests {
 
         let query = repo
             .list(
+                None,
                 DocumentFolderFilter::All,
                 DocumentStatus::Active,
                 Some("另一"),
@@ -553,7 +601,13 @@ mod tests {
         assert!(repo.get_any("doc-1").await.expect("any").is_some());
 
         let deleted = repo
-            .list(DocumentFolderFilter::All, DocumentStatus::Deleted, None, 10)
+            .list(
+                None,
+                DocumentFolderFilter::All,
+                DocumentStatus::Deleted,
+                None,
+                10,
+            )
             .await
             .expect("deleted list");
         assert_eq!(deleted.len(), 1);

@@ -38,6 +38,8 @@ export interface EditorAdapter {
   unsetLink(): void
   setImage(relativePath: string, alt?: string): void
   setHorizontalRule(): void
+  /** 打字机模式：把光标所在行滚动到可视区域中部。 */
+  centerCursor(): void
 }
 
 export type EditorAdapterFactory = (options: EditorAdapterOptions) => EditorAdapter

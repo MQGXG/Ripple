@@ -12,9 +12,10 @@ use crate::application::documents::{
 use crate::application::documents_markdown::DocumentMarkdownService;
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
-    DocumentSummaryDto, DocumentVersionSummaryDto, ExportMarkdownInputDto, ListDocumentsInputDto,
-    MarkdownExportResultDto, MarkdownFileDto, MoveDocumentInputDto, RenameDocumentInputDto,
-    RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+    DocumentSummaryDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
+    ExportMarkdownInputDto, ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto,
+    MoveDocumentInputDto, RenameDocumentInputDto, RestoreDocumentVersionInputDto,
+    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -24,6 +25,7 @@ pub async fn documents_list(
 ) -> Result<Vec<DocumentSummaryDto>, crate::error::AppError> {
     let documents = DocumentService::new(&state.pool)
         .list(ListDocumentsInput {
+            work_id: input.work_id,
             folder_id: input.folder_id,
             status: input.status,
             query: input.query,
@@ -38,12 +40,23 @@ pub async fn documents_list(
 }
 
 #[tauri::command]
+pub async fn documents_word_total(
+    state: State<'_, AppState>,
+    input: DocumentWordTotalInputDto,
+) -> Result<i64, crate::error::AppError> {
+    DocumentService::new(&state.pool)
+        .total_word_count(Some(&input.work_id))
+        .await
+}
+
+#[tauri::command]
 pub async fn documents_create(
     state: State<'_, AppState>,
     input: CreateDocumentInputDto,
 ) -> Result<DocumentDetailDto, crate::error::AppError> {
     let document = DocumentService::new(&state.pool)
         .create(CreateDocumentInput {
+            work_id: input.work_id,
             title: input.title,
             folder_id: input.folder_id,
             content_json: input.content_json,

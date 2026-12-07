@@ -1,0 +1,283 @@
+use super::*;
+use crate::application::document_folders::{CreateDocumentFolderInput, DocumentFolderService};
+use crate::domain::document::DocumentAsset;
+use serde_json::json;
+use sqlx::sqlite::SqlitePoolOptions;
+use std::fs;
+
+async fn test_pool() -> SqlitePool {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("memory database");
+
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("migrations");
+
+    pool
+}
+
+fn temp_layout() -> StorageLayout {
+    let root = std::env::temp_dir().join(format!("ripple-documents-{}", Uuid::new_v4()));
+    StorageLayout::create(&root).expect("layout")
+}
+
+fn content(text: &str) -> Value {
+    json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": text }]
+        }]
+    })
+}
+
+#[tokio::test]
+async fn creates_lists_updates_and_auto_snapshots() {
+    let pool = test_pool().await;
+    let folder = DocumentFolderService::new(&pool)
+        .create(CreateDocumentFolderInput {
+            work_id: None,
+            name: "写作".to_string(),
+            parent_id: None,
+        })
+        .await
+        .expect("folder");
+    let service = DocumentService::new(&pool);
+
+    let created = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("  第一篇文章  ".to_string()),
+            folder_id: Some(folder.id.clone()),
+            content_json: Some(content("你好 world")),
+        })
+        .await
+        .expect("create");
+    assert_eq!(created.title, "第一篇文章");
+    assert_eq!(created.folder_id.as_deref(), Some(folder.id.as_str()));
+    assert_eq!(created.content_text, "你好 world");
+    assert_eq!(created.word_count, 3);
+    assert_eq!(created.revision, 0);
+    assert_eq!(service.total_word_count(None).await.expect("total"), 3);
+
+    let list = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: Some(Some(folder.id.clone())),
+            status: None,
+            query: None,
+            limit: Some(10),
+        })
+        .await
+        .expect("list");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].preview, "你好 world");
+
+    let searched = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: None,
+            query: Some("第一".to_string()),
+            limit: Some(10),
+        })
+        .await
+        .expect("search");
+    assert_eq!(searched.len(), 1);
+
+    let updated = service
+        .update(UpdateDocumentInput {
+            id: created.id.clone(),
+            base_revision: 0,
+            content_json: content("新的内容"),
+        })
+        .await
+        .expect("update");
+    assert_eq!(updated.revision, 1);
+    assert_eq!(updated.content_text, "新的内容");
+    assert_eq!(service.total_word_count(None).await.expect("total"), 4);
+
+    let error = service
+        .update(UpdateDocumentInput {
+            id: created.id.clone(),
+            base_revision: 0,
+            content_json: content("旧 revision"),
+        })
+        .await
+        .expect_err("conflict");
+    assert_eq!(error.code(), "DOCUMENT_REVISION_CONFLICT");
+    match error {
+        AppError::Business {
+            details: Some(details),
+            ..
+        } => assert_eq!(details["currentRevision"], 1),
+        _ => panic!("conflict should carry details"),
+    }
+
+    let versions = DocumentVersionRepository::new(&pool)
+        .list(&created.id, 10)
+        .await
+        .expect("versions");
+    assert_eq!(versions.len(), 2);
+    assert!(versions[0].is_auto);
+    assert_eq!(versions[1].change_summary.as_deref(), Some("初始版本"));
+}
+
+#[tokio::test]
+async fn moves_renames_deletes_restores_and_purges_document() {
+    let pool = test_pool().await;
+    let layout = temp_layout();
+    let folder = DocumentFolderService::new(&pool)
+        .create(CreateDocumentFolderInput {
+            work_id: None,
+            name: "文件夹".to_string(),
+            parent_id: None,
+        })
+        .await
+        .expect("folder");
+    let service = DocumentService::new(&pool);
+
+    let created = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("待移动".to_string()),
+            folder_id: None,
+            content_json: Some(content("内容")),
+        })
+        .await
+        .expect("create");
+
+    let moved = service
+        .move_to_folder(MoveDocumentInput {
+            id: created.id.clone(),
+            folder_id: Some(folder.id.clone()),
+        })
+        .await
+        .expect("move");
+    assert_eq!(moved.folder_id.as_deref(), Some(folder.id.as_str()));
+
+    let renamed = service
+        .rename(RenameDocumentInput {
+            id: created.id.clone(),
+            title: "改名".to_string(),
+        })
+        .await
+        .expect("rename");
+    assert_eq!(renamed.title, "改名");
+
+    let relative = "attachments/a.png";
+    let path = layout.resolve_in_library(relative).expect("path");
+    fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+    fs::write(&path, b"png").expect("file");
+    DocumentAssetRepository::new(&pool)
+        .create(&DocumentAsset {
+            id: "asset-1".to_string(),
+            document_id: created.id.clone(),
+            relative_path: relative.to_string(),
+            mime_type: Some("image/png".to_string()),
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+        })
+        .await
+        .expect("asset");
+
+    let error = service
+        .purge(&created.id, &layout)
+        .await
+        .expect_err("active purge");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+
+    service.delete(&created.id).await.expect("delete");
+    let active = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: None,
+            query: None,
+            limit: Some(10),
+        })
+        .await
+        .expect("active");
+    assert!(active.is_empty());
+    let deleted = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("deleted".to_string()),
+            query: None,
+            limit: Some(10),
+        })
+        .await
+        .expect("deleted");
+    assert_eq!(deleted.len(), 1);
+
+    service.restore(&created.id).await.expect("restore");
+    service.delete(&created.id).await.expect("delete again");
+    service.purge(&created.id, &layout).await.expect("purge");
+
+    assert!(!path.exists());
+    assert!(DocumentRepository::new(&pool)
+        .get_any(&created.id)
+        .await
+        .expect("get")
+        .is_none());
+    assert_eq!(
+        DocumentAssetRepository::new(&pool)
+            .count_by_path(relative)
+            .await
+            .expect("count"),
+        0
+    );
+    assert_eq!(
+        DocumentVersionRepository::new(&pool)
+            .list(&created.id, 10)
+            .await
+            .expect("versions")
+            .len(),
+        0
+    );
+
+    let _ = fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn rejects_invalid_content_title_and_missing_folder() {
+    let pool = test_pool().await;
+    let service = DocumentService::new(&pool);
+
+    let error = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: None,
+            folder_id: None,
+            content_json: Some(json!({ "type": "paragraph" })),
+        })
+        .await
+        .expect_err("bad content");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+
+    let error = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("长".repeat(201)),
+            folder_id: None,
+            content_json: None,
+        })
+        .await
+        .expect_err("bad title");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+
+    let error = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: None,
+            folder_id: Some("missing".to_string()),
+            content_json: None,
+        })
+        .await
+        .expect_err("missing folder");
+    assert_eq!(error.code(), "DOCUMENT_FOLDER_NOT_FOUND");
+}

@@ -11,6 +11,17 @@ vi.mock('@/features/writer/services/documents', () => ({
 
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+
+  return { promise, resolve, reject }
+}
+
 function setup() {
   const documentId = ref<string | null>('doc-1')
   const baseRevision = ref(0)
@@ -98,5 +109,93 @@ describe('useWriterAutoSave', () => {
     autoSave.markDirty()
     await autoSave.saveNow()
     expect(updateDocument).not.toHaveBeenCalled()
+  })
+
+  it('waits for an in-flight save before flush resolves', async () => {
+    const pending = deferred<{ id: string; revision: number; updatedAt: string }>()
+    updateDocument.mockReturnValueOnce(pending.promise)
+    const { autoSave } = setup()
+
+    autoSave.markDirty()
+    const saving = autoSave.saveNow()
+
+    let flushed = false
+    const flushing = autoSave.flush().then(() => {
+      flushed = true
+    })
+
+    await Promise.resolve()
+    expect(flushed).toBe(false)
+
+    pending.resolve({
+      id: 'doc-1',
+      revision: 1,
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    await saving
+    await flushing
+
+    expect(flushed).toBe(true)
+    expect(autoSave.isDirty.value).toBe(false)
+    expect(autoSave.status.value).toBe('saved')
+  })
+
+  it('ignores a save that resolves after the document switched', async () => {
+    const pending = deferred<{ id: string; revision: number; updatedAt: string }>()
+    updateDocument.mockReturnValueOnce(pending.promise)
+    const { documentId, baseRevision, autoSave, onSaved } = setup()
+
+    autoSave.markDirty()
+    const saving = autoSave.saveNow()
+
+    autoSave.resetForDocument()
+    documentId.value = 'doc-2'
+    baseRevision.value = 10
+
+    pending.resolve({
+      id: 'doc-1',
+      revision: 99,
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    await saving
+
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(baseRevision.value).toBe(10)
+    expect(autoSave.isDirty.value).toBe(false)
+    expect(autoSave.status.value).toBe('idle')
+  })
+
+  it('saves again when content changes while a save is in flight', async () => {
+    const first = deferred<{ id: string; revision: number; updatedAt: string }>()
+    const second = deferred<{ id: string; revision: number; updatedAt: string }>()
+    updateDocument
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const { autoSave, onSaved } = setup()
+
+    autoSave.markDirty()
+    const saving = autoSave.saveNow()
+
+    autoSave.markDirty()
+    first.resolve({
+      id: 'doc-1',
+      revision: 1,
+      updatedAt: '2026-01-01T00:00:01Z',
+    })
+
+    await vi.waitFor(() => {
+      expect(updateDocument).toHaveBeenCalledTimes(2)
+    })
+
+    second.resolve({
+      id: 'doc-1',
+      revision: 2,
+      updatedAt: '2026-01-01T00:00:02Z',
+    })
+    await saving
+
+    expect(autoSave.isDirty.value).toBe(false)
+    expect(autoSave.status.value).toBe('saved')
+    expect(onSaved).toHaveBeenCalledTimes(2)
   })
 })

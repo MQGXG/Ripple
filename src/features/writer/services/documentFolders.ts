@@ -8,12 +8,15 @@ import {
 import type { DocumentFolder, DocumentFolderDeleteResult } from '@/types/app'
 
 export interface CreateDocumentFolderDraft {
+  workId: string
   name: string
   parentId?: string | null
 }
 
-export async function listDocumentFolders(): Promise<DocumentFolder[]> {
-  const raw = await invokeCommand<unknown>(Commands.documentFoldersList)
+export async function listDocumentFolders(workId: string): Promise<DocumentFolder[]> {
+  const raw = await invokeCommand<unknown>(Commands.documentFoldersList, {
+    input: { workId },
+  })
   return DocumentFolderListSchema.parse(raw)
 }
 
@@ -22,6 +25,7 @@ export async function createDocumentFolder(
 ): Promise<DocumentFolder> {
   const raw = await invokeCommand<unknown>(Commands.documentFoldersCreate, {
     input: {
+      workId: draft.workId,
       name: draft.name,
       parentId: draft.parentId ?? null,
     },

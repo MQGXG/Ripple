@@ -283,6 +283,7 @@ mod tests {
         DocumentRepository::new(pool)
             .create(&Document {
                 id: "doc-1".to_string(),
+                work_id: None,
                 folder_id: None,
                 title: "文档".to_string(),
                 content_json: EMPTY_DOCUMENT_JSON.to_string(),

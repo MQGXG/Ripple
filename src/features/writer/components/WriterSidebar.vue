@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
 import type { FolderScope } from '@/features/writer/composables/useWriterWorkspace'
 import type { DocumentFolder, DocumentSummary } from '@/types/app'
 
@@ -15,7 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   selectFolder: [scope: FolderScope]
-  toggleTrash: []
+  setTrash: [value: boolean]
   openDocument: [id: string]
   createDocument: []
   createFolder: [name: string, parentId: string | null]
@@ -27,7 +28,10 @@ const emit = defineEmits<{
 
 interface FolderRow extends DocumentFolder {
   depth: number
+  hasChildren: boolean
 }
+
+const folds = useWriterSidebarFolds()
 
 const folderRows = computed<FolderRow[]>(() => {
   const build = (parentId: string | null, depth: number, visited: Set<string>): FolderRow[] => {
@@ -38,10 +42,11 @@ const folderRows = computed<FolderRow[]>(() => {
     return children.flatMap((folder) => {
       const nextVisited = new Set(visited)
       nextVisited.add(folder.id)
-      return [
-        { ...folder, depth },
-        ...build(folder.id, depth + 1, nextVisited),
-      ]
+      const childRows = build(folder.id, depth + 1, nextVisited)
+      const row: FolderRow = { ...folder, depth, hasChildren: childRows.length > 0 }
+
+      // 折叠只隐藏后代，文件夹自身仍保留在列表中。
+      return folds.isCollapsed(folder.id) ? [row] : [row, ...childRows]
     })
   }
 
@@ -84,130 +89,167 @@ function formatDate(value: string): string {
     ? value
     : date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })
 }
+
+function formatCount(value: number): string {
+  return value.toLocaleString('zh-CN')
+}
 </script>
 
 <template>
-  <aside class="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar">
-    <div class="flex items-center gap-2 border-b border-line px-3 py-3">
+  <aside class="flex w-64 shrink-0 flex-col border-r border-line bg-sidebar">
+    <div class="flex items-center gap-1 border-b border-line px-2 pt-1.5">
       <button
         type="button"
-        class="flex-1 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90"
-        @click="emit('createDocument')"
+        class="border-b-2 px-2 py-2 text-xs font-medium transition"
+        :class="
+          showTrash
+            ? 'border-transparent text-ink/45 hover:text-ink'
+            : 'border-accent text-ink'
+        "
+        @click="emit('setTrash', false)"
       >
-        新建文档
+        章节
       </button>
       <button
         type="button"
-        class="rounded-md border border-line px-2.5 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink"
-        title="新建文件夹"
-        @click="promptCreateFolder(null)"
-      >
-        + 文件夹
-      </button>
-    </div>
-
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-      <button
-        type="button"
-        class="flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition"
-        :class="folderButtonClass('all')"
-        @click="emit('selectFolder', 'all')"
-      >
-        全部文档
-      </button>
-      <button
-        type="button"
-        class="flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition"
-        :class="folderButtonClass('ungrouped')"
-        @click="emit('selectFolder', 'ungrouped')"
-      >
-        未分组
-      </button>
-
-      <div class="mt-2 space-y-0.5">
-        <div
-          v-for="folder in folderRows"
-          :key="folder.id"
-          class="group flex items-center rounded transition"
-          :class="folderButtonClass(folder.id)"
-        >
-          <button
-            type="button"
-            class="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm"
-            :style="{ paddingLeft: `${8 + folder.depth * 14}px` }"
-            :title="folder.name"
-            @click="emit('selectFolder', folder.id)"
-          >
-            {{ folder.name }}
-            <span class="text-[10px] text-ink/35">{{ folder.documentCount }}</span>
-          </button>
-          <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
-            <button
-              type="button"
-              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
-              title="新建子文件夹"
-              @click.stop="promptCreateFolder(folder.id)"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
-              title="重命名"
-              @click.stop="promptRenameFolder(folder)"
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
-              title="删除文件夹"
-              @click.stop="confirmDeleteFolder(folder)"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="mt-3 flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition"
-        :class="showTrash ? 'bg-surface-muted text-ink' : 'text-ink/65 hover:bg-surface-muted hover:text-ink'"
-        @click="emit('toggleTrash')"
+        class="border-b-2 px-2 py-2 text-xs font-medium transition"
+        :class="
+          showTrash
+            ? 'border-accent text-ink'
+            : 'border-transparent text-ink/45 hover:text-ink'
+        "
+        @click="emit('setTrash', true)"
       >
         回收站
       </button>
 
-      <div class="my-3 border-t border-line" />
+      <div class="ml-auto flex items-center gap-0.5 pb-0.5">
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          title="新建文档"
+          aria-label="新建文档"
+          @click="emit('createDocument')"
+        >
+          ＋
+        </button>
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          title="新建文件夹"
+          aria-label="新建文件夹"
+          @click="promptCreateFolder(null)"
+        >
+          ▣
+        </button>
+      </div>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <template v-if="!showTrash">
+        <div class="space-y-0.5">
+          <button
+            type="button"
+            class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
+            :class="folderButtonClass('all')"
+            @click="emit('selectFolder', 'all')"
+          >
+            全部文档
+          </button>
+          <button
+            type="button"
+            class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
+            :class="folderButtonClass('ungrouped')"
+            @click="emit('selectFolder', 'ungrouped')"
+          >
+            未分组
+          </button>
+
+          <div
+            v-for="folder in folderRows"
+            :key="folder.id"
+            class="group flex items-center rounded transition"
+            :class="folderButtonClass(folder.id)"
+          >
+            <button
+              v-if="folder.hasChildren"
+              type="button"
+              class="ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+              :title="folds.isCollapsed(folder.id) ? '展开' : '折叠'"
+              @click.stop="folds.toggle(folder.id)"
+            >
+              {{ folds.isCollapsed(folder.id) ? '▸' : '▾' }}
+            </button>
+            <span v-else class="ml-1 w-5 shrink-0" />
+            <button
+              type="button"
+              class="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-[13px]"
+              :style="{ paddingLeft: `${folder.depth * 14}px` }"
+              :title="folder.name"
+              @click="emit('selectFolder', folder.id)"
+            >
+              {{ folder.name }}
+              <span class="text-[10px] text-ink/35">{{ folder.documentCount }}</span>
+            </button>
+            <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
+              <button
+                type="button"
+                class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+                title="新建子文件夹"
+                @click.stop="promptCreateFolder(folder.id)"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+                title="重命名"
+                @click.stop="promptRenameFolder(folder)"
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
+                title="删除文件夹"
+                @click.stop="confirmDeleteFolder(folder)"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="my-2 border-t border-line" />
+      </template>
 
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
         {{ showTrash ? '回收站为空。' : '这个分类下还没有文档。' }}
       </div>
-      <ul v-else class="space-y-1">
+      <ul v-else class="space-y-0.5">
         <li v-for="document in documents" :key="document.id">
           <div
-            class="group rounded-md border transition"
+            class="group relative rounded-md transition"
             :class="
-              activeDocumentId === document.id
-                ? 'border-accent/40 bg-surface'
-                : 'border-transparent hover:bg-surface-muted'
+              activeDocumentId === document.id && !showTrash
+                ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
+                : 'text-ink/75 hover:bg-surface-muted'
             "
           >
+            <span
+              v-if="activeDocumentId === document.id && !showTrash"
+              class="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-accent"
+            />
             <button
               type="button"
-              class="block w-full px-2.5 py-2 text-left"
+              class="block w-full px-2.5 py-1.5 text-left"
               @click="emit('openDocument', document.id)"
             >
-              <div class="truncate text-sm font-medium text-ink">
-                {{ document.title }}
-              </div>
-              <div v-if="document.preview" class="mt-0.5 line-clamp-1 text-xs text-ink/45">
-                {{ document.preview }}
-              </div>
-              <div class="mt-1 flex items-center gap-2 text-[10px] text-ink/35">
-                <span>{{ document.wordCount }} 字</span>
+              <div class="truncate text-[13px] font-medium">{{ document.title }}</div>
+              <div class="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink/35">
+                <span>{{ formatCount(document.wordCount) }} 字</span>
+                <span>·</span>
                 <span>{{ formatDate(document.updatedAt) }}</span>
               </div>
             </button>

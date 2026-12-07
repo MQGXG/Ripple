@@ -20,3 +20,4 @@ pub mod reading_progress_repository;
 pub mod reading_stats_repository;
 pub mod tag_repository;
 pub mod term_highlight_repository;
+pub mod writer_work_repository;

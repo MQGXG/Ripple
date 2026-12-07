@@ -6,14 +6,17 @@ use crate::application::document_folders::{
 };
 use crate::dto::document::{
     CreateDocumentFolderInputDto, DocumentFolderDeleteDto, DocumentFolderDto,
-    RenameDocumentFolderInputDto,
+    ListDocumentFoldersInputDto, RenameDocumentFolderInputDto,
 };
 
 #[tauri::command]
 pub async fn document_folders_list(
     state: State<'_, AppState>,
+    input: ListDocumentFoldersInputDto,
 ) -> Result<Vec<DocumentFolderDto>, crate::error::AppError> {
-    let folders = DocumentFolderService::new(&state.pool).list().await?;
+    let folders = DocumentFolderService::new(&state.pool)
+        .list(input.work_id)
+        .await?;
     Ok(folders.into_iter().map(DocumentFolderDto::from).collect())
 }
 
@@ -24,6 +27,7 @@ pub async fn document_folders_create(
 ) -> Result<DocumentFolderDto, crate::error::AppError> {
     let folder = DocumentFolderService::new(&state.pool)
         .create(CreateDocumentFolderInput {
+            work_id: input.work_id,
             name: input.name,
             parent_id: input.parent_id,
         })

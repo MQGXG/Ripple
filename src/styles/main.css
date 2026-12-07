@@ -120,3 +120,211 @@ body {
 .reader-hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* 写作台版心：章节标题与正文共用一条栏宽，由排版设置控制。 */
+.writer-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--writer-content-width, 760px);
+  min-height: 100%;
+  margin-inline: auto;
+}
+
+/* 章节标题嵌在正文上方，不再占用固定页头。 */
+.writer-chapter-title {
+  width: 100%;
+  margin-bottom: 1.2em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ripple-text);
+  font-family: var(--writer-font-family, inherit);
+  font-size: calc(var(--writer-font-size, 18px) * 1.55);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  outline: none;
+}
+
+.writer-chapter-title::placeholder {
+  color: color-mix(in srgb, var(--ripple-text) 28%, transparent);
+}
+
+/* 码字台卡片：没有封面时用竖排书名占位，避免空白卡片。 */
+.writer-work-cover {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--ripple-muted) 70%, transparent),
+    transparent 70%
+  );
+}
+
+.writer-work-cover-title {
+  max-height: 100%;
+  overflow: hidden;
+  color: var(--ripple-text);
+  font-family: 'Songti SC', 'SimSun', 'Source Han Serif SC', serif;
+  font-size: 1.4rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+}
+
+/* 写作编辑器正文。排版变量由 WriterEditor 内联注入，避免页面级写死字号。 */
+.writer-prose-shell {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.writer-prose {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  color: var(--ripple-text);
+  caret-color: var(--ripple-accent);
+  font-family: var(--writer-font-family, inherit);
+  font-size: var(--writer-font-size, 18px);
+  line-height: var(--writer-line-height, 1.9);
+  overflow-wrap: anywhere;
+}
+
+/* 稿纸横线：跟随行高生成，颜色取语义边框，不写死色值。 */
+.writer-ruled .writer-prose::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--writer-grid-size, 34px) - 1px),
+    color-mix(in srgb, var(--ripple-border) 58%, transparent) calc(var(--writer-grid-size, 34px) - 1px),
+    color-mix(in srgb, var(--ripple-border) 58%, transparent) var(--writer-grid-size, 34px)
+  );
+}
+
+.writer-rule-dashed .writer-prose::before {
+  mask-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 5px,
+    transparent 5px 9px
+  );
+}
+
+.writer-prose > * {
+  margin-block: 0;
+}
+
+.writer-prose > * + * {
+  margin-top: var(--writer-paragraph-spacing, 0.75em);
+}
+
+.writer-prose p {
+  text-indent: var(--writer-first-line-indent, 0);
+}
+
+.writer-prose h1,
+.writer-prose h2,
+.writer-prose h3 {
+  font-weight: 600;
+  line-height: 1.35;
+  text-indent: 0;
+}
+
+.writer-prose h1 {
+  margin-top: 1.4em;
+  font-size: 1.7em;
+}
+
+.writer-prose h2 {
+  margin-top: 1.3em;
+  font-size: 1.4em;
+}
+
+.writer-prose h3 {
+  margin-top: 1.2em;
+  font-size: 1.18em;
+}
+
+.writer-prose ul,
+.writer-prose ol {
+  padding-left: 1.6em;
+}
+
+.writer-prose ul {
+  list-style: disc;
+}
+
+.writer-prose ol {
+  list-style: decimal;
+}
+
+.writer-prose li > p {
+  text-indent: 0;
+}
+
+.writer-prose blockquote {
+  padding-left: 1em;
+  border-left: 3px solid var(--ripple-border);
+  color: color-mix(in srgb, var(--ripple-text) 72%, transparent);
+}
+
+.writer-prose blockquote p {
+  text-indent: 0;
+}
+
+.writer-prose code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--ripple-muted);
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.writer-prose pre {
+  padding: 0.85em 1em;
+  border-radius: 0.5rem;
+  background: var(--ripple-muted);
+  overflow-x: auto;
+}
+
+.writer-prose pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.writer-prose a {
+  color: var(--ripple-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.writer-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.writer-prose hr {
+  margin-block: 2em;
+  border: 0;
+  border-top: 1px solid var(--ripple-border);
+}
+
+.writer-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: color-mix(in srgb, var(--ripple-text) 30%, transparent);
+  pointer-events: none;
+}
+
+/* 打字机模式需要底部留白，光标才能稳定停在中部。 */
+.writer-typewriter .writer-prose {
+  padding-bottom: 45vh;
+}

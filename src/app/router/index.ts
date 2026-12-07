@@ -16,7 +16,12 @@ const router = createRouter({
     },
     {
       path: '/writer',
-      name: 'writer',
+      name: 'writer-desk',
+      component: () => import('@/features/writer/pages/WriterDeskPage.vue'),
+    },
+    {
+      path: '/writer/works/:workId',
+      name: 'writer-work',
       component: () => import('@/features/writer/pages/WriterPage.vue'),
     },
     {

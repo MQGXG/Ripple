@@ -136,4 +136,19 @@ describe('settings migration', () => {
 
     expect(invoke).not.toHaveBeenCalledWith('settings_set', expect.anything())
   })
+
+  it('persists and reloads non-legacy keys in browser mode', async () => {
+    const invoke = vi.fn()
+    const settings = await loadSettingsModule(invoke)
+
+    await settings.initializeSettings()
+    settings.setSetting('ui.writer.typography', '{"fontSize":20}')
+
+    expect(localStorage.getItem('ui.writer.typography')).toBe('{"fontSize":20}')
+
+    const reloaded = await loadSettingsModule(invoke)
+    await reloaded.initializeSettings()
+
+    expect(reloaded.getSetting('ui.writer.typography')).toBe('{"fontSize":20}')
+  })
 })

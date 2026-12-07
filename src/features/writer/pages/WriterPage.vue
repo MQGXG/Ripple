@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { buttonVariants } from '@/components/ui/buttonStyles'
-import SaveStatus from '@/features/writer/components/SaveStatus.vue'
 import VersionHistoryPanel from '@/features/writer/components/VersionHistoryPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
+import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
+import WriterTypographyPanel from '@/features/writer/components/WriterTypographyPanel.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
-import { useWriterWorkspace } from '@/features/writer/composables/useWriterWorkspace'
+import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
+import {
+  useWriterWorkspace,
+  type FolderScope,
+} from '@/features/writer/composables/useWriterWorkspace'
 import { uploadDocumentAsset } from '@/features/writer/services/documentAssets'
-import { createDocument } from '@/features/writer/services/documents'
+import { createDocument, getDocumentWordTotal } from '@/features/writer/services/documents'
+import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import { exportMarkdownFile, readMarkdownFile } from '@/features/writer/services/documentMarkdown'
 import {
   createDocumentVersion,
@@ -25,12 +31,18 @@ import {
   parseMarkdownToDocument,
   serializeDocumentToMarkdown,
 } from '@/features/writer/services/editor/markdownConversion'
+import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import type { DocumentVersionSummary } from '@/types/app'
 
-const workspace = useWriterWorkspace()
+const route = useRoute()
+const router = useRouter()
+const routeWorkId = route.params.workId
+const workId = typeof routeWorkId === 'string' ? routeWorkId : ''
+const workspace = useWriterWorkspace(workId)
+const workTitle = ref('')
 const editor = ref<EditorAdapter | null>(null)
 const toolbarTick = ref(0)
 const editorKey = ref(0)
@@ -42,6 +54,12 @@ const versionOpen = ref(false)
 const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
 const actionError = ref<string | null>(null)
+const focusMode = ref(false)
+const typewriterMode = ref(false)
+const typographyOpen = ref(false)
+const typography = useWriterTypography()
+const liveWordCount = ref(0)
+const totalWordCount = ref<number | null>(null)
 let closeUnlisten: (() => void) | null = null
 let allowClose = false
 
@@ -53,9 +71,15 @@ const autoSave = useWriterAutoSave({
   getContent: () =>
     (editor.value?.getJSON() as unknown as Record<string, unknown> | undefined) ?? null,
   onSaved: (document) => {
+    const previousWordCount =
+      workspace.activeDocument.value?.wordCount ?? document.wordCount
     workspace.applySavedDocument(document)
     baseRevision.value = document.revision
     savedTitle.value = document.title
+
+    if (totalWordCount.value !== null) {
+      totalWordCount.value += document.wordCount - previousWordCount
+    }
   },
 })
 
@@ -68,16 +92,47 @@ watch(
 )
 
 onMounted(async () => {
+  window.addEventListener('keydown', onWriterKeydown)
+
+  if (!workId) {
+    await router.replace({ name: 'writer-desk' })
+    return
+  }
+
+  const works = await loadWorksSafely()
+  const work = works?.find((item) => item.id === workId)
+
+  if (works === null) {
+    actionError.value = '无法读取作品信息，请稍后重试。'
+  } else if (!work) {
+    await router.replace({ name: 'writer-desk' })
+    return
+  } else {
+    workTitle.value = work.title
+  }
+
   await workspace.refresh()
+  await refreshTotalWords()
 
   try {
     closeUnlisten = await getCurrentWindow().onCloseRequested(async (event) => {
-      if (allowClose || !autoSave.isDirty.value) return
+      if (allowClose) return
+      if (!autoSave.isDirty.value && !autoSave.isSaving.value) return
 
       event.preventDefault()
       await autoSave.flush()
 
       if (!autoSave.isDirty.value) {
+        allowClose = true
+        await getCurrentWindow().close()
+        return
+      }
+
+      // 保存失败：给用户一次明确选择，取消后回到编辑器继续处理。
+      const discard = window.confirm(
+        '文档尚未保存成功，仍要关闭吗？选择“取消”可返回继续编辑。',
+      )
+      if (discard) {
         allowClose = true
         await getCurrentWindow().close()
       }
@@ -88,6 +143,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWriterKeydown)
   autoSave.dispose()
   closeUnlisten?.()
 })
@@ -111,6 +167,7 @@ function syncActiveDocument() {
     editor.value = null
     editorKey.value += 1
     versions.value = []
+    liveWordCount.value = 0
     return
   }
 
@@ -120,10 +177,60 @@ function syncActiveDocument() {
   baseRevision.value = document.revision
   editorKey.value += 1
   versions.value = []
+  liveWordCount.value = document.wordCount
 
   if (versionOpen.value) {
     void loadVersions()
   }
+}
+
+/**
+ * 切换文档/文件夹/回收站/新建前先落盘。
+ * 保存失败时让用户明确选择：继续会丢失未保存内容，取消则留在当前文档。
+ */
+async function ensureSavedBeforeChange(): Promise<boolean> {
+  if (!autoSave.isDirty.value && !autoSave.isSaving.value) return true
+
+  await autoSave.flush()
+
+  if (!autoSave.isDirty.value) return true
+
+  return window.confirm(
+    '当前文档尚未保存成功，继续操作会丢失未保存的修改。仍要继续吗？',
+  )
+}
+
+async function onSelectFolder(scope: FolderScope) {
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.selectFolder(scope)
+}
+
+async function onSetTrash(value: boolean) {
+  if (value === workspace.showTrash.value) return
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.setTrash(value)
+}
+
+async function onOpenDocument(id: string) {
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.openDocument(id)
+}
+
+async function onCreateDocument() {
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.createNewDocument()
+}
+
+async function onRestoreDocument(id: string) {
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.restoreDocumentById(id)
+  await refreshTotalWords()
+}
+
+async function onPurgeDocument(id: string) {
+  if (!(await ensureSavedBeforeChange())) return
+  await workspace.purgeDocumentById(id)
+  await refreshTotalWords()
 }
 
 function onEditorReady(adapter: EditorAdapter) {
@@ -132,6 +239,73 @@ function onEditorReady(adapter: EditorAdapter) {
 
 function onEditorUpdate() {
   autoSave.markDirty()
+  liveWordCount.value = countWords(editor.value?.getText() ?? '')
+}
+
+function onEditorBlur() {
+  // 点击侧栏、工具栏或窗口外时尽快落盘；失败仍由状态栏提示和重试。
+  void autoSave.flush()
+}
+
+async function refreshTotalWords() {
+  if (!workId) {
+    totalWordCount.value = null
+    return
+  }
+
+  try {
+    totalWordCount.value = await getDocumentWordTotal(workId)
+  } catch {
+    // 状态栏是辅助信息，读取失败时隐藏全书字数，不打断写作。
+    totalWordCount.value = null
+  }
+}
+
+async function loadWorksSafely() {
+  try {
+    return await listWriterWorks()
+  } catch {
+    return null
+  }
+}
+
+function goToDesk() {
+  void router.push({ name: 'writer-desk' })
+}
+
+function toggleFocusMode() {
+  focusMode.value = !focusMode.value
+  if (focusMode.value) {
+    typographyOpen.value = false
+    versionOpen.value = false
+  }
+}
+
+function onWriterKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+
+  // Esc 按层级退出：先关面板，再退专注，避免误触返回。
+  if (versionOpen.value) {
+    versionOpen.value = false
+    return
+  }
+
+  if (typographyOpen.value) {
+    typographyOpen.value = false
+    return
+  }
+
+  if (focusMode.value) {
+    focusMode.value = false
+  }
+}
+
+function toggleTypewriterMode() {
+  typewriterMode.value = !typewriterMode.value
+}
+
+function toggleTypography() {
+  typographyOpen.value = !typographyOpen.value
 }
 
 async function commitTitle() {
@@ -175,6 +349,8 @@ async function insertImage() {
 }
 
 async function importMarkdown() {
+  if (!(await ensureSavedBeforeChange())) return
+
   const path = await open({
     multiple: false,
     filters: [{ name: 'Markdown', extensions: ['md', 'markdown'] }],
@@ -194,6 +370,7 @@ async function importMarkdown() {
     }
 
     const created = await createDocument({
+      workId,
       title: file.filename.replace(/\.(md|markdown)$/i, '') || '导入的文档',
       folderId: workspace.activeFolder.value === 'all' || workspace.activeFolder.value === 'ungrouped'
         ? null
@@ -203,6 +380,7 @@ async function importMarkdown() {
 
     await workspace.refresh()
     await workspace.openDocument(created.id)
+    await refreshTotalWords()
   } catch (cause) {
     actionError.value = toIpcError(cause).message
   }
@@ -213,6 +391,11 @@ async function exportMarkdown() {
   if (!document) return
 
   await autoSave.flush()
+
+  if (autoSave.isDirty.value) {
+    actionError.value = '当前内容尚未保存成功，已取消导出。'
+    return
+  }
 
   const content =
     (editor.value?.getJSON() as unknown as Record<string, unknown> | undefined) ??
@@ -267,6 +450,11 @@ async function createManualVersion() {
 
   await autoSave.flush()
 
+  if (autoSave.isDirty.value) {
+    actionError.value = '当前内容尚未保存成功，已取消创建快照。'
+    return
+  }
+
   try {
     await createDocumentVersion({
       id: document.id,
@@ -288,6 +476,11 @@ async function restoreVersion(version: DocumentVersionSummary) {
 
   await autoSave.flush()
 
+  if (autoSave.isDirty.value) {
+    actionError.value = '当前内容尚未保存成功，已取消恢复版本。'
+    return
+  }
+
   try {
     const restored = await restoreDocumentVersion({
       id: document.id,
@@ -295,10 +488,15 @@ async function restoreVersion(version: DocumentVersionSummary) {
       baseRevision: baseRevision.value,
     })
 
+    const previousWordCount = workspace.activeDocument.value?.wordCount ?? restored.wordCount
     workspace.applySavedDocument(restored)
     baseRevision.value = restored.revision
     title.value = restored.title
     savedTitle.value = restored.title
+    liveWordCount.value = restored.wordCount
+    if (totalWordCount.value !== null) {
+      totalWordCount.value += restored.wordCount - previousWordCount
+    }
     editorKey.value += 1
     autoSave.resetForDocument()
     await loadVersions()
@@ -311,6 +509,8 @@ async function reloadFromServer() {
   const id = documentId.value
   if (!id) return
 
+  if (!(await ensureSavedBeforeChange())) return
+
   await workspace.openDocument(id)
   syncActiveDocument()
 }
@@ -322,12 +522,14 @@ async function copyConflictToNewDocument() {
 
   try {
     const created = await createDocument({
+      workId,
       title: `${document.title}（冲突副本）`,
       folderId: document.folderId,
       contentJson: content,
     })
     await workspace.refresh()
     await workspace.openDocument(created.id)
+    await refreshTotalWords()
   } catch (cause) {
     actionError.value = toIpcError(cause).message
   }
@@ -347,6 +549,7 @@ async function deleteCurrentDocument() {
 
   if (!window.confirm(`将「${document.title}」移入回收站？`)) return
   await workspace.deleteActiveDocument()
+  await refreshTotalWords()
 }
 
 function sanitizeFilename(value: string): string {
@@ -355,23 +558,24 @@ function sanitizeFilename(value: string): string {
 </script>
 
 <template>
-  <section class="flex h-full min-h-0">
+  <section class="flex h-full min-h-0" :class="{ 'writer-focus-mode': focusMode }">
     <WriterSidebar
+      v-if="!focusMode"
       :folders="workspace.folders.value"
       :documents="workspace.documents.value"
       :active-folder="workspace.activeFolder.value"
       :show-trash="workspace.showTrash.value"
       :active-document-id="workspace.activeDocument.value?.id ?? null"
       :loading="workspace.loading.value"
-      @select-folder="workspace.selectFolder"
-      @toggle-trash="workspace.toggleTrash"
-      @open-document="workspace.openDocument"
-      @create-document="workspace.createNewDocument"
+      @select-folder="onSelectFolder"
+      @open-document="onOpenDocument"
+      @create-document="onCreateDocument"
       @create-folder="workspace.createFolder"
       @rename-folder="workspace.renameFolder"
       @delete-folder="workspace.deleteFolder"
-      @restore-document="workspace.restoreDocumentById"
-      @purge-document="workspace.purgeDocumentById"
+      @restore-document="onRestoreDocument"
+      @purge-document="onPurgeDocument"
+      @set-trash="onSetTrash"
     />
 
     <main class="flex min-w-0 flex-1 flex-col bg-canvas">
@@ -382,20 +586,50 @@ function sanitizeFilename(value: string): string {
         <ErrorBanner :message="actionError" />
       </div>
 
-      <template v-if="workspace.activeDocument.value">
-        <header class="border-b border-line px-6 py-3">
-          <div class="flex items-center gap-3">
-            <input
-              v-model="title"
-              type="text"
-              class="min-w-0 flex-1 border-0 bg-transparent text-lg font-semibold text-ink outline-none placeholder:text-ink/30"
-              placeholder="无标题文档"
-              @keydown.enter.prevent="commitTitle"
-              @blur="commitTitle"
-            />
+      <div
+        v-if="!workspace.activeDocument.value && !focusMode"
+        class="flex h-10 shrink-0 items-center gap-2 border-b border-line px-4 text-xs"
+      >
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+          title="返回码字台"
+          @click="goToDesk"
+        >
+          ← 码字台
+        </button>
+        <span class="text-ink/20">/</span>
+        <span class="truncate text-ink/60">{{ workTitle }}</span>
+      </div>
 
+      <template v-if="workspace.activeDocument.value">
+        <WriterToolbar
+          v-if="!focusMode"
+          :editor="editor"
+          :tick="toolbarTick"
+          @insert-image="insertImage"
+        >
+          <template #start>
+            <button
+              type="button"
+              class="mr-1 flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+              title="返回码字台"
+              @click="goToDesk"
+            >
+              ← 码字台
+            </button>
+            <span
+              class="max-w-40 truncate text-[11px] font-medium text-ink/70"
+              :title="workTitle"
+            >
+              {{ workTitle }}
+            </span>
+            <span class="mx-1 h-4 w-px shrink-0 bg-line" />
+          </template>
+
+          <template #end>
             <select
-              class="rounded border border-line bg-canvas px-2 py-1 text-xs text-ink/65 outline-none"
+              class="h-7 rounded border border-line bg-canvas px-1.5 text-[11px] text-ink/65 outline-none"
               :value="workspace.activeDocument.value.folderId ?? ''"
               title="移动文档"
               @change="onMoveChange"
@@ -410,9 +644,11 @@ function sanitizeFilename(value: string): string {
               </option>
             </select>
 
+            <span class="mx-1 h-4 w-px bg-line" />
+
             <button
               type="button"
-              :class="buttonVariants('ghost', 'sm')"
+              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
               title="版本历史"
               @click="toggleVersions"
             >
@@ -420,61 +656,67 @@ function sanitizeFilename(value: string): string {
             </button>
             <button
               type="button"
-              :class="buttonVariants('ghost', 'sm')"
+              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
               @click="importMarkdown"
             >
-              导入 MD
+              导入
             </button>
             <button
               type="button"
-              :class="buttonVariants('ghost', 'sm')"
+              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
               @click="exportMarkdown"
             >
-              导出 MD
+              导出
             </button>
             <button
               type="button"
-              :class="buttonVariants('ghost', 'sm')"
-              class="text-danger"
+              class="h-7 rounded px-2 text-[11px] text-danger/80 transition hover:bg-danger-soft hover:text-danger"
               @click="deleteCurrentDocument"
             >
               删除
             </button>
-          </div>
+          </template>
+        </WriterToolbar>
 
-          <div class="mt-2 flex items-center justify-between gap-4">
-            <SaveStatus
-              :status="autoSave.status.value"
-              :label="autoSave.statusLabel.value"
-              :error-message="autoSave.saveError.value?.message"
-              :conflict-revision="autoSave.conflictRevision.value"
-              @retry="autoSave.retry"
-              @reload="reloadFromServer"
-              @copy="copyConflictToNewDocument"
-            />
-            <span class="text-xs text-ink/35">
-              {{ workspace.activeDocument.value.wordCount }} 字
-            </span>
-          </div>
-        </header>
-
-        <WriterToolbar
-          :editor="editor"
-          :tick="toolbarTick"
-          @insert-image="insertImage"
-        />
-
-        <div class="flex min-h-0 flex-1">
+        <div class="relative flex min-h-0 flex-1">
           <WriterEditor
             :key="editorKey"
             :content="workspace.activeDocument.value.contentJson"
+            :typography-style="typography.style.value"
+            :typewriter="typewriterMode"
+            :ruled-lines="typography.typography.value.ruledLines"
+            :rule-style="typography.typography.value.ruleStyle"
             @ready="onEditorReady"
             @update="onEditorUpdate"
             @selection-change="toolbarTick += 1"
+            @blur="onEditorBlur"
+          >
+            <template #header>
+              <input
+                v-model="title"
+                type="text"
+                class="writer-chapter-title"
+                placeholder="无标题文档"
+                @keydown.enter.prevent="commitTitle"
+                @blur="commitTitle"
+              />
+            </template>
+          </WriterEditor>
+
+          <WriterTypographyPanel
+            v-if="typographyOpen && !focusMode"
+            :model-value="typography.typography.value"
+            :typewriter-mode="typewriterMode"
+            :focus-mode="focusMode"
+            @update:model-value="typography.update"
+            @close="typographyOpen = false"
+            @reset="typography.reset"
+            @toggle-typewriter="toggleTypewriterMode"
+            @toggle-focus="toggleFocusMode"
           />
 
           <VersionHistoryPanel
-            v-if="versionOpen"
+            v-if="versionOpen && !focusMode"
             :versions="versions"
             :loading="versionsLoading"
             :current-revision="baseRevision"
@@ -484,6 +726,24 @@ function sanitizeFilename(value: string): string {
             @restore="restoreVersion"
           />
         </div>
+
+        <WriterStatusBar
+          :word-count="liveWordCount"
+          :total-word-count="totalWordCount"
+          :save-status="autoSave.status.value"
+          :save-label="autoSave.statusLabel.value"
+          :error-message="autoSave.saveError.value?.message"
+          :conflict-revision="autoSave.conflictRevision.value"
+          :focus-mode="focusMode"
+          :typewriter-mode="typewriterMode"
+          :typography-open="typographyOpen"
+          @retry="autoSave.retry"
+          @reload="reloadFromServer"
+          @copy="copyConflictToNewDocument"
+          @toggle-focus="toggleFocusMode"
+          @toggle-typewriter="toggleTypewriterMode"
+          @toggle-typography="toggleTypography"
+        />
       </template>
 
       <div v-else class="flex flex-1 items-center justify-center px-8">
@@ -495,7 +755,7 @@ function sanitizeFilename(value: string): string {
             type="button"
             :class="buttonVariants('primary', 'md')"
             class="mt-6"
-            @click="workspace.createNewDocument"
+            @click="onCreateDocument"
           >
             新建文档
           </button>

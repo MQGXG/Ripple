@@ -342,6 +342,7 @@ export interface TaskSnapshot {
 
 export interface DocumentFolder {
   id: string
+  workId: string | null
   parentId: string | null
   name: string
   sortOrder: number
@@ -352,11 +353,27 @@ export interface DocumentFolder {
 
 export interface DocumentSummary {
   id: string
+  workId: string | null
   folderId: string | null
   title: string
   wordCount: number
   revision: number
   preview: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface WriterWork {
+  id: string
+  title: string
+  author: string | null
+  description: string | null
+  coverPath: string | null
+  sortOrder: number
+  volumeCount: number
+  chapterCount: number
+  wordCount: number
   createdAt: string
   updatedAt: string
   deletedAt: string | null

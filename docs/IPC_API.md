@@ -243,30 +243,53 @@
 
 ### 写作（M4 已实现）
 
-> 命令已注册到 `src-tauri/src/lib.rs`，前端 Writer 页面与 feature service 已接入；版本、图片与回收站命令也已落地。S0-1 / S0-2 正式验证与手动冒烟仍待完成。
+> 命令已注册到 `src-tauri/src/lib.rs`，前端 Writer 页面与 feature service 已接入；版本、图片与回收站命令也已落地。`0010_writer_works.sql` 新增作品层，章节与文件夹按作品隔离。S0-1 / S0-2 正式验证与手动冒烟仍待完成。
+
+#### 作品
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `writer_works_list` | `{ input: { includeDeleted?: boolean } }` | `WriterWork[]` |
+| `writer_works_create` | `{ input: { title, author?, description? } }` | `WriterWork` |
+| `writer_works_update` | `{ input: { id, title, author?, description? } }` | `WriterWork` |
+| `writer_works_delete` | `{ id }` | `void` |
+| `writer_works_restore` | `{ id }` | `WriterWork` |
+| `writer_works_set_cover` | `{ input: { id, sourcePath } }` | `WriterWork` |
+| `writer_works_clear_cover` | `{ id }` | `WriterWork` |
+
+约定：
+
+- 码字台默认只取 `includeDeleted = false` 的作品；回收站取 `true`。
+- `WriterWork` 包含 `volumeCount`、`chapterCount`、`wordCount` 聚合值；卷数按作品内根文件夹统计，章数与字数按未删除章节统计。
+- 标题 1–40 字符；作者名 ≤ 40 字符；简介 ≤ 600 字符；拒绝控制字符。
+- `writer_works_delete` 只软删除作品，章节与卷保留；`restore` 恢复。本轮不做作品彻底删除。
+- 封面复制到 `library/covers/works/<uuid>.<ext>`；支持 PNG / JPG / WebP，≤ 10 MB，校验文件魔数。
+- 错误码：`WRITER_WORK_NOT_FOUND`、`WRITER_WORK_INVALID_INPUT`、`WRITER_WORK_COVER_INVALID`。
 
 #### 文件夹
 
 | 命令 | 入参 | 返回 |
 |---|---|---|
-| `document_folders_list` | 无 | `DocumentFolder[]` |
-| `document_folders_create` | `{ input: { name, parentId? } }` | `DocumentFolder` |
+| `document_folders_list` | `{ input: { workId? } }` | `DocumentFolder[]` |
+| `document_folders_create` | `{ input: { workId?, name, parentId? } }` | `DocumentFolder` |
 | `document_folders_rename` | `{ input: { id, name } }` | `DocumentFolder` |
 | `document_folders_delete` | `{ id }` | `{ movedDocuments: number }` |
 
 约定：
 
-- 最多 3 层嵌套；同一父级下名称大小写不敏感去重。
+- 最多 3 层嵌套；同一作品、同一父级下名称大小写不敏感去重。
+- `workId` 省略时兼容旧调用返回全部；写作页始终传当前作品。
 - `document_folders_delete` 删除文件夹及子文件夹，子树内文档移动到未分组，不删除文档。
 - 名称 1–100 字符，拒绝控制字符。
-- 错误码：`DOCUMENT_FOLDER_NOT_FOUND`、`DOCUMENT_FOLDER_INVALID_INPUT`、`DOCUMENT_FOLDER_NAME_CONFLICT`。
+- 错误码：`DOCUMENT_FOLDER_NOT_FOUND`、`DOCUMENT_FOLDER_INVALID_INPUT`、`DOCUMENT_FOLDER_NAME_CONFLICT`、`WRITER_WORK_NOT_FOUND`。
 
 #### 文档
 
 | 命令 | 入参 | 返回 |
 |---|---|---|
-| `documents_list` | `{ input: { folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]` |
-| `documents_create` | `{ input: { title?, folderId?, contentJson? } }` | `DocumentDetail` |
+| `documents_list` | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]` |
+| `documents_word_total` | `{ input: { workId } }` | `number` |
+| `documents_create` | `{ input: { workId?, title?, folderId?, contentJson? } }` | `DocumentDetail` |
 | `documents_get` | `{ id }` | `DocumentDetail` |
 | `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |
 | `documents_rename` | `{ input: { id, title } }` | `DocumentSummary` |
@@ -277,7 +300,10 @@
 
 约定：
 
-- `documents_list` 的 `folderId`：省略表示全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
+- `documents_list` 的 `workId` 用于限定作品；`folderId` 省略表示作品内全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
+- `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 的文档，用于状态栏的“全书字数”；不随当前文件夹过滤。
+- `documents_create` 的 `workId` 决定章节归属；若传 `folderId`，文件夹必须属于同一作品。
+- `documents_move` 会校验目标文件夹属于文档当前作品。
 - `documents_create` 的 `contentJson` 用于 Markdown 导入；省略时写入 `{ "type": "doc", "content": [] }`。
 - `content_text` 与 `word_count` 由服务端从 `contentJson` 派生，前端不传。
 - `documents_update` 使用 `baseRevision` 做乐观锁；成功后 `revision + 1`。旧 revision 返回 `DOCUMENT_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
@@ -322,8 +348,24 @@
 #### 写作 DTO
 
 ```ts
+interface WriterWork {
+  id: string
+  title: string
+  author: string | null
+  description: string | null
+  coverPath: string | null
+  sortOrder: number
+  volumeCount: number
+  chapterCount: number
+  wordCount: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 interface DocumentFolder {
   id: string
+  workId: string | null
   parentId: string | null
   name: string
   sortOrder: number
@@ -334,6 +376,7 @@ interface DocumentFolder {
 
 interface DocumentSummary {
   id: string
+  workId: string | null
   folderId: string | null
   title: string
   wordCount: number

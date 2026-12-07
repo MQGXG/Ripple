@@ -6,6 +6,7 @@ pub const EMPTY_DOCUMENT_JSON: &str = r#"{"type":"doc","content":[]}"#;
 #[derive(Debug, Clone)]
 pub struct DocumentFolder {
     pub id: String,
+    pub work_id: Option<String>,
     pub parent_id: Option<String>,
     pub name: String,
     pub sort_order: i64,
@@ -22,6 +23,7 @@ pub struct DocumentFolderSummary {
 #[derive(Debug, Clone)]
 pub struct Document {
     pub id: String,
+    pub work_id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
     pub content_json: String,
@@ -36,6 +38,7 @@ pub struct Document {
 #[derive(Debug, Clone)]
 pub struct DocumentSummary {
     pub id: String,
+    pub work_id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
     pub preview: String,

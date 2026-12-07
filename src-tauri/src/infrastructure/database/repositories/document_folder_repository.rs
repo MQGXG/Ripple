@@ -4,8 +4,34 @@ use crate::domain::document::{DocumentFolder, DocumentFolderSummary};
 use crate::error::AppError;
 
 #[derive(sqlx::FromRow)]
+struct DocumentFolderBasicRow {
+    id: String,
+    work_id: Option<String>,
+    parent_id: Option<String>,
+    name: String,
+    sort_order: i64,
+    created_at: String,
+    updated_at: String,
+}
+
+impl From<DocumentFolderBasicRow> for DocumentFolder {
+    fn from(row: DocumentFolderBasicRow) -> Self {
+        Self {
+            id: row.id,
+            work_id: row.work_id,
+            parent_id: row.parent_id,
+            name: row.name,
+            sort_order: row.sort_order,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
 struct DocumentFolderRow {
     id: String,
+    work_id: Option<String>,
     parent_id: Option<String>,
     name: String,
     sort_order: i64,
@@ -19,6 +45,7 @@ impl From<DocumentFolderRow> for DocumentFolderSummary {
         Self {
             folder: DocumentFolder {
                 id: row.id,
+                work_id: row.work_id,
                 parent_id: row.parent_id,
                 name: row.name,
                 sort_order: row.sort_order,
@@ -39,44 +66,50 @@ impl<'a> DocumentFolderRepository<'a> {
         Self { pool }
     }
 
-    pub async fn list(&self) -> Result<Vec<DocumentFolderSummary>, AppError> {
-        let rows: Vec<DocumentFolderRow> = sqlx::query_as(
-            "SELECT f.id, f.parent_id, f.name, f.order_index AS sort_order, f.created_at, f.updated_at,
+    pub async fn list(
+        &self,
+        work_id: Option<&str>,
+    ) -> Result<Vec<DocumentFolderSummary>, AppError> {
+        let mut sql = String::from(
+            "SELECT f.id, f.work_id, f.parent_id, f.name, f.order_index AS sort_order,
+                    f.created_at, f.updated_at,
                     (SELECT COUNT(*) FROM documents d
                      WHERE d.folder_id = f.id AND d.deleted_at IS NULL) AS document_count
-             FROM document_folders f
-             ORDER BY f.parent_id IS NOT NULL, f.parent_id, f.order_index, f.created_at",
-        )
-        .fetch_all(self.pool)
-        .await?;
+             FROM document_folders f WHERE 1 = 1",
+        );
 
+        if work_id.is_some() {
+            sql.push_str(" AND f.work_id = ?");
+        }
+
+        sql.push_str(" ORDER BY f.parent_id IS NOT NULL, f.parent_id, f.order_index, f.created_at");
+
+        let mut query = sqlx::query_as::<_, DocumentFolderRow>(&sql);
+
+        if let Some(work_id) = work_id {
+            query = query.bind(work_id);
+        }
+
+        let rows = query.fetch_all(self.pool).await?;
         Ok(rows.into_iter().map(DocumentFolderSummary::from).collect())
     }
 
     pub async fn get(&self, id: &str) -> Result<Option<DocumentFolder>, AppError> {
-        let row: Option<(String, Option<String>, String, i64, String, String)> = sqlx::query_as(
-            "SELECT id, parent_id, name, order_index AS sort_order, created_at, updated_at
-             FROM document_folders WHERE id = ?",
+        let row: Option<DocumentFolderBasicRow> = sqlx::query_as(
+            "SELECT id, work_id, parent_id, name, order_index AS sort_order,
+                        created_at, updated_at
+                 FROM document_folders WHERE id = ?",
         )
         .bind(id)
         .fetch_optional(self.pool)
         .await?;
 
-        Ok(row.map(
-            |(id, parent_id, name, sort_order, created_at, updated_at)| DocumentFolder {
-                id,
-                parent_id,
-                name,
-                sort_order,
-                created_at,
-                updated_at,
-            },
-        ))
+        Ok(row.map(DocumentFolder::from))
     }
 
     pub async fn get_summary(&self, id: &str) -> Result<Option<DocumentFolderSummary>, AppError> {
         let row: Option<DocumentFolderRow> = sqlx::query_as(
-            "SELECT f.id, f.parent_id, f.name, f.order_index AS sort_order,
+            "SELECT f.id, f.work_id, f.parent_id, f.name, f.order_index AS sort_order,
                     f.created_at, f.updated_at,
                     (SELECT COUNT(*) FROM documents d
                      WHERE d.folder_id = f.id AND d.deleted_at IS NULL) AS document_count
@@ -91,15 +124,17 @@ impl<'a> DocumentFolderRepository<'a> {
 
     pub async fn name_exists(
         &self,
+        work_id: Option<&str>,
         parent_id: Option<&str>,
         name: &str,
         exclude_id: Option<&str>,
     ) -> Result<bool, AppError> {
         let (count,): (i64,) = sqlx::query_as(
             "SELECT COUNT(*) FROM document_folders
-             WHERE parent_id IS ? AND LOWER(name) = LOWER(?)
+             WHERE work_id IS ? AND parent_id IS ? AND LOWER(name) = LOWER(?)
                AND (? IS NULL OR id <> ?)",
         )
+        .bind(work_id)
         .bind(parent_id)
         .bind(name)
         .bind(exclude_id)
@@ -110,11 +145,16 @@ impl<'a> DocumentFolderRepository<'a> {
         Ok(count > 0)
     }
 
-    pub async fn next_sort_order(&self, parent_id: Option<&str>) -> Result<i64, AppError> {
+    pub async fn next_sort_order(
+        &self,
+        work_id: Option<&str>,
+        parent_id: Option<&str>,
+    ) -> Result<i64, AppError> {
         let (next,): (i64,) = sqlx::query_as(
             "SELECT COALESCE(MAX(order_index), -1) + 1
-             FROM document_folders WHERE parent_id IS ?",
+             FROM document_folders WHERE work_id IS ? AND parent_id IS ?",
         )
+        .bind(work_id)
         .bind(parent_id)
         .fetch_one(self.pool)
         .await?;
@@ -153,10 +193,11 @@ impl<'a> DocumentFolderRepository<'a> {
     ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO document_folders
-             (id, parent_id, name, order_index, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)",
+             (id, work_id, parent_id, name, order_index, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&folder.id)
+        .bind(&folder.work_id)
         .bind(&folder.parent_id)
         .bind(&folder.name)
         .bind(folder.sort_order)
@@ -262,6 +303,7 @@ mod tests {
     fn folder(id: &str, parent_id: Option<&str>, name: &str, sort_order: i64) -> DocumentFolder {
         DocumentFolder {
             id: id.to_string(),
+            work_id: None,
             parent_id: parent_id.map(str::to_string),
             name: name.to_string(),
             sort_order,
@@ -299,7 +341,7 @@ mod tests {
         seed_document(&pool, "doc-2", Some("child")).await;
         seed_document(&pool, "doc-3", None).await;
 
-        let list = repo.list().await.expect("list");
+        let list = repo.list(None).await.expect("list");
         assert_eq!(list.len(), 2);
         let root = list
             .iter()
@@ -315,9 +357,12 @@ mod tests {
         assert_eq!(repo.depth("root").await.expect("root depth"), 1);
         assert_eq!(repo.depth("child").await.expect("child depth"), 2);
         assert_eq!(repo.depth("missing").await.expect("missing depth"), 0);
-        assert_eq!(repo.next_sort_order(None).await.expect("root order"), 1);
         assert_eq!(
-            repo.next_sort_order(Some("root"))
+            repo.next_sort_order(None, None).await.expect("root order"),
+            1
+        );
+        assert_eq!(
+            repo.next_sort_order(None, Some("root"))
                 .await
                 .expect("child order"),
             1
@@ -333,15 +378,15 @@ mod tests {
             .await
             .expect("root");
         assert!(repo
-            .name_exists(None, "writing", None)
+            .name_exists(None, None, "writing", None)
             .await
             .expect("duplicate"));
         assert!(!repo
-            .name_exists(None, "writing", Some("root"))
+            .name_exists(None, None, "writing", Some("root"))
             .await
             .expect("exclude"));
         assert!(!repo
-            .name_exists(Some("root"), "writing", None)
+            .name_exists(None, Some("root"), "writing", None)
             .await
             .expect("different parent"));
     }

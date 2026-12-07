@@ -4,12 +4,15 @@ import {
   DocumentDetailSchema,
   DocumentSummaryListSchema,
   DocumentSummarySchema,
+  DocumentWordTotalSchema,
 } from '@/services/ipc/schemas'
 import type { DocumentDetail, DocumentSummary } from '@/types/app'
 
 export type DocumentListStatus = 'active' | 'deleted'
 
 export interface DocumentListFilter {
+  /** 作品 ID；写作页必须传，避免跨作品串数据。 */
+  workId?: string
   /** 省略表示全部；null 表示未分组；字符串表示指定文件夹。 */
   folderId?: string | null
   status?: DocumentListStatus
@@ -18,6 +21,7 @@ export interface DocumentListFilter {
 }
 
 export interface CreateDocumentDraft {
+  workId?: string
   title?: string
   folderId?: string | null
   contentJson?: Record<string, unknown>
@@ -33,6 +37,7 @@ export async function listDocuments(
   filter: DocumentListFilter = {},
 ): Promise<DocumentSummary[]> {
   const input: Record<string, unknown> = {
+    workId: filter.workId,
     status: filter.status,
     query: filter.query,
     limit: filter.limit,
@@ -46,9 +51,18 @@ export async function listDocuments(
   return DocumentSummaryListSchema.parse(raw)
 }
 
+/** 当前作品未删除文档的字数合计，用于状态栏的“全书字数”。 */
+export async function getDocumentWordTotal(workId: string): Promise<number> {
+  const raw = await invokeCommand<unknown>(Commands.documentsWordTotal, {
+    input: { workId },
+  })
+  return DocumentWordTotalSchema.parse(raw)
+}
+
 export async function createDocument(draft: CreateDocumentDraft = {}): Promise<DocumentDetail> {
   const raw = await invokeCommand<unknown>(Commands.documentsCreate, {
     input: {
+      workId: draft.workId,
       title: draft.title,
       folderId: draft.folderId ?? null,
       contentJson: draft.contentJson,

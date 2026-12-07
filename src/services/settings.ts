@@ -12,6 +12,8 @@ export const SettingsKeys = {
   companionAlwaysOnTop: 'ui.reader.companion.alwaysOnTop',
   companionSkipTaskbar: 'ui.reader.companion.skipTaskbar',
   companionDimOnLeave: 'ui.reader.companion.dimOnLeave',
+  writerTypography: 'ui.writer.typography',
+  writerSidebarFolds: 'ui.writer.sidebarFolds',
 } as const
 
 /** 旧 localStorage 键到新设置键的映射，迁移完成后旧键会被删除。 */
@@ -103,6 +105,11 @@ async function loadSettings(): Promise<void> {
       persistEnabled = false
     }
   } else {
+    // 浏览器回退模式：直接读取 ui.* 键；旧 ripple.* 键由 migrateLegacySettings 处理。
+    for (const key of Object.values(SettingsKeys)) {
+      const storedValue = safeReadLegacy(key)
+      if (storedValue !== null) cache.set(key, storedValue)
+    }
     persistEnabled = true
   }
 
@@ -176,8 +183,8 @@ export function setSetting(key: string, valueJson: string): void {
   if (!persistEnabled) return
 
   if (!isTauriRuntime()) {
-    const legacy = legacyKeyFor(key)
-    if (legacy) safeWriteLegacy(legacy, valueJson)
+    // 旧键继续写原 localStorage 键；新键没有旧映射时直接写 ui.* 键。
+    safeWriteLegacy(legacyKeyFor(key) ?? key, valueJson)
     return
   }
 

@@ -10,6 +10,7 @@ use crate::error::AppError;
 #[serde(rename_all = "camelCase")]
 pub struct DocumentFolderDto {
     pub id: String,
+    pub work_id: Option<String>,
     pub parent_id: Option<String>,
     pub name: String,
     pub sort_order: i64,
@@ -22,6 +23,7 @@ impl From<DocumentFolderSummary> for DocumentFolderDto {
     fn from(summary: DocumentFolderSummary) -> Self {
         Self {
             id: summary.folder.id,
+            work_id: summary.folder.work_id,
             parent_id: summary.folder.parent_id,
             name: summary.folder.name,
             sort_order: summary.folder.sort_order,
@@ -36,6 +38,7 @@ impl From<DocumentFolderSummary> for DocumentFolderDto {
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSummaryDto {
     pub id: String,
+    pub work_id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
     pub word_count: i64,
@@ -50,6 +53,7 @@ impl From<DocumentSummary> for DocumentSummaryDto {
     fn from(summary: DocumentSummary) -> Self {
         Self {
             id: summary.id,
+            work_id: summary.work_id,
             folder_id: summary.folder_id,
             title: summary.title,
             word_count: summary.word_count,
@@ -66,6 +70,7 @@ impl From<DocumentSummary> for DocumentSummaryDto {
 #[serde(rename_all = "camelCase")]
 pub struct DocumentDetailDto {
     pub id: String,
+    pub work_id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
     pub content_json: Value,
@@ -89,6 +94,7 @@ impl TryFrom<Document> for DocumentDetailDto {
 
         Ok(Self {
             id: document.id,
+            work_id: document.work_id,
             folder_id: document.folder_id,
             title: document.title,
             content_json,
@@ -173,7 +179,17 @@ pub struct MarkdownExportResultDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ListDocumentFoldersInputDto {
+    /// 作品 ID；省略表示返回全部（兼容旧数据）。
+    #[serde(default)]
+    pub work_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateDocumentFolderInputDto {
+    #[serde(default)]
+    pub work_id: Option<String>,
     pub name: String,
     #[serde(default)]
     pub parent_id: Option<String>,
@@ -189,6 +205,9 @@ pub struct RenameDocumentFolderInputDto {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListDocumentsInputDto {
+    /// 作品 ID；省略表示不按作品过滤（兼容旧数据与内部调用）。
+    #[serde(default)]
+    pub work_id: Option<String>,
     /// 省略表示全部；`null` 表示未分组；字符串表示指定文件夹。
     #[serde(default)]
     pub folder_id: Option<Option<String>>,
@@ -204,11 +223,19 @@ pub struct ListDocumentsInputDto {
 #[serde(rename_all = "camelCase")]
 pub struct CreateDocumentInputDto {
     #[serde(default)]
+    pub work_id: Option<String>,
+    #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
     pub folder_id: Option<String>,
     #[serde(default)]
     pub content_json: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentWordTotalInputDto {
+    pub work_id: String,
 }
 
 #[derive(Deserialize)]

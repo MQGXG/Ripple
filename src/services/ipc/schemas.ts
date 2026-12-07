@@ -52,6 +52,7 @@ export const BookSummaryListSchema = z.array(BookSummarySchema)
 
 export const DocumentFolderSchema = z.object({
   id: z.string(),
+  workId: z.string().nullable(),
   parentId: z.string().nullable(),
   name: z.string(),
   sortOrder: z.number().int(),
@@ -68,6 +69,7 @@ export const DocumentFolderDeleteResultSchema = z.object({
 
 export const DocumentSummarySchema = z.object({
   id: z.string(),
+  workId: z.string().nullable(),
   folderId: z.string().nullable(),
   title: z.string(),
   wordCount: z.number().int().nonnegative(),
@@ -79,6 +81,25 @@ export const DocumentSummarySchema = z.object({
 })
 
 export const DocumentSummaryListSchema = z.array(DocumentSummarySchema)
+
+export const DocumentWordTotalSchema = z.number().int().nonnegative()
+
+export const WriterWorkSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  author: z.string().nullable(),
+  description: z.string().nullable(),
+  coverPath: z.string().nullable(),
+  sortOrder: z.number().int(),
+  volumeCount: z.number().int().nonnegative(),
+  chapterCount: z.number().int().nonnegative(),
+  wordCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+})
+
+export const WriterWorkListSchema = z.array(WriterWorkSchema)
 
 export const DocumentDetailSchema = DocumentSummarySchema.extend({
   contentJson: z.record(z.string(), z.unknown()),

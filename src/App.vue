@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppNavIcon from '@/components/ui/AppNavIcon.vue'
 import logoUrl from '@/assets/logo.svg'
 import { useAppearance } from '@/theme/useAppearance'
@@ -9,6 +9,8 @@ import { useGlobalHotkeys } from '@/app/composables/useGlobalHotkeys'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
 const router = useRouter()
+const route = useRoute()
+const writerSectionActive = computed(() => route.path.startsWith('/writer'))
 const {
   companion,
   detached,
@@ -121,7 +123,10 @@ const utilities = [
           :to="item.to"
           :title="item.label"
           class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
-          :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
+          :class="[
+            collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2',
+            { 'bg-surface-muted text-ink': item.to === '/writer' && writerSectionActive },
+          ]"
           exact-active-class="bg-surface-muted text-ink"
         >
           <AppNavIcon :name="item.icon" />

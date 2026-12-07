@@ -5,11 +5,13 @@ use uuid::Uuid;
 use crate::domain::document::{DocumentFolder, DocumentFolderSummary};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_folder_repository::DocumentFolderRepository;
+use crate::infrastructure::database::repositories::writer_work_repository::WriterWorkRepository;
 
 const MAX_FOLDER_NAME_CHARS: usize = 100;
 const MAX_FOLDER_DEPTH: i64 = 3;
 
 pub struct CreateDocumentFolderInput {
+    pub work_id: Option<String>,
     pub name: String,
     pub parent_id: Option<String>,
 }
@@ -28,8 +30,14 @@ impl<'a> DocumentFolderService<'a> {
         Self { pool }
     }
 
-    pub async fn list(&self) -> Result<Vec<DocumentFolderSummary>, AppError> {
-        DocumentFolderRepository::new(self.pool).list().await
+    pub async fn list(
+        &self,
+        work_id: Option<String>,
+    ) -> Result<Vec<DocumentFolderSummary>, AppError> {
+        let work_id = normalize_optional_id(work_id, "作品 ID")?;
+        DocumentFolderRepository::new(self.pool)
+            .list(work_id.as_deref())
+            .await
     }
 
     pub async fn create(
@@ -37,12 +45,31 @@ impl<'a> DocumentFolderService<'a> {
         input: CreateDocumentFolderInput,
     ) -> Result<DocumentFolder, AppError> {
         let name = normalize_name(&input.name)?;
-        let parent_id = normalize_optional_id(input.parent_id)?;
+        let work_id = normalize_optional_id(input.work_id, "作品 ID")?;
+        let parent_id = normalize_optional_id(input.parent_id, "父文件夹 ID")?;
         let repository = DocumentFolderRepository::new(self.pool);
 
+        if let Some(work_id) = work_id.as_deref() {
+            if WriterWorkRepository::new(self.pool)
+                .get_active(work_id)
+                .await?
+                .is_none()
+            {
+                return Err(AppError::business(
+                    "WRITER_WORK_NOT_FOUND",
+                    "作品不存在或已删除",
+                ));
+            }
+        }
+
         if let Some(parent_id) = parent_id.as_deref() {
-            if repository.get(parent_id).await?.is_none() {
-                return Err(folder_not_found());
+            let parent = repository
+                .get(parent_id)
+                .await?
+                .ok_or_else(folder_not_found)?;
+
+            if parent.work_id != work_id {
+                return Err(invalid("父文件夹不属于当前作品"));
             }
 
             if repository.depth(parent_id).await? >= MAX_FOLDER_DEPTH {
@@ -51,7 +78,7 @@ impl<'a> DocumentFolderService<'a> {
         }
 
         if repository
-            .name_exists(parent_id.as_deref(), &name, None)
+            .name_exists(work_id.as_deref(), parent_id.as_deref(), &name, None)
             .await?
         {
             return Err(name_conflict());
@@ -60,9 +87,12 @@ impl<'a> DocumentFolderService<'a> {
         let now = Utc::now().to_rfc3339();
         let folder = DocumentFolder {
             id: Uuid::new_v4().to_string(),
+            work_id: work_id.clone(),
             parent_id: parent_id.clone(),
             name,
-            sort_order: repository.next_sort_order(parent_id.as_deref()).await?,
+            sort_order: repository
+                .next_sort_order(work_id.as_deref(), parent_id.as_deref())
+                .await?,
             created_at: now.clone(),
             updated_at: now,
         };
@@ -84,7 +114,12 @@ impl<'a> DocumentFolderService<'a> {
         let folder = repository.get(&id).await?.ok_or_else(folder_not_found)?;
 
         if repository
-            .name_exists(folder.parent_id.as_deref(), &name, Some(&id))
+            .name_exists(
+                folder.work_id.as_deref(),
+                folder.parent_id.as_deref(),
+                &name,
+                Some(&id),
+            )
             .await?
         {
             return Err(name_conflict());
@@ -152,7 +187,7 @@ fn normalize_id(id: &str) -> Result<String, AppError> {
     Ok(id.to_string())
 }
 
-fn normalize_optional_id(id: Option<String>) -> Result<Option<String>, AppError> {
+fn normalize_optional_id(id: Option<String>, field: &str) -> Result<Option<String>, AppError> {
     let Some(id) = id else {
         return Ok(None);
     };
@@ -164,7 +199,7 @@ fn normalize_optional_id(id: Option<String>) -> Result<Option<String>, AppError>
     }
 
     if id.chars().count() > 64 {
-        return Err(invalid("父文件夹 ID 非法"));
+        return Err(invalid(format!("{field} 非法")));
     }
 
     Ok(Some(id.to_string()))
@@ -214,6 +249,7 @@ mod tests {
     ) -> DocumentFolder {
         service
             .create(CreateDocumentFolderInput {
+                work_id: None,
                 name: name.to_string(),
                 parent_id: parent_id.map(str::to_string),
             })
@@ -225,6 +261,7 @@ mod tests {
         DocumentRepository::new(pool)
             .create(&Document {
                 id: id.to_string(),
+                work_id: None,
                 folder_id: Some(folder_id.to_string()),
                 title: "文档".to_string(),
                 content_json: EMPTY_DOCUMENT_JSON.to_string(),
@@ -250,6 +287,7 @@ mod tests {
 
         let error = service
             .create(CreateDocumentFolderInput {
+                work_id: None,
                 name: "更深".to_string(),
                 parent_id: Some(grandchild.id.clone()),
             })
@@ -259,6 +297,7 @@ mod tests {
 
         let error = service
             .create(CreateDocumentFolderInput {
+                work_id: None,
                 name: "  长篇  ".to_string(),
                 parent_id: Some(root.id.clone()),
             })
@@ -266,7 +305,7 @@ mod tests {
             .expect_err("duplicate");
         assert_eq!(error.code(), "DOCUMENT_FOLDER_NAME_CONFLICT");
 
-        let list = service.list().await.expect("list");
+        let list = service.list(None).await.expect("list");
         assert_eq!(list.len(), 3);
         assert_eq!(
             list.iter()
@@ -298,10 +337,11 @@ mod tests {
 
         let moved = service.delete(&root.id).await.expect("delete");
         assert_eq!(moved, 2);
-        assert!(service.list().await.expect("list").is_empty());
+        assert!(service.list(None).await.expect("list").is_empty());
 
         let documents = DocumentRepository::new(&pool)
             .list(
+                None,
                 crate::infrastructure::database::repositories::document_repository::DocumentFolderFilter::All,
                 crate::domain::document::DocumentStatus::Active,
                 None,
@@ -322,6 +362,7 @@ mod tests {
 
         let error = service
             .create(CreateDocumentFolderInput {
+                work_id: None,
                 name: "   ".to_string(),
                 parent_id: None,
             })

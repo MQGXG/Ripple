@@ -1,0 +1,16 @@
+[
+  {
+    "id": "work-1",
+    "title": "山河故人",
+    "author": "观澜",
+    "description": "一个关于归途的故事。",
+    "coverPath": null,
+    "sortOrder": 0,
+    "volumeCount": 2,
+    "chapterCount": 12,
+    "wordCount": 32000,
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-02T00:00:00Z",
+    "deletedAt": null
+  }
+]

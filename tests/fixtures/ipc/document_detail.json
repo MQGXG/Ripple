@@ -1,5 +1,6 @@
 {
   "id": "doc-1",
+  "workId": "work-1",
   "folderId": "folder-1",
   "title": "第一篇文章",
   "contentJson": {

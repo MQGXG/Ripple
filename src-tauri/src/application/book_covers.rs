@@ -1,18 +1,13 @@
-use std::fs::File;
-use std::io::Read;
-use std::path::{Path, PathBuf};
-
 use chrono::Utc;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
+use crate::application::image_upload::validate_image_source;
 use crate::domain::book::Book;
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 use crate::infrastructure::filesystem::storage::FileStorageService;
-
-const MAX_COVER_BYTES: u64 = 10 * 1024 * 1024;
 
 pub struct BookCoverService<'a> {
     pool: &'a SqlitePool,
@@ -28,12 +23,12 @@ impl<'a> BookCoverService<'a> {
         let repository = BookRepository::new(self.pool);
         let mut book = repository.get(book_id).await?.ok_or_else(book_not_found)?;
 
-        let (source, extension) = validate_cover_path(source_path)?;
-        let relative = format!("covers/{}.{extension}", Uuid::new_v4());
+        let image = validate_image_source(source_path).map_err(|error| invalid(error.message()))?;
+        let relative = format!("covers/{}.{}", Uuid::new_v4(), image.extension);
         let storage = FileStorageService::new(self.layout.clone());
 
         storage
-            .import_into_library(&source, &relative)
+            .import_into_library(&image.path, &relative)
             .map_err(|_| invalid("复制封面失败"))?;
 
         let old = book.cover_path.replace(relative.clone());
@@ -70,57 +65,6 @@ impl<'a> BookCoverService<'a> {
 
         Ok(book)
     }
-}
-
-fn validate_cover_path(path: &str) -> Result<(PathBuf, &'static str), AppError> {
-    let trimmed = path.trim();
-
-    if trimmed.is_empty() || trimmed.chars().count() > 4_096 {
-        return Err(invalid("图片路径为空或过长"));
-    }
-
-    let target = Path::new(trimmed);
-
-    if !target.is_file() {
-        return Err(invalid("图片文件不存在"));
-    }
-
-    let metadata = std::fs::metadata(target).map_err(|_| invalid("无法读取图片"))?;
-
-    if metadata.len() == 0 {
-        return Err(invalid("图片文件为空"));
-    }
-
-    if metadata.len() > MAX_COVER_BYTES {
-        return Err(invalid("图片不能超过 10 MB"));
-    }
-
-    let mut header = [0u8; 12];
-    let mut file = File::open(target).map_err(|_| invalid("无法读取图片"))?;
-    let read = file
-        .read(&mut header)
-        .map_err(|_| invalid("无法读取图片"))?;
-
-    let extension = detect_image_format(&header[..read])
-        .ok_or_else(|| invalid("只支持 PNG、JPG、WebP 图片"))?;
-
-    Ok((target.to_path_buf(), extension))
-}
-
-fn detect_image_format(header: &[u8]) -> Option<&'static str> {
-    if header.starts_with(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
-        return Some("png");
-    }
-
-    if header.starts_with(&[0xff, 0xd8, 0xff]) {
-        return Some("jpg");
-    }
-
-    if header.len() >= 12 && &header[0..4] == b"RIFF" && &header[8..12] == b"WEBP" {
-        return Some("webp");
-    }
-
-    None
 }
 
 fn remove_in_library(layout: &StorageLayout, relative: &str) {

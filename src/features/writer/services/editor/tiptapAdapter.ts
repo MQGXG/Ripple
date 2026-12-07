@@ -112,5 +112,25 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     setHorizontalRule() {
       editor.chain().focus().setHorizontalRule().run()
     },
+    centerCursor() {
+      const view = editor.view
+      const scroller = view.dom.closest('.writer-editor') as HTMLElement | null
+
+      if (!scroller) return
+
+      try {
+        const coords = view.coordsAtPos(view.state.selection.head)
+        const rect = scroller.getBoundingClientRect()
+        const target = rect.top + rect.height / 2
+        const delta = coords.top - target
+
+        // 1px 以内不滚动，避免输入时抖动。
+        if (Math.abs(delta) > 1) {
+          scroller.scrollTop += delta
+        }
+      } catch {
+        // 选区在销毁或重排时可能暂时不可见，忽略即可。
+      }
+    },
   }
 }

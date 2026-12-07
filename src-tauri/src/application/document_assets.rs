@@ -204,6 +204,7 @@ mod tests {
     async fn seed_document(pool: &SqlitePool) -> String {
         DocumentService::new(pool)
             .create(CreateDocumentInput {
+                work_id: None,
                 title: Some("图片文档".to_string()),
                 folder_id: None,
                 content_json: Some(json!({ "type": "doc", "content": [] })),

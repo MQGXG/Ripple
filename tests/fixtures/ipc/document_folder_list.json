@@ -1,6 +1,7 @@
 [
   {
     "id": "folder-1",
+    "workId": "work-1",
     "parentId": null,
     "name": "写作",
     "sortOrder": 0,

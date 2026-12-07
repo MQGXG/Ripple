@@ -21,7 +21,7 @@ import type { DocumentDetail, DocumentFolder, DocumentSummary } from '@/types/ap
 
 export type FolderScope = 'all' | 'ungrouped' | string
 
-export function useWriterWorkspace() {
+export function useWriterWorkspace(workId: string) {
   const folders = ref<DocumentFolder[]>([])
   const documents = ref<DocumentSummary[]>([])
   const activeFolder = ref<FolderScope>('all')
@@ -36,7 +36,7 @@ export function useWriterWorkspace() {
 
     try {
       const [nextFolders, nextDocuments] = await Promise.all([
-        listDocumentFolders(),
+        listDocumentFolders(workId),
         listDocuments(buildListFilter()),
       ])
       folders.value = nextFolders
@@ -68,8 +68,9 @@ export function useWriterWorkspace() {
     await loadDocuments()
   }
 
-  async function toggleTrash() {
-    showTrash.value = !showTrash.value
+  async function setTrash(value: boolean) {
+    if (showTrash.value === value) return
+    showTrash.value = value
     activeDocument.value = null
     await loadDocuments()
   }
@@ -95,7 +96,7 @@ export function useWriterWorkspace() {
         activeFolder.value === 'all' || activeFolder.value === 'ungrouped'
           ? null
           : activeFolder.value
-      const created = await createDocument({ title: '无标题文档', folderId })
+      const created = await createDocument({ title: '无标题文档', folderId, workId })
       activeDocument.value = created
       await loadDocuments()
       return created
@@ -163,7 +164,7 @@ export function useWriterWorkspace() {
 
   async function createFolder(name: string, parentId: string | null) {
     try {
-      await createDocumentFolder({ name, parentId })
+      await createDocumentFolder({ workId, name, parentId })
       await refresh()
     } catch (cause) {
       error.value = toIpcError(cause).message
@@ -210,6 +211,7 @@ export function useWriterWorkspace() {
           : activeFolder.value
 
     return {
+      workId,
       folderId,
       status: showTrash.value ? ('deleted' as const) : ('active' as const),
       limit: 200,
@@ -227,7 +229,7 @@ export function useWriterWorkspace() {
     refresh,
     loadDocuments,
     selectFolder,
-    toggleTrash,
+    setTrash,
     openDocument,
     createNewDocument,
     renameActiveDocument,
@@ -245,6 +247,7 @@ export function useWriterWorkspace() {
 function summaryFromDetail(document: DocumentDetail): DocumentSummary {
   return {
     id: document.id,
+    workId: document.workId,
     folderId: document.folderId,
     title: document.title,
     wordCount: document.wordCount,

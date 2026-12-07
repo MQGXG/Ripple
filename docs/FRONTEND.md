@@ -46,15 +46,23 @@ AppShell
 - 书库卡片使用 `BookCover`，有实际封面时显示封面，否则使用标题占位。
 - 书籍详情页与详情浮层支持选择 / 更换 / 移除封面；封面复制到 `library/covers/`，支持 PNG / JPG / WebP，最大 10 MB。
 
-### 1.0 WriterPage（M4 已接入）
+### 1.0 码字台与 WriterPage（M4 已接入）
 
-写作页采用三栏布局：
+**码字台**是 `/writer` 默认页，按作品展示卡片墙：
 
-- 左侧：文件夹树（最多 3 层）、未分组、回收站、文档列表、标题搜索、新建入口。
-- 中间：TipTap 编辑器 + 工具栏 + 保存状态。
-- 右侧：版本历史抽屉，可手动快照与恢复。
+- 顶部「码字台 / 备忘录」标签；备忘录下一轮接入，当前以禁用态明确标注。
+- 卡片显示封面（无封面时竖排书名占位）、作品名、作者、卷数 / 章数 / 总字数。
+- 「＋」卡片打开新建作品弹窗；作品卡片菜单支持编辑信息与移入作品回收站。
+- 作品回收视图支持恢复；本轮不提供作品彻底删除。
+- 右上角「更多操作」只放已实现项：新建作品、作品回收 / 返回码字台；不显示未实现的云同步。
 
-页面只做布局与组合；文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。当前已接入基础闭环；文件夹重命名/删除等使用原生确认框，后续可替换为共享弹窗组件。
+**WriterPage** 位于 `/writer/works/:workId`，采用三栏布局：
+
+- 左侧：文件夹树（最多 3 层）、未分组、回收站、文档列表与新建入口；顶部用「章节 / 回收站」标签切换，文档列表只显示标题、字数与日期。
+- 中间：一行可横向滚动的格式工具栏（左侧返回码字台 / 作品名；文档移动、版本、导入、导出、删除放在右端）、TipTap 正文与底部状态栏；章节标题嵌在正文版心上方。
+- 右侧：排版与视图抽屉（字体、字号、行高、行宽、段间距、首行缩进、稿纸横线、打字机 / 专注开关）或版本历史抽屉，二者按需显示。
+
+页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
 
 ### 1.1 设计 Token 与基础组件
 
@@ -178,25 +186,32 @@ export interface DocumentVersionSummary {
 
 ```text
 features/writer/
-├─ pages/WriterPage.vue
+├─ pages/
+│  ├─ WriterDeskPage.vue
+│  └─ WriterPage.vue
 ├─ components/
 │  ├─ WriterSidebar.vue
-│  ├─ FolderTree.vue
-│  ├─ DocumentList.vue
 │  ├─ WriterToolbar.vue
 │  ├─ WriterEditor.vue
+│  ├─ WriterStatusBar.vue
+│  ├─ WriterTypographyPanel.vue
+│  ├─ WriterWorkCard.vue
+│  ├─ WriterWorkDialog.vue
 │  ├─ SaveStatus.vue
 │  └─ VersionHistoryPanel.vue
 ├─ composables/
-│  ├─ useWriterDocuments.ts
+│  ├─ useWriterWorkspace.ts
 │  ├─ useWriterAutoSave.ts
-│  ├─ useWriterVersions.ts
-│  └─ useWriterMarkdown.ts
+│  ├─ useWriterTypography.ts
+│  └─ useWriterSidebarFolds.ts
 └─ services/
+   ├─ writerWorks.ts
    ├─ documents.ts
    ├─ documentFolders.ts
    ├─ documentVersions.ts
    ├─ documentAssets.ts
+   ├─ documentMarkdown.ts
+   ├─ wordCount.ts
    └─ editor/
       ├─ editorAdapter.ts
       ├─ tiptapAdapter.ts
@@ -207,6 +222,8 @@ features/writer/
 约束：
 
 - 页面与业务层不直接 import TipTap；只依赖 `EditorAdapter`。
+- 写作页从路由读取 `workId`；文档列表、文件夹、字数统计都按作品隔离。
+- `WriterEditor` 通过 `header` 插槽承载章节标题，正文与标题共用 `.writer-page` 版心；排版变量由页面注入，横线样式只消费语义 token。
 - 图片节点只存 `attachments/` 相对路径，渲染时用 `libraryAssetUrl` 转换。
 - Markdown 转换在 feature service / adapter 内完成，页面不拼 IPC。
 - 所有 IPC 返回先经过 Zod 校验。
@@ -215,16 +232,19 @@ features/writer/
 
 `useWriterAutoSave` 提供：
 
-- `content`：当前内容。
 - `isDirty`：是否存在未保存修改。
 - `isSaving`：是否正在保存。
 - `lastSavedAt`：最近一次成功保存时间。
 - `saveError`：最近一次保存错误。
-- `conflict`：乐观锁冲突信息，含当前 `revision`。
+- `conflictRevision`：乐观锁冲突时的当前 `revision`。
+- `status` / `statusLabel`：保存状态与界面文案。
+- `markDirty()`：标记内容有修改。
 - `saveNow()`：立即保存。
-- `flush()`：离开页面 / 关闭窗口前强制保存。
+- `flush()`：离开页面 / 关闭窗口 / 切换文档前强制保存；已有保存在途时等待其结束。
+- `resetForDocument()`：切换文档时递增 generation，丢弃旧文档的在途结果。
 - `retry()`：失败后重试。
 - `markClean()`：确认当前内容已保存。
+- `dispose()`：页面卸载时清理定时器。
 
 实现规则：
 
@@ -238,6 +258,7 @@ features/writer/
 
 - 保存队列串行执行，避免并发覆盖。
 - 使用 `revision` 乐观锁；每次成功保存后更新 `baseRevision`。
+- 切换文档时递增 `generation`；旧文档的在途请求返回后不写入 `onSaved`、`baseRevision` 或保存状态。
 - 后端拒绝旧 revision 写入；前端只接受最新一次保存结果。
 - 不依赖时间戳判断顺序。
 

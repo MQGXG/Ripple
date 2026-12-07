@@ -226,9 +226,12 @@ onMounted(load)
           <span class="text-[11px] tracking-[0.2em] text-ink/30">WRITING</span>
         </div>
 
-        <EmptyState title="空白也是一种开始。" description="写作系统将在 M4 接入。">
+        <EmptyState
+          title="空白也是一种开始。"
+          description="从码字台建一部作品，章节会自动保存并保留版本。"
+        >
           <RouterLink to="/writer" class="mt-4 text-xs text-accent underline">
-            查看写作板块
+            打开码字台
           </RouterLink>
         </EmptyState>
       </Card>

@@ -25,6 +25,9 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
   const status = ref<SaveStatus>('idle')
 
   let editVersion = 0
+  // 文档切换时递增；旧文档的在途请求返回后必须丢弃，不能写入新文档状态。
+  let generation = 0
+  let inFlight: Promise<void> | null = null
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let maxWaitTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -90,8 +93,14 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
 
   async function saveNow(): Promise<void> {
     clearDebounce()
+
+    // 已有保存在途时先等它结束，避免 flush / 关窗在请求完成前就返回。
+    // 用 while 是因为等待期间可能又有新的保存启动。
+    while (inFlight) {
+      await inFlight
+    }
+
     if (
-      isSaving.value ||
       status.value === 'conflict' ||
       !options.documentId.value ||
       !isDirty.value
@@ -99,12 +108,31 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
       return
     }
 
+    const runGeneration = generation
+    const promise = runSaveLoop(runGeneration)
+    inFlight = promise
+
+    try {
+      await promise
+    } finally {
+      if (inFlight === promise) {
+        inFlight = null
+      }
+    }
+  }
+
+  async function runSaveLoop(runGeneration: number): Promise<void> {
     isSaving.value = true
     status.value = 'saving'
 
     try {
-      while (isDirty.value && options.documentId.value) {
+      while (
+        isDirty.value &&
+        options.documentId.value &&
+        runGeneration === generation
+      ) {
         const versionAtStart = editVersion
+        const documentId = options.documentId.value
         const content = options.getContent()
 
         if (!content) {
@@ -114,10 +142,15 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
 
         try {
           const saved = await updateDocument({
-            id: options.documentId.value,
+            id: documentId,
             baseRevision: options.baseRevision.value,
             contentJson: content,
           })
+
+          // 请求期间切换了文档：结果属于旧文档，丢弃。
+          if (runGeneration !== generation) {
+            return
+          }
 
           options.baseRevision.value = saved.revision
           lastSavedAt.value = saved.updatedAt
@@ -130,6 +163,10 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
             status.value = 'saved'
           }
         } catch (error) {
+          if (runGeneration !== generation) {
+            return
+          }
+
           const ipc = toIpcError(error)
           saveError.value = ipc
           isDirty.value = true
@@ -146,7 +183,10 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
         }
       }
     } finally {
-      isSaving.value = false
+      // 旧 generation 的 finally 不能把新文档的 isSaving 改回 false。
+      if (runGeneration === generation) {
+        isSaving.value = false
+      }
     }
   }
 
@@ -156,6 +196,8 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
   }
 
   function resetForDocument() {
+    generation += 1
+    inFlight = null
     clearTimers()
     isDirty.value = false
     isSaving.value = false
@@ -179,7 +221,10 @@ export function useWriterAutoSave(options: UseWriterAutoSaveOptions) {
   }
 
   function dispose() {
+    generation += 1
+    inFlight = null
     clearTimers()
+    isSaving.value = false
   }
 
   return {
