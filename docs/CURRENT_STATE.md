@@ -3,6 +3,7 @@
 > 更新时间：2026-12-07
 > 基线提交：`65abc28`
 > 当前阶段：Windows V1；M3 已完成，M4 / M5 未开始
+> 工作区状态：阅读器拆分尚未提交（Header / Footer / RulerOverlay / TextBody / Viewport / 命令清单）
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -43,7 +44,7 @@
 
 ## 4. 已知技术债
 
-- `src/features/reader/pages/ReaderPage.vue` 约 2192 行，超过 1500 行阈值；阅读器拆分仍在进行。
+- `src/features/reader/pages/ReaderPage.vue` 约 1995 行，超过 1500 行阈值；已拆出 `ReaderHeader`、`ReaderFooter`、`ReaderRulerOverlay`、`ReaderTextBody`、`ReaderViewport` 与命令清单 composable，拆分仍在进行。
 - `src-tauri/src/application/excerpts.rs` 966 行、`application/import.rs` 820 行、`infrastructure/parsers/epub.rs` 928 行，超过 800 行阈值。
 - `tests/integration/` 为空，缺少集成测试；当前没有 E2E。
 - 少量页面仍直接调用 `invokeCommand`，未完全收口到 feature service。
@@ -54,10 +55,11 @@
 
 以下为 2026-12-07 在当前工作区的实际结果：
 
-- 前端：36 个测试文件，225 个用例通过。
-- Rust：147 个测试通过。
+- 前端：38 个测试文件，234 个用例通过。
+- Rust：148 个测试通过。
 - `pnpm check:theme`：通过。
 - `pnpm check:structure`：0 个错误，4 个提示（超长文件）。
+- `pnpm check:layers`：0 个错误，18 个提示（平台适配未收口）。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 
