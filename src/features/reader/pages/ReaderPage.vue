@@ -79,15 +79,7 @@ import {
   saveContentColorSettings,
   updateTermHighlight,
 } from '@/features/reader/services/termHighlights'
-import {
-  createAnnotation,
-  createHighlight,
-  deleteAnnotation,
-  deleteHighlight,
-  listHighlights,
-  updateAnnotation,
-  updateHighlightColor,
-} from '@/features/reader/services/annotations'
+import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnnotations'
 import {
   splitTextParagraphsWithRanges,
   textProgress,
@@ -97,7 +89,6 @@ import {
 import type {
   ContentColorSettings,
   Highlight,
-  HighlightAnnotation,
   ReaderNote,
   TermHighlight,
 } from '@/types/app'
@@ -181,13 +172,8 @@ const termGroupBusy = ref(false)
 const termGroupError = ref<string | null>(null)
 const termGroupNotice = ref<string | null>(null)
 const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
-const highlights = ref<Highlight[]>([])
-const highlightBusy = ref(false)
-const highlightError = ref<string | null>(null)
 const selection = ref<ReaderSelection | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
-const editingHighlightId = ref<string | null>(null)
-const annotationDraft = ref('')
 const readerSettingsOpen = ref(false)
 const moreMenuOpen = ref(false)
 const rulerTop = ref(0)
@@ -518,6 +504,35 @@ const {
 })
 
 const {
+  highlights,
+  busy: highlightBusy,
+  error: highlightError,
+  editingId: editingHighlightId,
+  annotationDraft,
+  load: loadHighlights,
+  reset: resetHighlights,
+  render: renderHighlights,
+  openById: openHighlightById,
+  select: selectHighlight,
+  add: addHighlight,
+  changeColor: changeHighlightColor,
+  remove: removeHighlight,
+  saveAnnotation,
+  removeAnnotation,
+} = useReaderAnnotations({
+  bookId,
+  mode,
+  getSelection: () => selection.value,
+  selectionLocator,
+  applyLocator,
+  clearSelection: cancelSelection,
+  addEpubHighlight: (cfi, fill, onClick) => adapter.addHighlight(cfi, fill, onClick),
+  removeEpubHighlight: (cfi) => adapter.removeHighlight(cfi),
+  highlightFill,
+  openHighlightsSidebar: () => openSidebar('highlights'),
+})
+
+const {
   detail,
   activeFile,
   loading,
@@ -531,14 +546,7 @@ const {
   afterOpen: async () => {
     await restoreProgress()
     await loadBookmarks()
-
-    try {
-      highlights.value = await listHighlights(bookId.value)
-      renderHighlights()
-    } catch {
-      highlights.value = []
-    }
-
+    await loadHighlights()
     await loadExcerpts()
     await loadReaderNotes()
 
@@ -953,7 +961,7 @@ function handleBookChange(next: string, previous: string) {
   textChapters.value = []
   textChapterIndex.value = 0
   resetBookmarks()
-  highlights.value = []
+  resetHighlights()
   resetExcerpts()
   resetReaderNotes()
   editingReaderNoteId.value = null
@@ -1968,57 +1976,6 @@ function bookmarkLabel(): string {
   return item?.label ?? href.split('/').pop() ?? '当前阅读位置'
 }
 
-function highlightCfi(highlight: Highlight): string | null {
-  const locator = parseReaderLocator(highlight.locatorJson)
-  return locator?.type === 'epub' ? locator.cfi : null
-}
-
-function clearRenderedHighlights() {
-  for (const highlight of highlights.value) {
-    const cfi = highlightCfi(highlight)
-
-    if (cfi) {
-      adapter.removeHighlight(cfi)
-    }
-  }
-}
-
-function renderHighlights() {
-  if (mode.value !== 'epub') return
-
-  clearRenderedHighlights()
-
-  for (const highlight of highlights.value) {
-    const cfi = highlightCfi(highlight)
-
-    if (cfi) {
-      adapter.addHighlight(cfi, highlightFill(highlight.color), () =>
-        openHighlightById(highlight.id),
-      )
-    }
-  }
-}
-
-async function selectHighlight(highlight: Highlight) {
-  const locator = parseReaderLocator(highlight.locatorJson)
-
-  if (locator) {
-    await applyLocator(locator)
-  }
-
-  openHighlightById(highlight.id)
-}
-
-function openHighlightById(id: string) {
-  const highlight = highlights.value.find((item) => item.id === id)
-
-  if (!highlight) return
-
-  openSidebar('highlights')
-  editingHighlightId.value = highlight.id
-  annotationDraft.value = highlight.annotations[0]?.content ?? ''
-}
-
 function cancelSelection() {
   selection.value = null
   adapter.clearSelection()
@@ -2154,39 +2111,6 @@ function selectionLocator(selected: ReaderSelection): ReaderLocator | null {
   )
 }
 
-async function addHighlight(color: string): Promise<Highlight | null> {
-  const selected = selection.value
-
-  if (!selected || highlightBusy.value) return null
-
-  highlightBusy.value = true
-  highlightError.value = null
-
-  try {
-    const locator = selectionLocator(selected)
-
-    if (!locator) return null
-
-    const saved = await createHighlight(bookId.value, JSON.stringify(locator), selected.text, color)
-
-    highlights.value = [...highlights.value, saved]
-
-    if (locator.type === 'epub') {
-      adapter.addHighlight(locator.cfi, highlightFill(color), () => openHighlightById(saved.id))
-    }
-
-    selection.value = null
-    adapter.clearSelection()
-    window.getSelection()?.removeAllRanges()
-    return saved
-  } catch (cause) {
-    highlightError.value = toIpcError(cause).message
-    return null
-  } finally {
-    highlightBusy.value = false
-  }
-}
-
 async function highlightSelection() {
   await addHighlight(selectionColor.value)
 }
@@ -2301,110 +2225,6 @@ async function copyCitation() {
   }
 
   cancelSelection()
-}
-
-async function changeHighlightColor(highlight: Highlight, color: string) {
-  if (highlightBusy.value) return
-
-  highlightBusy.value = true
-  highlightError.value = null
-
-  try {
-    const saved = await updateHighlightColor(bookId.value, highlight.id, color)
-
-    highlights.value = highlights.value.map((item) =>
-      item.id === saved.id ? { ...item, color: saved.color } : item,
-    )
-
-    const cfi = highlightCfi(highlight)
-
-    if (cfi) {
-      adapter.removeHighlight(cfi)
-      adapter.addHighlight(cfi, highlightFill(color), () => openHighlightById(highlight.id))
-    }
-  } catch (cause) {
-    highlightError.value = toIpcError(cause).message
-  } finally {
-    highlightBusy.value = false
-  }
-}
-
-async function removeHighlight(highlight: Highlight) {
-  highlightError.value = null
-
-  try {
-    await deleteHighlight(bookId.value, highlight.id)
-
-    const cfi = highlightCfi(highlight)
-
-    if (cfi) {
-      adapter.removeHighlight(cfi)
-    }
-
-    highlights.value = highlights.value.filter((item) => item.id !== highlight.id)
-
-    if (editingHighlightId.value === highlight.id) {
-      editingHighlightId.value = null
-      annotationDraft.value = ''
-    }
-  } catch (cause) {
-    highlightError.value = toIpcError(cause).message
-  }
-}
-
-async function saveAnnotation(highlight: Highlight) {
-  const content = annotationDraft.value.trim()
-
-  if (!content || highlightBusy.value) return
-
-  highlightBusy.value = true
-  highlightError.value = null
-
-  try {
-    const existing = highlight.annotations[0]
-    const saved = existing
-      ? await updateAnnotation(bookId.value, existing.id, content)
-      : await createAnnotation(bookId.value, highlight.id, content)
-
-    highlights.value = highlights.value.map((item) =>
-      item.id !== highlight.id
-        ? item
-        : {
-            ...item,
-            annotations: existing
-              ? item.annotations.map((annotation) =>
-                  annotation.id === saved.id ? saved : annotation,
-                )
-              : [...item.annotations, saved],
-          },
-    )
-  } catch (cause) {
-    highlightError.value = toIpcError(cause).message
-  } finally {
-    highlightBusy.value = false
-  }
-}
-
-async function removeAnnotation(highlight: Highlight, annotation: HighlightAnnotation) {
-  highlightError.value = null
-
-  try {
-    await deleteAnnotation(bookId.value, annotation.id)
-    highlights.value = highlights.value.map((item) =>
-      item.id === highlight.id
-        ? {
-            ...item,
-            annotations: item.annotations.filter((entry) => entry.id !== annotation.id),
-          }
-        : item,
-    )
-
-    if (editingHighlightId.value === highlight.id) {
-      annotationDraft.value = ''
-    }
-  } catch (cause) {
-    highlightError.value = toIpcError(cause).message
-  }
 }
 
 function updateTextProgress() {
