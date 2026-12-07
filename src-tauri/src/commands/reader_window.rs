@@ -4,9 +4,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 use crate::app::state::AppState;
+use crate::application::reader_window::ReaderWindowService;
 use crate::dto::reader_window::ReaderWindowOpenedDto;
 use crate::error::AppError;
-use crate::infrastructure::database::repositories::book_repository::BookRepository;
 
 const READER_WINDOW_PREFIX: &str = "reader-";
 const COMPANION_WINDOW_LABEL: &str = "reader-float";
@@ -31,12 +31,9 @@ pub async fn reader_window_open(
 ) -> Result<ReaderWindowOpenedDto, AppError> {
     let id = normalize_book_id(&book_id)?;
 
-    if BookRepository::new(&state.pool).get(id).await?.is_none() {
-        return Err(AppError::business(
-            "READER_WINDOW_BOOK_NOT_FOUND",
-            "书籍不存在或已删除",
-        ));
-    }
+    ReaderWindowService::new(&state.pool)
+        .ensure_book_exists(id)
+        .await?;
 
     if companion.unwrap_or(false) {
         return open_companion(&app, id, locator_json);
