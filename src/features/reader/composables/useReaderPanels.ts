@@ -103,6 +103,10 @@ export function useReaderPanels(options: ReaderPanelsOptions) {
     }
   }
 
+  function locateCurrentChapter(): void {
+    sidebarTab.value = 'toc'
+  }
+
   function closeTopLayer(): void {
     if (options.rsvpActive.value) {
       options.exitRsvp()
@@ -151,5 +155,6 @@ export function useReaderPanels(options: ReaderPanelsOptions) {
     openSearch,
     toggleSearch,
     closeTopLayer,
+    locateCurrentChapter,
   }
 }

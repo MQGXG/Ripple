@@ -18,6 +18,8 @@ interface ReaderViewMetaOptions {
   pdfOutline: { readonly value: ReaderTocItem[] }
   pdfPage: { readonly value: number }
   pdfPageCount: { readonly value: number }
+  textPercent: { readonly value: number }
+  percentage: { readonly value: number }
   preferences: { readonly value: ReaderPreferences }
   companion: boolean
   chromeVisible: { readonly value: boolean }
@@ -42,6 +44,8 @@ export function useReaderViewMeta(options: ReaderViewMetaOptions) {
     pdfOutline,
     pdfPage,
     pdfPageCount,
+    textPercent,
+    percentage,
     preferences,
     companion,
     chromeVisible,
@@ -102,8 +106,16 @@ export function useReaderViewMeta(options: ReaderViewMetaOptions) {
       level: 0,
     }))
   })
-  const currentLabel = computed(() => {
-    if (mode.value === 'pdf') {
+  const displayPercent = computed(() =>
+    mode.value === 'text' ? textPercent.value : percentage.value,
+  )
+  const percentLabel = computed(() => {
+    const value = displayPercent.value * 100
+
+    // 长书早期不足 1% 时保留一位小数，避免一直显示 0%。
+    return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
+  })
+  const currentLabel = computed(() => {    if (mode.value === 'pdf') {
       return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : ''
     }
 
@@ -140,5 +152,7 @@ export function useReaderViewMeta(options: ReaderViewMetaOptions) {
     tocItems,
     currentLabel,
     activeTocId,
+    displayPercent,
+    percentLabel,
   }
 }

@@ -7,12 +7,21 @@ import {
   listBookmarks,
 } from '../services/bookmarks'
 import { parseReaderLocator } from '../services/readerUtils'
-import type { ReaderLocator } from '../services/readerAdapter'
+import type { ReaderLocator, ReaderTocItem } from '../services/readerAdapter'
+import type { TextChapter } from '../services/textReader'
+
+type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
 interface ReaderBookmarksOptions {
   bookId: { readonly value: string }
+  mode: { readonly value: ReaderMode }
+  textChapters: { readonly value: TextChapter[] }
+  textChapterIndex: { readonly value: number }
+  pdfPage: { readonly value: number }
+  pdfPageCount: { readonly value: number }
+  currentHref: () => string | null
+  toc: { readonly value: ReaderTocItem[] }
   currentLocator: () => ReaderLocator | null
-  label: () => string
   applyLocator: (locator: ReaderLocator) => Promise<void>
 }
 
@@ -20,7 +29,39 @@ interface ReaderBookmarksOptions {
  * 书签的加载与增删改跳转。依赖通过选项注入，保持页面与数据访问解耦。
  */
 export function useReaderBookmarks(options: ReaderBookmarksOptions) {
-  const { bookId, currentLocator, label, applyLocator } = options
+  const {
+    bookId,
+    mode,
+    textChapters,
+    textChapterIndex,
+    pdfPage,
+    pdfPageCount,
+    currentHref,
+    toc,
+    currentLocator,
+    applyLocator,
+  } = options
+
+  function label(): string {
+    if (mode.value === 'text') {
+      return textChapters.value[textChapterIndex.value]?.title ?? '当前阅读位置'
+    }
+
+    if (mode.value === 'pdf') {
+      return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : '当前页'
+    }
+
+    const href = currentHref()
+
+    if (!href) return '当前阅读位置'
+
+    const target = href.split('#')[0]
+    const item = toc.value.find(
+      (entry) => entry.href === href || entry.href.split('#')[0] === target,
+    )
+
+    return item?.label ?? href.split('/').pop() ?? '当前阅读位置'
+  }
   const bookmarks = ref<Bookmark[]>([])
   const busy = ref(false)
   const error = ref<string | null>(null)

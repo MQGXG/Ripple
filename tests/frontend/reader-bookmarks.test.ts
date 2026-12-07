@@ -33,8 +33,17 @@ function setup(locator: { type: 'text'; chapter: number; offset: number } | null
     applyLocator,
     bridge: useReaderBookmarks({
       bookId: ref('book-1'),
+      mode: ref<'epub' | 'text' | 'pdf' | null>('text'),
+      textChapters: ref([
+        { title: '序章', content: 'a' },
+        { title: '第一章', content: 'b' },
+      ]),
+      textChapterIndex: ref(1),
+      pdfPage: ref(1),
+      pdfPageCount: ref(0),
+      currentHref: () => null,
+      toc: ref([]),
       currentLocator: () => locator,
-      label: () => '第一章',
       applyLocator,
     }),
   }

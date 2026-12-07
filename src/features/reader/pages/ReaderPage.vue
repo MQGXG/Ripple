@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
-import { getCurrentWindow } from '@/platform/window'
+import { computed, nextTick, ref, watch, watchEffect } from 'vue'
+import { useRoute } from 'vue-router'
 import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
 import { useReaderStore } from '@/features/reader/stores/readerStore'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
@@ -27,6 +26,9 @@ import { useReaderTextSegments } from '@/features/reader/composables/useReaderTe
 import { useReaderViewMeta } from '@/features/reader/composables/useReaderViewMeta'
 import { useReaderEffects } from '@/features/reader/composables/useReaderEffects'
 import { useReaderCursor } from '@/features/reader/composables/useReaderCursor'
+import { useReaderPageActions } from '@/features/reader/composables/useReaderPageActions'
+import { useReaderLifecycle } from '@/features/reader/composables/useReaderLifecycle'
+import { useReaderBookSwitch } from '@/features/reader/composables/useReaderBookSwitch'
 import type { PdfMetadata } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
@@ -38,6 +40,7 @@ import ReaderFooter from '@/features/reader/components/ReaderFooter.vue'
 import ReaderHeader from '@/features/reader/components/ReaderHeader.vue'
 import ReaderRulerOverlay from '@/features/reader/components/ReaderRulerOverlay.vue'
 import ReaderViewport from '@/features/reader/components/ReaderViewport.vue'
+import ReaderStatusOverlay from '@/features/reader/components/ReaderStatusOverlay.vue'
 import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
@@ -46,14 +49,12 @@ import TermHighlightEditDialog from '@/features/reader/components/TermHighlightE
 import ReaderNoteComposer from '@/features/reader/components/ReaderNoteComposer.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
-import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import { useReaderAutoScroll } from '@/features/reader/composables/useReaderAutoScroll'
 import { useReaderNotice } from '@/features/reader/composables/useReaderNotice'
 import {
   isCompanionWindow,
   isDetachedReaderWindow,
-  isTauriRuntime,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
@@ -66,6 +67,8 @@ import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnn
 import { useReaderTermHighlights } from '@/features/reader/composables/useReaderTermHighlights'
 import { useReaderTermLocate } from '@/features/reader/composables/useReaderTermLocate'
 import { useReaderTermActions } from '@/features/reader/composables/useReaderTermActions'
+import { useReaderTextSearchState } from '@/features/reader/composables/useReaderTextSearchState'
+import { useReaderSelectionCompose } from '@/features/reader/composables/useReaderSelectionCompose'
 import type { TextChapter } from '@/features/reader/services/textReader'
 import type { HighlightColorName } from '@/theme/highlightColors'
 import { useAppearance } from '@/theme/useAppearance'
@@ -186,8 +189,14 @@ const {
   open: openBookmark,
 } = useReaderBookmarks({
   bookId,
+  mode,
+  textChapters,
+  textChapterIndex,
+  pdfPage,
+  pdfPageCount,
+  currentHref: () => currentHref.value,
+  toc,
   currentLocator: () => lastLocation.value?.locator ?? null,
-  label: bookmarkLabel,
   applyLocator,
 })
 
@@ -588,15 +597,6 @@ const {
   epubScrollElement: () => adapter.scrollElement(),
 })
 
-const displayPercent = computed(() =>
-  mode.value === 'text' ? textPercent.value : percentage.value,
-)
-const percentLabel = computed(() => {
-  const value = displayPercent.value * 100
-
-  // 长书早期不足 1% 时保留一位小数，避免一直显示 0%。
-  return value > 0 && value < 1 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`
-})
 const currentTextChapter = computed(() => textChapters.value[textChapterIndex.value]?.content ?? '')
 
 const {
@@ -653,38 +653,12 @@ const {
   epubTocLabel: (sectionIndex) => toc.value[sectionIndex]?.label,
   showNotice,
 })
-const currentTextHighlights = computed(() => {
-  return highlights.value.flatMap((highlight) => {
-    const locator = parseReaderLocator(highlight.locatorJson)
-
-    if (locator?.type !== 'text' || locator.chapter !== textChapterIndex.value) return []
-
-    const length = locator.length ?? 0
-
-    if (length <= 0) return []
-
-    return {
-      start: locator.offset,
-      end: locator.offset + length,
-      color: highlight.color ?? 'yellow',
-    }
-  })
-})
-
-const searchActiveMatch = computed(() => searchMatches.value[searchActiveIndex.value] ?? null)
-const textSearchRange = computed(() => {
-  const match = searchActiveMatch.value
-
-  if (mode.value !== 'text' || !match || !match.locator || match.locator.type !== 'text') {
-    return null
-  }
-
-  if (match.locator.chapter !== textChapterIndex.value) return null
-
-  return {
-    start: match.locator.offset,
-    end: match.locator.offset + (match.locator.length ?? 0),
-  }
+const { currentTextHighlights, textSearchRange } = useReaderTextSearchState({
+  mode,
+  highlights,
+  textChapterIndex,
+  searchMatches,
+  searchActiveIndex,
 })
 
 const { textParagraphs } = useReaderTextSegments({
@@ -735,6 +709,7 @@ const {
   openSearch,
   toggleSearch,
   closeTopLayer,
+  locateCurrentChapter,
 } = useReaderPanels({
   mode,
   chapterRulesOpen,
@@ -766,6 +741,8 @@ const {
   tocItems,
   currentLabel,
   activeTocId,
+  displayPercent,
+  percentLabel,
 } = useReaderViewMeta({
   mode,
   textChapters,
@@ -776,6 +753,8 @@ const {
   pdfOutline,
   pdfPage,
   pdfPageCount,
+  textPercent,
+  percentage,
   preferences,
   companion,
   chromeVisible,
@@ -808,78 +787,75 @@ const { locatorLabel, highlightGroups, excerptItems, readerNoteGroups } = useRea
   readerNotes,
 })
 
-function handleBookChange(next: string, previous: string) {
-  if (!next || !previous || next === previous) return
+useReaderBookSwitch({
+  bookId,
+  preferences,
+  state: {
+    mode,
+    selection,
+    toc,
+    pdfOutline,
+    pdfPage,
+    pdfPageCount,
+    pdfPageInput,
+    pdfMetadata,
+    pdfInfoOpen,
+    termHighlights,
+    termHighlightsOpen,
+    termInitialTerms,
+    textSource,
+    textChapters,
+    textChapterIndex,
+    editingReaderNoteId,
+    readerNoteDraft,
+    noteComposer,
+    editingHighlightId,
+    annotationDraft,
+    editingExcerptId,
+    excerptNoteDraft,
+    detail,
+    activeFile,
+  },
+  actions: {
+    exitRsvp,
+    exitParagraphMode,
+    stopReadingSession,
+    closeSearch,
+    resetRulerWheelState,
+    centerRuler,
+    flushProgress,
+    destroyEngine,
+    resetProgress,
+    resetBookmarks,
+    resetHighlights,
+    resetExcerpts,
+    resetReaderNotes,
+    loadBackground,
+    openReader,
+  },
+})
 
-  exitRsvp(false)
-  exitParagraphMode()
-  stopReadingSession()
-  closeSearch()
-  resetRulerWheelState()
-  if (preferences.value.readingRuler) void nextTick(centerRuler)
-  flushProgress()
-  destroyEngine()
-  resetProgress()
-
-  mode.value = null
-  selection.value = null
-  toc.value = []
-  pdfOutline.value = []
-  pdfPage.value = 1
-  pdfPageCount.value = 0
-  pdfPageInput.value = '1'
-  pdfMetadata.value = null
-  pdfInfoOpen.value = false
-  termHighlights.value = []
-  termHighlightsOpen.value = false
-  termInitialTerms.value = ''
-  textSource.value = ''
-  textChapters.value = []
-  textChapterIndex.value = 0
-  resetBookmarks()
-  resetHighlights()
-  resetExcerpts()
-  resetReaderNotes()
-  editingReaderNoteId.value = null
-  readerNoteDraft.value = ''
-  noteComposer.open = false
-  editingHighlightId.value = null
-  annotationDraft.value = ''
-  editingExcerptId.value = null
-  excerptNoteDraft.value = ''
-  detail.value = null
-  activeFile.value = null
-
-  void loadBackground(next)
-  void openReader()
-}
-
-watch(bookId, handleBookChange)
-
-function zoomPdf(direction: number) {
-  const step = readerPreferenceLimits.pdfZoom.step
-  const current = preferences.value.pdfZoom
-  const next = current + direction * step
-
-  updatePreferences({ pdfZoom: next })
-}
-
-function rotatePdf() {
-  updatePreferences({ pdfRotation: preferences.value.pdfRotation + 90 })
-}
-
-function commitPdfPage() {
-  const parsed = Number.parseInt(pdfPageInput.value, 10)
-
-  if (!Number.isFinite(parsed)) {
-    pdfPageInput.value = String(pdfPage.value)
-    return
-  }
-
-  const target = Math.min(Math.max(1, parsed), Math.max(1, pdfPageCount.value))
-  pdfPageInput.value = String(target)
-  void pdfAdapter.goToPage(target).catch(() => {})
-}
+const {
+  zoomPdf,
+  rotatePdf,
+  commitPdfPage,
+  toggleReadingRuler,
+  handleReaderPointerMove,
+  handleReaderPointerLeave,
+  handleReaderPointerEnter,
+} = useReaderPageActions({
+  preferences,
+  pdfPage,
+  pdfPageCount,
+  pdfPageInput,
+  updatePreferences,
+  goToPdfPage: (page) => pdfAdapter.goToPage(page),
+  companion,
+  companionDimOnLeave,
+  companionDimmed,
+  markPointerActive,
+  resetCursorIdle,
+})
 
 async function applyLocator(locator: ReaderLocator) {
   if (mode.value === 'epub' && locator.type === 'epub') {
@@ -964,46 +940,9 @@ function handlePdfLocation(location: ReaderLocation) {
   scheduleSave(location)
 }
 
-function toggleReadingRuler() {
-  updatePreferences({ readingRuler: !preferences.value.readingRuler })
-}
-
-function handleReaderPointerMove() {
-  markPointerActive()
-}
-
-function handleReaderPointerLeave() {
-  resetCursorIdle()
-
-  if (companion && companionDimOnLeave.value) companionDimmed.value = true
-}
-
-function handleReaderPointerEnter() {
-  if (companion) companionDimmed.value = false
-}
-
 function highlightFill(name: string | null): string {
   const fallback = readerPalette.value.highlight.yellow
   return readerPalette.value.highlight[name as HighlightColorName] ?? fallback
-}
-
-function bookmarkLabel(): string {
-  if (mode.value === 'text') {
-    return textChapters.value[textChapterIndex.value]?.title ?? '当前阅读位置'
-  }
-
-  if (mode.value === 'pdf') {
-    return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : '当前页'
-  }
-
-  const href = currentHref.value
-
-  if (!href) return '当前阅读位置'
-
-  const target = href.split('#')[0]
-  const item = toc.value.find((entry) => entry.href === href || entry.href.split('#')[0] === target)
-
-  return item?.label ?? href.split('/').pop() ?? '当前阅读位置'
 }
 
 async function highlightSelection() {
@@ -1018,41 +957,18 @@ async function annotateSelection() {
   }
 }
 
-function openReaderNoteComposer() {
-  const selected = selection.value
-
-  if (!selected) return
-
-  const locator = selectionLocator(selected)
-
-  if (!locator) return
-
-  noteComposer.open = true
-  noteComposer.editingId = null
-  noteComposer.quote = selected.text.slice(0, 2_000)
-  noteComposer.content = ''
-  noteComposer.locatorJson = JSON.stringify(locator)
-  noteComposer.rect = selected.rect
-  selection.value = null
-  adapter.clearSelection()
-  window.getSelection()?.removeAllRanges()
-}
-
-async function createExcerptFromSelection() {
-  const selected = selection.value
-
-  if (!selected || excerptBusy.value) return
-
-  const locator = selectionLocator(selected)
-
-  if (!locator) return
-
-  await createExcerpt(selected.text, JSON.stringify(locator))
-}
-
-function locateCurrentChapter() {
-  sidebarTab.value = 'toc'
-}
+const { openReaderNoteComposer, createExcerptFromSelection } = useReaderSelectionCompose({
+  selection,
+  selectionLocator,
+  excerptBusy,
+  noteComposer,
+  clearSelection: () => {
+    selection.value = null
+    adapter.clearSelection()
+    window.getSelection()?.removeAllRanges()
+  },
+  createExcerpt,
+})
 
 const { commands: readerCommands } = useReaderCommands({
   state: {
@@ -1190,66 +1106,41 @@ useReaderEffects({
   },
 })
 
-onMounted(() => {
-  void openReader()
-  void loadBackground(bookId.value)
-  void syncFullscreen()
-
-  void restoreAndTrackBounds()
-  applyCompanionFlags()
-
-  if (!companion && !preferences.value.chromePinned) {
-    scheduleChromeHide(3000)
-  }
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-  document.addEventListener('visibilitychange', onReadingVisibilityChange)
-  window.addEventListener('ripple-reader-pointermove', markPointerActive)
-  window.addEventListener('ripple-reader-pointerleave', resetCursorIdle)
-  window.addEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
-  window.addEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
-  window.addEventListener('resize', clampRuler)
-  adapter.setWheelInterceptor((event) => {
-    if (!preferences.value.readingRuler || preferences.value.readerFlow !== 'scrolled') {
-      return false
-    }
-
-    const element = adapter.scrollElement()
-
-    return element ? handleRulerWheel(element, event) : false
-  })
-  if (preferences.value.readingRuler) void nextTick(centerRuler)
+useReaderLifecycle({
+  bookId,
+  companion,
+  preferences,
+  openReader,
+  loadBackground,
+  syncFullscreen,
+  restoreAndTrackBounds,
+  applyCompanionFlags,
+  scheduleChromeHide,
+  onFullscreenChange,
+  onReadingVisibilityChange,
+  markPointerActive,
+  resetCursorIdle,
+  pauseAutoScrollOnInteraction,
+  clampRuler,
+  handleRulerWheel,
+  centerRuler,
+  setWheelInterceptor: (handler) => adapter.setWheelInterceptor(handler),
+  scrollElement: () => adapter.scrollElement(),
+  cleanup: () => {
+    cleanupChrome()
+    cleanupCursor()
+    cleanupWindow()
+    cleanupNotice()
+  },
+  resetReaderStore: () => readerStore.reset(),
+  stopReadingSession,
+  resetRulerWheelState,
+  resetTextWheel: resetTextWheelAccumulator,
+  clearRsvpTimer,
+  flushProgress,
+  destroyEngine,
 })
 
-onUnmounted(() => {
-  cleanupChrome()
-  cleanupCursor()
-  resetTextWheelAccumulator()
-  clearRsvpTimer()
-  cleanupWindow()
-  readerStore.reset()
-  cleanupNotice()
-  stopReadingSession()
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
-  document.removeEventListener('visibilitychange', onReadingVisibilityChange)
-  window.removeEventListener('ripple-reader-pointermove', markPointerActive)
-  window.removeEventListener('ripple-reader-pointerleave', resetCursorIdle)
-  window.removeEventListener('ripple-reader-pointerdown', pauseAutoScrollOnInteraction)
-  window.removeEventListener('ripple-reader-wheel', pauseAutoScrollOnInteraction)
-  window.removeEventListener('resize', clampRuler)
-  adapter.setWheelInterceptor(null)
-  resetRulerWheelState()
-
-  if (isTauriRuntime()) {
-    void getCurrentWindow()
-      .setFullscreen(false)
-      .catch(() => {})
-  } else if (document.fullscreenElement) {
-    void document.exitFullscreen().catch(() => {})
-  }
-
-  flushProgress()
-  destroyEngine()
-})
 </script>
 
 <template>
@@ -1272,7 +1163,7 @@ onUnmounted(() => {
     <div
       v-if="companion && companionDimOnLeave"
       data-companion-dim
-      class="pointer-events-none absolute inset-0 z-[5] bg-canvas/75 transition-opacity duration-200"
+      class="pointer-events-none absolute inset-0 z-5 bg-canvas/75 transition-opacity duration-200"
       :class="companionDimmed ? 'opacity-100' : 'opacity-0'"
       aria-hidden="true"
     ></div>
@@ -1509,20 +1400,8 @@ onUnmounted(() => {
         @cancel="cancelSelection"
       />
 
-      <div
-        v-if="loading"
-        class="absolute inset-0 flex items-center justify-center bg-canvas/85 text-sm text-ink/50"
-      >
-        正在打开…
-      </div>
+      <ReaderStatusOverlay :loading="loading" :error="error" />
 
-      <div
-        v-if="error"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-canvas/95 px-8 text-center"
-      >
-        <p class="text-sm text-danger">{{ error }}</p>
-        <RouterLink to="/library" class="text-sm text-accent underline">返回书库</RouterLink>
-      </div>
     </div>
 
     <div
