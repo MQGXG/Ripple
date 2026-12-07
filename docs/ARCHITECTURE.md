@@ -92,6 +92,8 @@
 - 页面不直接访问数据库或文件系统。
 - Repository 负责数据持久化，不负责决定业务策略。
 - 文件系统操作与数据库事务无法天然构成一个原子事务，必须设计补偿与清理流程。
+- 富文本编辑器库必须包在 `EditorAdapter` 后；页面与业务层不直接依赖 TipTap API。
+- 文档图片属于资料库托管资源：内容 JSON 只存相对路径，元数据写 `document_assets`，物理文件清理失败写 `pending_cleanup`。
 - 同步功能未来通过接口接入，不在 V1 中提前实现复杂同步逻辑。
 
 ## 3.1 请求与事件的流转
@@ -130,9 +132,9 @@ Ripple/
 │  ├─ app/                  App 入口、路由
 │  ├─ assets/               前端静态资源
 │  ├─ components/ui/        共享 UI 组件（其余 layout / editor / reader / common 为规划）
-│  ├─ features/             业务模块（已实现：library / reader / settings / stats / tasks / zhiwei；占位：writer；规划：search / backup）
+│  ├─ features/             业务模块（已实现：library / reader / settings / stats / tasks / zhiwei；占位：writer，M4 方案已定、待实现；规划：search / backup）
 │  ├─ pages/                顶层页面（如 NotFoundPage；HomePage 位于 features/library/pages）
-│  ├─ services/ipc/         IPC 封装（services/platform 为规划）
+│  ├─ services/ipc/         IPC 封装（平台能力在 src/platform/）
 │  ├─ styles/               Tailwind 与全局样式
 │  ├─ theme/                主题、皮肤与配色计算
 │  ├─ types/                前端类型

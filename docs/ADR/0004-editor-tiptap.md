@@ -1,6 +1,6 @@
 # ADR 0004：采用 TipTap 3 作为富文本编辑器
 
-- 状态：已接受（待 M0 spike 验证）
+- 状态：已接受（M4 实现前执行 S0-1 / S0-2 验证）
 - 日期：2026-12-04
 - 相关：[0003-rich-text-storage.md](0003-rich-text-storage.md)、[DEPENDENCIES.md](../DEPENDENCIES.md)、[SPIKES.md](../SPIKES.md)
 
@@ -62,6 +62,8 @@
 | Markdown 往返损失 | 20 个典型文档走 `md → JSON → md` | 损失项可列举且可接受 |
 | 自定义节点 | 新增摘录引用块 | 能存 JSON、能降级导出 |
 | 包体积 | 构建产物分析 | 首屏可接受 |
+
+以上验证在 M4 阶段 5 执行；S0-1 / S0-2 未通过前，不把中文输入与 Markdown 往返写成已验证。
 
 未通过则回退方案：`tiptap-markdown` 社区包，或自写 serializer；不轻易更换编辑器。
 

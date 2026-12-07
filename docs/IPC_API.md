@@ -241,17 +241,132 @@
 - 每组作用域最多 100 个分组；书籍不存在返回 `TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
 - 错误码：`TERM_HIGHLIGHT_INVALID_INPUT`、`TERM_HIGHLIGHT_NOT_FOUND`、`TERM_HIGHLIGHT_BOOK_NOT_FOUND`。
 
-### 写作
+### 写作（规划中，M4 实现）
 
-- `documents_create`
-- `documents_list`
-- `documents_get`
-- `documents_update`
-- `documents_delete`
-- `documents_move`
-- `documents_create_version`
-- `documents_list_versions`
-- `documents_restore_version`
+> 以下命令尚未注册到 `src-tauri/src/lib.rs`，当前没有 repository / service / command 实现。契约先按 M4 方案固定，实现后移除“规划中”标记。
+
+#### 文件夹
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `document_folders_list` | 无 | `DocumentFolder[]` |
+| `document_folders_create` | `{ input: { name, parentId? } }` | `DocumentFolder` |
+| `document_folders_rename` | `{ input: { id, name } }` | `DocumentFolder` |
+| `document_folders_delete` | `{ id }` | `{ movedDocuments: number }` |
+
+约定：
+
+- 最多 3 层嵌套；同一父级下名称大小写不敏感去重。
+- `document_folders_delete` 删除文件夹及子文件夹，子树内文档移动到未分组，不删除文档。
+- 名称 1–100 字符，拒绝控制字符。
+- 错误码：`DOCUMENT_FOLDER_NOT_FOUND`、`DOCUMENT_FOLDER_INVALID_INPUT`、`DOCUMENT_FOLDER_NAME_CONFLICT`。
+
+#### 文档
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `documents_list` | `{ folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? }` | `DocumentSummary[]` |
+| `documents_create` | `{ input: { title?, folderId?, contentJson? } }` | `DocumentDetail` |
+| `documents_get` | `{ id }` | `DocumentDetail` |
+| `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |
+| `documents_rename` | `{ input: { id, title } }` | `DocumentSummary` |
+| `documents_move` | `{ input: { id, folderId: string \| null } }` | `DocumentSummary` |
+| `documents_delete` | `{ id }` | `void` |
+| `documents_restore` | `{ id }` | `DocumentDetail` |
+| `documents_purge` | `{ id }` | `void` |
+
+约定：
+
+- `documents_list` 的 `folderId`：省略表示全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
+- `documents_create` 的 `contentJson` 用于 Markdown 导入；省略时写入 `{ "type": "doc", "content": [] }`。
+- `content_text` 与 `word_count` 由服务端从 `contentJson` 派生，前端不传。
+- `documents_update` 使用 `baseRevision` 做乐观锁；成功后 `revision + 1`。旧 revision 返回 `DOCUMENT_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
+- `documents_rename` / `documents_move` 只改元数据，不递增 `revision`。
+- `documents_delete` 只写 `deleted_at`；`documents_restore` 清除；`documents_purge` 要求文档已在回收站，彻底删除版本 / 资源行 / 文档行，并按引用计数清理物理文件。
+- 标题 1–200 字符，默认 `无标题文档`；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 200，最大 500。
+- 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_INVALID_INPUT`、`DOCUMENT_REVISION_CONFLICT`、`STORAGE_PATH_ESCAPE`。
+
+#### 版本
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `documents_create_version` | `{ input: { id, baseRevision, changeSummary? } }` | `DocumentVersionSummary` |
+| `documents_list_versions` | `{ documentId, limit? }` | `DocumentVersionSummary[]` |
+| `documents_restore_version` | `{ input: { id, versionId, baseRevision } }` | `DocumentDetail` |
+
+约定：
+
+- 创建文档时写入版本 1，`changeSummary` 为 `初始版本`。
+- `changeSummary = null` 表示自动快照；非空表示初始 / 手动 / 恢复版本。
+- 自动快照：保存成功后，距最近自动快照 ≥ 10 分钟且内容与最近版本不同时写入；自动版本保留最近 20 个，非自动版本合计保留最近 50 个。
+- `documents_restore_version` 在同一事务内更新文档并插入新版本，`changeSummary` 为 `恢复自版本 N`；不覆盖历史。
+- 手动快照 / 恢复都要求 `baseRevision` 匹配。
+- 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_VERSION_NOT_FOUND`、`DOCUMENT_REVISION_CONFLICT`、`DOCUMENT_INVALID_INPUT`。
+
+#### Markdown 与资源
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `documents_read_markdown` | `{ path }` | `{ filename, text }` |
+| `documents_export_markdown` | `{ input: { path, markdown } }` | `{ path, bytes }` |
+| `documents_upload_asset` | `{ input: { documentId, path } }` | `DocumentAsset` |
+
+约定：
+
+- Markdown 转换在前端 `EditorAdapter` / feature service 完成；Rust 只负责受控文件读写。
+- `documents_read_markdown` 只接受 `.md` / `.markdown`，≤ 5 MB，UTF-8；`documents_export_markdown` 只接受 `.md` / `.markdown`，内容 ≤ 5 MB，父目录必须存在。
+- `documents_upload_asset` 只接受 PNG / JPEG / WebP / GIF，≤ 10 MB，校验文件魔数；写入 `attachments/<sha256>.<ext>`，元数据写 `document_assets`。
+- 图片 `src` 只保存 `attachments/` 开头的相对路径；拒绝绝对路径、`..`、`file://`、`javascript:`、`data:`。
+- 错误码：`DOCUMENT_MARKDOWN_INVALID`、`DOCUMENT_EXPORT_FAILED`、`DOCUMENT_ASSET_INVALID`、`DOCUMENT_NOT_FOUND`、`STORAGE_PATH_ESCAPE`。
+
+#### 写作 DTO
+
+```ts
+interface DocumentFolder {
+  id: string
+  parentId: string | null
+  name: string
+  sortOrder: number
+  documentCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+interface DocumentSummary {
+  id: string
+  folderId: string | null
+  title: string
+  wordCount: number
+  revision: number
+  preview: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+interface DocumentDetail extends DocumentSummary {
+  contentJson: Record<string, unknown>
+  contentText: string
+}
+
+interface DocumentVersionSummary {
+  id: string
+  documentId: string
+  versionNumber: number
+  isAuto: boolean
+  changeSummary: string | null
+  preview: string
+  createdAt: string
+}
+
+interface DocumentAsset {
+  id: string
+  documentId: string
+  relativePath: string
+  mimeType: string | null
+  createdAt: string
+}
+```
 
 ### 知识整理
 

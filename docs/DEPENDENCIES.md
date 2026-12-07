@@ -47,22 +47,25 @@
 | `lucide-vue-next` | 最新 | 线性图标 | ISC | ✅ | 保留 |
 | `@vueuse/core` | ^13 | 组合式工具 | MIT | ✅ | 可选 |
 | `zod` | ^4 | IPC 与表单校验 | MIT | ✅ | 保留 |
-| `@tiptap/vue-3` | ^3 | 富文本编辑器 | MIT | ✅ | 保留（见 ADR 0004） |
-| `@tiptap/starter-kit` | ^3 | 基础节点 | MIT | ✅ | 保留 |
-| `@tiptap/pm` | ^3 | ProseMirror 依赖 | MIT | ✅ | 必装 |
-| `@tiptap/extension-link` | ^3 | 链接 | MIT | ✅ | 保留 |
-| `@tiptap/extension-image` | ^3 | 图片 | MIT | ✅ | 保留 |
-| `@tiptap/extension-placeholder` | ^3 | 空文档占位 | MIT | ✅ | 保留 |
-| `@tiptap/extension-character-count` | ^3 | 字数统计 | MIT | ✅ | 保留 |
-| `@tiptap/extension-underline` | ^3 | 下划线 | MIT | ✅ | 保留 |
-| `@tiptap/extension-text-align` | ^3 | 对齐 | MIT | ✅ | 保留 |
-| `@tiptap/extension-highlight` | ^3 | 文本高亮 | MIT | ✅ | 保留 |
-| `@tiptap/markdown` | ^3 | Markdown 转换 | MIT | ✅ | 待验证（见 SPIKES） |
+| `@tiptap/vue-3` | ^3.35 | 富文本编辑器 | MIT | ✅ | M4 计划安装，当前未安装（见 ADR 0004） |
+| `@tiptap/starter-kit` | ^3.35 | 基础节点，已含 Link / Underline / UndoRedo | MIT | ✅ | M4 计划安装，当前未安装 |
+| `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | ✅ | M4 计划安装，当前未安装 |
+| `@tiptap/extension-image` | ^3.35 | 图片 | MIT | ✅ | M4 计划安装，当前未安装 |
+| `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | ✅ | M4 计划安装，当前未安装 |
+| `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | ✅ | M4 计划安装；Beta，先完成 S0-2 验证 |
 | `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议加载、M2.2 阅读器接入，包 `ReaderAdapter` |
 | `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | ✅ | 保留，S1-3 协议验证、M2.4 阅读器接入，保留 NOTICE |
-| `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | 保留 |
-| `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | 保留 |
-| `@codemirror/language-data` | ^6 | 代码块语言高亮 | MIT | ✅ | 可选 |
+| `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | V1 不安装；源码模式延后 |
+| `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | V1 不安装；源码模式延后 |
+| `@codemirror/language-data` | ^6 | 代码块语言高亮 | MIT | ✅ | 可选；V1 不安装 |
+
+M4 依赖结论：
+
+- TipTap 3 `StarterKit` 已包含 Link、Underline、UndoRedo，**不单独安装** `@tiptap/extension-link`、`@tiptap/extension-underline`。
+- V1 不启用 `@tiptap/extension-text-align`、`@tiptap/extension-highlight`、`@tiptap/extension-character-count`。
+- `@tiptap/markdown` 是 Beta，`S0-2` 未完成前不得把 Markdown 往返写成已通过；若不达标，回退 `tiptap-markdown`（MIT）或自写 serializer。
+- `@tiptap/markdown` 使用 MarkedJS（MIT）作为解析器；发版前用 `license-checker` 核对传递依赖，并更新 `THIRD_PARTY_NOTICES`。
+- 当前只记录计划，**尚未安装任何 TipTap / CodeMirror 包**。
 
 ### 前端开发依赖
 

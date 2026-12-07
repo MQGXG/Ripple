@@ -17,8 +17,11 @@
 | `BookmarkService` | 书签 CRUD |
 | `AnnotationService` | 高亮、批注管理 |
 | `ExcerptService` | 摘录创建、编辑与来源定位 |
-| `DocumentService` | 文档 CRUD、内容保存 |
-| `DocumentVersionService` | 文档版本快照 |
+| `DocumentFolderService` | 文档文件夹创建、重命名、删除；删除时把文档移动到未分组 |
+| `DocumentService` | 文档 CRUD、内容保存、`revision` 乐观锁、软删除 / 恢复 / 彻底删除 |
+| `DocumentVersionService` | 初始版本、手动 / 自动快照、版本恢复、保留策略 |
+| `DocumentAssetService` | 文档图片校验、托管、引用计数与 `pending_cleanup` |
+| `DocumentMarkdownService` | Markdown 文件读写边界；转换由前端 EditorAdapter 完成 |
 | `NoteService` | 笔记管理 |
 | `KnowledgeService` | 知识卡片与关系 |
 | `TagService` | 标签与实体关联 |
@@ -125,15 +128,37 @@
 
 ## 4. 文档自动保存流程
 
-1. 编辑器内容变化时更新前端临时状态。
-2. 通过 debounce 降低保存频率。
-3. 保存请求携带文档 ID 与版本/更新时间信息。
-4. 后端检查版本，避免旧请求覆盖新内容。
-5. 保存成功后更新本地保存状态。
-6. 保存失败时保留前端未保存内容并提示用户。
-7. 文档关闭或应用退出时执行一次受控的最终保存。
+### 4.1 保存链路
 
-必须处理快速连续输入导致的请求乱序问题：使用前端串行队列、请求序号或乐观锁版本号。
+1. 编辑器内容变化后，前端更新本地临时状态并标记 dirty。
+2. `useWriterAutoSave` 做 1000ms 防抖；连续输入时最长 5000ms 强制保存一次。
+3. 保存请求串行执行，携带 `documentId`、`baseRevision` 与 `contentJson`。
+4. 后端校验 JSON 大小与结构，从 TipTap JSON 派生 `content_text` 与 `word_count`。
+5. 在单一事务内更新 `content_json`、`content_text`、`word_count`、`revision`、`updated_at`。
+6. `UPDATE ... WHERE id = ? AND revision = ? AND deleted_at IS NULL`：
+   - 成功：`revision + 1`，返回最新文档。
+   - 0 行且文档存在：返回 `DOCUMENT_REVISION_CONFLICT`，`details.currentRevision` 为当前值。
+   - 0 行且文档不存在 / 已删除：返回 `DOCUMENT_NOT_FOUND`。
+7. 保存成功后更新前端 `baseRevision`；保存失败保留 dirty 内容并允许重试。
+8. 文档关闭或应用退出前执行一次受控 flush。
+
+### 4.2 版本写入边界
+
+- 创建文档：文档 + 初始版本同一事务。
+- 自动快照：正文保存提交后独立事务，best-effort；失败只记录警告，不丢正文。
+- 手动快照：校验 `baseRevision` 后插入版本，同一事务。
+- 恢复版本：更新文档 + 插入新版本同一事务；失败全部回滚。
+- 自动版本保留 20 个；非自动版本合计保留 50 个。
+- 自动版本用 `change_summary = NULL` 标记；手动 / 初始 / 恢复版本必须写非空 summary。
+
+### 4.3 资源写入边界
+
+- 图片先写入 `library/attachments/<sha256>.<ext>`，再插入 `document_assets`；插入失败时清理新文件或写 `pending_cleanup`。
+- 软删除文档不删除资源，保证恢复后图片可用。
+- 彻底删除文档时，先收集资源路径，再在同一事务内删除版本 / 资源行 / 文档行；提交后按 `relative_path` 引用计数删除物理文件。
+- 文件删除失败写入 `pending_cleanup`，不能只删数据库记录。
+
+必须处理快速连续输入导致的请求乱序：前端串行队列 + 后端 `revision` 乐观锁，两者同时使用。
 
 ## 5. 事务边界
 

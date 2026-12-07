@@ -39,6 +39,8 @@ AppData/
 - 文件复制使用临时文件，完成校验后再原子重命名到正式位置。
 - 大文件导入应支持进度反馈、取消和失败清理。
 - 所有托管路径必须规范化，并校验仍在资料库目录内。
+- 文档图片写入 `library/attachments/<sha256>.<ext>`；元数据写 `document_assets`，内容 JSON 只保存相对路径。
+- 文档软删除保留图片；彻底删除时按 `relative_path` 引用计数清理，文件删除失败写 `pending_cleanup`。
 
 ## 3. 文件去重
 
@@ -53,7 +55,7 @@ AppData/
 | 目录 | 是否托管 | 是否纳入备份 | 说明 |
 |---|---|---|---|
 | `library/books/` | 是 | 是 | 书籍原文件 |
-| `library/attachments/` | 是 | 是 | 文档引用的通用附件 |
+| `library/attachments/` | 是 | 是 | 文档图片与通用附件；文档图片按 SHA-256 命名 |
 | `library/covers/` | 是 | 是 | 持久化封面 |
 | `library/backgrounds/` | 是 | 是 | 阅读器背景图 |
 | `library/exports/` | 是 | 否 | 用户导出的中间产物 |
@@ -71,6 +73,13 @@ AppData/
 4. 数据库事务写入元数据。
 5. 事务失败：删除正式文件；删除失败则写入 `pending_cleanup` 任务。
 6. 删除文件失败：写入 `pending_cleanup` 任务，后台重试。
+
+文档资源额外规则：
+
+- 上传图片先写文件，再插入 `document_assets`；数据库写入失败时清理新文件或写 `pending_cleanup`。
+- 软删除文档不删除图片，保证恢复后仍可用。
+- 彻底删除文档：先收集 `document_assets.relative_path`，数据库事务删除版本 / 资源行 / 文档行；提交后按引用计数删除物理文件，仍被其他文档引用时保留。
+- 每次保存不立即回收图片，避免撤销或恢复旧版本后出现坏图。
 
 导入选择「文件先提交、数据库后写」而不是相反，是为了避免数据库记录指向不存在的文件。代价是崩溃时可能留下孤儿文件，但不会产生坏记录，孤儿文件可由清理任务处理。
 
@@ -105,6 +114,13 @@ AppData/
 - 导入先生成随机 `.tmp`，哈希与大小校验通过后才 `rename` 到正式路径；失败清理临时文件。
 
 测试覆盖：路径穿越拒绝、相对路径解析、哈希稳定、导入复制、导入越界拒绝、临时文件丢弃、EPUB 元数据/NAV/NCX 解析、TXT 元数据/章节/GB18030 回退、PDF 头校验、重复导入拦截、解析失败无残留。
+
+### 7.1 M4 写作存储计划（未实现）
+
+- 新增 `document_assets` 读写：上传、按文档列出、按路径引用计数、彻底删除。
+- 新增 `PendingCleanupRepository`，把 `FileStorageService::remove_or_queue` 中的 SQL 收敛到 repository。
+- 文档图片路径必须通过 `resolve_in_library`；只接受 `attachments/` 开头。
+- 文档版本与图片清理的测试使用临时目录，不触碰用户资料库。
 
 ## 8. 设置存储
 

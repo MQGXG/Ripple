@@ -32,7 +32,7 @@
 - 配置 Rust 日志和统一错误处理。
 - 建立 Windows 开发与打包流程。
 - 配置 lint、format 和测试。
-- 完成 M0 spike：中文 IME、Markdown 往返、自定义节点、IPC 往返、E2E 可行性，见 [SPIKES.md](SPIKES.md)。
+- M0 spike 记录见 [SPIKES.md](SPIKES.md)；中文 IME 与 Markdown 往返调整到 M4 阶段 5 作为门禁执行，不在 M0 阻塞；自定义节点、IPC 往返与 E2E 可行性按 SPIKES 现状继续跟踪。
 
 **验收**：Windows 开发环境可启动，前后端 IPC 可通信。
 
@@ -75,13 +75,16 @@
 
 ## M4：写作系统
 
-- 集成 TipTap。
-- 实现文档 CRUD 与文件夹。
-- 实现自动保存与保存状态。
-- 实现基础版本历史。
-- 实现 Markdown 导入与导出。
+> 进度：方案设计完成，待实现。`WriterPage.vue` 仍为占位；TipTap 未安装；无 document repository / service / command。V1 方案见 [WRITER.md](WRITER.md)、[DATABASE.md](DATABASE.md)、[IPC_API.md](IPC_API.md)、[FRONTEND.md](FRONTEND.md)。结论：现有 `documents` / `document_folders` / `document_versions` / `document_assets` 表足够，**不新增 migration**；版本自动/手动通过 `document_versions.change_summary` 是否为 `NULL` 区分。实现按 M4.1 基础闭环、M4.2 版本 / 图片 / 回收站两阶段推进，每阶段独立验收与回滚。
 
-**验收**：文档可创建、编辑、保存、重新打开，内容不丢失。
+- 集成 TipTap 3，封装在 `EditorAdapter` 后；源码模式与 CodeMirror 延后。
+- 实现文档与文件夹 CRUD、移动、软删除、恢复与彻底删除。
+- 实现自动保存、保存状态与 `revision` 乐观并发控制。
+- 实现基础版本历史：初始版本、手动快照、10 分钟自动快照、恢复生成新版本。
+- 实现 Markdown 导入与导出，无法转换的语法显式提示。
+- 实现文档图片写入 `library/attachments/` 与 `document_assets`，彻底删除时按引用计数清理。
+
+**验收**：文档可创建、编辑、保存、重新打开，内容不丢失；版本可恢复；Markdown 与图片主路径可用。
 
 ## M5：搜索、备份与发布
 

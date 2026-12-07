@@ -98,7 +98,9 @@
 
 `id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`created_at`、`updated_at`、`deleted_at`
 
-`revision` 用于自动保存的乐观锁：每次成功保存递增，旧版本写入被拒绝。
+`revision` 用于自动保存的乐观锁：每次成功保存递增，旧版本写入被拒绝。保存时 `content_json`、`content_text`、`word_count`、`revision`、`updated_at` 必须在同一事务内更新。
+
+`content_text` 与 `word_count` 由服务端从 `content_json` 派生，前端不直接写入：文本节点拼接，块级节点之间换行，硬换行转 `\n`，图片取 alt 文本；字数按 CJK 字符逐字、连续字母 / 数字串按 1 个词统计，忽略空白与标点。内容 JSON 上限 10 MB，派生文本上限 2,000,000 字符。
 
 TipTap 内容使用合法的空文档结构作为默认值：
 
@@ -108,9 +110,50 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 不要用 `{}` 作为默认 TipTap 文档内容。
 
+文档软删除只写 `deleted_at`；恢复清除 `deleted_at`；彻底删除要求文档已在回收站，并在同一事务内删除版本 / 资源行与文档行。重命名与移动只更新元数据，不递增 `revision`。
+
 ### `document_versions`
 
 `id`、`document_id`、`version_number`、`content_json`、`content_text`、`created_at`、`change_summary`
+
+- 版本号从 1 开始，按 `MAX(version_number) + 1` 生成；`UNIQUE(document_id, version_number)` 兜底。
+- `change_summary = NULL` 表示自动快照；非空表示初始版本、手动快照或恢复版本。手动快照必须写入非空 summary。
+- 初始版本：`'初始版本'`；手动快照默认 `'手动快照'`；恢复版本 `'恢复自版本 N'`。
+- 自动快照：保存成功后，距最近自动快照 ≥ 10 分钟且内容与最近版本不同时写入。
+- 保留：自动版本最近 20 个；非自动版本合计最近 50 个。
+- 恢复版本时生成新版本，不覆盖历史。
+- 保存正文与自动快照不在同一事务：正文保存优先提交，自动快照 best-effort；手动快照与恢复版本各自使用独立事务，恢复时文档更新与版本插入必须同一事务。
+
+### `document_assets`
+
+`id`、`document_id`、`relative_path`、`mime_type`、`created_at`
+
+- 图片写入 `library/attachments/<sha256>.<ext>`，元数据写入本表。
+- 同一文档同一路径只保留一行。
+- 软删除文档时保留资源；彻底删除时删除数据库行，并按 `relative_path` 做引用计数，只有没有其他文档引用时才删除物理文件。
+- 文件删除失败不能只删数据库记录，必须写入 `pending_cleanup`。
+- 每次保存不立即回收图片，避免撤销或恢复旧版本后出现坏图。
+
+### `document_folders`
+
+`id`、`parent_id`、`name`、`order_index`、`created_at`、`updated_at`
+
+- V1 支持最多 3 层嵌套；`parent_id` 为空表示根文件夹。
+- 同一父级下名称大小写不敏感去重。
+- 删除文件夹时，其子树内所有文档先移动到未分组，再删除文件夹；不依赖 `ON DELETE SET NULL` 的隐式行为。
+- V1 不做拖拽排序与跨层移动，`order_index` 仅用于创建顺序。
+
+### 写作事务边界
+
+| 操作 | 事务边界 |
+|---|---|
+| 创建文档 | 文档 + 初始版本同一事务 |
+| 保存正文 | `content_json`、`content_text`、`word_count`、`revision`、`updated_at` 同一事务 |
+| 自动快照 | 正文提交后独立事务，best-effort |
+| 手动快照 | 校验 revision + 插入版本同一事务 |
+| 恢复版本 | 文档更新 + 插入新版本同一事务 |
+| 删除文件夹 | 移动子树文档到未分组 + 删除文件夹同一事务 |
+| 彻底删除文档 | 删除版本 / 资源行 / 文档行同一事务；提交后删除文件，失败写 `pending_cleanup` |
 
 ### `excerpts`
 
@@ -184,6 +227,7 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
+- **M4 写作结论**：现有 `documents`、`document_folders`、`document_versions`、`document_assets` 字段足够，V1 不新增 migration、不新增字段。版本自动 / 手动通过 `document_versions.change_summary` 是否为 `NULL` 区分。若后续需要显式 `kind` 或资源索引，再单独新增 `0010_writer.sql`，不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -192,7 +236,7 @@ V1 可评估：
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
-- 其中 `document_folders`、`documents`、`document_versions`、`document_assets`（M4 写作）、`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
+- 其中 `document_folders`、`documents`、`document_versions`、`document_assets`（M4 写作，方案已定、待实现）、`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。M4 四张表已确认不需要新 migration。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

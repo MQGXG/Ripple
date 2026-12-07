@@ -46,6 +46,16 @@ AppShell
 - 书库卡片使用 `BookCover`，有实际封面时显示封面，否则使用标题占位。
 - 书籍详情页与详情浮层支持选择 / 更换 / 移除封面；封面复制到 `library/covers/`，支持 PNG / JPG / WebP，最大 10 MB。
 
+### 1.0 WriterPage（M4 规划，未实现）
+
+写作页采用三栏布局：
+
+- 左侧：文件夹树（最多 3 层）、未分组、回收站、文档列表、标题搜索、新建入口。
+- 中间：TipTap 编辑器 + 工具栏 + 保存状态。
+- 右侧：版本历史抽屉，可手动快照与恢复。
+
+页面只做布局与组合；文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。当前 `WriterPage.vue` 仍是占位空状态。
+
 ### 1.1 设计 Token 与基础组件
 
 - 颜色只从 `src/styles/tokens.css` 的语义变量取，`src/styles/main.css` 用 `@theme inline` 映射为 Tailwind 工具类。
@@ -64,6 +74,8 @@ AppShell
 ## 2. Pinia Store 划分
 
 > 现状：`main.ts` 已注册 Pinia；`useReaderStore` 已落地，仅发布阅读器跨组件只读上下文（书籍、模式、进度快照），业务逻辑仍在页面与 composable。其余 Store 仍为目标规划。
+>
+> M4 首版不新增全局 `useWriterStore`：写作状态由 `WriterPage` + feature composable（文档工作区、自动保存、版本、Markdown）管理，避免过早全局化。若后续出现跨页面共享写作状态，再引入 Store。
 
 - `useAppStore`：应用初始化、全局状态。
 - `useLibraryStore`：书库列表、筛选与选择状态。
@@ -94,8 +106,10 @@ export async function invokeCommand<T>(
 export const Commands = {
   booksImport: 'books_import',
   booksList: 'books_list',
+  // M4 规划；当前尚未注册
   documentsCreate: 'documents_create',
   documentsUpdate: 'documents_update',
+  // M5 规划；当前尚未注册
   searchAll: 'search_all',
 } as const
 ```
@@ -120,36 +134,112 @@ export type ReaderLocator =
   | { type: 'pdf'; page: number; x?: number; y?: number }
   | { type: 'text'; chapter: number; offset: number }
 
-export interface Document {
+export interface DocumentFolder {
   id: string
+  parentId: string | null
+  name: string
+  sortOrder: number
+  documentCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DocumentSummary {
+  id: string
+  folderId: string | null
   title: string
+  wordCount: number
+  revision: number
+  preview: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface DocumentDetail extends DocumentSummary {
   contentJson: Record<string, unknown>
   contentText: string
-  updatedAt: string
+}
+
+export interface DocumentVersionSummary {
+  id: string
+  documentId: string
+  versionNumber: number
+  isAuto: boolean
+  changeSummary: string | null
+  preview: string
+  createdAt: string
 }
 ```
 
 前后端字段命名通过序列化规则统一：Rust snake_case、TypeScript camelCase，在 IPC 边界用 `#[serde(rename_all = "camelCase")]` 转换。
 
+### 4.1 写作前端模块（M4 规划）
+
+```text
+features/writer/
+├─ pages/WriterPage.vue
+├─ components/
+│  ├─ WriterSidebar.vue
+│  ├─ FolderTree.vue
+│  ├─ DocumentList.vue
+│  ├─ WriterToolbar.vue
+│  ├─ WriterEditor.vue
+│  ├─ SaveStatus.vue
+│  └─ VersionHistoryPanel.vue
+├─ composables/
+│  ├─ useWriterDocuments.ts
+│  ├─ useWriterAutoSave.ts
+│  ├─ useWriterVersions.ts
+│  └─ useWriterMarkdown.ts
+└─ services/
+   ├─ documents.ts
+   ├─ documentFolders.ts
+   ├─ documentVersions.ts
+   ├─ documentAssets.ts
+   └─ editor/
+      ├─ editorAdapter.ts
+      ├─ tiptapAdapter.ts
+      ├─ markdownConversion.ts
+      └─ extensions/DocumentImage.ts
+```
+
+约束：
+
+- 页面与业务层不直接 import TipTap；只依赖 `EditorAdapter`。
+- 图片节点只存 `attachments/` 相对路径，渲染时用 `libraryAssetUrl` 转换。
+- Markdown 转换在 feature service / adapter 内完成，页面不拼 IPC。
+- 所有 IPC 返回先经过 Zod 校验。
+
 ## 5. 自动保存 Composable
 
-`useAutoSave` 提供：
+`useWriterAutoSave` 提供：
 
 - `content`：当前内容。
 - `isDirty`：是否存在未保存修改。
 - `isSaving`：是否正在保存。
 - `lastSavedAt`：最近一次成功保存时间。
 - `saveError`：最近一次保存错误。
+- `conflict`：乐观锁冲突信息，含当前 `revision`。
 - `saveNow()`：立即保存。
+- `flush()`：离开页面 / 关闭窗口前强制保存。
+- `retry()`：失败后重试。
 - `markClean()`：确认当前内容已保存。
 
-实现必须处理 debounce、连续请求、组件卸载、窗口关闭和保存失败。
+实现规则：
+
+- 内容变化后 1000ms 防抖；连续输入时最长 5000ms 强制保存。
+- 保存队列串行执行，同一时间只允许一个请求；保存期间的新修改保持 dirty，完成后再保存。
+- 失焦、切换文档、离开路由、窗口关闭前触发 flush。
+- 保存失败不得清空编辑器内容；保留 dirty 状态并给出重试入口。
+- 冲突时停止自动保存，提示“重新加载最新版本”或“复制本地内容为新文档”，不静默覆盖。
 
 ### 乱序保护
 
-- 维护单调递增的请求序号，只接受最新序号的响应。
-- 或使用乐观锁版本号，后端拒绝旧版本写入。
 - 保存队列串行执行，避免并发覆盖。
+- 使用 `revision` 乐观锁；每次成功保存后更新 `baseRevision`。
+- 后端拒绝旧 revision 写入；前端只接受最新一次保存结果。
+- 不依赖时间戳判断顺序。
 
 ## 6. 目录约定
 
@@ -163,3 +253,13 @@ export interface Document {
 - 视图状态留在组件内。
 - 跨页面共享状态进 Pinia。
 - 服务端数据以 store 缓存 + service 刷新，不在组件里各调各的。
+
+## 8. 编辑器与 Markdown 前端边界
+
+- `EditorAdapter` 是页面唯一可见的编辑器接口；`tiptapAdapter.ts` 是唯一直接依赖 TipTap 的文件。
+- 工具栏只调用适配层命令，不读取 TipTap 内部状态。
+- 图片上传流程：平台对话框选文件 → `documents_upload_asset` → 适配层插入图片节点（相对路径）。
+- Markdown 导入：`documents_read_markdown` 取原文 → 适配层转换为 TipTap JSON → 显示损失警告 → `documents_create` 一次入库。
+- Markdown 导出：适配层从当前 TipTap JSON 生成 Markdown → 显示损失 / 图片未打包警告 → `documents_export_markdown` 写出。
+- 不抓取远程 Markdown 图片；本地相对图片 V1 不自动复制，需重新插入。
+- 源码模式与 CodeMirror 不进 V1 首版。

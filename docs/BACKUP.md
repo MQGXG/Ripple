@@ -9,7 +9,7 @@
 
 - SQLite 数据库。
 - 托管书籍文件。
-- 附件。
+- 附件与文档图片（`library/attachments/`）。
 - 封面、阅读器背景图等需要持久化的资源（`library/covers/`、`library/backgrounds/`）。
 - 必要的应用配置。
 
