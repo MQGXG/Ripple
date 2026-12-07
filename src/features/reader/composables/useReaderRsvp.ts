@@ -33,7 +33,7 @@ interface ReaderRsvpOptions {
   updatePreferences: (patch: Partial<ReaderPreferences>) => void
   autoScrollActive: { readonly value: boolean }
   stopAutoScroll: () => void
-  paragraphMode: { readonly value: boolean }
+  isParagraphMode: () => boolean
   exitParagraphMode: () => void
   engine: RsvpEngine
   epubTocLabel: (sectionIndex: number) => string | undefined
@@ -56,7 +56,7 @@ export function useReaderRsvp(options: ReaderRsvpOptions) {
     updatePreferences,
     autoScrollActive,
     stopAutoScroll,
-    paragraphMode,
+    isParagraphMode,
     exitParagraphMode,
     engine,
     epubTocLabel,
@@ -225,7 +225,7 @@ export function useReaderRsvp(options: ReaderRsvpOptions) {
     }
 
     if (autoScrollActive.value) stopAutoScroll()
-    if (paragraphMode.value) exitParagraphMode()
+    if (isParagraphMode()) exitParagraphMode()
 
     active.value = true
     paused.value = false

@@ -32,7 +32,7 @@ function setup(mode: 'epub' | 'text' | 'pdf' = 'text') {
       updatePreferences: vi.fn(),
       autoScrollActive: ref(false),
       stopAutoScroll,
-      paragraphMode: ref(false),
+      isParagraphMode: () => false,
       exitParagraphMode,
       engine: {
         sectionCount: () => 3,

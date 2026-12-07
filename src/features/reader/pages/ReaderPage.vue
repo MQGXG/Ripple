@@ -21,6 +21,7 @@ import { useReaderEngine } from '@/features/reader/composables/useReaderEngine'
 import { useReaderChrome } from '@/features/reader/composables/useReaderChrome'
 import { useReaderRuler } from '@/features/reader/composables/useReaderRuler'
 import { useReaderSelection } from '@/features/reader/composables/useReaderSelection'
+import { useReaderParagraphMode } from '@/features/reader/composables/useReaderParagraphMode'
 import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
@@ -98,11 +99,6 @@ const pdfViewer = ref<HTMLDivElement | null>(null)
 const textChapters = ref<TextChapter[]>([])
 const textSource = ref('')
 const textChapterIndex = ref(0)
-const paragraphMode = ref(false)
-const paragraphIndex = ref(0)
-const paragraphSection = ref(0)
-const paragraphItems = ref<ReaderParagraph[]>([])
-const paragraphLoading = ref(false)
 const textPercent = ref(0)
 const pdfPage = ref(1)
 const pdfPageCount = ref(0)
@@ -626,8 +622,8 @@ const {
   updatePreferences,
   autoScrollActive,
   stopAutoScroll,
-  paragraphMode,
-  exitParagraphMode,
+  isParagraphMode: () => paragraphMode.value,
+  exitParagraphMode: () => exitParagraphMode(),
   engine: {
     sectionCount: () => adapter.sectionCount(),
     sectionItems: () => adapter.sectionItems(),
@@ -736,6 +732,34 @@ const textParagraphs = computed(() =>
     segments: buildTextSegments(paragraph, currentTextHighlights.value, textSearchRange.value),
   })),
 )
+
+const {
+  active: paragraphMode,
+  index: paragraphIndex,
+  items: paragraphItems,
+  loading: paragraphLoading,
+  toggle: toggleParagraphMode,
+  exit: exitParagraphMode,
+  next: nextParagraph,
+  previous: prevParagraph,
+} = useReaderParagraphMode({
+  mode,
+  textViewer,
+  textChapters,
+  textChapterIndex,
+  textParagraphs,
+  engine: {
+    listParagraphs: (sectionIndex) => adapter.listParagraphs(sectionIndex),
+    displayCfi: (cfi) => adapter.displayCfi(cfi),
+    currentSectionIndex: () => adapter.currentSectionIndex(),
+    sectionCount: () => adapter.sectionCount(),
+  },
+  setTextChapter,
+  showNotice,
+  autoScrollActive,
+  stopAutoScroll,
+})
+
 const textReaderParagraphs = computed<ReaderParagraph[]>(() =>
   textParagraphs.value.map((paragraph, index) => ({
     id: `text-${textChapterIndex.value}-${index}-${paragraph.start}`,
@@ -1474,175 +1498,6 @@ async function setTextChapter(index: number, offset: number) {
   }
 
   updateTextProgress()
-}
-
-function currentTextParagraphIndex(): number {
-  const container = textViewer.value
-
-  if (!container) return 0
-
-  const elements = [...container.querySelectorAll<HTMLElement>('p[data-text-start]')]
-
-  if (elements.length === 0) return 0
-
-  const targetTop = container.getBoundingClientRect().top + container.clientHeight * 0.35
-  let index = 0
-
-  elements.forEach((element, elementIndex) => {
-    if (element.getBoundingClientRect().top <= targetTop) index = elementIndex
-  })
-
-  return index
-}
-
-function focusTextParagraph(index: number) {
-  const paragraph = textParagraphs.value[index]
-
-  if (!paragraph) return
-
-  const element = textViewer.value?.querySelector<HTMLElement>(
-    `p[data-text-start="${paragraph.start}"]`,
-  )
-  element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-}
-
-async function loadEpubParagraphs(sectionIndex: number, index: number) {
-  if (mode.value !== 'epub') return
-
-  paragraphLoading.value = true
-
-  try {
-    paragraphSection.value = sectionIndex
-    paragraphItems.value = await adapter.listParagraphs(sectionIndex)
-
-    const clamped = Math.min(
-      Math.max(0, index),
-      Math.max(0, paragraphItems.value.length - 1),
-    )
-    paragraphIndex.value = clamped
-
-    const item = paragraphItems.value[clamped]
-
-    if (item?.cfi) await adapter.displayCfi(item.cfi)
-  } finally {
-    paragraphLoading.value = false
-  }
-}
-
-async function toggleParagraphMode() {
-  if (paragraphMode.value) {
-    exitParagraphMode()
-    return
-  }
-
-  if (mode.value === 'pdf') {
-    showNotice('PDF 暂不支持段落模式')
-    return
-  }
-
-  if (autoScrollActive.value) stopAutoScroll()
-
-  paragraphMode.value = true
-
-  if (mode.value === 'text') {
-    paragraphSection.value = textChapterIndex.value
-    paragraphIndex.value = currentTextParagraphIndex()
-    await nextTick()
-    focusTextParagraph(paragraphIndex.value)
-    return
-  }
-
-  if (mode.value === 'epub') {
-    const section = adapter.currentSectionIndex()
-    await loadEpubParagraphs(section >= 0 ? section : 0, 0)
-  }
-}
-
-function exitParagraphMode() {
-  paragraphMode.value = false
-  paragraphLoading.value = false
-}
-
-async function nextParagraph() {
-  if (paragraphLoading.value) return
-
-  if (mode.value === 'text') {
-    if (paragraphIndex.value + 1 < textParagraphs.value.length) {
-      paragraphIndex.value += 1
-      focusTextParagraph(paragraphIndex.value)
-      return
-    }
-
-    if (textChapterIndex.value < textChapters.value.length - 1) {
-      await setTextChapter(textChapterIndex.value + 1, 0)
-      paragraphSection.value = textChapterIndex.value
-      paragraphIndex.value = 0
-      await nextTick()
-      focusTextParagraph(0)
-      return
-    }
-
-    showNotice('已到末尾')
-    return
-  }
-
-  if (mode.value === 'epub') {
-    if (paragraphIndex.value + 1 < paragraphItems.value.length) {
-      paragraphIndex.value += 1
-      const item = paragraphItems.value[paragraphIndex.value]
-
-      if (item?.cfi) await adapter.displayCfi(item.cfi)
-      return
-    }
-
-    if (paragraphSection.value + 1 < adapter.sectionCount()) {
-      await loadEpubParagraphs(paragraphSection.value + 1, 0)
-      return
-    }
-
-    showNotice('已到末尾')
-  }
-}
-
-async function prevParagraph() {
-  if (paragraphLoading.value) return
-
-  if (mode.value === 'text') {
-    if (paragraphIndex.value > 0) {
-      paragraphIndex.value -= 1
-      focusTextParagraph(paragraphIndex.value)
-      return
-    }
-
-    if (textChapterIndex.value > 0) {
-      await setTextChapter(textChapterIndex.value - 1, 0)
-      paragraphSection.value = textChapterIndex.value
-      paragraphIndex.value = Math.max(0, textParagraphs.value.length - 1)
-      await nextTick()
-      focusTextParagraph(paragraphIndex.value)
-      return
-    }
-
-    showNotice('已到开头')
-    return
-  }
-
-  if (mode.value === 'epub') {
-    if (paragraphIndex.value > 0) {
-      paragraphIndex.value -= 1
-      const item = paragraphItems.value[paragraphIndex.value]
-
-      if (item?.cfi) await adapter.displayCfi(item.cfi)
-      return
-    }
-
-    if (paragraphSection.value > 0) {
-      await loadEpubParagraphs(paragraphSection.value - 1, Number.MAX_SAFE_INTEGER)
-      return
-    }
-
-    showNotice('已到开头')
-  }
 }
 
 function locateCurrentChapter() {
