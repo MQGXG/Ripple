@@ -23,6 +23,7 @@ import { useReaderChrome } from '@/features/reader/composables/useReaderChrome'
 import { useReaderRuler } from '@/features/reader/composables/useReaderRuler'
 import { useReaderSelection } from '@/features/reader/composables/useReaderSelection'
 import { useReaderParagraphMode } from '@/features/reader/composables/useReaderParagraphMode'
+import { useReaderPanels } from '@/features/reader/composables/useReaderPanels'
 import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
@@ -42,10 +43,7 @@ import TermHighlightEditDialog from '@/features/reader/components/TermHighlightE
 import ReaderNoteComposer from '@/features/reader/components/ReaderNoteComposer.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
-import type {
-  ReaderExcerptItem,
-  ReaderSidebarTab,
-} from '@/features/reader/components/readerSidebarTypes'
+import type { ReaderExcerptItem } from '@/features/reader/components/readerSidebarTypes'
 import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import { useReaderAutoScroll } from '@/features/reader/composables/useReaderAutoScroll'
@@ -88,8 +86,6 @@ const windowBoundsKey = companion ? 'companion' : bookId.value
 
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
-const sidebarOpen = ref(false)
-const sidebarTab = ref<ReaderSidebarTab>('toc')
 const viewer = ref<HTMLDivElement | null>(null)
 const pageRef = ref<HTMLElement | null>(null)
 const textViewer = ref<HTMLDivElement | null>(null)
@@ -103,10 +99,7 @@ const pdfPageCount = ref(0)
 const pdfOutline = ref<ReaderTocItem[]>([])
 const pdfPageInput = ref('1')
 const pdfMetadata = ref<PdfMetadata | null>(null)
-const pdfInfoOpen = ref(false)
 const selectionColor = ref<HighlightColorName>('yellow')
-const readerSettingsOpen = ref(false)
-const moreMenuOpen = ref(false)
 const { notice, showNotice, cleanup: cleanupNotice } = useReaderNotice()
 
 const { effectiveTheme } = useAppearance()
@@ -149,7 +142,7 @@ const {
 } = useReaderChrome({
   preferences,
   updatePreferences,
-  hasOpenPanel: hasOpenReaderPanel,
+  hasOpenPanel: () => hasOpenPanel(),
 })
 
 const {
@@ -429,7 +422,7 @@ const {
   locatorOf: selectionLocator,
   cancelSelection,
   showNotice,
-  openSearch,
+  openSearch: () => openSearch(),
   setSearchQuery: (query) => {
     searchQuery.value = query
   },
@@ -795,6 +788,41 @@ const {
   stopAutoScroll,
 })
 
+const {
+  sidebarOpen,
+  sidebarTab,
+  readerSettingsOpen,
+  moreMenuOpen,
+  pdfInfoOpen,
+  hasOpenPanel,
+  openSidebar,
+  toggleSidebar,
+  toggleReaderSettings,
+  toggleMoreMenu,
+  openPdfInfo,
+  openSearch,
+  toggleSearch,
+  closeTopLayer,
+} = useReaderPanels({
+  mode,
+  chapterRulesOpen,
+  termHighlightsOpen,
+  searchOpen,
+  rsvpActive,
+  paragraphMode,
+  autoScrollActive,
+  selection,
+  preferences,
+  openSearchPanel,
+  closeSearch,
+  revealChrome,
+  scheduleChromeHide,
+  exitRsvp,
+  exitParagraphMode,
+  stopAutoScroll,
+  cancelSelection,
+})
+
 const textReaderParagraphs = computed<ReaderParagraph[]>(() =>
   textParagraphs.value.map((paragraph, index) => ({
     id: `text-${textChapterIndex.value}-${index}-${paragraph.start}`,
@@ -1019,13 +1047,6 @@ function rotatePdf() {
   updatePreferences({ pdfRotation: preferences.value.pdfRotation + 90 })
 }
 
-function openPdfInfo() {
-  if (mode.value !== 'pdf') return
-
-  moreMenuOpen.value = false
-  pdfInfoOpen.value = true
-}
-
 function applyTermColoring() {
   if (mode.value === 'text' && textViewer.value) {
     applyContentColors(textViewer.value, termHighlights.value, contentColorSettings.value)
@@ -1154,69 +1175,6 @@ function handlePdfLocation(location: ReaderLocation) {
   scheduleSave(location)
 }
 
-function hasOpenReaderPanel(): boolean {
-  return (
-    readerSettingsOpen.value ||
-    sidebarOpen.value ||
-    chapterRulesOpen.value ||
-    moreMenuOpen.value ||
-    pdfInfoOpen.value ||
-    termHighlightsOpen.value ||
-    searchOpen.value
-  )
-}
-
-function openSidebar(tab: ReaderSidebarTab) {
-  sidebarTab.value = tab
-  sidebarOpen.value = true
-  readerSettingsOpen.value = false
-  revealChrome()
-}
-
-function toggleSidebar(tab: ReaderSidebarTab = sidebarTab.value) {
-  if (sidebarOpen.value && sidebarTab.value === tab) {
-    sidebarOpen.value = false
-    return
-  }
-
-  openSidebar(tab)
-}
-
-function toggleReaderSettings() {
-  readerSettingsOpen.value = !readerSettingsOpen.value
-
-  if (readerSettingsOpen.value) {
-    sidebarOpen.value = false
-    moreMenuOpen.value = false
-    revealChrome()
-  }
-}
-
-function toggleMoreMenu() {
-  moreMenuOpen.value = !moreMenuOpen.value
-
-  if (moreMenuOpen.value) {
-    revealChrome()
-  }
-}
-
-function openSearch() {
-  openSearchPanel()
-  sidebarOpen.value = false
-  readerSettingsOpen.value = false
-  chapterRulesOpen.value = false
-  moreMenuOpen.value = false
-  revealChrome()
-}
-
-function toggleSearch() {
-  if (searchOpen.value) {
-    closeSearch()
-  } else {
-    openSearch()
-  }
-}
-
 function toggleReadingRuler() {
   updatePreferences({ readingRuler: !preferences.value.readingRuler })
 }
@@ -1233,39 +1191,6 @@ function handleReaderPointerLeave() {
 
 function handleReaderPointerEnter() {
   if (companion) companionDimmed.value = false
-}
-
-function closeTopLayer() {
-  if (rsvpActive.value) {
-    exitRsvp()
-    return
-  }
-
-  if (termHighlightsOpen.value) {
-    termHighlightsOpen.value = false
-  } else if (pdfInfoOpen.value) {
-    pdfInfoOpen.value = false
-  } else if (searchOpen.value) {
-    closeSearch()
-  } else if (moreMenuOpen.value) {
-    moreMenuOpen.value = false
-  } else if (chapterRulesOpen.value) {
-    chapterRulesOpen.value = false
-  } else if (readerSettingsOpen.value) {
-    readerSettingsOpen.value = false
-  } else if (sidebarOpen.value) {
-    sidebarOpen.value = false
-  } else if (selection.value) {
-    cancelSelection()
-  } else if (paragraphMode.value) {
-    exitParagraphMode()
-  } else if (autoScrollActive.value) {
-    stopAutoScroll()
-  }
-
-  if (!preferences.value.chromePinned) {
-    scheduleChromeHide(200)
-  }
 }
 
 function highlightFill(name: string | null): string {
@@ -1536,7 +1461,7 @@ watch(
 )
 
 watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, pdfInfoOpen, termHighlightsOpen, searchOpen], () => {
-  if (hasOpenReaderPanel()) {
+  if (hasOpenPanel()) {
     revealChrome()
   } else if (!preferences.value.chromePinned) {
     scheduleChromeHide(500)
