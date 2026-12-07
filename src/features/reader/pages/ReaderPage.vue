@@ -33,7 +33,7 @@ import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vu
 import ReaderFooter from '@/features/reader/components/ReaderFooter.vue'
 import ReaderHeader from '@/features/reader/components/ReaderHeader.vue'
 import ReaderRulerOverlay from '@/features/reader/components/ReaderRulerOverlay.vue'
-import ReaderTextBody from '@/features/reader/components/ReaderTextBody.vue'
+import ReaderViewport from '@/features/reader/components/ReaderViewport.vue'
 import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
@@ -56,8 +56,8 @@ import {
   isTauriRuntime,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
-import type { ReaderCommand } from '@/features/reader/services/readerCommands'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
+import { useReaderCommands } from '@/features/reader/composables/useReaderCommands'
 import { useReaderBookmarks } from '@/features/reader/composables/useReaderBookmarks'
 import { useReaderNotes } from '@/features/reader/composables/useReaderNotes'
 import { useReaderStats } from '@/features/reader/composables/useReaderStats'
@@ -1340,228 +1340,71 @@ function locateCurrentChapter() {
   sidebarTab.value = 'toc'
 }
 
-const readerCommands = computed<ReaderCommand[]>(() => [
-  {
-    id: 'reader.nextPage',
-    label: '下一页',
-    keys: ['ArrowRight', 'PageDown'],
-    when: () =>
-      !readerSettingsOpen.value &&
-      !chapterRulesOpen.value &&
-      !moreMenuOpen.value &&
-      !pdfInfoOpen.value &&
-      !termHighlightsOpen.value &&
-      !selection.value,
-    run: nextPage,
+const { commands: readerCommands } = useReaderCommands({
+  state: {
+    readerSettingsOpen,
+    chapterRulesOpen,
+    moreMenuOpen,
+    pdfInfoOpen,
+    termHighlightsOpen,
+    selection,
+    mode,
+    preferences,
+    companion,
+    detached,
+    rsvpActive,
+    paragraphMode,
+    autoScrollActive,
+    autoScrollPaused,
+    canAutoScroll,
+    companionAlwaysOnTop,
+    companionSkipTaskbar,
+    companionDimOnLeave,
   },
-  {
-    id: 'reader.prevPage',
-    label: '上一页',
-    keys: ['ArrowLeft', 'PageUp'],
-    when: () =>
-      !readerSettingsOpen.value &&
-      !chapterRulesOpen.value &&
-      !moreMenuOpen.value &&
-      !pdfInfoOpen.value &&
-      !termHighlightsOpen.value &&
-      !selection.value,
-    run: prevPage,
-  },
-  {
-    id: 'reader.toggleSidebar',
-    label: '切换侧栏',
-    keys: ['Mod+B'],
-    run: toggleSidebar,
-  },
-  {
-    id: 'reader.toggleSettings',
-    label: '阅读设置',
-    keys: ['Mod+,'],
-    run: toggleReaderSettings,
-  },
-  {
-    id: 'reader.search',
-    label: '搜索本书',
-    keys: ['Mod+F'],
-    run: toggleSearch,
-  },
-  {
-    id: 'reader.toggleRuler',
-    label: preferences.value.readingRuler ? '关闭阅读尺' : '开启阅读尺',
-    keys: [],
-    run: toggleReadingRuler,
-  },
-  {
-    id: 'reader.toggleFullscreen',
-    label: '全屏',
-    keys: ['F11'],
-    run: () => {
+  actions: {
+    nextPage,
+    prevPage,
+    toggleSidebar: () => toggleSidebar(),
+    toggleReaderSettings,
+    toggleSearch,
+    toggleReadingRuler,
+    toggleFullscreen: () => {
       void toggleFullscreen()
     },
-  },
-  {
-    id: 'reader.openChapterRules',
-    label: '章节规则',
-    keys: [],
-    when: () => mode.value === 'text',
-    run: () => {
-      chapterRulesOpen.value = true
+    zoomPdf,
+    updatePreferences,
+    rotatePdf,
+    openPdfInfo,
+    openTermHighlights,
+    toggleChromePin,
+    exitRsvp,
+    startRsvp: () => {
+      void startRsvp()
     },
-  },
-  {
-    id: 'reader.pdfZoomIn',
-    label: '放大 PDF',
-    keys: [],
-    when: () => mode.value === 'pdf',
-    run: () => zoomPdf(1),
-  },
-  {
-    id: 'reader.pdfZoomOut',
-    label: '缩小 PDF',
-    keys: [],
-    when: () => mode.value === 'pdf',
-    run: () => zoomPdf(-1),
-  },
-  {
-    id: 'reader.pdfZoomReset',
-    label: 'PDF 适应宽度',
-    keys: [],
-    when: () => mode.value === 'pdf' && preferences.value.pdfZoom !== 1,
-    run: () => updatePreferences({ pdfZoom: 1 }),
-  },
-  {
-    id: 'reader.pdfRotate',
-    label: '旋转 PDF 90°',
-    keys: [],
-    when: () => mode.value === 'pdf',
-    run: rotatePdf,
-  },
-  {
-    id: 'reader.pdfInfo',
-    label: 'PDF 信息',
-    keys: [],
-    when: () => mode.value === 'pdf',
-    run: openPdfInfo,
-  },
-  {
-    id: 'reader.termHighlights',
-    label: '内容上色',
-    keys: [],
-    when: () => mode.value !== null,
-    run: openTermHighlights,
-  },
-  {
-    id: 'reader.toggleChromePin',
-    label: preferences.value.chromePinned ? '取消固定工具栏' : '固定工具栏',
-    keys: [],
-    run: toggleChromePin,
-  },
-  {
-    id: 'reader.rsvp',
-    label: rsvpActive.value ? '退出快读' : '快读',
-    keys: [],
-    when: () => mode.value === 'text' || mode.value === 'epub',
-    run: () => {
-      if (rsvpActive.value) exitRsvp()
-      else void startRsvp()
-    },
-  },
-  {
-    id: 'reader.paragraphMode',
-    label: paragraphMode.value ? '退出段落模式' : '段落模式',
-    keys: [],
-    when: () => mode.value === 'text' || mode.value === 'epub',
-    run: () => {
-      if (rsvpActive.value) exitRsvp(false)
+    toggleParagraphMode: () => {
       void toggleParagraphMode()
     },
-  },
-  {
-    id: 'reader.autoScroll',
-    label: autoScrollActive.value
-      ? autoScrollPaused.value
-        ? '继续自动滚动'
-        : '暂停自动滚动'
-      : '自动滚动',
-    keys: [],
-    when: () => canAutoScroll.value,
-    run: () => {
-      if (!autoScrollActive.value) {
-        if (rsvpActive.value) exitRsvp(false)
-        if (paragraphMode.value) exitParagraphMode()
-        startAutoScroll()
-      } else {
-        toggleAutoScroll()
-      }
+    exitParagraphMode,
+    startAutoScroll,
+    toggleAutoScroll,
+    openChapterRules: () => {
+      chapterRulesOpen.value = true
     },
-  },
-  {
-    id: 'reader.toggleFlow',
-    label: preferences.value.readerFlow === 'scrolled' ? '翻页阅读' : '滚动阅读',
-    keys: [],
-    when: () => mode.value === 'epub',
-    run: () => {
-      updatePreferences({
-        readerFlow: preferences.value.readerFlow === 'scrolled' ? 'paginated' : 'scrolled',
-      })
-    },
-  },
-  {
-    id: 'reader.companionTop',
-    label: companionAlwaysOnTop.value ? '取消置顶' : '窗口置顶',
-    keys: [],
-    when: () => companion,
-    run: toggleCompanionAlwaysOnTop,
-  },
-  {
-    id: 'reader.companionTaskbar',
-    label: companionSkipTaskbar.value ? '显示任务栏图标' : '隐藏任务栏图标',
-    keys: [],
-    when: () => companion,
-    run: toggleCompanionSkipTaskbar,
-  },
-  {
-    id: 'reader.companionDim',
-    label: companionDimOnLeave.value ? '关闭离开弱化' : '开启离开弱化',
-    keys: [],
-    when: () => companion,
-    run: toggleCompanionDimOnLeave,
-  },
-  {
-    id: 'reader.openCompanion',
-    label: '伴读窗',
-    keys: [],
-    when: () => !companion && mode.value !== null,
-    run: () => {
+    toggleCompanionAlwaysOnTop,
+    toggleCompanionSkipTaskbar,
+    toggleCompanionDimOnLeave,
+    openCompanion: () => {
       void openCompanion()
     },
-  },
-  {
-    id: 'reader.openWindow',
-    label: '独立阅读窗',
-    keys: [],
-    when: () => !detached && mode.value !== null,
-    run: () => {
+    openDetachedWindow: () => {
       void openDetachedWindow()
     },
-  },
-  {
-    id: 'reader.dockWindow',
-    label: '收回主窗',
-    keys: [],
-    when: () => detached,
-    run: () => {
+    dockToMainWindow: () => {
       void dockToMainWindow()
     },
+    closeTopLayer,
   },
-  {
-    id: 'reader.escape',
-    label: '关闭浮层',
-    keys: ['Escape'],
-    allowInEditable: true,
-    run: closeTopLayer,
-  },
-])
+})
 
 const { moreMenuItems, onMoreSelect } = useReaderCommandBridge({
   commands: readerCommands,
@@ -1933,78 +1776,38 @@ onUnmounted(() => {
       class="relative min-h-0 flex-1 transition-[padding-left] duration-300"
       :class="sidebarOpen ? 'pl-80' : ''"
     >
-      <div v-if="mode === 'epub' || mode === null" ref="viewer" class="h-full w-full"></div>
-
-      <div
-        v-else-if="mode === 'pdf'"
-        ref="pdfViewer"
-        class="h-full overflow-auto px-4"
-        :class="{
-          'reader-hide-scrollbar': preferences.hideScrollbar,
-          'bg-pdf': !backgroundActive,
-        }"
-        :style="pdfViewerStyle"
-        @scroll.passive="onPdfScroll"
-        @wheel="onPdfViewerWheel"
-        @pointerdown="pauseAutoScrollOnInteraction"
-        @mouseup="capturePdfSelection"
-        @keyup="capturePdfSelection"
-      ></div>
-
-      <div
-        v-else
-        class="flex h-full min-h-0 flex-col"
-        :style="{ paddingTop: `${chromeTopInset}px` }"
-      >
-        <div
-          v-if="preferences.stickyChapterTitle"
-          class="shrink-0 border-b border-line/60"
-          :class="preferences.rulerDimStickyTitle ? '' : 'relative z-[16] bg-canvas'"
-          :style="{
-            paddingLeft: `${preferences.horizontalInset}px`,
-            paddingRight: `${preferences.horizontalInset}px`,
-            opacity:
-              preferences.readingRuler && preferences.rulerDimStickyTitle
-                ? preferences.rulerDimOpacity
-                : 1,
-            transition: preferences.rulerTransitionEnabled ? 'opacity 180ms ease' : undefined,
-          }"
-        >
-          <h2
-            class="mx-auto py-2 text-lg font-medium"
-            :style="{
-              color: 'var(--ripple-reader-heading)',
-              maxWidth: `${preferences.pageWidth}px`,
-            }"
-          >
-            {{ textChapters[textChapterIndex]?.title ?? '' }}
-          </h2>
-        </div>
-
-        <div
-          ref="textViewer"
-          data-text-viewer
-          class="min-h-0 flex-1 overflow-y-auto"
-          :class="{ 'reader-hide-scrollbar': preferences.hideScrollbar }"
-          :style="[textViewerStyle, textRulerMaskStyle]"
-          @scroll.passive="onTextScroll"
-          @wheel="onTextViewerWheel"
-          @pointerdown="pauseAutoScrollOnInteraction"
-          @mouseup="captureTextSelection"
-          @keyup="captureTextSelection"
-        >
-            <ReaderTextBody
-              :chapter-title="textChapters[textChapterIndex]?.title ?? ''"
-              :show-chapter-title="!preferences.stickyChapterTitle"
-              :page-width="preferences.pageWidth"
-              :paragraphs="textParagraphs"
-              :text-style="readerTextStyle"
-              :paragraph-spacing="preferences.paragraphSpacing"
-              :first-line-indent="preferences.firstLineIndent"
-              :highlight-fill="highlightFill"
-            />
-        </div>
-      </div>
+      <ReaderViewport
+      :mode="mode"
+      :hide-scrollbar="preferences.hideScrollbar"
+      :background-active="backgroundActive"
+      :sticky-chapter-title="preferences.stickyChapterTitle"
+      :reading-ruler="preferences.readingRuler"
+      :ruler-dim-sticky-title="preferences.rulerDimStickyTitle"
+      :ruler-dim-opacity="preferences.rulerDimOpacity"
+      :ruler-transition-enabled="preferences.rulerTransitionEnabled"
+      :page-width="preferences.pageWidth"
+      :horizontal-inset="preferences.horizontalInset"
+      :paragraph-spacing="preferences.paragraphSpacing"
+      :first-line-indent="preferences.firstLineIndent"
+      :chrome-top-inset="chromeTopInset"
+      :chapter-title="textChapters[textChapterIndex]?.title ?? ''"
+      :paragraphs="textParagraphs"
+      :text-viewer-style="textViewerStyle"
+      :text-ruler-mask-style="textRulerMaskStyle"
+      :reader-text-style="readerTextStyle"
+      :pdf-viewer-style="pdfViewerStyle"
+      :highlight-fill="highlightFill"
+      :set-viewer="(el) => (viewer = el)"
+      :set-pdf-viewer="(el) => (pdfViewer = el)"
+      :set-text-viewer="(el) => (textViewer = el)"
+      :on-text-scroll="onTextScroll"
+      :on-text-wheel="onTextViewerWheel"
+      :on-pause-auto-scroll="pauseAutoScrollOnInteraction"
+      :on-capture-text-selection="captureTextSelection"
+      :on-pdf-scroll="onPdfScroll"
+      :on-pdf-wheel="onPdfViewerWheel"
+      :on-capture-pdf-selection="capturePdfSelection"
+    />
 
       <ReaderSettingsPanel
         v-if="readerSettingsOpen"
