@@ -114,6 +114,17 @@ export const WriterWorkGroupSchema = z.object({
 
 export const WriterWorkGroupListSchema = z.array(WriterWorkGroupSchema)
 
+export const WriterFontSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  relativePath: z.string(),
+  format: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+})
+
+export const WriterFontListSchema = z.array(WriterFontSchema)
+
 export const DocumentDetailSchema = DocumentSummarySchema.extend({
   contentJson: z.record(z.string(), z.unknown()),
   contentText: z.string(),

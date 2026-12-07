@@ -390,6 +390,15 @@ export interface WriterWorkGroup {
   updatedAt: string
 }
 
+export interface WriterFont {
+  id: string
+  name: string
+  relativePath: string
+  format: string
+  sizeBytes: number
+  createdAt: string
+}
+
 export interface DocumentDetail extends DocumentSummary {
   contentJson: Record<string, unknown>
   contentText: string

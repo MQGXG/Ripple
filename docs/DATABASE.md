@@ -168,6 +168,16 @@ TipTap 内容使用合法的空文档结构作为默认值：
 - 分组隐藏只影响分组卡片是否默认展示，不隐藏组内作品。
 - 分组没有软删除；解散即删除分组行，作品保留。
 
+### `writer_fonts`
+
+`id`、`name`、`relative_path`、`hash`、`format`、`size_bytes`、`created_at`
+
+- 写作页导入字体的元数据；字体文件存放在资料库 `library/fonts/<sha256>.<ttf|otf>`，`relative_path` 唯一。
+- `hash` 为文件 SHA-256，用于重复导入去重；重复文件只更新显示名称，不复制新文件。
+- `format` 只允许 `ttf` / `otf`，由文件头校验，不信任扩展名；单文件 ≤ 50 MB，最多 5 个，校验在 application 层完成。
+- 删除字体时先删行，提交后删除文件；文件删除失败写入 `pending_cleanup`。
+- 字体只保存在本机，不进入文档 JSON、版本、备份业务数据或跨设备同步。
+
 ### 写作事务边界
 
 | 操作 | 事务边界 |
@@ -252,7 +262,7 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 

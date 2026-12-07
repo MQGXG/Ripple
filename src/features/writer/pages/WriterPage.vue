@@ -5,12 +5,14 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import VersionHistoryPanel from '@/features/writer/components/VersionHistoryPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
-import WriterMorePanel from '@/features/writer/components/WriterMorePanel.vue'
+import WriterSettingsPanel, {
+  type WriterSettingsTab,
+} from '@/features/writer/components/WriterSettingsPanel.vue'
 import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
-import WriterTypographyPanel from '@/features/writer/components/WriterTypographyPanel.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
+import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
 import {
@@ -57,10 +59,11 @@ const actionError = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const typewriterMode = ref(false)
-const typographyOpen = ref(false)
+const settingsOpen = ref(false)
+const settingsTab = ref<WriterSettingsTab>('font')
 const typography = useWriterTypography()
+const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
-const morePanelOpen = ref(false)
 const now = ref(new Date())
 const sessionStart = Date.now()
 const chapterBaseWords = ref(0)
@@ -114,8 +117,26 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => typography.typography.value.fontFamily,
+  async (family) => {
+    if (!family.startsWith('imported:')) return
+
+    const id = family.slice('imported:'.length)
+    await writerFonts.ensureLoaded()
+
+    try {
+      await writerFonts.ensureFontLoaded(id)
+    } catch (cause) {
+      actionError.value = cause instanceof Error ? cause.message : String(cause)
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
   window.addEventListener('keydown', onWriterKeydown)
+  void writerFonts.load()
   clockTimer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
@@ -306,8 +327,7 @@ function goToDesk() {
 function toggleFocusMode() {
   focusMode.value = !focusMode.value
   if (focusMode.value) {
-    typographyOpen.value = false
-    morePanelOpen.value = false
+    settingsOpen.value = false
     versionOpen.value = false
   }
 }
@@ -325,13 +345,8 @@ function onWriterKeydown(event: KeyboardEvent) {
     return
   }
 
-  if (typographyOpen.value) {
-    typographyOpen.value = false
-    return
-  }
-
-  if (morePanelOpen.value) {
-    morePanelOpen.value = false
+  if (settingsOpen.value) {
+    settingsOpen.value = false
     return
   }
 
@@ -344,19 +359,35 @@ function toggleTypewriterMode() {
   typewriterMode.value = !typewriterMode.value
 }
 
-function toggleTypography() {
-  typographyOpen.value = !typographyOpen.value
-  if (typographyOpen.value) {
-    morePanelOpen.value = false
-    versionOpen.value = false
+function openSettings(tab: WriterSettingsTab) {
+  if (settingsOpen.value && settingsTab.value === tab) {
+    settingsOpen.value = false
+    return
+  }
+
+  settingsTab.value = tab
+  settingsOpen.value = true
+  versionOpen.value = false
+}
+
+async function importFont(path: string) {
+  try {
+    const font = await writerFonts.importFont(path)
+    typography.updatePartial({ fontFamily: `imported:${font.id}` })
+    await writerFonts.ensureFontLoaded(font.id)
+  } catch (cause) {
+    actionError.value = cause instanceof Error ? cause.message : String(cause)
   }
 }
 
-function toggleMorePanel() {
-  morePanelOpen.value = !morePanelOpen.value
-  if (morePanelOpen.value) {
-    typographyOpen.value = false
-    versionOpen.value = false
+async function deleteFont(id: string) {
+  try {
+    await writerFonts.removeFont(id)
+    if (typography.typography.value.fontFamily === `imported:${id}`) {
+      typography.updatePartial({ fontFamily: 'sans' })
+    }
+  } catch (cause) {
+    actionError.value = cause instanceof Error ? cause.message : String(cause)
   }
 }
 
@@ -675,7 +706,7 @@ function sanitizeFilename(value: string): string {
           type="button"
           class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
           title="更多写作设置"
-          @click="toggleMorePanel"
+          @click="openSettings('display')"
         >
           更多
         </button>
@@ -759,12 +790,25 @@ function sanitizeFilename(value: string): string {
               type="button"
               class="h-7 rounded px-2 text-[11px] transition"
               :class="
-                morePanelOpen
+                settingsOpen && settingsTab === 'font'
+                  ? 'bg-surface-muted text-ink'
+                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+              "
+              title="字体设置"
+              @click="openSettings('font')"
+            >
+              字体
+            </button>
+            <button
+              type="button"
+              class="h-7 rounded px-2 text-[11px] transition"
+              :class="
+                settingsOpen && settingsTab !== 'font'
                   ? 'bg-surface-muted text-ink'
                   : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
               "
               title="更多写作设置"
-              @click="toggleMorePanel"
+              @click="openSettings('display')"
             >
               更多
             </button>
@@ -803,25 +847,25 @@ function sanitizeFilename(value: string): string {
             </template>
           </WriterEditor>
 
-          <WriterTypographyPanel
-            v-if="typographyOpen && !focusMode"
-            :model-value="typography.typography.value"
-            :typewriter-mode="typewriterMode"
-            :focus-mode="focusMode"
-            @update:model-value="typography.update"
-            @close="typographyOpen = false"
-            @reset="typography.reset"
-            @toggle-typewriter="toggleTypewriterMode"
-            @toggle-focus="toggleFocusMode"
-          />
-
-          <WriterMorePanel
-            v-if="morePanelOpen && !focusMode"
+          <WriterSettingsPanel
+            v-if="settingsOpen && !focusMode"
+            :tab="settingsTab"
             :view="viewSettings.settings.value"
             :typography="typography.typography.value"
+            :fonts="writerFonts.fonts.value"
+            :fonts-loading="writerFonts.loading.value"
+            :fonts-error="writerFonts.error.value"
+            :typewriter-mode="typewriterMode"
+            :focus-mode="focusMode"
+            @update:tab="settingsTab = $event"
             @update:view="viewSettings.update"
             @update:typography="typography.update"
-            @close="morePanelOpen = false"
+            @import-font="importFont"
+            @delete-font="deleteFont"
+            @toggle-typewriter="toggleTypewriterMode"
+            @toggle-focus="toggleFocusMode"
+            @reset="typography.reset"
+            @close="settingsOpen = false"
           />
 
           <VersionHistoryPanel
@@ -846,7 +890,7 @@ function sanitizeFilename(value: string): string {
           :conflict-revision="autoSave.conflictRevision.value"
           :focus-mode="focusMode"
           :typewriter-mode="typewriterMode"
-          :typography-open="typographyOpen"
+          :typography-open="settingsOpen && settingsTab === 'layout'"
           :show-time="viewSettings.settings.value.showSystemTime"
           :current-time="currentTimeLabel"
           :show-speed="viewSettings.settings.value.showWordSpeed"
@@ -858,7 +902,7 @@ function sanitizeFilename(value: string): string {
           @copy="copyConflictToNewDocument"
           @toggle-focus="toggleFocusMode"
           @toggle-typewriter="toggleTypewriterMode"
-          @toggle-typography="toggleTypography"
+          @toggle-typography="openSettings('layout')"
         />
       </template>
 
@@ -885,13 +929,25 @@ function sanitizeFilename(value: string): string {
           </button>
         </div>
 
-        <WriterMorePanel
-          v-if="morePanelOpen && !focusMode"
+        <WriterSettingsPanel
+          v-if="settingsOpen && !focusMode"
+          :tab="settingsTab"
           :view="viewSettings.settings.value"
           :typography="typography.typography.value"
+          :fonts="writerFonts.fonts.value"
+          :fonts-loading="writerFonts.loading.value"
+          :fonts-error="writerFonts.error.value"
+          :typewriter-mode="typewriterMode"
+          :focus-mode="focusMode"
+          @update:tab="settingsTab = $event"
           @update:view="viewSettings.update"
           @update:typography="typography.update"
-          @close="morePanelOpen = false"
+          @import-font="importFont"
+          @delete-font="deleteFont"
+          @toggle-typewriter="toggleTypewriterMode"
+          @toggle-focus="toggleFocusMode"
+          @reset="typography.reset"
+          @close="settingsOpen = false"
         />
       </div>
     </main>

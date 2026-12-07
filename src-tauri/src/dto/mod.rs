@@ -17,4 +17,5 @@ pub mod stats;
 pub mod system;
 pub mod tag;
 pub mod term_highlight;
+pub mod writer_font;
 pub mod writer_work;

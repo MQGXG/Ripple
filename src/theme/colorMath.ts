@@ -46,6 +46,57 @@ export function mixHex(first: string, second: string, amount: number): string {
   })
 }
 
+export interface HsvColor {
+  h: number
+  s: number
+  v: number
+}
+
+/** 色相 0–360，饱和度 / 明度 0–1。取色器内部使用。 */
+export function rgbToHsv(value: string): HsvColor {
+  const { r, g, b } = hexToRgb(value)
+  const red = r / 255
+  const green = g / 255
+  const blue = b / 255
+  const max = Math.max(red, green, blue)
+  const min = Math.min(red, green, blue)
+  const delta = max - min
+  let h = 0
+
+  if (delta !== 0) {
+    if (max === red) h = ((green - blue) / delta) % 6
+    else if (max === green) h = (blue - red) / delta + 2
+    else h = (red - green) / delta + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+
+  return { h, s: max === 0 ? 0 : delta / max, v: max }
+}
+
+export function hsvToHex(h: number, s: number, v: number): string {
+  const hue = ((h % 360) + 360) % 360
+  const saturation = Math.max(0, Math.min(1, s))
+  const value = Math.max(0, Math.min(1, v))
+  const chroma = value * saturation
+  const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1))
+  const m = value - chroma
+  let rgb: RgbColor
+
+  if (hue < 60) rgb = { r: chroma, g: x, b: 0 }
+  else if (hue < 120) rgb = { r: x, g: chroma, b: 0 }
+  else if (hue < 180) rgb = { r: 0, g: chroma, b: x }
+  else if (hue < 240) rgb = { r: 0, g: x, b: chroma }
+  else if (hue < 300) rgb = { r: x, g: 0, b: chroma }
+  else rgb = { r: chroma, g: 0, b: x }
+
+  return rgbToHex({
+    r: (rgb.r + m) * 255,
+    g: (rgb.g + m) * 255,
+    b: (rgb.b + m) * 255,
+  })
+}
+
 function channelLuminance(value: number): number {
   const channel = value / 255
   return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4

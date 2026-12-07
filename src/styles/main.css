@@ -121,19 +121,27 @@ body {
   display: none;
 }
 
-/* 写作台版心：章节标题与正文共用一条栏宽，由排版设置控制。 */
+/* 写作台版心：标题与正文共用一条栏宽，由排版设置控制。
+   正文元素铺满编辑区，网格线才能延伸到左右两侧。 */
 .writer-page {
+  --writer-gutter: max(1.5rem, calc((100% - var(--writer-content-width, 1400px)) / 2));
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: var(--writer-content-width, 1400px);
   min-height: 100%;
   margin-inline: auto;
 }
 
+.writer-title-row {
+  padding-inline: var(--writer-gutter);
+}
+
 /* 章节标题嵌在正文上方，不再占用固定页头。 */
 .writer-chapter-title {
+  display: block;
   width: 100%;
+  max-width: var(--writer-content-width, 1400px);
+  margin-inline: auto;
   margin-bottom: 1.2em;
   padding: 0;
   border: 0;
@@ -184,15 +192,18 @@ body {
   position: relative;
   isolation: isolate;
   flex: 1 0 auto;
+  padding-inline: var(--writer-gutter, 1.5rem);
   color: var(--ripple-text);
-  caret-color: var(--ripple-accent);
+  caret-color: var(--writer-caret-color, var(--ripple-accent));
   font-family: var(--writer-font-family, inherit);
   font-size: var(--writer-font-size, 18px);
+  font-weight: var(--writer-font-weight, 400);
+  letter-spacing: var(--writer-letter-spacing, 0);
   line-height: var(--writer-line-height, 1.9);
   overflow-wrap: anywhere;
 }
 
-/* 稿纸横线：跟随行高生成，颜色取语义边框，不写死色值。 */
+/* 稿纸横线铺满编辑区，每个行框底部一条；靠近文字底部时整体上移。 */
 .writer-ruled .writer-prose::before {
   content: '';
   position: absolute;
@@ -201,14 +212,41 @@ body {
   pointer-events: none;
   background-image: repeating-linear-gradient(
     to bottom,
-    transparent 0,
-    transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-thickness, 1px)),
-    var(--writer-rule-color, var(--ripple-border)) calc(var(--writer-grid-size, 34px) - var(--writer-rule-thickness, 1px)),
-    var(--writer-rule-color, var(--ripple-border)) var(--writer-grid-size, 34px)
+    transparent 0
+      calc(
+        var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+          var(--writer-rule-thickness, 1px)
+      ),
+    var(--writer-rule-color, var(--ripple-border))
+      calc(
+        var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+          var(--writer-rule-thickness, 1px)
+      )
+      calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px)),
+    transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px))
+      var(--writer-grid-size, 34px)
   );
 }
 
-.writer-rule-dashed .writer-prose::before {
+.writer-rule-long-dash .writer-prose::before {
+  -webkit-mask-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 12px,
+    transparent 12px 20px
+  );
+  mask-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 12px,
+    transparent 12px 20px
+  );
+}
+
+.writer-rule-short-dash .writer-prose::before {
+  -webkit-mask-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 5px,
+    transparent 5px 9px
+  );
   mask-image: repeating-linear-gradient(
     to right,
     currentColor 0 5px,
@@ -216,12 +254,51 @@ body {
   );
 }
 
+/* 双线：在常规横线上方 4px 再叠一条细线。 */
+.writer-rule-double .writer-prose::before {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0
+        calc(
+          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+            var(--writer-rule-thickness, 1px) - 4px
+        ),
+      var(--writer-rule-color, var(--ripple-border))
+        calc(
+          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+            var(--writer-rule-thickness, 1px) - 4px
+        )
+        calc(
+          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) - 4px
+        ),
+      transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) - 4px)
+        var(--writer-grid-size, 34px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0
+        calc(
+          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+            var(--writer-rule-thickness, 1px)
+        ),
+      var(--writer-rule-color, var(--ripple-border))
+        calc(
+          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
+            var(--writer-rule-thickness, 1px)
+        )
+        calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px)),
+      transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px))
+        var(--writer-grid-size, 34px)
+    );
+}
+
 .writer-prose > * {
   margin-block: 0;
 }
 
 .writer-prose > * + * {
-  margin-top: var(--writer-paragraph-spacing, 0.75em);
+  margin-top: calc(var(--writer-paragraph-spacing, 0) * var(--writer-grid-size, 34px));
 }
 
 .writer-prose p {

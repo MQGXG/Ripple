@@ -8,6 +8,8 @@ const allowHex = new Set([
   'theme/readerPalettes.ts',
   // 颜色计算模块需要以基准色推导对比度，属于 theme 层，不直接用于页面样式。
   'theme/colorMath.ts',
+  // 写作稿纸 / 光标的可选色板，属于 theme 层。
+  'theme/writerColors.ts',
 ])
 const allowWhite = new Set(['features/reader/services/pdfReader.ts'])
 

@@ -3,13 +3,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { EditorAdapter, TipTapDoc } from '@/features/writer/services/editor/editorAdapter'
 import { createTipTapEditorAdapter } from '@/features/writer/services/editor/tiptapAdapter'
+import type { WriterRuleStyle } from '@/features/writer/composables/useWriterTypography'
 
 const props = defineProps<{
   content: Record<string, unknown>
   typographyStyle?: Record<string, string>
   typewriter?: boolean
   ruledLines?: boolean
-  ruleStyle?: 'solid' | 'dashed'
+  ruleStyle?: WriterRuleStyle
 }>()
 
 const emit = defineEmits<{
@@ -76,17 +77,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="writer-editor min-h-0 flex-1 overflow-y-auto px-6 py-8 sm:px-10"
+    class="writer-editor min-h-0 flex-1 overflow-y-auto py-8"
     :class="{
       'writer-typewriter': typewriter,
       'writer-ruled': ruledLines,
-      'writer-rule-dashed': ruledLines && ruleStyle === 'dashed',
+      [`writer-rule-${ruleStyle}`]: ruledLines,
     }"
     :style="typographyStyle"
     @focusout="emit('blur')"
   >
     <div class="writer-page">
-      <slot name="header" />
+      <div class="writer-title-row">
+        <slot name="header" />
+      </div>
       <div ref="host" class="writer-prose-shell" />
     </div>
   </div>

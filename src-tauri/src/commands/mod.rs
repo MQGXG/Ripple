@@ -16,5 +16,6 @@ pub mod system;
 pub mod tags;
 pub mod tasks;
 pub mod term_highlights;
+pub mod writer_fonts;
 pub mod writer_work_groups;
 pub mod writer_works;

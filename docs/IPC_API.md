@@ -292,6 +292,22 @@
 - 解散分组时作品 `group_id` 置空，作品保留。
 - 错误码：`WRITER_WORK_GROUP_NOT_FOUND`、`WRITER_WORK_GROUP_INVALID_INPUT`、`WRITER_WORK_GROUP_NAME_CONFLICT`。
 
+#### 写作字体
+
+| 命令 | 入参 | 返回 |
+|---|---|---|
+| `writer_fonts_list` | 无 | `WriterFont[]` |
+| `writer_fonts_import` | `{ input: { sourcePath, name? } }` | `WriterFont` |
+| `writer_fonts_delete` | `{ id }` | `void` |
+
+约定：
+
+- 只接受文件头为 TrueType / OpenType 的 `ttf` / `otf`，单文件 ≤ 50 MB，最多 5 个。
+- 字体文件复制到资料库 `library/fonts/<sha256>.<ext>`；重复文件按 SHA-256 去重，只更新显示名称。
+- `WriterFont` 返回 `id`、`name`、`relativePath`、`format`、`sizeBytes`、`createdAt`；前端用 `relativePath` 通过 `asset://` 协议加载 `FontFace`。
+- 字体只保存在本机，不进入文档 JSON、版本、备份业务数据或跨设备同步。
+- 错误码：`WRITER_FONT_INVALID`、`WRITER_FONT_LIMIT`、`WRITER_FONT_NOT_FOUND`。
+
 #### 文件夹
 
 | 命令 | 入参 | 返回 |
