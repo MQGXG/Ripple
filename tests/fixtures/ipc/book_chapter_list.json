@@ -1,0 +1,18 @@
+[
+  {
+    "id": "ch-1",
+    "bookId": "book-1",
+    "parentId": null,
+    "title": "第一章",
+    "href": "Text/ch-1.xhtml",
+    "orderIndex": 0
+  },
+  {
+    "id": "ch-1-1",
+    "bookId": "book-1",
+    "parentId": "ch-1",
+    "title": "第一节",
+    "href": null,
+    "orderIndex": 1
+  }
+]

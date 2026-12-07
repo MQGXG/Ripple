@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { ZodType } from 'zod'
+import {
+  AppInfoSchema,
+  BookChapterListSchema,
+  BookDetailSchema,
+  BookFileListSchema,
+  BookGroupsSchema,
+  BookmarkListSchema,
+  BookSummaryListSchema,
+  ContentColorSettingsSchema,
+  ExcerptListSchema,
+  HighlightListSchema,
+  NoteListSchema,
+  ReaderNoteListSchema,
+  SettingsValuesSchema,
+  StorageInfoSchema,
+  TagUsageListSchema,
+  TermHighlightListSchema,
+} from '@/services/ipc/schemas'
+
+const FIXTURE_DIR = resolve(process.cwd(), 'tests/fixtures/ipc')
+
+const CONTRACTS: Array<{ file: string; schema: ZodType }> = [
+  { file: 'app_info.json', schema: AppInfoSchema },
+  { file: 'storage_info.json', schema: StorageInfoSchema },
+  { file: 'book_summary_list.json', schema: BookSummaryListSchema },
+  { file: 'book_detail.json', schema: BookDetailSchema },
+  { file: 'book_chapter_list.json', schema: BookChapterListSchema },
+  { file: 'book_file_list.json', schema: BookFileListSchema },
+  { file: 'book_groups.json', schema: BookGroupsSchema },
+  { file: 'bookmark_list.json', schema: BookmarkListSchema },
+  { file: 'highlight_list.json', schema: HighlightListSchema },
+  { file: 'excerpt_list.json', schema: ExcerptListSchema },
+  { file: 'note_list.json', schema: NoteListSchema },
+  { file: 'tag_usage_list.json', schema: TagUsageListSchema },
+  { file: 'reader_note_list.json', schema: ReaderNoteListSchema },
+  { file: 'term_highlight_list.json', schema: TermHighlightListSchema },
+  { file: 'content_color_settings.json', schema: ContentColorSettingsSchema },
+  { file: 'settings_values.json', schema: SettingsValuesSchema },
+]
+
+describe('IPC response fixtures', () => {
+  for (const { file, schema } of CONTRACTS) {
+    it(`validates ${file}`, () => {
+      const raw = readFileSync(resolve(FIXTURE_DIR, file), 'utf8')
+
+      expect(() => schema.parse(JSON.parse(raw))).not.toThrow()
+    })
+  }
+})

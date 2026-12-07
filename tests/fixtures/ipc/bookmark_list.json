@@ -1,0 +1,9 @@
+[
+  {
+    "id": "bookmark-1",
+    "bookId": "book-1",
+    "locatorJson": "{\"type\":\"epub\",\"cfi\":\"epubcfi(/6/2)\"}",
+    "label": "第一章",
+    "createdAt": "2026-01-03T00:00:00Z"
+  }
+]

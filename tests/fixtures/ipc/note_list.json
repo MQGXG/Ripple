@@ -1,0 +1,26 @@
+[
+  {
+    "id": "note-1",
+    "title": "引用摘录的笔记",
+    "content": "笔记正文",
+    "createdAt": "2026-01-03T00:00:00Z",
+    "updatedAt": "2026-01-03T00:00:00Z",
+    "tags": [
+      {
+        "id": "tag-1",
+        "name": "重点",
+        "createdAt": "2026-01-03T00:00:00Z"
+      }
+    ],
+    "citations": [
+      {
+        "id": "excerpt-1",
+        "bookId": "book-1",
+        "locatorJson": "{\"type\":\"text\",\"chapter\":0,\"offset\":3,\"length\":5}",
+        "content": "摘录内容",
+        "bookTitle": "观澜",
+        "bookFormat": "epub"
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "id": "book-1",
+  "title": "观澜",
+  "subtitle": "阅读与写作",
+  "authors": ["张三", "李四"],
+  "publisher": "示例出版社",
+  "publishedAt": "2025-06-01",
+  "language": "zh",
+  "description": "一本用于契约测试的书。",
+  "coverPath": "covers/book-1.png",
+  "format": "epub",
+  "isFavorite": false,
+  "createdAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-02T00:00:00Z"
+}

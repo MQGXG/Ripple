@@ -1,0 +1,11 @@
+[
+  {
+    "id": "reader-note-1",
+    "bookId": "book-1",
+    "locatorJson": "{\"type\":\"text\",\"chapter\":0,\"offset\":3,\"length\":5}",
+    "quote": "原文摘录",
+    "content": "阅读笔记正文",
+    "createdAt": "2026-01-03T00:00:00Z",
+    "updatedAt": "2026-01-03T00:00:00Z"
+  }
+]

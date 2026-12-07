@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::bookmark::Bookmark;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookmarkDto {
     pub id: String,

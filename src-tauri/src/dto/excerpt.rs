@@ -4,7 +4,7 @@ use crate::domain::excerpt::Excerpt;
 use crate::dto::citation::CitedNoteDto;
 use crate::dto::tag::TagDto;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExcerptDto {
     pub id: String,
@@ -101,7 +101,7 @@ pub struct BatchAddTagsInputDto {
     pub tags: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportExcerptsResultDto {
     pub count: usize,

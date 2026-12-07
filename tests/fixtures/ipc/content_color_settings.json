@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "quote": true,
+  "bracket": true,
+  "punctuation": false,
+  "number": true,
+  "english": true,
+  "marker": false,
+  "quoteColor": "#c0392b",
+  "bracketColor": "#2980b9",
+  "punctuationColor": "#7f8c8d",
+  "numberColor": "#27ae60",
+  "englishColor": "#8e44ad",
+  "markerColor": "#f39c12"
+}

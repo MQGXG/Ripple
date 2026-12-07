@@ -1,0 +1,13 @@
+[
+  {
+    "id": "file-1",
+    "bookId": "book-1",
+    "relativePath": "books/book-1/source.epub",
+    "originalFilename": "source.epub",
+    "fileFormat": "epub",
+    "mimeType": "application/epub+zip",
+    "fileSize": 2048,
+    "fileHash": "sha256-demo",
+    "importedAt": "2026-01-01T00:00:00Z"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "databasePath": "C:/Users/ripple/app/database/app.sqlite",
+  "databaseSizeBytes": 1048576,
+  "libraryRoot": "C:/Users/ripple/app/library",
+  "booksDir": "C:/Users/ripple/app/library/books",
+  "attachmentsDir": "C:/Users/ripple/app/library/attachments",
+  "coversDir": "C:/Users/ripple/app/library/covers",
+  "cacheDir": "C:/Users/ripple/app/cache",
+  "backupsDir": "C:/Users/ripple/app/backups",
+  "bookCount": 3
+}

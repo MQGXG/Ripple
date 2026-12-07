@@ -1,0 +1,6 @@
+{
+  "values": {
+    "ui.appearance": "{\"theme\":\"dark\",\"skin\":\"default\"}",
+    "ui.reader.companion.alwaysOnTop": "true"
+  }
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "id": "term-1",
+    "bookId": null,
+    "color": "cinnabar",
+    "terms": ["观澜", "Ripple"],
+    "createdAt": "2026-01-03T00:00:00Z",
+    "updatedAt": "2026-01-03T00:00:00Z"
+  }
+]

@@ -4,7 +4,7 @@ use crate::domain::note::Note;
 use crate::dto::citation::CitedExcerptDto;
 use crate::dto::tag::TagDto;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteDto {
     pub id: String,

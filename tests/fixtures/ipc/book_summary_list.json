@@ -1,0 +1,16 @@
+[
+  {
+    "id": "book-1",
+    "title": "观澜",
+    "authors": ["张三"],
+    "format": "epub",
+    "coverPath": "covers/book-1.png",
+    "groupId": "group-1",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-02T00:00:00Z",
+    "isFavorite": true,
+    "progressPercent": 0.25,
+    "lastReadAt": "2026-01-02T00:00:00Z",
+    "fileSize": 2048
+  }
+]

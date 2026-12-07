@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::reader_note::ReaderNote;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderNoteDto {
     pub id: String,

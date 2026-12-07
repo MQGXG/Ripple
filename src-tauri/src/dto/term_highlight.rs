@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::term_highlight::{ContentColorSettings, TermHighlight};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TermHighlightDto {
     pub id: String,

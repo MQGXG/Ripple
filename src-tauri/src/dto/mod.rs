@@ -3,6 +3,8 @@ pub mod app;
 pub mod book;
 pub mod bookmark;
 pub mod citation;
+#[cfg(test)]
+mod contract;
 pub mod excerpt;
 pub mod note;
 pub mod reader;

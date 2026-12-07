@@ -1,8 +1,8 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::domain::citation::{CitedExcerpt, CitedNote};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CitedExcerptDto {
     pub id: String,
@@ -26,7 +26,7 @@ impl From<CitedExcerpt> for CitedExcerptDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CitedNoteDto {
     pub id: String,

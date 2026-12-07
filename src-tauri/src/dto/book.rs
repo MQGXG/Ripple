@@ -4,7 +4,7 @@ use crate::domain::book::{
     Book, BookChapter, BookFile, BookGroup, BookGroupSummary, BookListEntry,
 };
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookSummaryDto {
     pub id: String,
@@ -59,7 +59,7 @@ impl From<BookListEntry> for BookSummaryDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookDetailDto {
     pub id: String,
@@ -97,14 +97,14 @@ impl From<Book> for BookDetailDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookImportResultDto {
     pub task_id: String,
     pub book: BookDetailDto,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookGroupDto {
     pub id: String,
@@ -135,14 +135,14 @@ impl From<BookGroup> for BookGroupDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookGroupsDto {
     pub groups: Vec<BookGroupDto>,
     pub ungrouped_count: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookChapterDto {
     pub id: String,
@@ -166,7 +166,7 @@ impl From<BookChapter> for BookChapterDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookFileDto {
     pub id: String,

@@ -1,0 +1,11 @@
+{
+  "groups": [
+    {
+      "id": "group-1",
+      "name": "待读",
+      "sortOrder": 0,
+      "bookCount": 2
+    }
+  ],
+  "ungroupedCount": 3
+}

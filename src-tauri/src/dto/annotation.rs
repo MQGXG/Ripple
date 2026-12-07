@@ -4,7 +4,7 @@ use crate::application::annotations::HighlightWithAnnotations;
 use crate::domain::annotation::Annotation;
 use crate::domain::highlight::Highlight;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnnotationDto {
     pub id: String,
@@ -28,7 +28,7 @@ impl From<Annotation> for AnnotationDto {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HighlightDto {
     pub id: String,
