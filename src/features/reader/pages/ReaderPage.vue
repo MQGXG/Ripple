@@ -32,6 +32,7 @@ import ReaderParagraphBar from '@/features/reader/components/ReaderParagraphBar.
 import ReaderRsvpOverlay from '@/features/reader/components/ReaderRsvpOverlay.vue'
 import ReaderFooter from '@/features/reader/components/ReaderFooter.vue'
 import ReaderHeader from '@/features/reader/components/ReaderHeader.vue'
+import ReaderRulerOverlay from '@/features/reader/components/ReaderRulerOverlay.vue'
 import { useReaderRsvp } from '@/features/reader/composables/useReaderRsvp'
 import ReaderChapterRulesPanel from '@/features/reader/components/ReaderChapterRulesPanel.vue'
 import ReaderPdfInfoPanel from '@/features/reader/components/ReaderPdfInfoPanel.vue'
@@ -1808,64 +1809,18 @@ onUnmounted(() => {
       aria-hidden="true"
     ></div>
 
-    <template v-if="preferences.readingRuler">
-      <template v-if="mode !== 'text'">
-        <div
-          class="pointer-events-none absolute inset-x-0 top-0 z-[12]"
-          :style="{
-            height: `${rulerTop}px`,
-            backgroundColor: 'var(--ripple-canvas)',
-            opacity: 1 - preferences.rulerDimOpacity,
-            transition: preferences.rulerTransitionEnabled
-              ? 'height 180ms ease, opacity 180ms ease'
-              : undefined,
-          }"
-          aria-hidden="true"
-        ></div>
-        <div
-          class="pointer-events-none absolute inset-x-0 bottom-0 z-[12]"
-          :style="{
-            top: `${rulerTop + rulerHeight}px`,
-            backgroundColor: 'var(--ripple-canvas)',
-            opacity: 1 - preferences.rulerDimOpacity,
-            transition: preferences.rulerTransitionEnabled
-              ? 'top 180ms ease, opacity 180ms ease'
-              : undefined,
-          }"
-          aria-hidden="true"
-        ></div>
-      </template>
-      <div
-        data-reader-ruler
-        class="pointer-events-none absolute inset-x-0 z-[13]"
-        :class="mode === 'text' ? '' : 'border-y border-line/40'"
-        :style="{
-          top: `${rulerTop}px`,
-          height: `${rulerHeight}px`,
-          transition: preferences.rulerTransitionEnabled ? 'top 180ms ease' : undefined,
-        }"
-        aria-hidden="true"
-      ></div>
-    </template>
-    <div
-      v-if="!companion && !preferences.chromePinned"
-      class="absolute inset-x-0 top-0 z-20 h-3"
-      aria-hidden="true"
-      @mouseenter="revealChrome(1200)"
-    ></div>
-
-    <div
-      v-if="!chromeVisible && !preferences.chromePinned"
-      class="absolute left-1/2 top-0 z-40 -translate-x-1/2"
-    >
-      <button
-        type="button"
-        class="rounded-b-md border border-t-0 border-line bg-canvas/90 px-3 py-1 text-[11px] text-ink/60 shadow-sm backdrop-blur transition hover:bg-surface-muted hover:text-ink"
-        @click="revealChrome()"
-      >
-        工具栏
-      </button>
-    </div>
+    <ReaderRulerOverlay
+      :enabled="preferences.readingRuler"
+      :mode="mode"
+      :ruler-top="rulerTop"
+      :ruler-height="rulerHeight"
+      :dim-opacity="preferences.rulerDimOpacity"
+      :transition-enabled="preferences.rulerTransitionEnabled"
+      :companion="companion"
+      :chrome-visible="chromeVisible"
+      :chrome-pinned="preferences.chromePinned"
+      @reveal="revealChrome"
+    />
 
     <ReaderHeader
       :companion="companion"
