@@ -7,8 +7,8 @@ import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { libraryAssetUrl } from '@/services/ipc/assets'
 import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
-import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
+import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
 import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
   EpubReaderAdapter,
@@ -188,9 +188,6 @@ const termGroupNotice = ref<string | null>(null)
 const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 const loading = ref(true)
 const error = ref<string | null>(null)
-const percentage = ref(0)
-const currentHref = ref<string | null>(null)
-const hasLocation = ref(false)
 const highlights = ref<Highlight[]>([])
 const highlightBusy = ref(false)
 const highlightError = ref<string | null>(null)
@@ -388,7 +385,7 @@ const {
   open: openBookmark,
 } = useReaderBookmarks({
   bookId,
-  currentLocator: () => lastLocation?.locator ?? null,
+  currentLocator: () => lastLocation.value?.locator ?? null,
   label: bookmarkLabel,
   applyLocator,
 })
@@ -512,6 +509,22 @@ const {
 })
 
 const {
+  location: lastLocation,
+  hasLocation,
+  percentage,
+  currentHref,
+  scheduleSave,
+  flushProgress,
+  resetProgress,
+  currentLocatorJson,
+  restoreProgress,
+} = useReaderProgress({
+  bookId,
+  resolveBookId: () => detail.value?.id ?? bookId.value,
+  applyLocator,
+})
+
+const {
   begin: beginReadingSession,
   stop: stopReadingSession,
   onVisibilityChange: onReadingVisibilityChange,
@@ -583,8 +596,6 @@ function pauseAutoScrollOnInteraction() {
 }
 let unsubscribe: (() => void) | null = null
 let unsubscribeSelection: (() => void) | null = null
-let saveTimer: number | null = null
-let lastLocation: ReaderLocation | null = null
 let windowBoundsCleanup: (() => void) | null = null
 let textWheelAccumulator = 0
 let textWheelResetTimer: number | null = null
@@ -958,14 +969,10 @@ function handleBookChange(next: string, previous: string) {
   unsubscribeSelection = null
   adapter.destroy()
   pdfAdapter.destroy()
-  saveTimer = null
-  lastLocation = null
+  resetProgress()
 
   mode.value = null
   selection.value = null
-  currentHref.value = null
-  percentage.value = 0
-  hasLocation.value = false
   toc.value = []
   pdfOutline.value = []
   pdfPage.value = 1
@@ -1418,15 +1425,6 @@ function commitPdfPage() {
   void pdfAdapter.goToPage(target).catch(() => {})
 }
 
-async function restoreProgress() {
-  const stored = await getReadingProgress(bookId.value)
-  const locator = stored ? parseReaderLocator(stored.locatorJson) : null
-
-  if (locator) {
-    await applyLocator(locator)
-  }
-}
-
 async function applyLocator(locator: ReaderLocator) {
   if (mode.value === 'epub' && locator.type === 'epub') {
     try {
@@ -1508,50 +1506,6 @@ function handlePdfLocation(location: ReaderLocation) {
   pdfPageInput.value = String(pdfPage.value)
   percentage.value = location.percentage
   scheduleSave(location)
-}
-
-function scheduleSave(location: ReaderLocation) {
-  lastLocation = location
-  hasLocation.value = true
-
-  if (saveTimer !== null) {
-    window.clearTimeout(saveTimer)
-  }
-
-  saveTimer = window.setTimeout(() => {
-    saveTimer = null
-
-    if (lastLocation) {
-      void persist(lastLocation)
-    }
-  }, 800)
-}
-
-async function persist(location: ReaderLocation) {
-  const id = detail.value?.id ?? bookId.value
-
-  if (!id) return
-
-  try {
-    await saveReadingProgress(id, JSON.stringify(location.locator), location.percentage)
-  } catch {
-    // 保存失败不打断阅读；下次翻页会再次尝试。
-  }
-}
-
-function flushProgress() {
-  if (saveTimer !== null) {
-    window.clearTimeout(saveTimer)
-    saveTimer = null
-  }
-
-  if (lastLocation) {
-    void persist(lastLocation)
-  }
-}
-
-function currentLocatorJson(): string | null {
-  return lastLocation ? JSON.stringify(lastLocation.locator) : null
 }
 
 async function openDetachedWindow() {
@@ -2939,9 +2893,9 @@ async function startRsvp() {
       rsvpTitle.value = ''
 
       const offset =
-        lastLocation?.locator.type === 'text' &&
-        lastLocation.locator.chapter === textChapterIndex.value
-          ? lastLocation.locator.offset
+        lastLocation.value?.locator.type === 'text' &&
+        lastLocation.value.locator.chapter === textChapterIndex.value
+          ? lastLocation.value.locator.offset
           : 0
 
       loadRsvpWords(currentTextChapter.value, offset)
