@@ -63,10 +63,7 @@ import {
   restoreReaderWindowBounds,
   trackReaderWindowBounds,
 } from '@/features/reader/services/readerWindows'
-import {
-  splitTextChaptersWithRules,
-  useReaderChapterRules,
-} from '@/features/reader/services/chapterRules'
+import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import { findTextMatches, makeSnippet } from '@/features/reader/services/textSearch'
 import {
   formatShortcut,
@@ -240,7 +237,6 @@ const noteComposer = reactive({
   rect: undefined as ReaderSelection['rect'],
 })
 const readerSettingsOpen = ref(false)
-const chapterRulesOpen = ref(false)
 const moreMenuOpen = ref(false)
 const searchOpen = ref(false)
 const searchQuery = ref('')
@@ -414,7 +410,16 @@ const {
   effectiveTheme,
   backgroundEffective,
 })
-const { chapterRules } = useReaderChapterRules()
+
+const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRules({
+  textSource,
+  textChapters,
+  textChapterIndex,
+  scrollText: () => {
+    if (textViewer.value) textViewer.value.scrollTop = 0
+  },
+  onApplied: () => updateTextProgress(),
+})
 
 const CURSOR_IDLE_DELAY = 1500
 const cursorIdle = ref(false)
@@ -989,22 +994,6 @@ async function openText(relativePath: string) {
   textPercent.value = 0
   await nextTick()
   updateTextProgress()
-}
-
-function applyTextChapters() {
-  if (!textSource.value) return
-
-  textChapters.value = splitTextChaptersWithRules(textSource.value, chapterRules.value)
-  textChapterIndex.value = Math.min(
-    Math.max(0, textChapterIndex.value),
-    Math.max(0, textChapters.value.length - 1),
-  )
-  void nextTick(() => {
-    if (textViewer.value) {
-      textViewer.value.scrollTop = 0
-    }
-    updateTextProgress()
-  })
 }
 
 async function openPdf(relativePath: string) {
