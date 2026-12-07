@@ -3,14 +3,12 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
-import { libraryAssetUrl } from '@/services/ipc/assets'
+import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
 import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
-  EpubReaderAdapter,
   type ReaderLocation,
   type ReaderLocator,
   type ReaderParagraph,
@@ -18,7 +16,7 @@ import {
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
 import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
-import { PdfReaderAdapter } from '@/features/reader/services/pdfReader'
+import { useReaderEngine } from '@/features/reader/composables/useReaderEngine'
 import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
 import { textOffsetAtPoint } from '@/features/reader/services/pdfText'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
@@ -43,13 +41,8 @@ import { readerPreferenceLimits } from '@/features/reader/services/readerPrefere
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import { useAutoScroll } from '@/features/reader/services/autoScroll'
 import {
-  dockReaderWindow,
   isCompanionWindow,
   isDetachedReaderWindow,
-  openCompanionWindow,
-  openReaderWindow,
-  restoreReaderWindowBounds,
-  trackReaderWindowBounds,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import type { ReaderCommand } from '@/features/reader/services/readerCommands'
@@ -90,31 +83,6 @@ const detached = isDetachedReaderWindow()
 const companion = isCompanionWindow()
 const windowBoundsKey = companion ? 'companion' : bookId.value
 
-const COMPANION_TOP_KEY = SettingsKeys.companionAlwaysOnTop
-const COMPANION_TASKBAR_KEY = SettingsKeys.companionSkipTaskbar
-const COMPANION_DIM_KEY = SettingsKeys.companionDimOnLeave
-
-function loadCompanionFlag(key: string, fallback: boolean): boolean {
-  try {
-    const raw = getSetting(key)
-    return raw === null ? fallback : raw === 'true'
-  } catch {
-    return fallback
-  }
-}
-
-function saveCompanionFlag(key: string, value: boolean): void {
-  try {
-    setSetting(key, String(value))
-  } catch {
-    // 偏好持久化失败不影响窗口行为。
-  }
-}
-
-const companionAlwaysOnTop = ref(loadCompanionFlag(COMPANION_TOP_KEY, true))
-const companionSkipTaskbar = ref(loadCompanionFlag(COMPANION_TASKBAR_KEY, true))
-const companionDimOnLeave = ref(loadCompanionFlag(COMPANION_DIM_KEY, true))
-const companionDimmed = ref(false)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
 const sidebarOpen = ref(false)
@@ -413,8 +381,35 @@ watch(cursorIdle, (hidden) => {
   }
 })
 
-const adapter = new EpubReaderAdapter()
-const pdfAdapter = new PdfReaderAdapter()
+const {
+  adapter,
+  pdfAdapter,
+  openEpub,
+  openText,
+  openPdf,
+  destroy: destroyEngine,
+} = useReaderEngine({
+  preferences,
+  mode,
+  viewer,
+  pdfViewer,
+  toc,
+  textSource,
+  textChapterIndex,
+  textPercent,
+  pdfOutline,
+  pdfPageCount,
+  pdfMetadata,
+  readerContentStyle,
+  applyTextChapters,
+  updateTextProgress,
+  handleEpubLocation,
+  handlePdfLocation,
+  pdfHighlightOverlays: () => pdfHighlightOverlays.value,
+  onEpubSelection: (selected) => {
+    selection.value = selected
+  },
+})
 
 const {
   open: searchOpen,
@@ -467,6 +462,31 @@ const {
   bookId,
   resolveBookId: () => detail.value?.id ?? bookId.value,
   applyLocator,
+})
+
+const {
+  alwaysOnTop: companionAlwaysOnTop,
+  skipTaskbar: companionSkipTaskbar,
+  dimOnLeave: companionDimOnLeave,
+  dimmed: companionDimmed,
+  restoreAndTrackBounds,
+  applyCompanionFlags,
+  cleanup: cleanupWindow,
+  openDetached: openDetachedWindow,
+  openCompanion,
+  toggleAlwaysOnTop: toggleCompanionAlwaysOnTop,
+  toggleSkipTaskbar: toggleCompanionSkipTaskbar,
+  toggleDimOnLeave: toggleCompanionDimOnLeave,
+  onHeaderPointerDown: onCompanionHeaderPointerDown,
+  dockToMain: dockToMainWindow,
+} = useReaderWindow({
+  companion,
+  detached,
+  bookId,
+  currentLocatorJson,
+  flushProgress,
+  showNotice,
+  windowBoundsKey,
 })
 
 const {
@@ -630,9 +650,6 @@ const canAutoScroll = computed(
 function pauseAutoScrollOnInteraction() {
   if (autoScrollActive.value) pauseAutoScroll()
 }
-let unsubscribe: (() => void) | null = null
-let unsubscribeSelection: (() => void) | null = null
-let windowBoundsCleanup: (() => void) | null = null
 let textWheelAccumulator = 0
 let textWheelResetTimer: number | null = null
 
@@ -955,12 +972,7 @@ function handleBookChange(next: string, previous: string) {
   resetRulerWheelState()
   if (preferences.value.readingRuler) void nextTick(centerRuler)
   flushProgress()
-  unsubscribe?.()
-  unsubscribeSelection?.()
-  unsubscribe = null
-  unsubscribeSelection = null
-  adapter.destroy()
-  pdfAdapter.destroy()
+  destroyEngine()
   resetProgress()
 
   mode.value = null
@@ -997,88 +1009,6 @@ function handleBookChange(next: string, previous: string) {
 }
 
 watch(bookId, handleBookChange)
-
-async function openEpub(relativePath: string) {
-  mode.value = 'epub'
-  await nextTick()
-
-  if (!viewer.value) {
-    throw new Error('阅读器尚未准备好')
-  }
-
-  await adapter.open(libraryAssetUrl(relativePath), viewer.value, {
-    flow: preferences.value.readerFlow,
-  })
-  adapter.setReaderStyle(readerContentStyle.value)
-  toc.value = adapter.getToc()
-  unsubscribe = adapter.onLocationChange(handleEpubLocation)
-  unsubscribeSelection = adapter.onSelected((selected) => {
-    selection.value = selected
-  })
-}
-
-async function openText(relativePath: string) {
-  const response = await fetch(libraryAssetUrl(relativePath))
-
-  if (!response.ok) {
-    throw new Error('无法读取文本文件')
-  }
-
-  const text = await response.text()
-
-  mode.value = 'text'
-  textSource.value = text
-  applyTextChapters()
-  textChapterIndex.value = 0
-  textPercent.value = 0
-  await nextTick()
-  updateTextProgress()
-}
-
-async function openPdf(relativePath: string) {
-  mode.value = 'pdf'
-  pdfOutline.value = []
-  await nextTick()
-
-  if (!pdfViewer.value) {
-    throw new Error('阅读器尚未准备好')
-  }
-
-  await pdfAdapter.open(libraryAssetUrl(relativePath), pdfViewer.value)
-  pdfAdapter.setZoom(preferences.value.pdfZoom)
-  pdfAdapter.setRotation(preferences.value.pdfRotation)
-  pdfAdapter.setHighlights(pdfHighlightOverlays.value)
-  pdfPageCount.value = pdfAdapter.getPageCount()
-  unsubscribe = pdfAdapter.onLocationChange(handlePdfLocation)
-
-  const initial = pdfAdapter.currentLocation()
-
-  if (initial) {
-    handlePdfLocation(initial)
-  }
-
-  void pdfAdapter
-    .getMetadata()
-    .then((metadata) => {
-      if (mode.value === 'pdf') {
-        pdfMetadata.value = metadata
-      }
-    })
-    .catch(() => {
-      // 元数据读取失败不影响正文阅读。
-    })
-
-  void pdfAdapter
-    .getOutline()
-    .then((items) => {
-      if (mode.value === 'pdf') {
-        pdfOutline.value = items
-      }
-    })
-    .catch(() => {
-      // 大纲解析失败不影响正文阅读。
-    })
-}
 
 function zoomPdf(direction: number) {
   const step = readerPreferenceLimits.pdfZoom.step
@@ -1298,77 +1228,6 @@ function handlePdfLocation(location: ReaderLocation) {
   pdfPageInput.value = String(pdfPage.value)
   percentage.value = location.percentage
   scheduleSave(location)
-}
-
-async function openDetachedWindow() {
-  if (!isTauriRuntime()) return
-
-  try {
-    await openReaderWindow(bookId.value, currentLocatorJson())
-  } catch (cause) {
-    showNotice(toIpcError(cause).message)
-  }
-}
-
-async function openCompanion() {
-  if (!isTauriRuntime()) return
-
-  try {
-    await openCompanionWindow(bookId.value, currentLocatorJson())
-  } catch (cause) {
-    showNotice(toIpcError(cause).message)
-  }
-}
-
-function toggleCompanionAlwaysOnTop() {
-  if (!companion) return
-
-  companionAlwaysOnTop.value = !companionAlwaysOnTop.value
-  saveCompanionFlag(COMPANION_TOP_KEY, companionAlwaysOnTop.value)
-  void getCurrentWindow()
-    .setAlwaysOnTop(companionAlwaysOnTop.value)
-    .catch(() => {})
-}
-
-function toggleCompanionSkipTaskbar() {
-  if (!companion) return
-
-  companionSkipTaskbar.value = !companionSkipTaskbar.value
-  saveCompanionFlag(COMPANION_TASKBAR_KEY, companionSkipTaskbar.value)
-  void getCurrentWindow()
-    .setSkipTaskbar(companionSkipTaskbar.value)
-    .catch(() => {})
-}
-
-function toggleCompanionDimOnLeave() {
-  companionDimOnLeave.value = !companionDimOnLeave.value
-  saveCompanionFlag(COMPANION_DIM_KEY, companionDimOnLeave.value)
-
-  if (!companionDimOnLeave.value) companionDimmed.value = false
-}
-
-function onCompanionHeaderPointerDown(event: PointerEvent) {
-  if (!companion) return
-
-  const target = event.target as Element | null
-
-  if (target?.closest('button, a, input, textarea, select, [data-no-drag]')) return
-
-  void getCurrentWindow()
-    .startDragging()
-    .catch(() => {})
-}
-
-async function dockToMainWindow() {
-  if (!isTauriRuntime()) return
-
-  flushProgress()
-
-  try {
-    await dockReaderWindow(bookId.value, currentLocatorJson())
-  } catch (cause) {
-    showNotice(toIpcError(cause).message)
-  }
 }
 
 function openSidebar(tab: ReaderSidebarTab) {
@@ -2848,17 +2707,8 @@ onMounted(() => {
   void loadBackground(bookId.value)
   void syncFullscreen()
 
-  if (detached) {
-    void (async () => {
-      await restoreReaderWindowBounds(windowBoundsKey)
-      windowBoundsCleanup = trackReaderWindowBounds(windowBoundsKey)
-    })()
-  }
-
-  if (companion) {
-    void getCurrentWindow().setAlwaysOnTop(companionAlwaysOnTop.value).catch(() => {})
-    void getCurrentWindow().setSkipTaskbar(companionSkipTaskbar.value).catch(() => {})
-  }
+  void restoreAndTrackBounds()
+  applyCompanionFlags()
 
   if (!companion && !preferences.value.chromePinned) {
     scheduleChromeHide(3000)
@@ -2887,8 +2737,7 @@ onUnmounted(() => {
   resetCursorIdle()
   resetTextWheelAccumulator()
   clearRsvpTimer()
-  windowBoundsCleanup?.()
-  windowBoundsCleanup = null
+  cleanupWindow()
   if (noticeTimer !== null) {
     window.clearTimeout(noticeTimer)
     noticeTimer = null
@@ -2913,10 +2762,7 @@ onUnmounted(() => {
   }
 
   flushProgress()
-  unsubscribe?.()
-  unsubscribeSelection?.()
-  adapter.destroy()
-  pdfAdapter.destroy()
+  destroyEngine()
 })
 </script>
 
