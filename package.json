@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "check:theme": "node scripts/check-theme.mjs"
+    "check:theme": "node scripts/check-theme.mjs",
+    "check:structure": "node scripts/check-structure.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
