@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open } from '@/platform/dialog'
 import BookCover from '@/features/library/components/BookCover.vue'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
 import { Commands } from '@/services/ipc/commands'

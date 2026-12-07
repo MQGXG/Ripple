@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open } from '@/platform/dialog'
 import type { ReaderBackground, ReaderBackgroundSlot, ReaderBackgroundState } from '@/types/app'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'

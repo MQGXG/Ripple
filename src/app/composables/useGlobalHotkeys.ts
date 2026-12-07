@@ -1,4 +1,4 @@
-import { isRegistered, register, unregister } from '@tauri-apps/plugin-global-shortcut'
+import { isRegistered, register, unregister } from '@/platform/shortcuts'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 
 export const COMPANION_HOTKEY = 'CommandOrControl+Alt+R'

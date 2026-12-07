@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
-import {
-  BookSummaryListSchema,
-  RecentBookListSchema,
-  TaskSnapshotListSchema,
-} from '@/services/ipc/schemas'
+import { toIpcError } from '@/services/ipc/invoke'
+import { listBooks } from '@/features/library/services/books'
+import { listTasks } from '@/features/tasks/services/tasks'
+import { getRecentBooks } from '@/features/reader/services/readingProgress'
 import { useBookImport } from '@/features/library/composables/useBookImport'
 import BookCover from '@/features/library/components/BookCover.vue'
 import Button from '@/components/ui/Button.vue'
@@ -133,15 +130,15 @@ async function load() {
   loadError.value = null
 
   try {
-    const [rawBooks, rawRecent, rawTasks] = await Promise.all([
-      invokeCommand<unknown>(Commands.booksList),
-      invokeCommand<unknown>(Commands.readerGetRecent, { limit: 5 }),
-      invokeCommand<unknown>(Commands.tasksList),
+    const [loadedBooks, loadedRecent, loadedTasks] = await Promise.all([
+      listBooks(),
+      getRecentBooks(5),
+      listTasks(),
     ])
 
-    books.value = BookSummaryListSchema.parse(rawBooks)
-    recent.value = RecentBookListSchema.parse(rawRecent)
-    tasks.value = TaskSnapshotListSchema.parse(rawTasks)
+    books.value = loadedBooks
+    recent.value = loadedRecent
+    tasks.value = loadedTasks
   } catch (cause) {
     loadError.value = toIpcError(cause).message
   } finally {

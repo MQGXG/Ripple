@@ -48,13 +48,13 @@ V1 的产品目标是先把 Windows 桌面单机工作流做稳定，不是多�
 - `src-tauri/src/commands/reader_window.rs` 使用 `WebviewWindowBuilder`、多窗口、`tauri::Wry`、WebView2 参数。
 - `src-tauri/capabilities/*.json` 使用 `desktop-schema.json`，包含桌面窗口与全局快捷键权限。
 - `src-tauri/gen/` 只有 `schemas`，没有 `apple/`、`android/` 或平台专用 Tauri 配置。
-- 前端多处直接导入 `@tauri-apps/*`，平台适配尚未集中。
+- 前端 Tauri 能力已集中到 `src/platform/`（window / events / dialog / shortcuts）；当前仍是桌面实现的再导出，跨平台时替换该层即可。
 
 ## 5. 跨平台改造原则
 
 - 不提前实现多端；Windows V1 功能优先。
 - 保持 Domain / Application 不依赖 Tauri，这是未来复用的核心。
-- 前端平台能力逐步收敛到 `src/platform/` 与 `src/services/ipc/`。
+- 前端平台能力统一从 `src/platform/` 进入，IPC 统一走 `src/services/ipc/`；页面和 feature service 不直接依赖 `@tauri-apps/*`。
 - 资源 URL 使用 `convertFileSrc` 或平台适配函数，不写死 `http://asset.localhost`。
 - 多窗口、伴读窗、全局快捷键做能力检测；不支持时降级，不阻塞核心阅读。
 - 跨平台方案先讨论并写 ADR，不直接改代码。

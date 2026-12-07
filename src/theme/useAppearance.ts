@@ -1,5 +1,5 @@
 import { computed, ref, watchEffect } from 'vue'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getCurrentWindow } from '@/platform/window'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { findSkin, skins, type Skin } from './skins'
 

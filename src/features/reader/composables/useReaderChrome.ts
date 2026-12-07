@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getCurrentWindow } from '@/platform/window'
 import { isTauriRuntime } from '../services/readerWindows'
 import type { ReaderPreferences } from '../services/readerPreferences'
 

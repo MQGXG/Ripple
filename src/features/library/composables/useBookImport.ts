@@ -1,6 +1,6 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import { open } from '@tauri-apps/plugin-dialog'
-import type { UnlistenFn } from '@tauri-apps/api/event'
+import { open } from '@/platform/dialog'
+import type { UnlistenFn } from '@/platform/events'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import { onTaskProgress } from '@/services/ipc/events'

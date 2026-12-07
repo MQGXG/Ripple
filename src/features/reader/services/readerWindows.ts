@@ -1,10 +1,10 @@
-import { emitTo } from '@tauri-apps/api/event'
+import { emitTo } from '@/platform/events'
 import {
   PhysicalPosition,
   PhysicalSize,
   availableMonitors,
   getCurrentWindow,
-} from '@tauri-apps/api/window'
+} from '@/platform/window'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import { ReaderWindowOpenedSchema } from '@/services/ipc/schemas'

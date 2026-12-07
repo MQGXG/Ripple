@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { open } from '@tauri-apps/plugin-dialog'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
-import { BookChapterListSchema, BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
+import { open } from '@/platform/dialog'
+import { toIpcError } from '@/services/ipc/invoke'
+import {
+  deleteBook,
+  getBookChapters,
+  getBookDetail,
+  getBookFiles,
+  updateBook,
+} from '@/features/library/services/books'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
 import BookCover from '@/features/library/components/BookCover.vue'
 import { formatBytes } from '@/utils/format'
@@ -56,16 +61,15 @@ async function load() {
   error.value = null
 
   try {
-    const [rawBook, rawFiles, rawChapters] = await Promise.all([
-      invokeCommand<unknown>(Commands.booksGet, { id: bookId.value }),
-      invokeCommand<unknown>(Commands.booksGetFiles, { id: bookId.value }),
-      invokeCommand<unknown>(Commands.booksGetChapters, { id: bookId.value }),
+    const [detail, loadedFiles, loadedChapters] = await Promise.all([
+      getBookDetail(bookId.value),
+      getBookFiles(bookId.value),
+      getBookChapters(bookId.value),
     ])
 
-    const detail = BookDetailSchema.parse(rawBook)
     book.value = detail
-    files.value = BookFileListSchema.parse(rawFiles)
-    chapters.value = BookChapterListSchema.parse(rawChapters)
+    files.value = loadedFiles
+    chapters.value = loadedChapters
     resetForm(detail)
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -94,22 +98,19 @@ async function save() {
   notice.value = null
 
   try {
-    const raw = await invokeCommand<unknown>(Commands.booksUpdate, {
-      input: {
-        id: bookId.value,
-        title: form.title,
-        subtitle: optional(form.subtitle),
-        authors: splitAuthors(form.authorsText),
-        publisher: optional(form.publisher),
-        publishedAt: optional(form.publishedAt),
-        language: optional(form.language),
-        description: optional(form.description),
-        coverPath: book.value.coverPath,
-        isFavorite: form.isFavorite,
-      },
+    const detail = await updateBook({
+      id: bookId.value,
+      title: form.title,
+      subtitle: optional(form.subtitle),
+      authors: splitAuthors(form.authorsText),
+      publisher: optional(form.publisher),
+      publishedAt: optional(form.publishedAt),
+      language: optional(form.language),
+      description: optional(form.description),
+      coverPath: book.value.coverPath,
+      isFavorite: form.isFavorite,
     })
 
-    const detail = BookDetailSchema.parse(raw)
     book.value = detail
     resetForm(detail)
     notice.value = '已保存'
@@ -170,7 +171,7 @@ async function removeBook() {
   error.value = null
 
   try {
-    await invokeCommand<void>(Commands.booksDelete, { id: bookId.value })
+    await deleteBook(bookId.value)
     await router.push({ name: 'library' })
   } catch (cause) {
     error.value = toIpcError(cause).message

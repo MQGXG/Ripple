@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import {

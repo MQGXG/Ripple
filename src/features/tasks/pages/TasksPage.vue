@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { UnlistenFn } from '@tauri-apps/api/event'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
+import type { UnlistenFn } from '@/platform/events'
+import { toIpcError } from '@/services/ipc/invoke'
+import { listTasks } from '@/features/tasks/services/tasks'
 import { onTaskCompleted, onTaskFailed, onTaskProgress } from '@/services/ipc/events'
-import { TaskSnapshotListSchema } from '@/services/ipc/schemas'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -60,8 +59,7 @@ async function load() {
   error.value = null
 
   try {
-    const raw = await invokeCommand<unknown>(Commands.tasksList)
-    tasks.value = TaskSnapshotListSchema.parse(raw)
+    tasks.value = await listTasks()
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {

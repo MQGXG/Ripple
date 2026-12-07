@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
-import type { UnlistenFn } from '@tauri-apps/api/event'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
-import { BookSummaryListSchema } from '@/services/ipc/schemas'
+import { getCurrentWebview } from '@/platform/window'
+import type { UnlistenFn } from '@/platform/events'
+import { toIpcError } from '@/services/ipc/invoke'
+import { deleteBook as deleteBookById, listBooks } from '@/features/library/services/books'
 import { useBookImport } from '@/features/library/composables/useBookImport'
 import {
   assignBookGroup,
@@ -95,12 +94,12 @@ async function loadAll() {
   loadError.value = null
 
   try {
-    const [rawBooks, rawGroups] = await Promise.all([
-      invokeCommand<unknown>(Commands.booksList),
+    const [loadedBooks, rawGroups] = await Promise.all([
+      listBooks(),
       listBookGroups(),
     ])
 
-    books.value = BookSummaryListSchema.parse(rawBooks)
+    books.value = loadedBooks
     groups.value = rawGroups.groups
     ungroupedCount.value = rawGroups.ungroupedCount
 
@@ -231,7 +230,7 @@ async function deleteBook() {
   deleteBusy.value = true
 
   try {
-    await invokeCommand<void>(Commands.booksDelete, { id: bookId })
+    await deleteBookById(bookId)
     closeMenu()
     await loadAll()
   } catch (cause) {

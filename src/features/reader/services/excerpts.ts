@@ -1,4 +1,4 @@
-import { save } from '@tauri-apps/plugin-dialog'
+import { save } from '@/platform/dialog'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import { ExcerptExportResultSchema, ExcerptListSchema, ExcerptSchema } from '@/services/ipc/schemas'

@@ -1,5 +1,5 @@
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
-import { open, save } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@/platform/dialog'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {

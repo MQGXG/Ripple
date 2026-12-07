@@ -1,6 +1,6 @@
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { listen, type UnlistenFn } from '@/platform/events'
+import { getCurrentWindow } from '@/platform/window'
+import { WebviewWindow } from '@/platform/window'
 import type { Router } from 'vue-router'
 import {
   COMPANION_WINDOW_LABEL,

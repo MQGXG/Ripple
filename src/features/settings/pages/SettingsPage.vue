@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
-import { AppInfoSchema, StorageInfoSchema, TaskSnapshotListSchema } from '@/services/ipc/schemas'
+import { toIpcError } from '@/services/ipc/invoke'
+import { getAppInfo, getStorageInfo } from '@/features/settings/services/system'
+import { listTasks } from '@/features/tasks/services/tasks'
 import { formatBytes } from '@/utils/format'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
@@ -36,15 +36,15 @@ async function load() {
   error.value = null
 
   try {
-    const [rawAppInfo, rawStorage, rawTasks] = await Promise.all([
-      invokeCommand<unknown>(Commands.systemGetAppInfo),
-      invokeCommand<unknown>(Commands.systemGetStorageInfo),
-      invokeCommand<unknown>(Commands.tasksList),
+    const [info, storageInfo, loadedTasks] = await Promise.all([
+      getAppInfo(),
+      getStorageInfo(),
+      listTasks(),
     ])
 
-    appInfo.value = AppInfoSchema.parse(rawAppInfo)
-    storage.value = StorageInfoSchema.parse(rawStorage)
-    tasks.value = TaskSnapshotListSchema.parse(rawTasks)
+    appInfo.value = info
+    storage.value = storageInfo
+    tasks.value = loadedTasks
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
