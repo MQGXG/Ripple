@@ -84,3 +84,7 @@ pnpm check:structure
 | E3-3 | 抽出 `useReaderExcerpts` | `7f09ec6` | 未测 |
 | E3-4 | 抽出 `useReaderSearch` | `cefc277` | 未测 |
 | E3-5 | 抽出 `useReaderProgress` | `8a9067f` | 未测 |
+| E3-6 | 抽出 `useReaderDocument` | `91138b4` | 未测 |
+| E3-7 | 抽出 `useReaderAnnotations` | `8dc36b8` | 未测 |
+| E3-8 | 抽出 `useReaderTermHighlights` | `c75c258` | 未测 |
+| E3-9 | 抽出 `useReaderRsvp` | `39dcb4f` | 未测 |
