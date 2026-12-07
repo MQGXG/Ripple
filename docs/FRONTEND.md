@@ -61,6 +61,8 @@ AppShell
 
 ## 2. Pinia Store 划分
 
+> 现状：`main.ts` 已注册 Pinia，但尚无 `defineStore` 实现。当前页面状态主要由页面组件与 `localStorage` 承担，以下划分是目标规划，随各功能接入逐步落地。
+
 - `useAppStore`：应用初始化、全局状态。
 - `useLibraryStore`：书库列表、筛选与选择状态。
 - `useReaderStore`：当前书籍、阅读进度、阅读偏好。

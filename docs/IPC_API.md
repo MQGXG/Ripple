@@ -11,8 +11,8 @@
 
 - `system_get_app_info`
 - `system_get_storage_info`
-- `system_open_path`
-- `system_get_capabilities`
+- `system_open_path`（规划，未实现）
+- `system_get_capabilities`（规划，未实现）
 
 ### 书籍
 
@@ -66,7 +66,7 @@
 - `reading_session_record`
 - `reading_stats_get`
 - `reading_goals_set`
-- `reader_update_last_read`（未实现）
+- `reader_update_last_read`（计划，未实现）
 
 `reader_get_progress` / `reader_save_progress` 约定：
 

@@ -34,10 +34,10 @@
 | 前端框架 | Vue 3 + TypeScript |
 | 构建 | Vite |
 | 样式 | Tailwind CSS |
-| UI 基础组件 | Reka UI |
-| 状态管理 | Pinia |
-| 富文本 | TipTap 3 |
-| Markdown 编辑 | CodeMirror 6 |
+| 状态管理 | Pinia（已接入，Store 待实现） |
+| UI 基础组件 | Reka UI（计划，未安装） |
+| 富文本 | TipTap 3（计划，未安装） |
+| Markdown 编辑 | CodeMirror 6（计划，未安装） |
 | EPUB 阅读 | epub.js |
 | PDF 阅读 | PDF.js |
 | 数据库 | SQLite + SQLx |
@@ -161,9 +161,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ### 当前进度
 
-当前已完成 M0.1–M0.4 骨架：Vue 3 + Router + Pinia + Tailwind 4 接入，SQLite 连接池与初始 migration 自动执行，资料库目录与文件存储服务就绪，DTO / events / tasks / asset 协议分层到位。
-
-书籍仓储、导入与阅读已进入 M2：`books_list`、`books_get`、`books_update`、`books_delete` 支持列表、详情、元数据编辑与软删除（删除同时清理托管文件），`books_get_chapters` 返回章节目录，`books_get_files` 返回托管文件路径，`books_import` 支持 EPUB / PDF / TXT / Markdown 的复制、哈希去重、元数据与目录解析、单事务写库，`reader_get_progress` / `reader_save_progress` 保存与恢复阅读进度，`bookmarks_create` / `bookmarks_list` / `bookmarks_delete` 管理书签，`reader_get_recent` 返回最近阅读。M3.1 新增 `highlights_create` / `highlights_list` / `highlights_update` / `highlights_delete` 与 `annotations_create` / `annotations_update` / `annotations_delete`，支持 EPUB 选区高亮、改色、批注与删除。前端新增书籍详情/编辑/删除页、任务中心，以及「观澜 / 阅读 / 写作」首页总览：首页展示继续阅读、最近阅读、写作占位与任务；运行环境与资料库路径移到设置页。颜色与基础组件已收敛到语义 token 与 `src/components/ui/`，并加入 `pnpm check:theme` 防止回退。设置页新增外观切换：浅色 / 深色 / 跟随系统与三套原创水墨皮肤，偏好写入本地存储。连同 `system_get_app_info`、`system_get_storage_info`、`tasks_list`，当前共有 23 个 IPC 可运行。EPUB 引擎选型（S1-1）采用 epub.js 并以 `ReaderAdapter` 隔离，见 [ADR 0006](docs/ADR/0006-epub-engine.md)。托管资源协议（S1-3）已加固并在真实 Tauri 窗口中验证 epub.js / PDF.js 加载，见 [ADR 0007](docs/ADR/0007-asset-protocol.md) 与 [验证记录](docs/validation/s1-3-asset-protocol/README.md)。M2.1–M2.5、书籍详情/任务中心与 M3.1 均已验证，见 [M2/M3 验证记录](docs/validation/)。
+当前已完成 M0 骨架与 M2 导入阅读、M3 标注与知识整理，正在推进 M4 写作系统。各里程碑详细状态、验证记录与后续计划见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)。
 
 ## 许可证
 

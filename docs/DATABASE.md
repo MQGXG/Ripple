@@ -192,6 +192,7 @@ V1 可评估：
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 其中 `document_folders`、`documents`、`document_versions`、`document_assets`（M4 写作）、`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

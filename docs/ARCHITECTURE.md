@@ -127,15 +127,18 @@ Ripple/
 ├─ docs/                    设计与规范
 ├─ public/icons/            静态资源
 ├─ src/                     前端
-│  ├─ app/                  App 入口、路由、providers
-│  ├─ components/           通用组件（ui / layout / editor / reader / common）
-│  ├─ features/             业务模块（library / reader / writer / knowledge / search / settings / backup）
-│  ├─ services/             ipc / platform
-│  ├─ stores/               Pinia 全局 store
-│  ├─ composables/          组合式函数
+│  ├─ app/                  App 入口、路由
+│  ├─ assets/               前端静态资源
+│  ├─ components/ui/        共享 UI 组件（其余 layout / editor / reader / common 为规划）
+│  ├─ features/             业务模块（已实现：library / reader / settings / stats / tasks / zhiwei；占位：writer；规划：search / backup）
+│  ├─ pages/                顶层页面（如 NotFoundPage；HomePage 位于 features/library/pages）
+│  ├─ services/ipc/         IPC 封装（services/platform 为规划）
+│  ├─ styles/               Tailwind 与全局样式
+│  ├─ theme/                主题、皮肤与配色计算
 │  ├─ types/                前端类型
 │  ├─ utils/                纯函数工具
-│  └─ styles/               Tailwind 与全局样式
+│  ├─ stores/               Pinia store（规划，尚未实现）
+│  └─ composables/          组合式函数（规划，尚未实现）
 ├─ src-tauri/               Rust 后端
 │  ├─ capabilities/         Tauri 权限
 │  ├─ migrations/           SQL migration
@@ -149,6 +152,7 @@ Ripple/
 │     ├─ infrastructure/    数据库 / 文件 / 协议 / 解析 / 搜索
 │     └─ error/             错误类型
 ├─ tests/                   frontend / integration
+├─ scripts/                 质量守卫脚本（check:theme、check:structure）
 ├─ package.json
 ├─ tsconfig.json
 └─ vite.config.ts
