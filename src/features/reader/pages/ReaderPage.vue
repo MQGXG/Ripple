@@ -8,12 +8,7 @@ import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { libraryAssetUrl } from '@/services/ipc/assets'
 import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
 import { getReadingProgress, saveReadingProgress } from '@/features/reader/services/readingProgress'
-import {
-  createExcerpt,
-  deleteExcerpt,
-  listExcerpts,
-  updateExcerptNote,
-} from '@/features/reader/services/excerpts'
+import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import {
   EpubReaderAdapter,
   type ReaderLocation,
@@ -105,7 +100,6 @@ import type {
   BookDetail,
   BookFile,
   ContentColorSettings,
-  Excerpt,
   Highlight,
   HighlightAnnotation,
   ReaderNote,
@@ -205,11 +199,6 @@ const selection = ref<ReaderSelection | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
 const editingHighlightId = ref<string | null>(null)
 const annotationDraft = ref('')
-const excerpts = ref<Excerpt[]>([])
-const excerptBusy = ref(false)
-const excerptError = ref<string | null>(null)
-const editingExcerptId = ref<string | null>(null)
-const excerptNoteDraft = ref('')
 const readerSettingsOpen = ref(false)
 const moreMenuOpen = ref(false)
 const searchOpen = ref(false)
@@ -429,6 +418,29 @@ const {
   bookId,
   applyLocator,
   openNotesSidebar: () => openSidebar('notes'),
+})
+
+const {
+  excerpts,
+  busy: excerptBusy,
+  error: excerptError,
+  editingId: editingExcerptId,
+  noteDraft: excerptNoteDraft,
+  load: loadExcerpts,
+  reset: resetExcerpts,
+  createFromSelection: createExcerpt,
+  select: selectExcerpt,
+  remove: deleteExcerptItem,
+  saveNote: saveExcerptNote,
+} = useReaderExcerpts({
+  bookId,
+  applyLocator,
+  openExcerptsSidebar: () => openSidebar('excerpts'),
+  clearSelection: () => {
+    selection.value = null
+    adapter.clearSelection()
+    window.getSelection()?.removeAllRanges()
+  },
 })
 
 const CURSOR_IDLE_DELAY = 1500
@@ -867,11 +879,7 @@ async function openReader() {
       highlights.value = []
     }
 
-    try {
-      excerpts.value = await listExcerpts({ bookId: bookId.value })
-    } catch {
-      excerpts.value = []
-    }
+    await loadExcerpts()
 
     await loadReaderNotes()
 
@@ -943,7 +951,7 @@ function handleBookChange(next: string, previous: string) {
   textChapterIndex.value = 0
   resetBookmarks()
   highlights.value = []
-  excerpts.value = []
+  resetExcerpts()
   resetReaderNotes()
   editingReaderNoteId.value = null
   readerNoteDraft.value = ''
@@ -2410,7 +2418,8 @@ function openReaderNoteComposer() {
   window.getSelection()?.removeAllRanges()
 }
 
-async function createExcerptFromSelection() {  const selected = selection.value
+async function createExcerptFromSelection() {
+  const selected = selection.value
 
   if (!selected || excerptBusy.value) return
 
@@ -2418,77 +2427,7 @@ async function createExcerptFromSelection() {  const selected = selection.value
 
   if (!locator) return
 
-  excerptBusy.value = true
-  excerptError.value = null
-
-  try {
-    const saved = await createExcerpt(bookId.value, JSON.stringify(locator), selected.text)
-
-    excerpts.value = [saved, ...excerpts.value]
-    selection.value = null
-    adapter.clearSelection()
-    window.getSelection()?.removeAllRanges()
-    openSidebar('excerpts')
-    editingExcerptId.value = saved.id
-    excerptNoteDraft.value = ''
-  } catch (cause) {
-    excerptError.value = toIpcError(cause).message
-  } finally {
-    excerptBusy.value = false
-  }
-}
-
-async function selectExcerpt(excerpt: Excerpt) {
-  const locator = excerpt.locatorJson ? parseReaderLocator(excerpt.locatorJson) : null
-
-  if (locator) {
-    await applyLocator(locator)
-  }
-
-  openSidebar('excerpts')
-  editingExcerptId.value = excerpt.id
-  excerptNoteDraft.value = excerpt.note ?? ''
-}
-
-async function deleteExcerptItem(excerpt: Excerpt) {
-  if (excerptBusy.value) return
-
-  excerptBusy.value = true
-  excerptError.value = null
-
-  try {
-    await deleteExcerpt(bookId.value, excerpt.id)
-    excerpts.value = excerpts.value.filter((item) => item.id !== excerpt.id)
-
-    if (editingExcerptId.value === excerpt.id) {
-      editingExcerptId.value = null
-      excerptNoteDraft.value = ''
-    }
-  } catch (cause) {
-    excerptError.value = toIpcError(cause).message
-  } finally {
-    excerptBusy.value = false
-  }
-}
-
-async function saveExcerptNote(excerpt: Excerpt) {
-  if (excerptBusy.value) return
-
-  excerptBusy.value = true
-  excerptError.value = null
-
-  try {
-    const note = excerptNoteDraft.value.trim()
-    const saved = await updateExcerptNote(bookId.value, excerpt.id, note || null)
-
-    excerpts.value = excerpts.value.map((item) => (item.id === saved.id ? saved : item))
-    editingExcerptId.value = null
-    excerptNoteDraft.value = ''
-  } catch (cause) {
-    excerptError.value = toIpcError(cause).message
-  } finally {
-    excerptBusy.value = false
-  }
+  await createExcerpt(selected.text, JSON.stringify(locator))
 }
 
 function selectionCitation(selected: ReaderSelection): string {
