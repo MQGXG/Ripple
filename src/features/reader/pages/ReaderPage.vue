@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { toIpcError } from '@/services/ipc/invoke'
+import { getCurrentWindow } from '@/platform/window'
 import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
 import { useReaderStore } from '@/features/reader/stores/readerStore'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
@@ -14,17 +13,21 @@ import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
   type ReaderLocation,
   type ReaderLocator,
-  type ReaderParagraph,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
-import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
+import { parseReaderLocator } from '@/features/reader/services/readerUtils'
 import { useReaderEngine } from '@/features/reader/composables/useReaderEngine'
 import { useReaderChrome } from '@/features/reader/composables/useReaderChrome'
 import { useReaderRuler } from '@/features/reader/composables/useReaderRuler'
 import { useReaderSelection } from '@/features/reader/composables/useReaderSelection'
 import { useReaderParagraphMode } from '@/features/reader/composables/useReaderParagraphMode'
 import { useReaderPanels } from '@/features/reader/composables/useReaderPanels'
-import type { PdfHighlightOverlay, PdfMetadata } from '@/features/reader/services/pdfReader'
+import { useReaderLists } from '@/features/reader/composables/useReaderLists'
+import { useReaderTextSegments } from '@/features/reader/composables/useReaderTextSegments'
+import { useReaderViewMeta } from '@/features/reader/composables/useReaderViewMeta'
+import { useReaderEffects } from '@/features/reader/composables/useReaderEffects'
+import { useReaderCursor } from '@/features/reader/composables/useReaderCursor'
+import type { PdfMetadata } from '@/features/reader/services/pdfReader'
 import ReaderSettingsPanel from '@/features/reader/components/ReaderSettingsPanel.vue'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import ReaderSelectionToolbar from '@/features/reader/components/ReaderSelectionToolbar.vue'
@@ -43,7 +46,6 @@ import TermHighlightEditDialog from '@/features/reader/components/TermHighlightE
 import ReaderNoteComposer from '@/features/reader/components/ReaderNoteComposer.vue'
 import ReaderMoreMenu from '@/features/reader/components/ReaderMoreMenu.vue'
 import ReaderSearchPanel from '@/features/reader/components/ReaderSearchPanel.vue'
-import type { ReaderExcerptItem } from '@/features/reader/components/readerSidebarTypes'
 import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import { useReaderAutoScroll } from '@/features/reader/composables/useReaderAutoScroll'
@@ -60,21 +62,11 @@ import { useReaderBookmarks } from '@/features/reader/composables/useReaderBookm
 import { useReaderNotes } from '@/features/reader/composables/useReaderNotes'
 import { useReaderStats } from '@/features/reader/composables/useReaderStats'
 import { useReaderPreferencesBridge } from '@/features/reader/composables/useReaderPreferencesBridge'
-import {
-  applyContentColors,
-} from '@/features/reader/services/termHighlights'
 import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnnotations'
 import { useReaderTermHighlights } from '@/features/reader/composables/useReaderTermHighlights'
 import { useReaderTermLocate } from '@/features/reader/composables/useReaderTermLocate'
-import {
-  splitTextParagraphsWithRanges,
-  type TextChapter,
-  type TextParagraphRange,
-} from '@/features/reader/services/textReader'
-import type {
-  Highlight,
-  ReaderNote,
-} from '@/types/app'
+import { useReaderTermActions } from '@/features/reader/composables/useReaderTermActions'
+import type { TextChapter } from '@/features/reader/services/textReader'
 import type { HighlightColorName } from '@/theme/highlightColors'
 import { useAppearance } from '@/theme/useAppearance'
 
@@ -242,39 +234,15 @@ const {
   },
 })
 
-const CURSOR_IDLE_DELAY = 1500
-const cursorIdle = ref(false)
-let cursorIdleTimer: number | null = null
-
-function resetCursorIdle() {
-  if (cursorIdleTimer !== null) {
-    window.clearTimeout(cursorIdleTimer)
-    cursorIdleTimer = null
-  }
-  cursorIdle.value = false
-}
-
-function markPointerActive() {
-  resetCursorIdle()
-  if (!preferences.value.autoHideCursor) return
-  cursorIdleTimer = window.setTimeout(() => {
-    cursorIdleTimer = null
-    cursorIdle.value = true
-  }, CURSOR_IDLE_DELAY)
-}
-
-watch(
-  () => preferences.value.autoHideCursor,
-  (enabled) => {
-    if (enabled) markPointerActive()
-    else resetCursorIdle()
-  },
-)
-
-watch(cursorIdle, (hidden) => {
-  if (mode.value === 'epub') {
-    adapter.setCursorHidden?.(hidden)
-  }
+const {
+  cursorIdle,
+  reset: resetCursorIdle,
+  markActive: markPointerActive,
+  cleanup: cleanupCursor,
+} = useReaderCursor({
+  preferences,
+  mode,
+  setEpubCursorHidden: (hidden) => adapter.setCursorHidden?.(hidden),
 })
 
 const {
@@ -417,7 +385,7 @@ const {
   selection,
   preferences,
   bookTitle: () => detail.value?.title ?? '',
-  locatorLabel,
+  locatorLabel: (locator) => locatorLabel(locator),
   currentLabel: () => currentLabel.value,
   locatorOf: selectionLocator,
   cancelSelection,
@@ -511,7 +479,27 @@ const {
   toggleColoring: toggleContentColoring,
 } = useReaderTermHighlights({
   bookId,
+  applyColoring: () => applyTermColoring(),
+})
+
+const {
   applyColoring: applyTermColoring,
+  openPanelAction: openTermHighlights,
+  openFromSelectionAction: openTermHighlightsFromSelection,
+} = useReaderTermActions({
+  mode,
+  textViewer,
+  termHighlights,
+  contentColorSettings,
+  selection,
+  openPanel: openTermHighlightsPanel,
+  openFromSelection: openTermHighlightsFromSelectionState,
+  cancelSelection,
+  closeMoreMenu: () => {
+    moreMenuOpen.value = false
+  },
+  setPdfContentColors: (groups, settings) => pdfAdapter.setContentColors(groups, settings),
+  setEpubContentColors: (groups, settings) => adapter.setContentColors(groups, settings),
 })
 
 const { locate: locateTermGroup } = useReaderTermLocate({
@@ -699,67 +687,11 @@ const textSearchRange = computed(() => {
   }
 })
 
-interface TextSegment {
-  text: string
-  color: string | null
-  search?: boolean
-}
-
-function buildTextSegments(
-  paragraph: TextParagraphRange,
-  highlights: Array<{ start: number; end: number; color: string }>,
-  searchRange: { start: number; end: number } | null,
-): TextSegment[] {
-  const boundaries = new Set([paragraph.start, paragraph.end])
-
-  for (const highlight of highlights) {
-    const start = Math.max(paragraph.start, highlight.start)
-    const end = Math.min(paragraph.end, highlight.end)
-
-    if (start < end) {
-      boundaries.add(start)
-      boundaries.add(end)
-    }
-  }
-
-  if (searchRange) {
-    const start = Math.max(paragraph.start, searchRange.start)
-    const end = Math.min(paragraph.end, searchRange.end)
-
-    if (start < end) {
-      boundaries.add(start)
-      boundaries.add(end)
-    }
-  }
-
-  const points = [...boundaries].sort((a, b) => a - b)
-  const segments: TextSegment[] = []
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const start = points[index]!
-    const end = points[index + 1]!
-    const text = currentTextChapter.value.slice(start, end)
-
-    if (!text) continue
-
-    const search = Boolean(searchRange && searchRange.start <= start && searchRange.end >= end)
-    const color = search
-      ? null
-      : (highlights.find((highlight) => highlight.start <= start && highlight.end >= end)?.color ??
-        null)
-
-    segments.push({ text, color, search })
-  }
-
-  return segments
-}
-
-const textParagraphs = computed(() =>
-  splitTextParagraphsWithRanges(currentTextChapter.value).map((paragraph) => ({
-    ...paragraph,
-    segments: buildTextSegments(paragraph, currentTextHighlights.value, textSearchRange.value),
-  })),
-)
+const { textParagraphs } = useReaderTextSegments({
+  currentTextChapter,
+  currentTextHighlights,
+  textSearchRange,
+})
 
 const {
   active: paragraphMode,
@@ -823,66 +755,35 @@ const {
   cancelSelection,
 })
 
-const textReaderParagraphs = computed<ReaderParagraph[]>(() =>
-  textParagraphs.value.map((paragraph, index) => ({
-    id: `text-${textChapterIndex.value}-${index}-${paragraph.start}`,
-    text: paragraph.text,
-    start: paragraph.start,
-  })),
-)
-const paragraphList = computed<ReaderParagraph[]>(() =>
-  mode.value === 'text' ? textReaderParagraphs.value : paragraphItems.value,
-)
-const currentParagraph = computed(() => paragraphList.value[paragraphIndex.value] ?? null)
-const paragraphTotal = computed(() => paragraphList.value.length)
-const pdfHighlightOverlays = computed<PdfHighlightOverlay[]>(() =>
-  highlights.value.flatMap((highlight) => {
-    const locator = parseReaderLocator(highlight.locatorJson)
-
-    if (locator?.type !== 'pdf' || locator.start === undefined || !locator.length) return []
-
-    return [
-      {
-        page: locator.page,
-        start: locator.start,
-        length: locator.length,
-        fill: highlightFill(highlight.color),
-      },
-    ]
-  }),
-)
-const panelInsetStyle = computed(() => ({
-  top: companion || chromeVisible.value ? `${companion ? 36 : 56}px` : '0px',
-  bottom: companion || chromeVisible.value ? `${companion ? 34 : 44}px` : '0px',
-}))
-const textWordCount = computed(() => currentTextChapter.value.replace(/\s/g, '').length)
-const modeLabel = computed(() => {
-  if (mode.value === 'pdf') return 'PDF'
-  if (mode.value === 'text') return 'TXT / Markdown'
-  return 'EPUB'
-})
-const pdfZoomLabel = computed(() => `${Math.round(preferences.value.pdfZoom * 100)}%`)
-const tocItems = computed<ReaderTocItem[]>(() => {
-  if (mode.value === 'pdf') return pdfOutline.value
-  if (mode.value !== 'text') return toc.value
-
-  return textChapters.value.map((chapter, index) => ({
-    id: `text-${index}`,
-    label: chapter.title,
-    href: '',
-    level: 0,
-  }))
-})
-const currentLabel = computed(() => {
-  if (mode.value === 'pdf') {
-    return pdfPageCount.value > 0 ? `第 ${pdfPage.value} / ${pdfPageCount.value} 页` : ''
-  }
-
-  if (mode.value === 'text') {
-    return textChapters.value[textChapterIndex.value]?.title ?? ''
-  }
-
-  return currentHref.value?.split('/').pop() ?? ''
+const {
+  currentParagraph,
+  paragraphTotal,
+  pdfHighlightOverlays,
+  panelInsetStyle,
+  textWordCount,
+  modeLabel,
+  pdfZoomLabel,
+  tocItems,
+  currentLabel,
+  activeTocId,
+} = useReaderViewMeta({
+  mode,
+  textChapters,
+  textChapterIndex,
+  currentTextChapter,
+  currentHref,
+  toc,
+  pdfOutline,
+  pdfPage,
+  pdfPageCount,
+  preferences,
+  companion,
+  chromeVisible,
+  highlights,
+  textParagraphs,
+  paragraphItems,
+  paragraphIndex,
+  highlightFill,
 })
 
 const readerStore = useReaderStore()
@@ -899,92 +800,12 @@ watchEffect(() => {
   })
 })
 
-const activeTocId = computed<string | null>(() => {
-  if (mode.value === 'text') return `text-${textChapterIndex.value}`
-  if (mode.value === 'pdf') return findActivePdfTocId(pdfOutline.value, pdfPage.value)
-
-  const href = currentHref.value
-
-  if (!href) return null
-
-  const target = href.split('#')[0]
-  return (
-    toc.value.find((item) => item.href === href || item.href.split('#')[0] === target)?.id ?? null
-  )
-})
-const highlightGroups = computed(() => {
-  const groups = new Map<string, { key: string; label: string; items: Highlight[] }>()
-
-  for (const highlight of highlights.value) {
-    const locator = parseReaderLocator(highlight.locatorJson)
-    let key = 'ungrouped'
-    let label = '本书标注'
-
-    if (locator?.type === 'epub' && locator.href) {
-      const target = locator.href.split('#')[0]
-      const item = toc.value.find(
-        (entry) => entry.href === locator.href || entry.href.split('#')[0] === target,
-      )
-      key = item?.id ?? target
-      label = item?.label ?? target
-    } else if (locator?.type === 'text') {
-      key = `text-${locator.chapter}`
-      label = textChapters.value[locator.chapter]?.title ?? `第 ${locator.chapter + 1} 章`
-    } else if (locator?.type === 'pdf') {
-      key = `pdf-${locator.page}`
-      label = `第 ${locator.page} 页`
-    }
-
-    const group = groups.get(key) ?? { key, label, items: [] }
-    group.items.push(highlight)
-    groups.set(key, group)
-  }
-
-  return [...groups.values()]
-})
-
-function locatorLabel(locator: ReaderLocator | null): string {
-  if (!locator) return '未知位置'
-
-  if (locator.type === 'text') {
-    return textChapters.value[locator.chapter]?.title ?? `第 ${locator.chapter + 1} 章`
-  }
-
-  if (locator.type === 'pdf') {
-    return `第 ${locator.page} 页`
-  }
-
-  const target = locator.href?.split('#')[0]
-
-  if (!target) return 'EPUB'
-
-  return (
-    toc.value.find((item) => item.href === locator.href || item.href.split('#')[0] === target)
-      ?.label ??
-    target.split('/').pop() ??
-    'EPUB'
-  )
-}
-
-const excerptItems = computed<ReaderExcerptItem[]>(() =>
-  excerpts.value.map((excerpt) => ({
-    excerpt,
-    label: locatorLabel(excerpt.locatorJson ? parseReaderLocator(excerpt.locatorJson) : null),
-  })),
-)
-
-const readerNoteGroups = computed(() => {
-  const groups = new Map<string, { key: string; label: string; notes: ReaderNote[] }>()
-
-  for (const note of readerNotes.value) {
-    const label = locatorLabel(parseReaderLocator(note.locatorJson))
-    const key = label
-    const group = groups.get(key) ?? { key, label, notes: [] }
-    group.notes.push(note)
-    groups.set(key, group)
-  }
-
-  return [...groups.values()]
+const { locatorLabel, highlightGroups, excerptItems, readerNoteGroups } = useReaderLists({
+  textChapters,
+  toc,
+  highlights,
+  excerpts,
+  readerNotes,
 })
 
 function handleBookChange(next: string, previous: string) {
@@ -1045,38 +866,6 @@ function zoomPdf(direction: number) {
 
 function rotatePdf() {
   updatePreferences({ pdfRotation: preferences.value.pdfRotation + 90 })
-}
-
-function applyTermColoring() {
-  if (mode.value === 'text' && textViewer.value) {
-    applyContentColors(textViewer.value, termHighlights.value, contentColorSettings.value)
-    return
-  }
-
-  if (mode.value === 'pdf') {
-    pdfAdapter.setContentColors(termHighlights.value, contentColorSettings.value)
-    return
-  }
-
-  if (mode.value === 'epub') {
-    adapter.setContentColors(termHighlights.value, contentColorSettings.value)
-  }
-}
-
-function openTermHighlights() {
-  if (!mode.value) return
-
-  moreMenuOpen.value = false
-  openTermHighlightsPanel()
-}
-
-function openTermHighlightsFromSelection() {
-  const text = selection.value?.text.trim()
-
-  if (!text) return
-
-  openTermHighlightsFromSelectionState(text)
-  cancelSelection()
 }
 
 function commitPdfPage() {
@@ -1361,135 +1150,45 @@ watch(
   },
 )
 
-watch(
-  () => preferences.value.readerFlow,
-  async (flow) => {
-    if (mode.value !== 'epub') return
-
-    if (rsvpActive.value) exitRsvp(false)
-    if (paragraphMode.value) exitParagraphMode()
-
-    try {
-      await adapter.setFlow(flow)
-      renderHighlights()
-      applyTermColoring()
-    } catch (cause) {
-      showNotice(toIpcError(cause).message)
-    }
-  },
-)
-
-watch(
-  () => preferences.value.pdfRotation,
-  (rotation) => {
-    if (mode.value === 'pdf') {
-      pdfAdapter.setRotation(rotation)
-    }
-  },
-)
-
-watch(
-  readerContentStyle,
-  (style) => {
-    if (mode.value === 'epub') {
-      adapter.setReaderStyle(style)
-    }
-  },
-  { deep: true },
-)
-
-watch(readerPalette, () => {
-  if (mode.value === 'epub') {
-    renderHighlights()
-  }
-
-  applyTermColoring()
-})
-
-watch(
-  termHighlights,
-  () => {
-    applyTermColoring()
-  },
-  { deep: true },
-)
-
-watch(
-  contentColorSettings,
-  () => {
-    applyTermColoring()
-  },
-  { deep: true },
-)
-
-watch(
-  () => textParagraphs.value,
-  () => {
-    if (mode.value === 'text') applyTermColoring()
-  },
-  { flush: 'post' },
-)
-
-watch(
-  () => textChapterIndex.value,
-  () => {
-    if (mode.value === 'text') applyTermColoring()
-  },
-  { flush: 'post' },
-)
-
-watch(effectiveTheme, () => {
-  applyTermColoring()
-})
-
-watch(
-  mode,
-  () => {
-    if (mode.value) applyTermColoring()
-  },
-  { flush: 'post' },
-)
-
-watch(
-  chapterRules,
-  () => {
-    if (mode.value === 'text') {
-      applyTextChapters()
-    }
-  },
-  { deep: true },
-)
-
-watch([readerSettingsOpen, sidebarOpen, chapterRulesOpen, moreMenuOpen, pdfInfoOpen, termHighlightsOpen, searchOpen], () => {
-  if (hasOpenPanel()) {
-    revealChrome()
-  } else if (!preferences.value.chromePinned) {
-    scheduleChromeHide(500)
-  }
-})
-
-watch(
-  () => preferences.value.chromePinned,
-  (pinned) => {
-    if (pinned) {
-      revealChrome()
-    } else {
-      scheduleChromeHide(1000)
-    }
-  },
-)
-
-watch(
-  [
-    () => preferences.value.chromePinned,
-    () => preferences.value.stickyChapterTitle,
+useReaderEffects({
+  state: {
+    preferences,
+    mode,
+    rsvpActive,
+    paragraphMode,
+    termHighlights,
+    contentColorSettings,
+    textParagraphs,
+    textChapterIndex,
+    effectiveTheme,
+    chapterRules,
+    readerContentStyle,
+    readerPalette,
+    readerSettingsOpen,
+    sidebarOpen,
+    chapterRulesOpen,
+    moreMenuOpen,
+    pdfInfoOpen,
+    termHighlightsOpen,
+    searchOpen,
     chromeVisible,
-  ],
-  async () => {
-    await nextTick()
-    refreshMask()
   },
-)
+  actions: {
+    exitRsvp,
+    exitParagraphMode,
+    setEpubFlow: (flow) => adapter.setFlow(flow),
+    setPdfRotation: (rotation) => pdfAdapter.setRotation(rotation),
+    setReaderStyle: (style) => adapter.setReaderStyle(style),
+    renderHighlights,
+    applyTermColoring,
+    applyTextChapters,
+    hasOpenPanel,
+    revealChrome,
+    scheduleChromeHide,
+    refreshMask,
+    showNotice,
+  },
+})
 
 onMounted(() => {
   void openReader()
@@ -1523,7 +1222,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   cleanupChrome()
-  resetCursorIdle()
+  cleanupCursor()
   resetTextWheelAccumulator()
   clearRsvpTimer()
   cleanupWindow()
