@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::domain::excerpt::Excerpt;
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
+use crate::infrastructure::database::repositories::citation_repository::CitationRepository;
 use crate::infrastructure::database::repositories::excerpt_repository::ExcerptRepository;
 use crate::infrastructure::database::repositories::tag_repository::TagRepository;
 
@@ -162,14 +163,17 @@ impl<'a> ExcerptService<'a> {
         }
 
         let names = crate::application::tags::normalize_tag_names(tags).map_err(invalid)?;
-        TagRepository::new(self.pool)
-            .replace_entity_tags(
-                crate::application::tags::ENTITY_TYPE_EXCERPT,
-                excerpt_id,
-                &names,
-                &Utc::now().to_rfc3339(),
-            )
-            .await?;
+        let now = Utc::now().to_rfc3339();
+        let mut tx = self.pool.begin().await?;
+        TagRepository::replace_entity_tags_in(
+            &mut tx,
+            crate::application::tags::ENTITY_TYPE_EXCERPT,
+            excerpt_id,
+            &names,
+            &now,
+        )
+        .await?;
+        tx.commit().await?;
 
         ExcerptRepository::new(self.pool)
             .get(book_id, excerpt_id)
@@ -217,9 +221,8 @@ impl<'a> ExcerptService<'a> {
         ensure_id(excerpt_id, "摘录 ID")?;
 
         let now = Utc::now().to_rfc3339();
-        let deleted = ExcerptRepository::new(self.pool)
-            .soft_delete(book_id, excerpt_id, &now)
-            .await?;
+        let mut tx = self.pool.begin().await?;
+        let deleted = ExcerptRepository::soft_delete_in(&mut tx, book_id, excerpt_id, &now).await?;
 
         if !deleted {
             return Err(AppError::business(
@@ -228,19 +231,18 @@ impl<'a> ExcerptService<'a> {
             ));
         }
 
-        TagRepository::new(self.pool)
-            .replace_entity_tags(
-                crate::application::tags::ENTITY_TYPE_EXCERPT,
-                excerpt_id,
-                &[],
-                &now,
-            )
-            .await?;
-        crate::infrastructure::database::repositories::citation_repository::CitationRepository::new(
-            self.pool,
+        TagRepository::replace_entity_tags_in(
+            &mut tx,
+            crate::application::tags::ENTITY_TYPE_EXCERPT,
+            excerpt_id,
+            &[],
+            &now,
         )
-        .delete_for_excerpt(excerpt_id)
-        .await
+        .await?;
+        CitationRepository::delete_for_excerpt_in(&mut tx, excerpt_id).await?;
+        tx.commit().await?;
+
+        Ok(())
     }
 
     pub async fn delete_many(&self, input: BatchExcerptInput) -> Result<usize, AppError> {
@@ -260,9 +262,34 @@ impl<'a> ExcerptService<'a> {
             }
         }
 
+        // 校验全部通过后再在同一事务内写入：任一失败整体回滚，不留部分删除。
+        let now = Utc::now().to_rfc3339();
+        let mut tx = self.pool.begin().await?;
+
         for item in &items {
-            self.delete(&item.book_id, &item.excerpt_id).await?;
+            let deleted =
+                ExcerptRepository::soft_delete_in(&mut tx, &item.book_id, &item.excerpt_id, &now)
+                    .await?;
+
+            if !deleted {
+                return Err(AppError::business(
+                    "EXCERPT_NOT_FOUND",
+                    "摘录不存在或已删除",
+                ));
+            }
+
+            TagRepository::replace_entity_tags_in(
+                &mut tx,
+                crate::application::tags::ENTITY_TYPE_EXCERPT,
+                &item.excerpt_id,
+                &[],
+                &now,
+            )
+            .await?;
+            CitationRepository::delete_for_excerpt_in(&mut tx, &item.excerpt_id).await?;
         }
+
+        tx.commit().await?;
 
         Ok(items.len())
     }
@@ -276,7 +303,9 @@ impl<'a> ExcerptService<'a> {
         }
 
         let repository = ExcerptRepository::new(self.pool);
+        let mut updates: Vec<(String, Vec<String>)> = Vec::with_capacity(items.len());
 
+        // 先读取并合并所有目标摘录，全部校验通过后再统一写入。
         for item in &items {
             let excerpt = repository
                 .get(&item.book_id, &item.excerpt_id)
@@ -299,9 +328,24 @@ impl<'a> ExcerptService<'a> {
                 )));
             }
 
-            self.set_tags(&item.book_id, &item.excerpt_id, merged)
-                .await?;
+            updates.push((item.excerpt_id.clone(), merged));
         }
+
+        let now = Utc::now().to_rfc3339();
+        let mut tx = self.pool.begin().await?;
+
+        for (excerpt_id, merged) in &updates {
+            TagRepository::replace_entity_tags_in(
+                &mut tx,
+                crate::application::tags::ENTITY_TYPE_EXCERPT,
+                excerpt_id,
+                merged,
+                &now,
+            )
+            .await?;
+        }
+
+        tx.commit().await?;
 
         Ok(items.len())
     }
@@ -865,5 +909,57 @@ mod tests {
             .await
             .expect_err("missing excerpt");
         assert_eq!(error.code(), "EXCERPT_NOT_FOUND");
+    }
+
+    #[tokio::test]
+    async fn rolls_back_batch_delete_when_citation_cleanup_fails() {
+        let pool = test_pool().await;
+        let service = ExcerptService::new(&pool);
+        let first = service.create(input("第一段", None)).await.expect("first");
+        let second = service.create(input("第二段", None)).await.expect("second");
+
+        sqlx::query(
+            "INSERT INTO citations
+             (id, source_type, source_id, target_type, target_id, locator_json, created_at)
+             VALUES ('c1', 'note', 'n1', 'excerpt', ?, NULL, '2026-01-01T00:00:00Z')",
+        )
+        .bind(&first.id)
+        .execute(&pool)
+        .await
+        .expect("seed citation");
+
+        // 让清理引用的步骤失败，验证前面的软删除与新标签清理会整体回滚。
+        sqlx::query(
+            "CREATE TRIGGER fail_citation_delete BEFORE DELETE ON citations
+             BEGIN
+                 SELECT RAISE(ABORT, 'forced citation delete failure');
+             END",
+        )
+        .execute(&pool)
+        .await
+        .expect("trigger");
+
+        let error = service
+            .delete_many(BatchExcerptInput {
+                items: vec![
+                    ExcerptRef {
+                        book_id: "book-1".to_string(),
+                        excerpt_id: first.id.clone(),
+                    },
+                    ExcerptRef {
+                        book_id: "book-1".to_string(),
+                        excerpt_id: second.id.clone(),
+                    },
+                ],
+            })
+            .await
+            .expect_err("citation cleanup should fail");
+        assert_eq!(error.code(), "SYSTEM_DATABASE_ERROR");
+
+        let visible = service
+            .list(list_input(Some("book-1"), Some(10)))
+            .await
+            .expect("list");
+        assert_eq!(visible.len(), 2);
     }
 }

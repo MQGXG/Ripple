@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use crate::domain::citation::{CitedExcerpt, CitedNote};
@@ -36,6 +36,7 @@ impl<'a> CitationRepository<'a> {
     /// Replaces every excerpt citation owned by a note.
     ///
     /// The caller is responsible for validating that the excerpts exist.
+    #[cfg(test)]
     pub async fn replace_note_citations(
         &self,
         note_id: &str,
@@ -43,13 +44,25 @@ impl<'a> CitationRepository<'a> {
         now: &str,
     ) -> Result<(), AppError> {
         let mut transaction = self.pool.begin().await?;
+        Self::replace_note_citations_in(&mut transaction, note_id, excerpt_ids, now).await?;
+        transaction.commit().await?;
 
+        Ok(())
+    }
+
+    /// 在调用方给定的事务连接内替换笔记引用，不自行开启或提交事务。
+    pub async fn replace_note_citations_in(
+        conn: &mut SqliteConnection,
+        note_id: &str,
+        excerpt_ids: &[String],
+        now: &str,
+    ) -> Result<(), AppError> {
         sqlx::query(
             "DELETE FROM citations
              WHERE source_type = 'note' AND source_id = ? AND target_type = 'excerpt'",
         )
         .bind(note_id)
-        .execute(&mut *transaction)
+        .execute(&mut *conn)
         .await?;
 
         for excerpt_id in excerpt_ids {
@@ -62,11 +75,9 @@ impl<'a> CitationRepository<'a> {
             .bind(note_id)
             .bind(excerpt_id)
             .bind(now)
-            .execute(&mut *transaction)
+            .execute(&mut *conn)
             .await?;
         }
-
-        transaction.commit().await?;
 
         Ok(())
     }
@@ -171,19 +182,39 @@ impl<'a> CitationRepository<'a> {
         Ok(grouped)
     }
 
+    #[cfg(test)]
     pub async fn delete_for_note(&self, note_id: &str) -> Result<(), AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::delete_for_note_in(&mut conn, note_id).await
+    }
+
+    /// 在调用方给定的事务连接内删除笔记引用。
+    pub async fn delete_for_note_in(
+        conn: &mut SqliteConnection,
+        note_id: &str,
+    ) -> Result<(), AppError> {
         sqlx::query("DELETE FROM citations WHERE source_type = 'note' AND source_id = ?")
             .bind(note_id)
-            .execute(self.pool)
+            .execute(&mut *conn)
             .await?;
 
         Ok(())
     }
 
+    #[cfg(test)]
     pub async fn delete_for_excerpt(&self, excerpt_id: &str) -> Result<(), AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::delete_for_excerpt_in(&mut conn, excerpt_id).await
+    }
+
+    /// 在调用方给定的事务连接内删除摘录相关的引用。
+    pub async fn delete_for_excerpt_in(
+        conn: &mut SqliteConnection,
+        excerpt_id: &str,
+    ) -> Result<(), AppError> {
         sqlx::query("DELETE FROM citations WHERE target_type = 'excerpt' AND target_id = ?")
             .bind(excerpt_id)
-            .execute(self.pool)
+            .execute(&mut *conn)
             .await?;
 
         Ok(())

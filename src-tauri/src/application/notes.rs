@@ -64,13 +64,13 @@ impl<'a> NoteService<'a> {
             citations: Vec::new(),
         };
 
-        NoteRepository::new(self.pool).create(&note).await?;
-        TagRepository::new(self.pool)
-            .replace_entity_tags(ENTITY_TYPE_NOTE, &note.id, &names, &now)
+        let mut tx = self.pool.begin().await?;
+        NoteRepository::create_in(&mut tx, &note).await?;
+        TagRepository::replace_entity_tags_in(&mut tx, ENTITY_TYPE_NOTE, &note.id, &names, &now)
             .await?;
-        CitationRepository::new(self.pool)
-            .replace_note_citations(&note.id, &citation_ids, &now)
+        CitationRepository::replace_note_citations_in(&mut tx, &note.id, &citation_ids, &now)
             .await?;
+        tx.commit().await?;
 
         self.get(&note.id).await
     }
@@ -100,20 +100,17 @@ impl<'a> NoteService<'a> {
         ensure_citations_exist(self.pool, &citation_ids).await?;
         let now = Utc::now().to_rfc3339();
 
-        let updated = NoteRepository::new(self.pool)
-            .update(id, title.as_deref(), &content, &now)
-            .await?;
+        let mut tx = self.pool.begin().await?;
+        let updated =
+            NoteRepository::update_in(&mut tx, id, title.as_deref(), &content, &now).await?;
 
         if !updated {
             return Err(not_found());
         }
 
-        TagRepository::new(self.pool)
-            .replace_entity_tags(ENTITY_TYPE_NOTE, id, &names, &now)
-            .await?;
-        CitationRepository::new(self.pool)
-            .replace_note_citations(id, &citation_ids, &now)
-            .await?;
+        TagRepository::replace_entity_tags_in(&mut tx, ENTITY_TYPE_NOTE, id, &names, &now).await?;
+        CitationRepository::replace_note_citations_in(&mut tx, id, &citation_ids, &now).await?;
+        tx.commit().await?;
 
         self.get(id).await
     }
@@ -123,16 +120,18 @@ impl<'a> NoteService<'a> {
         ensure_id(id, "笔记 ID")?;
         let now = Utc::now().to_rfc3339();
 
-        let deleted = NoteRepository::new(self.pool).soft_delete(id, &now).await?;
+        let mut tx = self.pool.begin().await?;
+        let deleted = NoteRepository::soft_delete_in(&mut tx, id, &now).await?;
 
         if !deleted {
             return Err(not_found());
         }
 
-        CitationRepository::new(self.pool)
-            .delete_for_note(id)
-            .await?;
-        NoteRepository::new(self.pool).clear_tags(id, &now).await
+        CitationRepository::delete_for_note_in(&mut tx, id).await?;
+        TagRepository::replace_entity_tags_in(&mut tx, ENTITY_TYPE_NOTE, id, &[], &now).await?;
+        tx.commit().await?;
+
+        Ok(())
     }
 
     async fn get(&self, id: &str) -> Result<Note, AppError> {
@@ -541,5 +540,63 @@ mod tests {
             .await
             .expect_err("missing excerpt");
         assert_eq!(error.code(), "CITATION_EXCERPT_NOT_FOUND");
+    }
+
+    #[tokio::test]
+    async fn rolls_back_note_when_citation_write_fails() {
+        let pool = test_pool().await;
+
+        sqlx::query(
+            "INSERT INTO books
+             (id, title, authors_json, source_format, is_favorite, created_at, updated_at)
+             VALUES ('book-1', '观澜', '[]', 'txt', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed book");
+
+        sqlx::query(
+            "INSERT INTO excerpts
+             (id, book_id, source_locator_json, content, created_at, updated_at)
+             VALUES ('e1', 'book-1', '{\"type\":\"text\",\"chapter\":0,\"offset\":1}', '摘录', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed excerpt");
+
+        // 用触发器让事务的最后一步失败，验证前面的写入会回滚。
+        sqlx::query(
+            "CREATE TRIGGER fail_citation_insert BEFORE INSERT ON citations
+             BEGIN
+                 SELECT RAISE(ABORT, 'forced citation failure');
+             END",
+        )
+        .execute(&pool)
+        .await
+        .expect("trigger");
+
+        let service = NoteService::new(&pool);
+        let error = service
+            .create(CreateNoteInput {
+                title: Some("会失败的笔记".to_string()),
+                content: "正文".to_string(),
+                tags: vec!["临时标签".to_string()],
+                citation_excerpt_ids: vec!["e1".to_string()],
+            })
+            .await
+            .expect_err("citation insert should fail");
+        assert_eq!(error.code(), "SYSTEM_DATABASE_ERROR");
+
+        let notes: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM notes")
+            .fetch_one(&pool)
+            .await
+            .expect("count notes");
+        assert_eq!(notes.0, 0);
+
+        let tags: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tags")
+            .fetch_one(&pool)
+            .await
+            .expect("count tags");
+        assert_eq!(tags.0, 0);
     }
 }

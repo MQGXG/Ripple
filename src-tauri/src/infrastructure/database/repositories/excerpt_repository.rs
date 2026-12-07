@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::domain::excerpt::Excerpt;
 use crate::error::AppError;
@@ -196,8 +196,20 @@ impl<'a> ExcerptRepository<'a> {
         Ok(result.rows_affected() > 0)
     }
 
+    #[cfg(test)]
     pub async fn soft_delete(
         &self,
+        book_id: &str,
+        excerpt_id: &str,
+        deleted_at: &str,
+    ) -> Result<bool, AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::soft_delete_in(&mut conn, book_id, excerpt_id, deleted_at).await
+    }
+
+    /// 在调用方给定的事务连接内软删除摘录。
+    pub async fn soft_delete_in(
+        conn: &mut SqliteConnection,
         book_id: &str,
         excerpt_id: &str,
         deleted_at: &str,
@@ -211,7 +223,7 @@ impl<'a> ExcerptRepository<'a> {
         .bind(deleted_at)
         .bind(excerpt_id)
         .bind(book_id)
-        .execute(self.pool)
+        .execute(&mut *conn)
         .await?;
 
         Ok(result.rows_affected() > 0)

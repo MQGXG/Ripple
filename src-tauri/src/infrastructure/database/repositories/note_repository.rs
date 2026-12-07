@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::domain::note::Note;
 use crate::error::AppError;
@@ -45,7 +45,14 @@ impl<'a> NoteRepository<'a> {
         Self { pool }
     }
 
+    #[cfg(test)]
     pub async fn create(&self, note: &Note) -> Result<(), AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::create_in(&mut conn, note).await
+    }
+
+    /// 在调用方给定的事务连接内插入笔记，用于保证跨仓储写入的原子性。
+    pub async fn create_in(conn: &mut SqliteConnection, note: &Note) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO notes
              (id, title, content_json, content_text, created_at, updated_at, deleted_at)
@@ -58,7 +65,7 @@ impl<'a> NoteRepository<'a> {
         .bind(&note.created_at)
         .bind(&note.updated_at)
         .bind(&note.deleted_at)
-        .execute(self.pool)
+        .execute(&mut *conn)
         .await?;
 
         Ok(())
@@ -126,8 +133,21 @@ impl<'a> NoteRepository<'a> {
         Ok(notes.pop())
     }
 
+    #[cfg(test)]
     pub async fn update(
         &self,
+        note_id: &str,
+        title: Option<&str>,
+        content: &str,
+        updated_at: &str,
+    ) -> Result<bool, AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::update_in(&mut conn, note_id, title, content, updated_at).await
+    }
+
+    /// 在调用方给定的事务连接内更新笔记。
+    pub async fn update_in(
+        conn: &mut SqliteConnection,
         note_id: &str,
         title: Option<&str>,
         content: &str,
@@ -143,13 +163,24 @@ impl<'a> NoteRepository<'a> {
         .bind(content)
         .bind(updated_at)
         .bind(note_id)
-        .execute(self.pool)
+        .execute(&mut *conn)
         .await?;
 
         Ok(result.rows_affected() > 0)
     }
 
+    #[cfg(test)]
     pub async fn soft_delete(&self, note_id: &str, deleted_at: &str) -> Result<bool, AppError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::soft_delete_in(&mut conn, note_id, deleted_at).await
+    }
+
+    /// 在调用方给定的事务连接内软删除笔记。
+    pub async fn soft_delete_in(
+        conn: &mut SqliteConnection,
+        note_id: &str,
+        deleted_at: &str,
+    ) -> Result<bool, AppError> {
         let result = sqlx::query(
             "UPDATE notes
              SET deleted_at = ?, updated_at = ?
@@ -158,12 +189,13 @@ impl<'a> NoteRepository<'a> {
         .bind(deleted_at)
         .bind(deleted_at)
         .bind(note_id)
-        .execute(self.pool)
+        .execute(&mut *conn)
         .await?;
 
         Ok(result.rows_affected() > 0)
     }
 
+    #[cfg(test)]
     pub async fn clear_tags(&self, note_id: &str, now: &str) -> Result<(), AppError> {
         TagRepository::new(self.pool)
             .replace_entity_tags(ENTITY_TYPE, note_id, &[], now)

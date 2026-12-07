@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use crate::domain::tag::{Tag, TagUsage};
@@ -123,6 +123,7 @@ impl<'a> TagRepository<'a> {
         Ok(grouped)
     }
 
+    #[cfg(test)]
     pub async fn replace_entity_tags(
         &self,
         entity_type: &str,
@@ -131,6 +132,23 @@ impl<'a> TagRepository<'a> {
         now: &str,
     ) -> Result<Vec<Tag>, AppError> {
         let mut transaction = self.pool.begin().await?;
+        let tags =
+            Self::replace_entity_tags_in(&mut transaction, entity_type, entity_id, names, now)
+                .await?;
+        transaction.commit().await?;
+
+        Ok(tags)
+    }
+
+    /// 在调用方给定的事务连接内替换实体标签，不自行开启或提交事务，
+    /// 便于与笔记、摘录等跨表写入组成单一原子操作。
+    pub async fn replace_entity_tags_in(
+        conn: &mut SqliteConnection,
+        entity_type: &str,
+        entity_id: &str,
+        names: &[String],
+        now: &str,
+    ) -> Result<Vec<Tag>, AppError> {
         let mut tags = Vec::with_capacity(names.len());
 
         for name in names {
@@ -138,7 +156,7 @@ impl<'a> TagRepository<'a> {
                 "SELECT id, name, created_at FROM tags WHERE name = ? COLLATE NOCASE",
             )
             .bind(name)
-            .fetch_optional(&mut *transaction)
+            .fetch_optional(&mut *conn)
             .await?;
 
             let tag = match existing {
@@ -156,7 +174,7 @@ impl<'a> TagRepository<'a> {
                     .bind(&tag.id)
                     .bind(&tag.name)
                     .bind(&tag.created_at)
-                    .execute(&mut *transaction)
+                    .execute(&mut *conn)
                     .await?;
 
                     tag
@@ -172,7 +190,7 @@ impl<'a> TagRepository<'a> {
             .bind(entity_type)
             .bind(entity_id)
             .bind(now)
-            .execute(&mut *transaction)
+            .execute(&mut *conn)
             .await?;
 
             tags.push(tag);
@@ -182,7 +200,7 @@ impl<'a> TagRepository<'a> {
             sqlx::query("DELETE FROM entity_tags WHERE entity_type = ? AND entity_id = ?")
                 .bind(entity_type)
                 .bind(entity_id)
-                .execute(&mut *transaction)
+                .execute(&mut *conn)
                 .await?;
         } else {
             let placeholders = vec!["?"; tags.len()].join(", ");
@@ -196,14 +214,12 @@ impl<'a> TagRepository<'a> {
                 query = query.bind(&tag.id);
             }
 
-            query.execute(&mut *transaction).await?;
+            query.execute(&mut *conn).await?;
         }
 
         sqlx::query("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM entity_tags)")
-            .execute(&mut *transaction)
+            .execute(&mut *conn)
             .await?;
-
-        transaction.commit().await?;
 
         tags.sort_by(|left, right| {
             left.name
