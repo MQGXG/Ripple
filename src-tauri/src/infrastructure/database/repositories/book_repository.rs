@@ -124,7 +124,7 @@ impl<'a> BookRepository<'a> {
             "SELECT b.id, b.title, b.subtitle, b.authors_json, b.publisher, b.published_at,
                     b.language, b.description, b.cover_path, b.source_format, b.is_favorite,
                     b.group_id, b.created_at, b.updated_at, b.deleted_at,
-                    COALESCE(p.progress_percent, 0) AS progress_percent,
+                    COALESCE(p.progress_percent, 0.0) AS progress_percent,
                     p.last_read_at AS last_read_at,
                     COALESCE(
                         (SELECT f.file_size FROM book_files f WHERE f.book_id = b.id
@@ -371,6 +371,20 @@ mod tests {
             .soft_delete("book-1", "2026-03-02T00:00:00Z")
             .await
             .expect("delete again"));
+    }
+
+    #[tokio::test]
+    async fn list_entries_defaults_missing_progress_to_zero() {
+        let pool = test_pool().await;
+        let repo = BookRepository::new(&pool);
+        repo.create(&sample_book("book-1"))
+            .await
+            .expect("book should be created");
+
+        let entries = repo.list_entries(10).await.expect("list entries");
+
+        assert_eq!(entries.len(), 1);
+        assert!((entries[0].progress_percent - 0.0).abs() < f64::EPSILON);
     }
 
     #[tokio::test]
