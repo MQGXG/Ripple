@@ -63,6 +63,7 @@ import {
 } from '@/features/reader/services/termHighlights'
 import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnnotations'
 import { useReaderTermHighlights } from '@/features/reader/composables/useReaderTermHighlights'
+import { useReaderTermLocate } from '@/features/reader/composables/useReaderTermLocate'
 import {
   splitTextParagraphsWithRanges,
   type TextChapter,
@@ -71,7 +72,6 @@ import {
 import type {
   Highlight,
   ReaderNote,
-  TermHighlight,
 } from '@/types/app'
 import { formatBytes } from '@/utils/format'
 import type { HighlightColorName } from '@/theme/highlightColors'
@@ -518,6 +518,26 @@ const {
 } = useReaderTermHighlights({
   bookId,
   applyColoring: applyTermColoring,
+})
+
+const { locate: locateTermGroup } = useReaderTermLocate({
+  mode,
+  textViewer,
+  contentColorSettings,
+  enableColoring: toggleContentColoring,
+  locateEpubTerm: (term) => adapter.locateTerm(term),
+  searchPdf: (term) => pdfAdapter.search(term, 1),
+  applyLocator,
+  showPdfHighlight: (match) => {
+    if (match.locator.type !== 'pdf') return
+
+    pdfAdapter.setSearchHighlight({
+      page: match.locator.page,
+      start: match.locator.start ?? 0,
+      length: match.locator.length ?? 0,
+      fill: readerPalette.value.accent,
+    })
+  },
 })
 
 const {
@@ -1035,79 +1055,6 @@ function openTermHighlightsFromSelection() {
 
   openTermHighlightsFromSelectionState(text)
   cancelSelection()
-}
-
-function locateTermInText(term: string): boolean {
-  const root = textViewer.value
-
-  if (!root) return false
-
-  const needle = term.trim().toLowerCase()
-
-  if (!needle) return false
-
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let node = walker.nextNode()
-
-  while (node) {
-    const text = node.textContent ?? ''
-    const index = text.toLowerCase().indexOf(needle)
-
-    if (index >= 0) {
-      const range = document.createRange()
-      range.setStart(node, index)
-      range.setEnd(node, index + needle.length)
-      const selection = window.getSelection()
-      selection?.removeAllRanges()
-      selection?.addRange(range)
-      const rect = range.getBoundingClientRect()
-      const rootRect = root.getBoundingClientRect()
-      root.scrollTop += rect.top - rootRect.top - root.clientHeight / 3
-      return true
-    }
-
-    node = walker.nextNode()
-  }
-
-  return false
-}
-
-async function locateTermGroup(group: TermHighlight) {
-  const term = group.terms[0]
-
-  if (!term) return
-
-  if (!contentColorSettings.value.enabled) {
-    await toggleContentColoring()
-  }
-
-  if (mode.value === 'text') {
-    locateTermInText(term)
-    return
-  }
-
-  if (mode.value === 'epub') {
-    adapter.locateTerm(term)
-    return
-  }
-
-  if (mode.value === 'pdf') {
-    const matches = await pdfAdapter.search(term, 1)
-    const match = matches[0]
-
-    if (!match) return
-
-    await applyLocator(match.locator)
-
-    if (match.locator.type === 'pdf') {
-      pdfAdapter.setSearchHighlight({
-        page: match.locator.page,
-        start: match.locator.start ?? 0,
-        length: match.locator.length ?? 0,
-        fill: readerPalette.value.accent,
-      })
-    }
-  }
 }
 
 function commitPdfPage() {
