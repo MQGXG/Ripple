@@ -92,7 +92,7 @@ import {
   formatCitation,
   normalizeSelectedSearchQuery,
 } from '@/features/reader/services/selectionActions'
-import { recordReadingSession } from '@/features/stats/services/stats'
+import { useReaderStats } from '@/features/reader/composables/useReaderStats'
 import {
   applyContentColors,
   createTermHighlight,
@@ -402,18 +402,6 @@ let chromeHideTimer: number | null = null
 const notice = ref<string | null>(null)
 let noticeTimer: number | null = null
 
-const readingSession = {
-  bookId: null as string | null,
-  startedAt: 0,
-  lastTick: 0,
-  accumulatedMs: 0,
-  charactersRead: 0,
-  pagesRead: 0,
-  lastTextOffset: 0,
-  lastPdfPage: 1,
-  timer: null as number | null,
-}
-
 const { effectiveTheme } = useAppearance()
 const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 const { chapterRules } = useReaderChapterRules()
@@ -456,6 +444,19 @@ watch(cursorIdle, (hidden) => {
 
 const adapter = new EpubReaderAdapter()
 const pdfAdapter = new PdfReaderAdapter()
+
+const {
+  begin: beginReadingSession,
+  stop: stopReadingSession,
+  onVisibilityChange: onReadingVisibilityChange,
+} = useReaderStats({
+  mode,
+  textViewer,
+  textChapters,
+  textChapterIndex,
+  pdfPage: () => pdfAdapter.getPage(),
+  pdfPageCharacters: (pages) => pdfAdapter.estimatePageCharacters(pages),
+})
 
 function autoScrollTarget(): HTMLElement | null {
   if (mode.value === 'text') return textViewer.value
@@ -875,125 +876,6 @@ const readerNoteGroups = computed(() => {
 
   return [...groups.values()]
 })
-
-function beginReadingSession(bookId: string) {
-  stopReadingSession()
-  const now = Date.now()
-  readingSession.bookId = bookId
-  readingSession.startedAt = now
-  readingSession.lastTick = now
-  readingSession.accumulatedMs = 0
-  readingSession.charactersRead = 0
-  readingSession.pagesRead = 0
-  readingSession.lastTextOffset = currentTextCharOffset()
-  readingSession.lastPdfPage = pdfAdapter.getPage()
-  readingSession.timer = window.setInterval(flushReadingSession, 120_000)
-}
-
-function currentTextCharOffset(): number {
-  if (mode.value !== 'text' || !textViewer.value) return 0
-
-  const chapterStart = textChapters.value
-    .slice(0, textChapterIndex.value)
-    .reduce((sum, chapter) => sum + chapter.content.length, 0)
-  const elements = [
-    ...textViewer.value.querySelectorAll<HTMLElement>('[data-text-start]'),
-  ]
-  const scrollTop = textViewer.value.scrollTop
-  const visible = elements.find(
-    (element) => element.offsetTop + element.offsetHeight >= scrollTop,
-  )
-
-  if (!visible) return chapterStart
-
-  return chapterStart + (Number(visible.dataset.textStart) || 0)
-}
-
-function collectReadingMetrics() {
-  if (mode.value === 'text') {
-    const offset = currentTextCharOffset()
-
-    if (offset > readingSession.lastTextOffset) {
-      readingSession.charactersRead += offset - readingSession.lastTextOffset
-    }
-
-    readingSession.lastTextOffset = offset
-    return
-  }
-
-  if (mode.value === 'pdf') {
-    const page = pdfAdapter.getPage()
-
-    if (page > readingSession.lastPdfPage) {
-      const pages = page - readingSession.lastPdfPage
-      readingSession.pagesRead += pages
-      readingSession.charactersRead += pdfAdapter.estimatePageCharacters(pages)
-    }
-
-    readingSession.lastPdfPage = page
-  }
-}
-
-function flushReadingSession() {
-  if (!readingSession.bookId) return
-
-  const now = Date.now()
-
-  if (document.visibilityState === 'visible') {
-    readingSession.accumulatedMs += Math.max(0, now - readingSession.lastTick)
-  }
-
-  readingSession.lastTick = now
-  collectReadingMetrics()
-
-  const seconds = Math.floor(readingSession.accumulatedMs / 1000)
-
-  if (seconds >= 5) {
-    const bookId = readingSession.bookId
-    const startedAt = new Date(readingSession.startedAt).toISOString()
-    const endedAt = new Date(now).toISOString()
-    const charactersRead = readingSession.charactersRead
-    const pagesRead = readingSession.pagesRead
-
-    readingSession.startedAt = now
-    readingSession.accumulatedMs = 0
-    readingSession.charactersRead = 0
-    readingSession.pagesRead = 0
-
-    void recordReadingSession({
-      bookId,
-      startedAt,
-      endedAt,
-      durationSeconds: seconds,
-      charactersRead,
-      pagesRead,
-    }).catch(() => {
-      // 统计失败不阻断阅读。
-    })
-  }
-}
-
-function stopReadingSession() {
-  if (readingSession.bookId) {
-    flushReadingSession()
-  }
-
-  readingSession.bookId = null
-  readingSession.accumulatedMs = 0
-
-  if (readingSession.timer !== null) {
-    window.clearInterval(readingSession.timer)
-    readingSession.timer = null
-  }
-}
-
-function onReadingVisibilityChange() {
-  if (document.visibilityState === 'hidden') {
-    flushReadingSession()
-  } else {
-    readingSession.lastTick = Date.now()
-  }
-}
 
 async function openReader() {
   loading.value = true
