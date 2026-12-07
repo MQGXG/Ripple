@@ -83,7 +83,7 @@ function bindTextViewer(element: unknown): void {
       <div
         v-if="stickyChapterTitle"
         class="shrink-0 border-b border-line/60"
-        :class="rulerDimStickyTitle ? '' : 'relative z-[16] bg-canvas'"
+        :class="rulerDimStickyTitle ? '' : 'relative z-16 bg-canvas'"
         :style="{
           paddingLeft: `${horizontalInset}px`,
           paddingRight: `${horizontalInset}px`,

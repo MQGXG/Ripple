@@ -556,7 +556,7 @@ onUnmounted(() => {
 
       <div
         v-if="dragActive"
-        class="pointer-events-none fixed inset-0 z-[80] flex items-center justify-center bg-canvas/40 backdrop-blur-[2px]"
+        class="pointer-events-none fixed inset-0 z-80 flex items-center justify-center bg-canvas/40 backdrop-blur-[2px]"
       >
         <div
           class="absolute inset-6 rounded-2xl border-2 border-dashed border-accent/60"

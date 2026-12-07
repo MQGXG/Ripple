@@ -20,7 +20,7 @@ const emit = defineEmits<{
   <template v-if="enabled">
     <template v-if="mode !== 'text'">
       <div
-        class="pointer-events-none absolute inset-x-0 top-0 z-[12]"
+        class="pointer-events-none absolute inset-x-0 top-0 z-12"
         :style="{
           height: `${rulerTop}px`,
           backgroundColor: 'var(--ripple-canvas)',
@@ -30,7 +30,7 @@ const emit = defineEmits<{
         aria-hidden="true"
       ></div>
       <div
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-[12]"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-12"
         :style="{
           top: `${rulerTop + rulerHeight}px`,
           backgroundColor: 'var(--ripple-canvas)',
@@ -42,7 +42,7 @@ const emit = defineEmits<{
     </template>
     <div
       data-reader-ruler
-      class="pointer-events-none absolute inset-x-0 z-[13]"
+      class="pointer-events-none absolute inset-x-0 z-13"
       :class="mode === 'text' ? '' : 'border-y border-line/40'"
       :style="{
         top: `${rulerTop}px`,
