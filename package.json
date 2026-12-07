@@ -13,7 +13,8 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "check:theme": "node scripts/check-theme.mjs",
-    "check:structure": "node scripts/check-structure.mjs"
+    "check:structure": "node scripts/check-structure.mjs",
+    "check:layers": "node scripts/check-layers.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

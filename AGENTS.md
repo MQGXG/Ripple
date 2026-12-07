@@ -2,6 +2,8 @@
 
 本文档只写**路由与红线**，不写教程。细节按需查阅对应文档。
 
+> AI / Agent 开始任务前，先读 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) 与 [docs/PLATFORM.md](docs/PLATFORM.md)。
+
 ## 文档路由（按需阅读）
 
 | 需求 | 入口文档 |
@@ -20,6 +22,8 @@
 | 备份与恢复 | [docs/BACKUP.md](docs/BACKUP.md) |
 | 安全、可靠性、性能 | [docs/SECURITY.md](docs/SECURITY.md) |
 | 测试策略 | [docs/TESTING.md](docs/TESTING.md) |
+| 当前进度、已知技术债、验证基线 | [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) |
+| 平台支持边界、桌面专属能力、跨平台扩展 | [docs/PLATFORM.md](docs/PLATFORM.md) |
 | 里程碑与实施顺序 | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | 技术风险 | [docs/RISKS.md](docs/RISKS.md) |
 | 品牌、命名、视觉方向 | [docs/BRAND.md](docs/BRAND.md) |
@@ -87,7 +91,7 @@
 - IPC 命令 snake_case；数据库表与字段 snake_case。
 - ID 字段统一 `id`，外键 `<entity>_id`。
 - Rust 侧序列化统一 `camelCase`（`#[serde(rename_all = "camelCase")]`），不让前端手写字段映射。
-- 提交前运行 `cargo fmt`、`cargo clippy`、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm check:theme` 与相关测试。
+- 提交前运行 `cargo fmt`、`cargo clippy`、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers` 与相关测试。
 
 ## 界面规范
 
@@ -117,16 +121,63 @@
 7. 是否需要更新 Store、页面与组件。
 8. 是否需要补充测试与文档。
 
-## AI 协作约定
+## AI / Agent 开发硬规则（必读）
 
-- 先读现有目录和相关模块，再改代码。
-- 不擅自改变已确认的架构决策。
-- 不一次性生成不可维护的巨型文件。
-- 不把 SQL、文件 IO 和业务编排全部写进 Tauri command。
-- 不用伪代码冒充已实现的功能。
-- 每完成一个模块，运行格式化、类型检查和相关测试。
-- 对无法确认的 API 或依赖版本先核实，不虚构方法名。
-- 每次提交说明修改文件、行为变化、测试结果和遗留问题。
+### 开始任务前
+
+- 按顺序阅读：`AGENTS.md` → [CURRENT_STATE.md](docs/CURRENT_STATE.md) → [ARCHITECTURE.md](docs/ARCHITECTURE.md) → 相关专题文档 → 目标代码与测试。
+- 先说明影响面、计划修改的文件和验证方式，再改代码。
+- 代码、migration、测试是事实来源；文档可能滞后。发现文档与代码不一致，先指出并更新文档，不能照过时文档改代码。
+- “规划中 / 后续 / 待接入”不等于已实现。判断功能是否存在，以 `src-tauri/src/lib.rs`、`src/services/ipc/commands.ts`、`migrations/`、`src/features/` 实际代码为准。
+- 不确定的 API、命令名、依赖版本、平台能力，先查代码或官方文档，或直接询问；禁止虚构。
+
+### 当前阶段与平台边界
+
+- 当前只支持 Windows 桌面，V1 不做 macOS / Linux / Web / iOS / Android / 服务端。
+- 不要声称“已支持多端”。跨平台改造必须先讨论并记录方案，见 [PLATFORM.md](docs/PLATFORM.md)。
+- 多窗口、伴读窗、全局快捷键是桌面增强能力，不得写进核心业务假设。
+- M4 写作、M5 全局搜索 / 备份尚未实现；不要写成已完成。
+
+### 架构红线
+
+- 依赖方向：UI → Tauri Command → Application → Domain / Infrastructure，禁止反向依赖。
+- `domain` 不依赖 Vue、Tauri、SQLx。
+- `application` 不依赖 Tauri。
+- `commands` 只做参数校验、DTO 转换、错误映射；不写 SQL、不直接操作 Repository。
+- SQL 只出现在 `infrastructure/database/repositories/`。
+- 页面统一走 feature service / `services/ipc`，不直接拼 command 字符串。
+- 改变已确认决策必须先新增 ADR，不得静默偏离。
+
+### 实现与修改纪律
+
+- 禁止用伪代码、占位实现、空函数冒充“已完成”；未实现必须明确标注。
+- 不一次性生成巨型文件；新增代码先找同类实现，遵循现有命名和模式。
+- 不擅自新增依赖、升级框架、改数据库 schema、改公开 IPC 契约。
+- 修改范围最小化；不顺手格式化或重构无关代码；不删除未知文件或用户未提交的改动。
+- 保留原有注释代码；重构前确认行为完全一致；修改处标明原因和位置。
+- 新增字段必须新增 migration，不修改旧 migration。
+
+### 数据与安全
+
+- 所有托管路径必须规范化并限制在资料库内。
+- 导入文件按不可信输入处理，不执行文件内脚本。
+- 不把用户文档内容写入日志。
+- 备份必须使用 SQLite 安全备份方式；WAL 下不能只复制主数据库文件。
+- capability 只开放必要权限，不新增任意文件系统访问。
+
+### UI 与验证
+
+- 颜色只用语义 token；新页面检查浅色、深色、至少一套皮肤；运行 `pnpm check:theme`。
+- 功能验证必须用 `pnpm tauri dev`，不能只用 `pnpm dev` 浏览器模式。浏览器模式下 IPC 失败是预期现象。
+- 完成前运行并报告：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`。
+- 没有实际运行验证，不得说“已完成 / 已修复 / 测试通过”。
+- 不得删除、跳过、弱化测试来让测试变绿。
+- 阅读器、窗口、主题、平台相关改动必须手动冒烟；自动化测试不能替代 WebView 真机验证。
+
+### 交付格式
+
+- 每次交付说明：修改文件、行为变化、验证命令与结果、遗留问题、需要人工确认的点。
+- 不自动 `git commit` / `git push`，除非用户明确要求。
 
 ## 实施顺序
 

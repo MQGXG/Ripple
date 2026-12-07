@@ -33,6 +33,7 @@ jobs:
       - run: pnpm check:theme
       # 结构守卫当前只输出报告、不阻断，阶段 F 再切换为严格模式。
       - run: pnpm check:structure
+      - run: pnpm check:layers
       - run: pnpm build
 
   rust:

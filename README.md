@@ -34,7 +34,7 @@
 | 前端框架 | Vue 3 + TypeScript |
 | 构建 | Vite |
 | 样式 | Tailwind CSS |
-| 状态管理 | Pinia（已接入，Store 待实现） |
+| 状态管理 | Pinia（已接入，readerStore 已实现） |
 | UI 基础组件 | Reka UI（计划，未安装） |
 | 富文本 | TipTap 3（计划，未安装） |
 | Markdown 编辑 | CodeMirror 6（计划，未安装） |
@@ -63,6 +63,8 @@
 | [docs/BACKUP.md](docs/BACKUP.md) | 备份与恢复 |
 | [docs/SECURITY.md](docs/SECURITY.md) | 安全、可靠性与性能 |
 | [docs/TESTING.md](docs/TESTING.md) | 测试策略 |
+| [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) | 当前进度、已知技术债、验证基线（AI / 开发者必读） |
+| [docs/PLATFORM.md](docs/PLATFORM.md) | 平台支持边界与跨平台扩展原则 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 里程碑与实施顺序 |
 | [docs/RISKS.md](docs/RISKS.md) | 技术风险与应对 |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | V1 验收清单 |
@@ -136,6 +138,10 @@ pnpm dev
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm build
+pnpm check:theme
+pnpm check:structure
+pnpm check:layers
 
 cd src-tauri
 cargo fmt --check
@@ -161,7 +167,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ### 当前进度
 
-当前已完成 M0 骨架与 M2 导入阅读、M3 标注与知识整理，正在推进 M4 写作系统。各里程碑详细状态、验证记录与后续计划见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)。
+当前已完成 M0.1–M0.4 工程骨架、M2 导入阅读与 M3 标注 / 知识整理，M4 写作系统与 M5 全局搜索 / 备份尚未开始；当前在收口阅读器重构。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
 
 ## 许可证
 

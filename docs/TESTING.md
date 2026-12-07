@@ -7,7 +7,7 @@
 
 ## 1. 前端
 
-> 现状：前端测试目前只覆盖少量纯函数（`src/**/*.test.ts`），组件测试、Store 测试与 E2E 尚未落地，以下为目标要求。
+> 现状：前端已有 36 个测试文件、225 个用例，覆盖 IPC schema、阅读器 composable / service 与纯函数；组件测试、Store 测试与 E2E 仍未系统落地，以下为目标要求。准确基线见 [CURRENT_STATE.md](CURRENT_STATE.md)。
 
 - **组件测试**：列表、搜索框、编辑器工具栏、阅读控制。
 - **Store 测试**：加载、筛选、保存状态。
@@ -79,6 +79,8 @@ pnpm vitest run <file>
 - `pnpm typecheck`
 - `pnpm build`（捕获 SFC 模板编译错误，`vue-tsc` 不覆盖这类问题）
 - `pnpm check:theme`（禁止裸 hex、默认调色板与旧品牌别名）
+- `pnpm check:structure`（超长文件、同名冲突、直接 invoke 与空目录）
+- `pnpm check:layers`（domain / application / command 依赖方向与前端平台适配提示）
 - 相关测试通过
 
 发版前额外：

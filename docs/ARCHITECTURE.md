@@ -137,8 +137,8 @@ Ripple/
 │  ├─ theme/                主题、皮肤与配色计算
 │  ├─ types/                前端类型
 │  ├─ utils/                纯函数工具
-│  ├─ stores/               Pinia store（规划，尚未实现）
-│  └─ composables/          组合式函数（规划，尚未实现）
+│  ├─ stores/               根级 Pinia store（规划；当前 store 在 features 内）
+│  └─ composables/          根级组合式函数（规划；当前在 app / features 内）
 ├─ src-tauri/               Rust 后端
 │  ├─ capabilities/         Tauri 权限
 │  ├─ migrations/           SQL migration
