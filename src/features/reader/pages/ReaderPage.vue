@@ -9,12 +9,12 @@ import { useReaderDocument } from '@/features/reader/composables/useReaderDocume
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
 import { useReaderPagination } from '@/features/reader/composables/useReaderPagination'
+import { useReaderSelectionActions } from '@/features/reader/composables/useReaderSelectionActions'
 import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
   type ReaderLocation,
   type ReaderLocator,
   type ReaderParagraph,
-  type ReaderSelection,
   type ReaderTocItem,
 } from '@/features/reader/services/readerAdapter'
 import { findActivePdfTocId, parseReaderLocator } from '@/features/reader/services/readerUtils'
@@ -45,6 +45,7 @@ import type {
 import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
 import { useReaderAutoScroll } from '@/features/reader/composables/useReaderAutoScroll'
+import { useReaderNotice } from '@/features/reader/composables/useReaderNotice'
 import {
   isCompanionWindow,
   isDetachedReaderWindow,
@@ -54,10 +55,6 @@ import { useReaderChapterRules } from '@/features/reader/composables/useReaderCh
 import type { ReaderCommand } from '@/features/reader/services/readerCommands'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
 import { useReaderBookmarks } from '@/features/reader/composables/useReaderBookmarks'
-import {
-  formatCitation,
-  normalizeSelectedSearchQuery,
-} from '@/features/reader/services/selectionActions'
 import { useReaderNotes } from '@/features/reader/composables/useReaderNotes'
 import { useReaderStats } from '@/features/reader/composables/useReaderStats'
 import { useReaderPreferencesBridge } from '@/features/reader/composables/useReaderPreferencesBridge'
@@ -109,8 +106,7 @@ const pdfInfoOpen = ref(false)
 const selectionColor = ref<HighlightColorName>('yellow')
 const readerSettingsOpen = ref(false)
 const moreMenuOpen = ref(false)
-const notice = ref<string | null>(null)
-let noticeTimer: number | null = null
+const { notice, showNotice, cleanup: cleanupNotice } = useReaderNotice()
 
 const { effectiveTheme } = useAppearance()
 const { effective: backgroundEffective, load: loadBackground } = useReaderBackground()
@@ -417,6 +413,26 @@ const {
     next: () => pdfAdapter.next(),
     prev: () => pdfAdapter.prev(),
   },
+})
+
+const {
+  copySelection,
+  searchSelection,
+  copyCitation,
+} = useReaderSelectionActions({
+  selection,
+  preferences,
+  bookTitle: () => detail.value?.title ?? '',
+  locatorLabel,
+  currentLabel: () => currentLabel.value,
+  locatorOf: selectionLocator,
+  cancelSelection,
+  showNotice,
+  openSearch,
+  setSearchQuery: (query) => {
+    searchQuery.value = query
+  },
+  runSearch,
 })
 
 const {
@@ -1372,78 +1388,6 @@ async function createExcerptFromSelection() {
   await createExcerpt(selected.text, JSON.stringify(locator))
 }
 
-function selectionCitation(selected: ReaderSelection): string {
-  const title = detail.value?.title?.trim() || '未知书籍'
-  const locator = selectionLocator(selected)
-  const label = locator ? locatorLabel(locator) : currentLabel.value
-  return formatCitation(selected.text, title, label)
-}
-
-async function copySelection() {
-  const selected = selection.value
-
-  if (!selected) return
-
-  const withCitation = preferences.value.copyWithCitation
-  const text = withCitation ? selectionCitation(selected) : selected.text
-
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    // 剪贴板不可用时保留选区，不打断阅读。
-    return
-  }
-
-  showNotice(withCitation ? '已复制引用' : '已复制')
-  cancelSelection()
-}
-
-function showNotice(message: string) {
-  notice.value = message
-
-  if (noticeTimer !== null) {
-    window.clearTimeout(noticeTimer)
-  }
-
-  noticeTimer = window.setTimeout(() => {
-    notice.value = null
-    noticeTimer = null
-  }, 1800)
-}
-
-function searchSelection() {
-  const selected = selection.value
-
-  if (!selected) return
-
-  const query = normalizeSelectedSearchQuery(selected.text)
-
-  if (!query) return
-
-  openSearch()
-  searchQuery.value = query
-  void runSearch()
-  cancelSelection()
-}
-
-async function copyCitation() {
-  const selected = selection.value
-
-  if (!selected) return
-
-  const citation = selectionCitation(selected)
-
-  try {
-    await navigator.clipboard.writeText(citation)
-    showNotice('已复制引用')
-  } catch {
-    showNotice('复制失败')
-    return
-  }
-
-  cancelSelection()
-}
-
 function locateCurrentChapter() {
   sidebarTab.value = 'toc'
 }
@@ -1868,10 +1812,7 @@ onUnmounted(() => {
   clearRsvpTimer()
   cleanupWindow()
   readerStore.reset()
-  if (noticeTimer !== null) {
-    window.clearTimeout(noticeTimer)
-    noticeTimer = null
-  }
+  cleanupNotice()
   stopReadingSession()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('visibilitychange', onReadingVisibilityChange)
