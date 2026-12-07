@@ -2,11 +2,10 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Commands } from '@/services/ipc/commands'
-import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
+import { toIpcError } from '@/services/ipc/invoke'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { libraryAssetUrl } from '@/services/ipc/assets'
-import { BookDetailSchema, BookFileListSchema } from '@/services/ipc/schemas'
+import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
 import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
@@ -96,8 +95,6 @@ import {
   type TextParagraphRange,
 } from '@/features/reader/services/textReader'
 import type {
-  BookDetail,
-  BookFile,
   ContentColorSettings,
   Highlight,
   HighlightAnnotation,
@@ -141,8 +138,6 @@ const companionAlwaysOnTop = ref(loadCompanionFlag(COMPANION_TOP_KEY, true))
 const companionSkipTaskbar = ref(loadCompanionFlag(COMPANION_TASKBAR_KEY, true))
 const companionDimOnLeave = ref(loadCompanionFlag(COMPANION_DIM_KEY, true))
 const companionDimmed = ref(false)
-const detail = ref<BookDetail | null>(null)
-const activeFile = ref<BookFile | null>(null)
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
 const toc = ref<ReaderTocItem[]>([])
 const sidebarOpen = ref(false)
@@ -186,8 +181,6 @@ const termGroupBusy = ref(false)
 const termGroupError = ref<string | null>(null)
 const termGroupNotice = ref<string | null>(null)
 const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
-const loading = ref(true)
-const error = ref<string | null>(null)
 const highlights = ref<Highlight[]>([])
 const highlightBusy = ref(false)
 const highlightError = ref<string | null>(null)
@@ -522,6 +515,56 @@ const {
   bookId,
   resolveBookId: () => detail.value?.id ?? bookId.value,
   applyLocator,
+})
+
+const {
+  detail,
+  activeFile,
+  loading,
+  error,
+  open: openReader,
+} = useReaderDocument({
+  bookId,
+  openEpub,
+  openPdf,
+  openText,
+  afterOpen: async () => {
+    await restoreProgress()
+    await loadBookmarks()
+
+    try {
+      highlights.value = await listHighlights(bookId.value)
+      renderHighlights()
+    } catch {
+      highlights.value = []
+    }
+
+    await loadExcerpts()
+    await loadReaderNotes()
+
+    try {
+      termHighlights.value = await listTermHighlights(bookId.value)
+    } catch {
+      termHighlights.value = []
+    }
+
+    try {
+      contentColorSettings.value = await getContentColorSettings()
+    } catch {
+      contentColorSettings.value = { ...defaultContentColorSettings }
+    }
+
+    applyTermColoring()
+
+    const queryLocator =
+      typeof route.query.locator === 'string' ? parseReaderLocator(route.query.locator) : null
+
+    if (queryLocator) {
+      await applyLocator(queryLocator)
+    }
+
+    beginReadingSession(bookId.value)
+  },
 })
 
 const {
@@ -875,83 +918,6 @@ const readerNoteGroups = computed(() => {
 
   return [...groups.values()]
 })
-
-async function openReader() {
-  loading.value = true
-  error.value = null
-
-  try {
-    const rawDetail = await invokeCommand<unknown>(Commands.booksGet, { id: bookId.value })
-    const book = BookDetailSchema.parse(rawDetail)
-
-    const rawFiles = await invokeCommand<unknown>(Commands.booksGetFiles, {
-      id: bookId.value,
-    })
-    const files = BookFileListSchema.parse(rawFiles)
-    const file = files.find((item) =>
-      ['epub', 'pdf', 'txt', 'md'].includes(item.fileFormat.toLowerCase()),
-    )
-
-    if (!file) {
-      throw new Error('这本书没有可读取的文件')
-    }
-
-    detail.value = book
-    activeFile.value = file
-
-    const format = file.fileFormat.toLowerCase()
-
-    if (format === 'epub') {
-      await openEpub(file.relativePath)
-    } else if (format === 'pdf') {
-      await openPdf(file.relativePath)
-    } else {
-      await openText(file.relativePath)
-    }
-
-    await restoreProgress()
-
-    await loadBookmarks()
-
-    try {
-      highlights.value = await listHighlights(bookId.value)
-      renderHighlights()
-    } catch {
-      highlights.value = []
-    }
-
-    await loadExcerpts()
-
-    await loadReaderNotes()
-
-    try {
-      termHighlights.value = await listTermHighlights(bookId.value)
-    } catch {
-      termHighlights.value = []
-    }
-
-    try {
-      contentColorSettings.value = await getContentColorSettings()
-    } catch {
-      contentColorSettings.value = { ...defaultContentColorSettings }
-    }
-
-    applyTermColoring()
-
-    const queryLocator =
-      typeof route.query.locator === 'string' ? parseReaderLocator(route.query.locator) : null
-
-    if (queryLocator) {
-      await applyLocator(queryLocator)
-    }
-
-    beginReadingSession(bookId.value)
-  } catch (cause) {
-    error.value = toIpcError(cause).message
-  } finally {
-    loading.value = false
-  }
-}
 
 function handleBookChange(next: string, previous: string) {
   if (!next || !previous || next === previous) return
