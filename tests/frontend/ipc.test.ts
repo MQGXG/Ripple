@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Commands } from '@/services/ipc/commands'
 import { toIpcError } from '@/services/ipc/invoke'
@@ -26,6 +28,21 @@ const validBook = {
 }
 
 describe('IPC contracts', () => {
+  it('keeps frontend command names in sync with the tauri handler', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src-tauri/src/lib.rs'),
+      'utf8',
+    )
+    const backend = [...source.matchAll(/commands::[a-z_]+::([a-z0-9_]+)/g)].map(
+      (match) => match[1]!,
+    )
+    const frontend = Object.values(Commands)
+
+    expect(new Set(backend).size).toBe(backend.length)
+    expect(new Set(frontend).size).toBe(frontend.length)
+    expect(new Set(frontend)).toEqual(new Set(backend))
+  })
+
   it('registers the book CRUD command names', () => {
     expect(Commands.booksList).toBe('books_list')
     expect(Commands.booksImport).toBe('books_import')
