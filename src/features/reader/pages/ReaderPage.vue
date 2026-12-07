@@ -69,17 +69,9 @@ import { useReaderStats } from '@/features/reader/composables/useReaderStats'
 import { useReaderPreferencesBridge } from '@/features/reader/composables/useReaderPreferencesBridge'
 import {
   applyContentColors,
-  createTermHighlight,
-  defaultContentColorSettings,
-  deleteTermHighlight,
-  exportTermHighlights,
-  getContentColorSettings,
-  importTermHighlights,
-  listTermHighlights,
-  saveContentColorSettings,
-  updateTermHighlight,
 } from '@/features/reader/services/termHighlights'
 import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnnotations'
+import { useReaderTermHighlights } from '@/features/reader/composables/useReaderTermHighlights'
 import {
   splitTextParagraphsWithRanges,
   textProgress,
@@ -87,7 +79,6 @@ import {
   type TextParagraphRange,
 } from '@/features/reader/services/textReader'
 import type {
-  ContentColorSettings,
   Highlight,
   ReaderNote,
   TermHighlight,
@@ -162,16 +153,6 @@ const pdfOutline = ref<ReaderTocItem[]>([])
 const pdfPageInput = ref('1')
 const pdfMetadata = ref<PdfMetadata | null>(null)
 const pdfInfoOpen = ref(false)
-const termHighlights = ref<TermHighlight[]>([])
-const termHighlightsOpen = ref(false)
-const termInitialTerms = ref('')
-const termEditOpen = ref(false)
-const termEditGroup = ref<TermHighlight | null>(null)
-const termEditInitialTerms = ref('')
-const termGroupBusy = ref(false)
-const termGroupError = ref<string | null>(null)
-const termGroupNotice = ref<string | null>(null)
-const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 const selection = ref<ReaderSelection | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
 const readerSettingsOpen = ref(false)
@@ -533,6 +514,37 @@ const {
 })
 
 const {
+  groups: termHighlights,
+  panelOpen: termHighlightsOpen,
+  initialTerms: termInitialTerms,
+  editOpen: termEditOpen,
+  editGroup: termEditGroup,
+  editInitialTerms: termEditInitialTerms,
+  busy: termGroupBusy,
+  error: termGroupError,
+  notice: termGroupNotice,
+  contentColorSettings,
+  load: loadTermHighlights,
+  loadSettings: loadTermContentSettings,
+  openPanel: openTermHighlightsPanel,
+  openFromSelection: openTermHighlightsFromSelectionState,
+  openCreate: openCreateTermGroup,
+  openEdit: openEditTermGroup,
+  remove: deleteTermGroup,
+  merge: mergeTermGroups,
+  split: splitTermGroup,
+  exportFile: exportTermGroups,
+  importFile: importTermGroups,
+  onSaved: onTermGroupSaved,
+  onGroupsChanged: onTermHighlightsChanged,
+  onSettingsChanged: onContentColorSettingsChanged,
+  toggleColoring: toggleContentColoring,
+} = useReaderTermHighlights({
+  bookId,
+  applyColoring: applyTermColoring,
+})
+
+const {
   detail,
   activeFile,
   loading,
@@ -549,20 +561,8 @@ const {
     await loadHighlights()
     await loadExcerpts()
     await loadReaderNotes()
-
-    try {
-      termHighlights.value = await listTermHighlights(bookId.value)
-    } catch {
-      termHighlights.value = []
-    }
-
-    try {
-      contentColorSettings.value = await getContentColorSettings()
-    } catch {
-      contentColorSettings.value = { ...defaultContentColorSettings }
-    }
-
-    applyTermColoring()
+    await loadTermHighlights()
+    await loadTermContentSettings()
 
     const queryLocator =
       typeof route.query.locator === 'string' ? parseReaderLocator(route.query.locator) : null
@@ -1101,8 +1101,7 @@ function openTermHighlights() {
   if (!mode.value) return
 
   moreMenuOpen.value = false
-  termInitialTerms.value = ''
-  termHighlightsOpen.value = true
+  openTermHighlightsPanel()
 }
 
 function openTermHighlightsFromSelection() {
@@ -1110,180 +1109,8 @@ function openTermHighlightsFromSelection() {
 
   if (!text) return
 
-  termEditGroup.value = null
-  termEditInitialTerms.value = text.slice(0, 50)
-  termEditOpen.value = true
+  openTermHighlightsFromSelectionState(text)
   cancelSelection()
-}
-
-async function reloadTermHighlights() {
-  termHighlights.value = await listTermHighlights(bookId.value)
-  applyTermColoring()
-}
-
-function openCreateTermGroup() {
-  termGroupError.value = null
-  termEditGroup.value = null
-  termEditInitialTerms.value = ''
-  termEditOpen.value = true
-}
-
-function openEditTermGroup(group: TermHighlight) {
-  termGroupError.value = null
-  termEditGroup.value = group
-  termEditInitialTerms.value = ''
-  termEditOpen.value = true
-}
-
-async function deleteTermGroup(group: TermHighlight) {
-  if (termGroupBusy.value) return
-
-  if (!window.confirm(`删除高亮词「${group.terms.join('、')}」？`)) return
-
-  termGroupBusy.value = true
-  termGroupError.value = null
-
-  try {
-    await deleteTermHighlight(group.id)
-    await reloadTermHighlights()
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  } finally {
-    termGroupBusy.value = false
-  }
-}
-
-async function mergeTermGroups() {  if (termGroupBusy.value) return
-
-  const buckets = new Map<string, TermHighlight[]>()
-
-  for (const group of termHighlights.value) {
-    const key = `${group.color}|${group.bookId ?? 'global'}`
-    const bucket = buckets.get(key) ?? []
-    bucket.push(group)
-    buckets.set(key, bucket)
-  }
-
-  const merges = [...buckets.values()].filter((bucket) => bucket.length > 1)
-
-  if (merges.length === 0) {
-    termGroupError.value = '没有同色同作用域的高亮词需要合并。'
-    return
-  }
-
-  if (!window.confirm(`将 ${merges.length} 组同色高亮词合并？`)) return
-
-  termGroupBusy.value = true
-  termGroupError.value = null
-
-  try {
-    for (const bucket of merges) {
-      const [first, ...rest] = bucket
-      if (!first) continue
-      const terms: string[] = []
-
-      for (const group of bucket) {
-        for (const term of group.terms) {
-          if (!terms.some((existing) => existing.toLowerCase() === term.toLowerCase())) {
-            terms.push(term)
-          }
-        }
-      }
-
-      await updateTermHighlight(first.id, {
-        bookId: first.bookId,
-        color: first.color,
-        terms,
-      })
-
-      for (const group of rest) {
-        await deleteTermHighlight(group.id)
-      }
-    }
-
-    await reloadTermHighlights()
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  } finally {
-    termGroupBusy.value = false
-  }
-}
-
-async function splitTermGroup(group: TermHighlight) {
-  if (termGroupBusy.value) return
-
-  if (!window.confirm(`把「${group.terms.join('、')}」按词拆分为独立分组？`)) return
-
-  termGroupBusy.value = true
-  termGroupError.value = null
-
-  try {
-    for (const term of group.terms) {
-      await createTermHighlight({
-        bookId: group.bookId,
-        color: group.color,
-        terms: [term],
-      })
-    }
-
-    await deleteTermHighlight(group.id)
-    await reloadTermHighlights()
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  } finally {
-    termGroupBusy.value = false
-  }
-}
-
-async function exportTermGroups() {
-  if (termGroupBusy.value) return
-
-  termGroupBusy.value = true
-  termGroupError.value = null
-  termGroupNotice.value = null
-
-  try {
-    const result = await exportTermHighlights()
-
-    if (result) {
-      termGroupNotice.value = `已导出 ${result.count} 组高亮词。`
-    }
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  } finally {
-    termGroupBusy.value = false
-  }
-}
-
-async function importTermGroups() {
-  if (termGroupBusy.value) return
-
-  termGroupBusy.value = true
-  termGroupError.value = null
-  termGroupNotice.value = null
-
-  try {
-    const imported = await importTermHighlights()
-
-    if (imported !== null) {
-      await reloadTermHighlights()
-      termGroupNotice.value = `已导入 ${imported} 组高亮词。`
-    }
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  } finally {
-    termGroupBusy.value = false
-  }
-}
-
-async function onTermGroupSaved() {
-  termGroupError.value = null
-
-  try {
-    await reloadTermHighlights()
-  } catch (cause) {
-    termGroupError.value = toIpcError(cause).message
-  }
 }
 
 function locateTermInText(term: string): boolean {
@@ -1356,33 +1183,6 @@ async function locateTermGroup(group: TermHighlight) {
         fill: readerPalette.value.accent,
       })
     }
-  }
-}
-
-function onTermHighlightsChanged(groups: TermHighlight[]) {
-  termHighlights.value = groups
-  applyTermColoring()
-}
-
-function onContentColorSettingsChanged(settings: ContentColorSettings) {
-  contentColorSettings.value = settings
-  applyTermColoring()
-}
-
-async function toggleContentColoring() {
-  const next = {
-    ...contentColorSettings.value,
-    enabled: !contentColorSettings.value.enabled,
-  }
-
-  contentColorSettings.value = next
-  applyTermColoring()
-
-  try {
-    contentColorSettings.value = await saveContentColorSettings(next)
-    applyTermColoring()
-  } catch {
-    // 设置保存失败时保留本次会话内的开关状态。
   }
 }
 
