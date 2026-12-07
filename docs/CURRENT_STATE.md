@@ -3,7 +3,7 @@
 > 更新时间：2026-12-07
 > 基线提交：`65abc28`
 > 当前阶段：Windows V1；M3 已完成，M4 / M5 未开始
-> 工作区状态：阅读器拆分尚未提交（Header / Footer / RulerOverlay / TextBody / Viewport / 命令清单 / 面板状态）
+> 工作区状态：平台层收口、阅读器继续拆分、后端测试模块拆分均尚未提交
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -44,22 +44,21 @@
 
 ## 4. 已知技术债
 
-- `src/features/reader/pages/ReaderPage.vue` 约 1920 行，超过 1500 行阈值；已拆出 `ReaderHeader`、`ReaderFooter`、`ReaderRulerOverlay`、`ReaderTextBody`、`ReaderViewport` 与命令/面板 composable，拆分仍在进行。
-- `src-tauri/src/application/excerpts.rs` 966 行、`application/import.rs` 820 行、`infrastructure/parsers/epub.rs` 928 行，超过 800 行阈值。
+- `src/features/reader/pages/ReaderPage.vue` 约 1619 行，超过 1500 行阈值；已拆出视图组件、命令/面板/列表/分段/副作用等 composable，拆分仍在进行。
 - `tests/integration/` 为空，缺少集成测试；当前没有 E2E。
-- 少量页面仍直接调用 `invokeCommand`，未完全收口到 feature service。
 - `docs/validation/reader-refactor/smoke.md` 中大量手动冒烟项仍为“未测”。
-- 前端仍有文件直接导入 `@tauri-apps/*`，平台适配层尚未集中。
+- 平台适配已集中到 `src/platform/`，页面不再直接调用 `invokeCommand`；本轮收口后 `check:layers` 无提示。
+- 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
 
 ## 5. 验证基线
 
 以下为 2026-12-07 在当前工作区的实际结果：
 
-- 前端：39 个测试文件，240 个用例通过。
+- 前端：41 个测试文件，246 个用例通过。
 - Rust：148 个测试通过。
 - `pnpm check:theme`：通过。
-- `pnpm check:structure`：0 个错误，4 个提示（超长文件）。
-- `pnpm check:layers`：0 个错误，18 个提示（平台适配未收口）。
+- `pnpm check:structure`：0 个错误，1 个提示（ReaderPage 超长）。
+- `pnpm check:layers`：0 个错误，0 个提示。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 
