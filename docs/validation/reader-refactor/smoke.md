@@ -79,3 +79,8 @@ pnpm check:structure
 | E2-2 | 抽出 `useReaderPreferencesBridge` | `cb850a3` | 未测 |
 | E2-3 | 抽出 `useReaderChapterRules` | `b2eccfe` | 未测 |
 | E2-4 | 抽出 `useReaderCommandBridge` | `c9f0b17` | 未测 |
+| E3-1 | 抽出 `useReaderBookmarks` | `b6a7c0f` | 未测 |
+| E3-2 | 抽出 `useReaderNotes` | `e306ae6` | 未测 |
+| E3-3 | 抽出 `useReaderExcerpts` | `7f09ec6` | 未测 |
+| E3-4 | 抽出 `useReaderSearch` | `cefc277` | 未测 |
+| E3-5 | 抽出 `useReaderProgress` | `8a9067f` | 未测 |
