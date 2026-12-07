@@ -44,7 +44,7 @@ import type {
 } from '@/features/reader/components/readerSidebarTypes'
 import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 import { useReaderBackground } from '@/features/reader/services/readerBackground'
-import { useAutoScroll } from '@/features/reader/services/autoScroll'
+import { useReaderAutoScroll } from '@/features/reader/composables/useReaderAutoScroll'
 import {
   isCompanionWindow,
   isDetachedReaderWindow,
@@ -180,7 +180,7 @@ const {
   textChapters,
   textChapterIndex,
   setTextChapter: (index, offset) => setTextChapter(index, offset),
-  pauseAutoScroll: pauseAutoScrollOnInteraction,
+  pauseAutoScroll: () => pauseAutoScrollOnInteraction(),
 })
 
 const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRules({
@@ -548,63 +548,27 @@ const {
   pdfPageCharacters: (pages) => pdfAdapter.estimatePageCharacters(pages),
 })
 
-function autoScrollTarget(): HTMLElement | null {
-  if (mode.value === 'text') return textViewer.value
-  if (mode.value === 'pdf') return pdfViewer.value
-  if (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled') {
-    return adapter.scrollElement()
-  }
-
-  return null
-}
-
-async function advanceAfterAutoScroll(): Promise<boolean> {
-  if (mode.value === 'text') {
-    if (textChapterIndex.value >= textChapters.value.length - 1) return false
-
-    await setTextChapter(textChapterIndex.value + 1, 0)
-    return true
-  }
-
-  if (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled') {
-    const element = adapter.scrollElement()
-    const before = element?.scrollHeight ?? 0
-
-    await new Promise((resolve) => window.setTimeout(resolve, 500))
-
-    const next = adapter.scrollElement()
-    return (next?.scrollHeight ?? 0) > before
-  }
-
-  return false
-}
-
 const {
   active: autoScrollActive,
   paused: autoScrollPaused,
   speed: autoScrollSpeed,
   start: startAutoScroll,
   stop: stopAutoScroll,
-  pause: pauseAutoScroll,
   toggle: toggleAutoScroll,
   adjustSpeed: adjustAutoScrollSpeed,
-} = useAutoScroll({
-  getElement: autoScrollTarget,
-  onReachEnd: advanceAfterAutoScroll,
-  initialSpeed: preferences.value.autoScrollSpeed,
-  onSpeedChange: (speed) => updatePreferences({ autoScrollSpeed: speed }),
+  canAutoScroll,
+  pauseOnInteraction: pauseAutoScrollOnInteraction,
+} = useReaderAutoScroll({
+  mode,
+  preferences,
+  textViewer,
+  pdfViewer,
+  textChapters,
+  textChapterIndex,
+  setTextChapter,
+  updatePreferences,
+  epubScrollElement: () => adapter.scrollElement(),
 })
-
-const canAutoScroll = computed(
-  () =>
-    mode.value === 'text' ||
-    mode.value === 'pdf' ||
-    (mode.value === 'epub' && preferences.value.readerFlow === 'scrolled'),
-)
-
-function pauseAutoScrollOnInteraction() {
-  if (autoScrollActive.value) pauseAutoScroll()
-}
 
 const displayPercent = computed(() =>
   mode.value === 'text' ? textPercent.value : percentage.value,
