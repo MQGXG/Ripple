@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
+import { useReaderStore } from '@/features/reader/stores/readerStore'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
@@ -874,6 +875,21 @@ const currentLabel = computed(() => {
 
   return currentHref.value?.split('/').pop() ?? ''
 })
+
+const readerStore = useReaderStore()
+
+watchEffect(() => {
+  readerStore.sync({
+    bookId: bookId.value,
+    bookTitle: detail.value?.title ?? '',
+    mode: mode.value,
+    percentage: displayPercent.value,
+    label: currentLabel.value,
+    loading: loading.value,
+    error: error.value,
+  })
+})
+
 const activeTocId = computed<string | null>(() => {
   if (mode.value === 'text') return `text-${textChapterIndex.value}`
   if (mode.value === 'pdf') return findActivePdfTocId(pdfOutline.value, pdfPage.value)
@@ -2738,6 +2754,7 @@ onUnmounted(() => {
   resetTextWheelAccumulator()
   clearRsvpTimer()
   cleanupWindow()
+  readerStore.reset()
   if (noticeTimer !== null) {
     window.clearTimeout(noticeTimer)
     noticeTimer = null
@@ -3136,8 +3153,6 @@ onUnmounted(() => {
       <ReaderTermHighlightPanel
         v-if="termHighlightsOpen && mode"
         :key="termInitialTerms"
-        :book-id="bookId"
-        :book-title="detail?.title ?? '当前书籍'"
         :initial-terms="termInitialTerms"
         :settings="contentColorSettings"
         @close="termHighlightsOpen = false"
@@ -3148,8 +3163,6 @@ onUnmounted(() => {
       <TermHighlightEditDialog
         v-if="termEditOpen && mode"
         :key="termEditGroup?.id ?? termEditInitialTerms"
-        :book-id="bookId"
-        :book-title="detail?.title ?? '当前书籍'"
         :group="termEditGroup"
         :initial-terms="termEditInitialTerms"
         @close="termEditOpen = false"

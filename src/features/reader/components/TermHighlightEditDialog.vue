@@ -7,14 +7,15 @@ import {
 } from '@/features/reader/services/termHighlights'
 import { toIpcError } from '@/services/ipc/invoke'
 import { isTermColor, termColors, type TermColor } from '@/theme/termColors'
+import { useReaderStore } from '@/features/reader/stores/readerStore'
 import type { TermHighlight } from '@/types/app'
 
 const props = defineProps<{
-  bookId: string
-  bookTitle: string
   group?: TermHighlight | null
   initialTerms?: string
 }>()
+
+const readerStore = useReaderStore()
 
 const emit = defineEmits<{
   close: []
@@ -63,7 +64,7 @@ async function save() {
 
   try {
     const draft = {
-      bookId: form.scope === 'book' ? props.bookId : null,
+      bookId: form.scope === 'book' ? readerStore.bookId : null,
       color: form.color,
       terms,
     }
@@ -123,7 +124,7 @@ async function save() {
             aria-label="高亮词作用范围"
             class="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink/70 outline-none focus:border-accent"
           >
-            <option value="book">本书：{{ bookTitle }}</option>
+            <option value="book">本书：{{ readerStore.bookTitle }}</option>
             <option value="global">全局：所有书籍</option>
           </select>
         </div>

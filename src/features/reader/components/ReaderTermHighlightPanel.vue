@@ -10,14 +10,15 @@ import {
 } from '@/features/reader/services/termHighlights'
 import { termColors, termColorVar, isTermColor } from '@/theme/termColors'
 import { toIpcError } from '@/services/ipc/invoke'
+import { useReaderStore } from '@/features/reader/stores/readerStore'
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
 
 const props = defineProps<{
-  bookId: string
-  bookTitle: string
   initialTerms?: string
   settings: ContentColorSettings
 }>()
+
+const readerStore = useReaderStore()
 
 const emit = defineEmits<{
   close: []
@@ -118,7 +119,7 @@ async function load() {
   error.value = null
 
   try {
-    groups.value = await listTermHighlights(props.bookId)
+    groups.value = await listTermHighlights(readerStore.bookId)
     emit('change', groups.value)
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -172,7 +173,7 @@ async function save() {
 
   try {
     const draft = {
-      bookId: form.scope === 'book' ? props.bookId : null,
+      bookId: form.scope === 'book' ? readerStore.bookId : null,
       color: form.color,
       terms,
     }
@@ -181,7 +182,7 @@ async function save() {
     else await createTermHighlight(draft)
 
     resetForm()
-    groups.value = await listTermHighlights(props.bookId)
+    groups.value = await listTermHighlights(readerStore.bookId)
     emit('change', groups.value)
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -200,7 +201,7 @@ async function remove(group: TermHighlight) {
 
   try {
     await deleteTermHighlight(group.id)
-    groups.value = await listTermHighlights(props.bookId)
+    groups.value = await listTermHighlights(readerStore.bookId)
     emit('change', groups.value)
 
     if (form.id === group.id) resetForm()
@@ -351,7 +352,7 @@ onMounted(() => {
               aria-label="上色作用范围"
               class="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink/70 outline-none focus:border-accent"
             >
-              <option value="book">本书：{{ bookTitle }}</option>
+              <option value="book">本书：{{ readerStore.bookTitle }}</option>
               <option value="global">全局：所有书籍</option>
             </select>
 
