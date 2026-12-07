@@ -8,6 +8,7 @@ import { useReaderStore } from '@/features/reader/stores/readerStore'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
+import { useReaderPagination } from '@/features/reader/composables/useReaderPagination'
 import { useReaderSearch } from '@/features/reader/composables/useReaderSearch'
 import {
   type ReaderLocation,
@@ -67,7 +68,6 @@ import { useReaderAnnotations } from '@/features/reader/composables/useReaderAnn
 import { useReaderTermHighlights } from '@/features/reader/composables/useReaderTermHighlights'
 import {
   splitTextParagraphsWithRanges,
-  textProgress,
   type TextChapter,
   type TextParagraphRange,
 } from '@/features/reader/services/textReader'
@@ -179,7 +179,7 @@ const {
   chromeBottomInset,
   textChapters,
   textChapterIndex,
-  setTextChapter,
+  setTextChapter: (index, offset) => setTextChapter(index, offset),
   pauseAutoScroll: pauseAutoScrollOnInteraction,
 })
 
@@ -308,7 +308,7 @@ const {
   pdfMetadata,
   readerContentStyle,
   applyTextChapters,
-  updateTextProgress,
+  updateTextProgress: () => updateTextProgress(),
   handleEpubLocation,
   handlePdfLocation,
   pdfHighlightOverlays: () => pdfHighlightOverlays.value,
@@ -383,6 +383,40 @@ const {
   bookId,
   resolveBookId: () => detail.value?.id ?? bookId.value,
   applyLocator,
+})
+
+const {
+  updateTextProgress,
+  onTextScroll,
+  onPdfScroll,
+  setTextChapter,
+  goTo,
+  nextPage,
+  prevPage,
+} = useReaderPagination({
+  mode,
+  preferences,
+  textViewer,
+  pdfViewer,
+  textChapters,
+  textChapterIndex,
+  textPercent,
+  pdfPageInput,
+  selection,
+  scheduleSave,
+  resetRulerWheelState,
+  scheduleRulerLineSnap,
+  stepRulerByLines,
+  engine: {
+    displayHref: (href) => adapter.displayHref(href),
+    next: () => adapter.next(),
+    prev: () => adapter.prev(),
+  },
+  pdf: {
+    goToPage: (page) => pdfAdapter.goToPage(page),
+    next: () => pdfAdapter.next(),
+    prev: () => pdfAdapter.prev(),
+  },
 })
 
 const {
@@ -1446,155 +1480,8 @@ async function copyCitation() {
   cancelSelection()
 }
 
-function updateTextProgress() {
-  const element = textViewer.value
-
-  if (!element) return
-
-  const percent = textProgress(
-    textChapterIndex.value,
-    textChapters.value.length,
-    element.scrollTop,
-    element.scrollHeight,
-    element.clientHeight,
-  )
-
-  textPercent.value = percent
-  scheduleSave({
-    locator: {
-      type: 'text',
-      chapter: textChapterIndex.value,
-      offset: Math.round(element.scrollTop),
-    },
-    percentage: percent,
-  })
-}
-
-function onTextScroll() {
-  if (selection.value?.locator?.type === 'text') {
-    selection.value = null
-  }
-  updateTextProgress()
-  scheduleRulerLineSnap()
-}
-
-function onPdfScroll() {
-  if (selection.value?.locator?.type === 'pdf') {
-    selection.value = null
-  }
-}
-
-async function setTextChapter(index: number, offset: number) {
-  if (textChapters.value.length === 0) return
-
-  resetRulerWheelState()
-  selection.value = null
-  textChapterIndex.value = Math.min(textChapters.value.length - 1, Math.max(0, index))
-  await nextTick()
-
-  if (textViewer.value) {
-    textViewer.value.scrollTop =
-      offset === Number.MAX_SAFE_INTEGER ? textViewer.value.scrollHeight : offset
-  }
-
-  updateTextProgress()
-}
-
 function locateCurrentChapter() {
   sidebarTab.value = 'toc'
-}
-
-async function goTo(item: ReaderTocItem) {
-  if (mode.value === 'text') {
-    const index = Number(item.id.replace('text-', ''))
-
-    if (Number.isInteger(index)) {
-      await setTextChapter(index, 0)
-    }
-
-    return
-  }
-
-  if (mode.value === 'pdf') {
-    const page = Number.parseInt(item.href, 10)
-
-    if (Number.isFinite(page)) {
-      pdfPageInput.value = String(page)
-      await pdfAdapter.goToPage(page)
-    }
-
-    return
-  }
-
-  try {
-    await adapter.displayHref(item.href)
-  } catch {
-    // 目录项失效时保持当前页。
-  }
-}
-
-function nextPage() {
-  const rulerLines = Math.max(1, preferences.value.rulerFocusLines)
-
-  if (mode.value === 'pdf') {
-    if (stepRulerByLines(pdfViewer.value, rulerLines)) return
-
-    void pdfAdapter.next().catch(() => {})
-    return
-  }
-
-  if (mode.value === 'text') {
-    if (stepRulerByLines(textViewer.value, rulerLines)) return
-
-    scrollText(1)
-    return
-  }
-
-  void adapter.next().catch(() => {})
-}
-
-function prevPage() {
-  const rulerLines = Math.max(1, preferences.value.rulerFocusLines)
-
-  if (mode.value === 'pdf') {
-    if (stepRulerByLines(pdfViewer.value, -rulerLines)) return
-
-    void pdfAdapter.prev().catch(() => {})
-    return
-  }
-
-  if (mode.value === 'text') {
-    if (stepRulerByLines(textViewer.value, -rulerLines)) return
-
-    scrollText(-1)
-    return
-  }
-
-  void adapter.prev().catch(() => {})
-}
-
-function scrollText(direction: 1 | -1) {
-  const element = textViewer.value
-
-  if (!element) return
-
-  const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
-  const atTop = element.scrollTop <= 4
-
-  if (direction > 0 && atBottom && textChapterIndex.value < textChapters.value.length - 1) {
-    void setTextChapter(textChapterIndex.value + 1, 0)
-    return
-  }
-
-  if (direction < 0 && atTop && textChapterIndex.value > 0) {
-    void setTextChapter(textChapterIndex.value - 1, Number.MAX_SAFE_INTEGER)
-    return
-  }
-
-  element.scrollBy({
-    top: direction * element.clientHeight * 0.9,
-    behavior: 'smooth',
-  })
 }
 
 const readerCommands = computed<ReaderCommand[]>(() => [
