@@ -6,6 +6,7 @@ pub mod bookmarks;
 pub mod books;
 pub mod excerpts;
 pub mod import;
+pub mod import_task;
 pub mod notes;
 pub mod reader;
 pub mod reader_background;

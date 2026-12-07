@@ -1,24 +1,18 @@
 use std::path::Path;
 
-use tauri::{AppHandle, Emitter, State};
-use uuid::Uuid;
+use tauri::{AppHandle, State};
 
 use crate::app::state::AppState;
 use crate::application::book_covers::BookCoverService;
 use crate::application::book_deletion::BookDeletionService;
 use crate::application::books::{BookMetadataUpdate, BookService};
-use crate::application::import::{BookImportService, ImportProgress};
-use crate::application::tasks::task::TaskSnapshot;
+use crate::application::import_task::{BookImportTaskService, KIND_BOOK_IMPORT};
 use crate::dto::book::{
     BookChapterDto, BookDetailDto, BookFileDto, BookImportResultDto, BookSummaryDto,
     BookUpdateInput,
 };
 use crate::error::AppError;
-use crate::events::task::{TaskCompletedEvent, TaskFailedEvent, TaskProgressEvent};
-use crate::events::{TASK_COMPLETED, TASK_FAILED, TASK_PROGRESS};
-
-const KIND_BOOK_IMPORT: &str = "book_import";
-
+use crate::events::task::TauriTaskSink;
 const MAX_ID_CHARS: usize = 64;
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_SUBTITLE_CHARS: usize = 500;
@@ -46,67 +40,16 @@ pub async fn books_import(
 ) -> Result<BookImportResultDto, AppError> {
     validate_import_path(&path)?;
 
-    let task_id = Uuid::new_v4().to_string();
-    state.tasks.insert(TaskSnapshot::new(
-        task_id.clone(),
-        KIND_BOOK_IMPORT,
-        Some(100),
-    ));
+    let sink = TauriTaskSink::new(app, KIND_BOOK_IMPORT);
+    let (task_id, result) = BookImportTaskService::new(&state.pool, &state.storage, &state.tasks)
+        .import(Path::new(path.trim()), &sink)
+        .await;
+    let book = result?;
 
-    let result = {
-        let reporter = |progress: ImportProgress| {
-            state
-                .tasks
-                .update_progress(&task_id, progress.processed, progress.total);
-
-            let _ = app.emit(
-                TASK_PROGRESS,
-                TaskProgressEvent {
-                    task_id: task_id.clone(),
-                    kind: KIND_BOOK_IMPORT.to_string(),
-                    processed: progress.processed,
-                    total: progress.total,
-                    message: progress.message,
-                },
-            );
-        };
-
-        BookImportService::new(&state.pool, &state.storage)
-            .import(Path::new(path.trim()), &reporter)
-            .await
-    };
-
-    match result {
-        Ok(book) => {
-            state.tasks.complete(&task_id);
-            let _ = app.emit(
-                TASK_COMPLETED,
-                TaskCompletedEvent {
-                    task_id: task_id.clone(),
-                    kind: KIND_BOOK_IMPORT.to_string(),
-                },
-            );
-
-            Ok(BookImportResultDto {
-                task_id,
-                book: BookDetailDto::from(book),
-            })
-        }
-        Err(error) => {
-            state.tasks.fail(&task_id, error.to_string());
-            let _ = app.emit(
-                TASK_FAILED,
-                TaskFailedEvent {
-                    task_id,
-                    kind: KIND_BOOK_IMPORT.to_string(),
-                    code: error.code().to_string(),
-                    message: error.to_string(),
-                },
-            );
-
-            Err(error)
-        }
-    }
+    Ok(BookImportResultDto {
+        task_id,
+        book: BookDetailDto::from(book),
+    })
 }
 
 #[tauri::command]
