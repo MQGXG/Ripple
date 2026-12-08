@@ -60,7 +60,7 @@
 
 2026-12-08 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索）：
 
-- 前端：83 个测试文件，432 个用例通过。
+- 前端：86 个测试文件，443 个用例通过。
 - Rust：229 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
@@ -89,6 +89,14 @@
 2026-12-08 自动备份定向验证：新增自动备份命名与保留轮转 Rust 测试、`settings-backup` 自动备份映射测试与 `backup-preferences` 归一化测试；设置页支持目录、频率、保留份数与最近备份时间。
 
 2026-12-08 章节快照定向验证：新增 `document_snapshots` Rust 测试（TXT+JSON、节流、强制快照、保留清理）与前端 snapshot service 测试；自动保存成功后节流快照，关闭/离开/删除前强制快照。
+
+2026-12-08 正文格式工具栏视觉定向验证：`WriterToolbar` 的符号按钮换成 18px 线性 SVG 图标，按钮高度从 28px 提到 32px 并补 `aria-label` 与焦点环；新增 `writer-toolbar` 前端测试（4 个用例），覆盖图标数量、命令调用、撤销/重做禁用与链接态。
+
+2026-12-08 顶部导航图标定向验证：新增 `WriterNavButton` / `WriterNavIcon`，把码字台、目录、搜索、查找、章节历史、字体、排版、更多、删除统一为「16px 线性图标 + 10px 文字」按钮，并补 `aria-pressed`、危险态与空状态栏复用；新增 `writer-nav-button` 前端测试（5 个用例）。
+
+2026-12-08 版心宽度定向验证：行宽上限从 1600px 提到 4000px，设置大于窗口宽度时由 `--writer-gutter` 自动铺满并保留 24px 最小边距；排版面板滑杆与归一化共用 `WRITER_CONTENT_WIDTH_RANGE`，`writer-typography` 补上界收敛断言。
+
+2026-12-08 底部状态栏定向验证：移除与顶部设置重复的「排版」入口，保留「打字机」「专注」；新增 `writer-status-bar` 前端测试（2 个用例），覆盖入口集合与切换事件。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 

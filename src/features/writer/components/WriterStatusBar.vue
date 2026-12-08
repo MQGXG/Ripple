@@ -11,7 +11,6 @@ defineProps<{
   conflictRevision?: number | null
   focusMode: boolean
   typewriterMode: boolean
-  typographyOpen: boolean
   showTime?: boolean
   currentTime?: string
   showSpeed?: boolean
@@ -26,7 +25,6 @@ const emit = defineEmits<{
   copy: []
   toggleFocus: []
   toggleTypewriter: []
-  toggleTypography: []
 }>()
 
 function toggleClass(active: boolean): string {
@@ -89,16 +87,6 @@ function formatCount(value: number): string {
 
     <div class="flex shrink-0 items-center gap-3">
       <span v-if="showTime" class="hidden text-ink/40 sm:inline">{{ currentTime }}</span>
-      <button
-        v-if="!focusMode"
-        type="button"
-        class="rounded px-2 py-0.5 transition"
-        :class="toggleClass(typographyOpen)"
-        title="排版与视图设置"
-        @click="emit('toggleTypography')"
-      >
-        排版
-      </button>
       <button
         type="button"
         class="rounded px-2 py-0.5 transition"

@@ -68,7 +68,7 @@ const IMPORTED_FAMILY_ID_RE = /^[a-z0-9-]{1,64}$/i
 const FONT_SIZE_RANGE = [14, 28] as const
 const LINE_HEIGHT_RANGE = [1.4, 2.4] as const
 const LETTER_SPACING_RANGE = [0, 0.3] as const
-const CONTENT_WIDTH_RANGE = [520, 1600] as const
+export const WRITER_CONTENT_WIDTH_RANGE = [520, 4000] as const
 const RULE_OPACITY_RANGE = [0.1, 1] as const
 
 const STORAGE_KEY = SettingsKeys.writerTypography
@@ -123,8 +123,8 @@ export function normalizeWriterTypography(raw: unknown): WriterTypography {
     ),
     contentWidth: clampNumber(
       value.contentWidth,
-      CONTENT_WIDTH_RANGE[0],
-      CONTENT_WIDTH_RANGE[1],
+      WRITER_CONTENT_WIDTH_RANGE[0],
+      WRITER_CONTENT_WIDTH_RANGE[1],
       DEFAULT_WRITER_TYPOGRAPHY.contentWidth,
     ),
     paragraphSpacing:

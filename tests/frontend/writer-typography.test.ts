@@ -45,6 +45,8 @@ describe('normalizeWriterTypography', () => {
       letterSpacing: 0.3,
       ruleOpacity: 0.1,
     })
+
+    expect(normalizeWriterTypography({ contentWidth: 5000 }).contentWidth).toBe(4000)
   })
 
   it('keeps valid values and rejects invalid enum / boolean values', () => {

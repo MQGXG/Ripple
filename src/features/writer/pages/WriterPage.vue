@@ -10,6 +10,7 @@ import ChapterMergeExportDialog from '@/features/writer/components/ChapterMergeE
 import FindReplacePanel from '@/features/writer/components/FindReplacePanel.vue'
 import WorkSearchPanel from '@/features/writer/components/WorkSearchPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
+import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
 } from '@/features/writer/components/WriterSettingsPanel.vue'
@@ -1102,36 +1103,19 @@ function sanitizeFilename(value: string): string {
 
       <div
         v-if="!workspace.activeDocument.value && !focusMode"
-        class="flex h-10 shrink-0 items-center gap-2 border-b border-line px-4 text-xs"
+        class="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 text-xs"
       >
-        <button
-          type="button"
-          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-          title="返回码字台"
-          @click="goToDesk"
-        >
-          ← 码字台
-        </button>
-        <span class="text-ink/20">/</span>
+        <WriterNavButton icon="back" label="码字台" title="返回码字台" @click="goToDesk" />
+        <span class="px-1 text-ink/20">/</span>
         <span class="truncate text-ink/60">{{ workTitle }}</span>
-        <span class="mx-1 h-4 w-px bg-line" />
-        <button
-          type="button"
-          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-          title="显示 / 隐藏目录"
-          @click="toggleSidebar"
-        >
-          ☰ 目录
-        </button>
-        <span class="mx-1 h-4 w-px bg-line" />
-        <button
-          type="button"
-          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+        <span class="mx-1 h-5 w-px bg-line" />
+        <WriterNavButton icon="toc" label="目录" title="显示 / 隐藏目录" @click="toggleSidebar" />
+        <WriterNavButton
+          icon="more"
+          label="更多"
           title="更多写作设置"
           @click="openSettings('display')"
-        >
-          更多
-        </button>
+        />
       </div>
 
       <template v-if="workspace.activeDocument.value">
@@ -1142,31 +1126,31 @@ function sanitizeFilename(value: string): string {
           @insert-image="insertImage"
         >
           <template #start>
-            <button
-              type="button"
-              class="mr-1 flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+            <WriterNavButton
+              class="mr-1"
+              icon="back"
+              label="码字台"
               title="返回码字台"
               @click="goToDesk"
-            >
-              ← 码字台
-            </button>
-            <button
-              type="button"
-              class="flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+            />
+            <WriterNavButton
+              icon="toc"
+              label="目录"
               title="显示 / 隐藏目录"
               @click="toggleSidebar"
+            />
+            <span
+              class="ml-1 max-w-40 truncate text-[11px] font-medium text-ink/70"
+              :title="workTitle"
             >
-              ☰ 目录
-            </button>
-            <span class="max-w-40 truncate text-[11px] font-medium text-ink/70" :title="workTitle">
               {{ workTitle }}
             </span>
-            <span class="mx-1 h-4 w-px shrink-0 bg-line" />
+            <span class="mx-1 h-5 w-px shrink-0 bg-line" />
           </template>
 
           <template #end>
             <select
-              class="h-7 rounded border border-line bg-canvas px-1.5 text-[11px] text-ink/65 outline-none"
+              class="h-8 rounded border border-line bg-canvas px-1.5 text-[11px] text-ink/65 outline-none"
               :value="workspace.activeDocument.value.folderId ?? ''"
               title="移动文档"
               @change="onMoveChange"
@@ -1177,83 +1161,50 @@ function sanitizeFilename(value: string): string {
               </option>
             </select>
 
-            <span class="mx-1 h-4 w-px bg-line" />
+            <span class="mx-1 h-5 w-px bg-line" />
 
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] transition"
-              :class="
-                workSearchOpen
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
-              "
+            <WriterNavButton
+              icon="search"
+              label="搜索"
               title="全文搜索"
+              :active="workSearchOpen"
               @click="toggleWorkSearch"
-            >
-              搜索
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] transition"
-              :class="
-                findOpen
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
-              "
+            />
+            <WriterNavButton
+              icon="find"
+              label="查找"
               title="查找替换"
+              :active="findOpen"
               @click="toggleFindReplace"
-            >
-              查找
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+            />
+            <WriterNavButton
+              icon="history"
+              label="章节历史"
               title="章节历史"
               @click="toggleVersions"
-            >
-              章节历史
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] transition"
-              :class="
-                settingsOpen && settingsTab === 'font'
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
-              "
+            />
+            <WriterNavButton
+              icon="font"
+              label="字体"
               title="字体设置"
+              :active="settingsOpen && settingsTab === 'font'"
               @click="openSettings('font')"
-            >
-              字体
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              title="一键排版"
-              @click="tidyParagraphs"
-            >
-              排版
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] transition"
-              :class="
-                settingsOpen && settingsTab !== 'font'
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
-              "
+            />
+            <WriterNavButton icon="tidy" label="排版" title="一键排版" @click="tidyParagraphs" />
+            <WriterNavButton
+              icon="more"
+              label="更多"
               title="更多写作设置"
+              :active="settingsOpen && settingsTab !== 'font'"
               @click="openSettings('display')"
-            >
-              更多
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] text-danger/80 transition hover:bg-danger-soft hover:text-danger"
+            />
+            <WriterNavButton
+              icon="trash"
+              label="删除"
+              title="删除当前章节"
+              danger
               @click="deleteCurrentDocument"
-            >
-              删除
-            </button>
+            />
           </template>
         </WriterToolbar>
 
@@ -1356,7 +1307,6 @@ function sanitizeFilename(value: string): string {
           :conflict-revision="autoSave.conflictRevision.value"
           :focus-mode="focusMode"
           :typewriter-mode="typewriterMode"
-          :typography-open="settingsOpen && settingsTab === 'layout'"
           :show-time="viewSettings.settings.value.showSystemTime"
           :current-time="currentTimeLabel"
           :show-speed="viewSettings.settings.value.showWordSpeed"
@@ -1368,7 +1318,6 @@ function sanitizeFilename(value: string): string {
           @copy="copyConflictToNewDocument"
           @toggle-focus="toggleFocusMode"
           @toggle-typewriter="toggleTypewriterMode"
-          @toggle-typography="openSettings('layout')"
         />
       </template>
 

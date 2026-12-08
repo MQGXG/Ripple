@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import WriterColorPicker from '@/features/writer/components/WriterColorPicker.vue'
 import {
   importedFontFamily,
+  WRITER_CONTENT_WIDTH_RANGE,
   writerFontStack,
   type WriterRuleStyle,
   type WriterRuleTone,
@@ -397,8 +398,8 @@ function resetAll() {
             </div>
             <input
               type="range"
-              min="520"
-              max="1600"
+              :min="WRITER_CONTENT_WIDTH_RANGE[0]"
+              :max="WRITER_CONTENT_WIDTH_RANGE[1]"
               step="20"
               class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent"
               :value="typography.contentWidth"
@@ -408,6 +409,9 @@ function resetAll() {
                 })
               "
             />
+            <p class="mt-1 text-[10px] leading-relaxed text-ink/35">
+              设置大于窗口宽度时自动铺满，左右保留最小边距。
+            </p>
           </div>
 
           <div class="mb-3 flex items-center justify-between gap-2">
