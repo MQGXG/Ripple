@@ -1077,6 +1077,8 @@ function sanitizeFilename(value: string): string {
       @select-folder="onSelectFolder"
       @open-document="onOpenDocument"
       @create-document="onCreateDocument"
+      @import-chapters="importChapters"
+      @export-chapters="onExportCurrentChapter"
       @create-folder="workspace.createFolder"
       @rename-folder="workspace.renameFolder"
       @delete-folder="workspace.deleteFolder"
@@ -1185,20 +1187,6 @@ function sanitizeFilename(value: string): string {
               @click="toggleVersions"
             >
               章节历史
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              @click="importChapters"
-            >
-              导入
-            </button>
-            <button
-              type="button"
-              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              @click="onExportCurrentChapter"
-            >
-              导出
             </button>
             <button
               type="button"

@@ -170,4 +170,26 @@ describe('WriterSidebar 章节右键菜单', () => {
     prompt.mockRestore()
     wrapper.unmount()
   })
+
+  it('侧栏菜单提供导入与导出', async () => {
+    const wrapper = mountSidebar()
+
+    await wrapper.get('[aria-label="更多"]').trigger('click')
+    const importItem = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '导入',
+    )
+    expect(importItem).toBeDefined()
+    importItem!.click()
+    expect(wrapper.emitted('importChapters')).toHaveLength(1)
+
+    await wrapper.get('[aria-label="更多"]').trigger('click')
+    const exportItem = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '导出',
+    )
+    expect(exportItem).toBeDefined()
+    exportItem!.click()
+    expect(wrapper.emitted('exportChapters')).toHaveLength(1)
+
+    wrapper.unmount()
+  })
 })

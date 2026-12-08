@@ -25,6 +25,8 @@ const emit = defineEmits<{
   setTrash: [value: boolean]
   openDocument: [id: string]
   createDocument: []
+  importChapters: []
+  exportChapters: []
   createFolder: [name: string, parentId: string | null]
   renameFolder: [id: string, name: string]
   deleteFolder: [id: string]
@@ -264,6 +266,16 @@ function createDocument() {
   emit('createDocument')
 }
 
+function triggerImportChapters() {
+  menuOpen.value = false
+  emit('importChapters')
+}
+
+function triggerExportChapters() {
+  menuOpen.value = false
+  emit('exportChapters')
+}
+
 function openTrash() {
   menuOpen.value = false
   emit('setTrash', true)
@@ -373,6 +385,20 @@ function onChapterMenuSelect(id: string) {
           @click="promptCreateFolder(null)"
         >
           新建分卷
+        </button>
+        <button
+          type="button"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+          @click="triggerImportChapters"
+        >
+          导入
+        </button>
+        <button
+          type="button"
+          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+          @click="triggerExportChapters"
+        >
+          导出
         </button>
         <button
           type="button"
