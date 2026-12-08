@@ -38,6 +38,17 @@ pub fn run() {
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let storage = StorageLayout::create(&app_data_dir)?;
+
+            match application::backup::apply_pending_restore(&storage) {
+                Ok(Some(applied)) => tracing::warn!(
+                    backup = %applied.backup_path,
+                    safety = %applied.safety_dir,
+                    "pending restore applied"
+                ),
+                Ok(None) => {}
+                Err(error) => tracing::error!(%error, "pending restore failed"),
+            }
+
             let database_path = storage.database_dir.join("app.sqlite");
 
             let pool = tauri::async_runtime::block_on(pool::init_pool(&database_path))?;
@@ -53,6 +64,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
+            commands::backup::backup_create,
+            commands::backup::backup_inspect,
+            commands::backup::backup_prepare_restore,
+            commands::backup::app_restart,
             commands::settings::settings_get_all,
             commands::settings::settings_set,
             commands::books::books_list,

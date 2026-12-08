@@ -1,85 +1,175 @@
 # 备份与恢复
 
-> 状态：V1.0 基线
-> 读者：后端开发
+> 状态：M5 备份恢复已实现；全局搜索仍未开始
+> 读者：后端 / 前端开发
 > 上游：[STORAGE.md](STORAGE.md)、[DATABASE.md](DATABASE.md)
 > 下游：[SECURITY.md](SECURITY.md)
 
-## 1. 备份内容
+## 1. 当前能力
 
-- SQLite 数据库。
-- 托管书籍文件。
-- 附件与文档图片（`library/attachments/`）。
-- 封面、阅读器背景图等需要持久化的资源（`library/covers/`、`library/backgrounds/`）。
-- 必要的应用配置。
+- 完整备份为单个 `.zip`。
+- 备份包含：
+  - SQLite 一致性快照 `database/app.sqlite`
+  - `library/` 下的书籍、附件、封面、背景、字体等文件
+  - `manifest.json` 清单
+- 清单记录：
+  - 备份格式版本
+  - 应用版本
+  - 数据库 schema 版本
+  - 创建时间
+  - 每个文件的相对路径、大小、SHA-256
+- 备份先写入缓存临时目录，成功后再移动到目标路径。
+- 恢复前完整校验清单、文件大小与 SHA-256。
+- 恢复采用“暂存 + 重启后应用”：
+  - 准备阶段解压到 `cache/restore-<uuid>/`
+  - 写入 `pending-restore.json`
+  - 应用重启时、打开数据库池之前应用恢复
+- 恢复前自动把当前 `database/` 与 `library/` 移到
+  `backups/restore-safety-<timestamp>/`。
+- 恢复失败自动回滚到安全副本。
 
-缓存文件通常可以重建，不默认纳入备份。
-
-## 2. 备份原则
-
-- 备份生成清单文件，记录应用版本、数据库版本、文件列表、大小和哈希。
-- 备份完成后执行完整性校验。
-- 不在数据库仍有未完成写入时简单复制单个 SQLite 主文件。
-- 使用 SQLite Backup API，或在受控流程中完成一致性备份。
-- 备份文件采用临时目录写入，成功后再改名为正式备份。
-- 恢复前先校验备份，恢复失败时保留原资料库。
-
-## 3. 备份流程
+## 2. 备份格式
 
 ```text
-触发备份
-   │
-   ▼
-暂停后台写任务 / 进入受控状态
-   │
-   ▼
-SQLite 一致性备份（Backup API 或 VACUUM INTO）
-   │
-   ▼
-复制托管文件到临时备份目录
-   │
-   ▼
-生成清单（版本 / 文件列表 / 大小 / SHA-256）
-   │
-   ▼
-校验清单与哈希
-   │
-   ▼
-原子改名为正式备份
-   │
-   ▼
-恢复后台写任务
+manifest.json
+database/app.sqlite
+library/...
 ```
 
-## 4. 恢复流程
-
-1. 用户选择备份。
-2. 校验备份清单和文件哈希。
-3. 检查备份版本与当前应用兼容性。
-4. 创建当前资料库的安全副本。
-5. 在临时目录恢复数据库与文件。
-6. 执行数据库迁移或兼容性检查。
-7. 校验关键文件存在。
-8. 切换资料库。
-9. 失败时回滚到原资料库。
-
-## 5. 清单格式
+`manifest.json`：
 
 ```json
 {
+  "format": "ripple-backup",
+  "formatVersion": 1,
   "appVersion": "0.1.0",
-  "dbVersion": 3,
-  "createdAt": "2026-01-01T00:00:00Z",
+  "schemaVersion": "1",
+  "createdAt": "2026-12-08T00:00:00Z",
   "files": [
-    { "path": "database/app.sqlite", "size": 1048576, "sha256": "..." },
-    { "path": "library/books/xxx.epub", "size": 2097152, "sha256": "..." }
+    {
+      "path": "database/app.sqlite",
+      "size": 1048576,
+      "sha256": "..."
+    }
   ]
 }
 ```
 
-## 6. 失败处理
+约束：
 
-- 备份失败：清理临时目录，保留上一次有效备份。
-- 校验失败：标记备份不可用，不覆盖现有资料库。
-- 恢复中途失败：回滚到切换前创建的安全副本。
-- 所有失败写入诊断日志（不含文档内容）。
+- 只接受 `format = ripple-backup`。
+- `formatVersion` 大于当前支持版本时拒绝。
+- 备份路径必须是绝对路径，扩展名必须是 `.zip`。
+- 备份文件不能写入 `library/`、`database/` 或 `cache/`。
+- 清单中的路径必须是相对路径，不允许 `..`、盘符或绝对路径。
+- 解压时逐个文件校验大小与 SHA-256，不信任 ZIP 内部路径。
+
+## 3. 数据库快照
+
+使用 SQLite `VACUUM INTO` 生成一致性快照：
+
+- 不直接复制 WAL 状态下的主数据库文件。
+- 快照是独立 SQLite 文件，不依赖 `-wal` / `-shm`。
+- 快照完成后再复制 `library/` 文件。
+
+## 4. 备份流程
+
+```text
+用户选择目标 .zip
+   │
+   ▼
+校验目标路径
+   │
+   ▼
+VACUUM INTO 生成数据库快照
+   │
+   ▼
+复制 library/ 到缓存暂存目录
+   │
+   ▼
+计算每个文件 SHA-256 + 大小
+   │
+   ▼
+写入 manifest.json
+   │
+   ▼
+压缩到临时 zip
+   │
+   ▼
+移动到用户选择的目标路径
+   │
+   ▼
+清理缓存暂存目录
+```
+
+失败时：
+
+- 删除缓存暂存目录；
+- 不覆盖已有目标文件；
+- 返回 `BACKUP_FAILED`，不写用户文档内容到日志。
+
+## 5. 恢复流程
+
+### 准备
+
+1. 用户选择备份 `.zip`。
+2. 读取并校验 `manifest.json`。
+3. 解压到 `cache/restore-<uuid>/`。
+4. 逐文件校验大小与 SHA-256。
+5. 写入根目录 `pending-restore.json`。
+6. 前端提示并调用应用重启。
+
+### 启动时应用
+
+1. 应用启动，创建资料库目录。
+2. 打开数据库池之前读取 `pending-restore.json`。
+3. 校验暂存目录必须位于 `cache/` 下。
+4. 再次校验暂存文件。
+5. 创建 `backups/restore-safety-<timestamp>/`。
+6. 把当前 `database/`、`library/` 移动到安全副本。
+7. 把暂存数据库复制到 `database/app.sqlite`，暂存 `library/` 复制回 `library/`。
+8. 删除 `pending-restore.json` 与暂存目录。
+9. 再打开数据库池并执行 migration。
+
+失败时：
+
+- 删除新写入的 `database/` 与 `library/`；
+- 把安全副本移回原位；
+- 删除 `pending-restore.json`，避免每次都阻塞启动；
+- 保留安全副本供人工检查。
+
+## 6. IPC 命令
+
+```text
+backup_create           { input: { path } } -> BackupSummary
+backup_inspect          { input: { path } } -> BackupInspection
+backup_prepare_restore  { input: { path } } -> RestorePreparation
+app_restart             -> void
+```
+
+详见 [IPC_API.md](IPC_API.md)。
+
+## 7. 当前限制
+
+- 备份不加密。
+- 备份是全量，不做增量。
+- 没有自动定时备份；当前由用户在设置页手动触发。
+- 恢复必须重启应用。
+- 恢复前没有逐章预览。
+- 不校验目标应用版本是否低于备份应用版本；用旧版本打开新备份可能失败。
+- 章节级 `.txt + .json` 快照尚未实现。
+- 备份文件体积受资料库文件总量影响。
+
+## 8. 测试
+
+- `cargo test --lib backup`：
+  - 创建、检查、准备恢复
+  - 应用待恢复包
+  - 安全副本
+  - 非法目标路径
+- 前端：`settings-backup` service 测试。
+- 手工验证：
+  - 创建备份后检查 ZIP 内 `manifest.json`、`database/app.sqlite`、`library/`。
+  - 修改正文与图片后恢复，确认数据库与文件都回到备份时状态。
+  - 恢复失败时确认安全副本存在且当前资料库可继续使用。
+  - 浅色 / 深色 / 皮肤与 125%–175% 缩放下的设置页。

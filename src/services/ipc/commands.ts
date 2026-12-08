@@ -4,6 +4,10 @@
 export const Commands = {
   systemGetAppInfo: 'system_get_app_info',
   systemGetStorageInfo: 'system_get_storage_info',
+  backupCreate: 'backup_create',
+  backupInspect: 'backup_inspect',
+  backupPrepareRestore: 'backup_prepare_restore',
+  appRestart: 'app_restart',
   settingsGetAll: 'settings_get_all',
   settingsSet: 'settings_set',
   booksList: 'books_list',

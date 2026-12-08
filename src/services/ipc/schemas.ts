@@ -122,6 +122,29 @@ export const WriterImportAppendResultSchema = z.object({
   documentIds: z.array(z.string()),
 })
 
+export const BackupSummarySchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+  createdAt: z.string(),
+})
+
+export const BackupInspectionSchema = z.object({
+  appVersion: z.string(),
+  schemaVersion: z.string(),
+  createdAt: z.string(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  formatVersion: z.number().int().nonnegative(),
+})
+
+export const RestorePreparationSchema = z.object({
+  requiresRestart: z.boolean(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

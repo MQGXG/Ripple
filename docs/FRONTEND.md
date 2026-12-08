@@ -87,6 +87,7 @@ AppShell
 - 阅读排版与阅读配色在 `src/theme/readerPalettes.ts`、`src/features/reader/services/readerPreferences.ts`，偏好经 `settings_set` 写入 `app_settings` 的 `ui.reader.preferences`；阅读页局部覆盖语义 token，不影响应用皮肤。`chromePinned` 控制阅读页顶栏/底栏固定或自动隐藏。
 - 启动时由 `src/services/settings.ts` 调用 `settings_get_all` 一次性加载 `ui.` 前缀设置，并把旧 `localStorage` 键迁移到数据库；旧键仅在写入成功后删除。
 - 保留在 `localStorage` 的只有 UI 状态：侧栏 `ripple.shell.sidebar`、书库视图/排序/分组、窗口位置、RSVP 面板开关等。
+- 设置页「备份与恢复」支持创建完整 ZIP（SQLite 快照 + `library/` + SHA-256 清单）和从备份恢复；恢复先校验并暂存，重启后应用，当前数据自动保留安全副本。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
 - 新增页面必须同时适配浅色、深色和至少一套皮肤；阅读器新表面要单独处理 iframe/canvas 主题。
 

@@ -409,6 +409,29 @@ export interface WriterImportAppendResult {
   documentIds: string[]
 }
 
+export interface BackupSummary {
+  path: string
+  bytes: number
+  files: number
+  createdAt: string
+}
+
+export interface BackupInspection {
+  appVersion: string
+  schemaVersion: string
+  createdAt: string
+  files: number
+  bytes: number
+  formatVersion: number
+}
+
+export interface RestorePreparation {
+  requiresRestart: boolean
+  files: number
+  bytes: number
+  createdAt: string
+}
+
 export interface WriterWork {
   id: string
   title: string

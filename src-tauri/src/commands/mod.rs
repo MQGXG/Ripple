@@ -1,4 +1,5 @@
 pub mod annotations;
+pub mod backup;
 pub mod book_groups;
 pub mod bookmarks;
 pub mod books;

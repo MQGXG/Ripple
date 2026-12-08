@@ -11,8 +11,20 @@
 
 - `system_get_app_info`
 - `system_get_storage_info`
+- `backup_create`
+- `backup_inspect`
+- `backup_prepare_restore`
+- `app_restart`
 - `system_open_path`（规划，未实现）
 - `system_get_capabilities`（规划，未实现）
+
+备份与恢复约定：
+
+- `backup_create`：`{ input: { path } }` → `{ path, bytes, files, createdAt }`；`path` 必须是绝对 `.zip`，不能位于 `library/`、`database/` 或 `cache/`。
+- `backup_inspect`：`{ input: { path } }` → `{ appVersion, schemaVersion, createdAt, files, bytes, formatVersion }`；只读取清单，不修改当前数据。
+- `backup_prepare_restore`：`{ input: { path } }` → `{ requiresRestart, files, bytes, createdAt }`；校验并解压到 `cache/restore-*`，写入 `pending-restore.json`。
+- `app_restart`：无入参 → `void`；由前端在恢复准备完成后调用。
+- 备份格式、恢复流程和限制见 [BACKUP.md](BACKUP.md)。
 
 ### 应用设置
 

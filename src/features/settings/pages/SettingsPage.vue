@@ -3,6 +3,13 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toIpcError } from '@/services/ipc/invoke'
 import { getAppInfo, getStorageInfo } from '@/features/settings/services/system'
+import {
+  createBackup,
+  inspectBackup,
+  prepareRestore,
+  restartApp,
+} from '@/features/settings/services/backup'
+import { open, save } from '@/platform/dialog'
 import { listTasks } from '@/features/tasks/services/tasks'
 import { formatBytes } from '@/utils/format'
 import Card from '@/components/ui/Card.vue'
@@ -30,6 +37,75 @@ const storage = ref<StorageInfo | null>(null)
 const tasks = ref<TaskSnapshot[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
+const backupBusy = ref(false)
+const backupNotice = ref<string | null>(null)
+const backupError = ref<string | null>(null)
+
+function backupTimestamp(): string {
+  const date = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+}
+
+function backupPath(filename: string): string {
+  const directory = storage.value?.backupsDir ?? ''
+  return `${directory.replace(/[\\/]+$/, '')}/${filename}`
+}
+
+async function createFullBackup() {
+  if (backupBusy.value || !storage.value) return
+
+  const path = await save({
+    defaultPath: backupPath(`ripple-backup-${backupTimestamp()}.zip`),
+    filters: [{ name: 'Ripple 备份', extensions: ['zip'] }],
+  })
+
+  if (!path) return
+
+  backupBusy.value = true
+  backupError.value = null
+  backupNotice.value = null
+
+  try {
+    const result = await createBackup(path)
+    backupNotice.value = `已创建备份：${result.path}（${formatBytes(result.bytes)}，${result.files} 个文件）`
+  } catch (cause) {
+    backupError.value = toIpcError(cause).message
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function restoreFromBackup() {
+  if (backupBusy.value) return
+
+  const path = await open({
+    multiple: false,
+    filters: [{ name: 'Ripple 备份', extensions: ['zip'] }],
+  })
+
+  if (!path || Array.isArray(path)) return
+
+  backupBusy.value = true
+  backupError.value = null
+  backupNotice.value = null
+
+  try {
+    const inspection = await inspectBackup(path)
+    const confirmed = window.confirm(
+      `将恢复备份：\n\n创建时间：${inspection.createdAt}\n应用版本：${inspection.appVersion}\n文件：${inspection.files} 个（${formatBytes(inspection.bytes)}）\n\n当前数据会先创建安全副本，随后应用重启。继续？`,
+    )
+    if (!confirmed) return
+
+    const preparation = await prepareRestore(path)
+    backupNotice.value = `备份已校验（${preparation.files} 个文件），应用即将重启完成恢复。`
+    await restartApp()
+  } catch (cause) {
+    backupError.value = toIpcError(cause).message
+  } finally {
+    backupBusy.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -174,6 +250,32 @@ onMounted(load)
           <dt class="text-ink/50">备份</dt>
           <dd class="break-all">{{ storage.backupsDir }}</dd>
         </dl>
+      </Card>
+
+      <Card>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-medium">备份与恢复</h2>
+            <p class="mt-1 text-xs leading-relaxed text-ink/45">
+              完整备份包含 SQLite 数据库与资料库文件，并生成 SHA-256 清单。恢复前会校验全部文件，并为当前数据创建安全副本。
+            </p>
+          </div>
+          <div class="flex shrink-0 gap-2">
+            <Button :disabled="backupBusy || !storage" @click="createFullBackup">
+              {{ backupBusy ? '处理中…' : '创建完整备份' }}
+            </Button>
+            <Button variant="ghost" :disabled="backupBusy" @click="restoreFromBackup">
+              从备份恢复
+            </Button>
+          </div>
+        </div>
+
+        <p v-if="backupNotice" class="mt-3 break-all rounded border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent">
+          {{ backupNotice }}
+        </p>
+        <div v-if="backupError" class="mt-3">
+          <ErrorBanner :message="backupError" />
+        </div>
       </Card>
 
       <p class="px-1 text-xs leading-relaxed text-ink/35">

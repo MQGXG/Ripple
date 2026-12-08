@@ -1,5 +1,6 @@
 pub mod annotation;
 pub mod app;
+pub mod backup;
 pub mod book;
 pub mod bookmark;
 pub mod citation;
