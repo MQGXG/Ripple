@@ -184,6 +184,8 @@ pub fn run() {
             commands::stats::reading_session_record,
             commands::stats::reading_stats_get,
             commands::stats::reading_goals_set,
+            commands::stats::writing_session_record,
+            commands::stats::writing_stats_get,
             commands::tasks::tasks_list,
         ])
         .run(tauri::generate_context!())

@@ -2,8 +2,10 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::stats::{ReadingStatsService, RecordReadingSessionInput};
+use crate::application::writing_stats::{RecordWritingSessionInput, WritingStatsService};
 use crate::dto::stats::{
-    ReadingGoalDto, ReadingStatsDto, RecordReadingSessionInputDto, SetReadingGoalsInputDto,
+    ReadingGoalDto, ReadingStatsDto, RecordReadingSessionInputDto, RecordWritingSessionInputDto,
+    SetReadingGoalsInputDto, WritingStatsDto,
 };
 use crate::error::AppError;
 
@@ -55,4 +57,28 @@ pub async fn reading_goals_set(
                 })
                 .collect()
         })
+}
+
+#[tauri::command]
+pub async fn writing_session_record(
+    state: State<'_, AppState>,
+    input: RecordWritingSessionInputDto,
+) -> Result<(), AppError> {
+    WritingStatsService::new(&state.pool)
+        .record(RecordWritingSessionInput {
+            document_id: input.document_id,
+            started_at: input.started_at,
+            ended_at: input.ended_at,
+            duration_seconds: input.duration_seconds,
+            characters_written: input.characters_written,
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn writing_stats_get(state: State<'_, AppState>) -> Result<WritingStatsDto, AppError> {
+    WritingStatsService::new(&state.pool)
+        .get()
+        .await
+        .map(WritingStatsDto::from)
 }

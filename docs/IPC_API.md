@@ -106,6 +106,8 @@
 - `reading_session_record`
 - `reading_stats_get`
 - `reading_goals_set`
+- `writing_session_record`
+- `writing_stats_get`
 - `reader_update_last_read`（计划，未实现）
 
 `reader_get_progress` / `reader_save_progress` 约定：
@@ -159,6 +161,18 @@
   - `daily` 为最近 365 天（含今日）的 `{ date, seconds }`；`hourly` 为近 30 天 24 小时分布；`formatStats` 按 `txt` / `epub` / `pdf` 聚合；`bookStats` 最多 50 本。
   - 阅读速度单位为「字/分钟」，只统计 `charactersRead > 0` 的会话。
 - `reading_goals_set`：`{ input: { goals: { period, targetSeconds }[] } }` → `ReadingGoal[]`；`period` 为 `day` / `week` / `month`，0 表示不设置。
+  - 统计数据只读，按本地日期聚合。
+
+码字统计约定：
+
+- `writing_session_record`：`{ input: { documentId, startedAt, endedAt, durationSeconds, charactersWritten } }` → `void`。
+  - 时间使用 RFC3339；`durationSeconds` 为 1–86,400，且不能超过起止时间跨度 60 秒以上；`charactersWritten` 必须为 1–10,000,000。
+  - 文档不存在返回 `DOCUMENT_NOT_FOUND`；参数错误返回 `WRITING_STATS_INVALID_INPUT`。
+  - `documentId` 与 `workId` 由后端按文档当前归属记录，历史会话在文档软删除后仍保留。
+- `writing_stats_get`：无入参 → `WritingStats`。
+  - 字段：`totalSeconds`、`todaySeconds`、`weekSeconds`、`monthSeconds`、`totalCharacters`、`todayCharacters`、`weekCharacters`、`monthCharacters`、`activeDays`、`streakDays`、`longestStreakDays`、`averagePerActiveDayCharacters`、`bestDay`、`writingSpeed`、`todayWritingSpeed`、`totalSessions`、`currentWords`、`hourly`、`daily`、`workStats`。
+  - `daily` 为最近 365 天的 `{ date, characters, seconds }`；`hourly` 为近 30 天的 `{ hour, characters, seconds }`；`workStats` 最多 50 个作品。
+  - 码字速度单位为「字/小时」，按有实际输入的会话统计；`currentWords` 为当前未删除章节字数。
   - 统计数据只读，按本地日期聚合。
 
 ### 书签与标注

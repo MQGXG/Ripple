@@ -466,6 +466,51 @@ export const ReadingStatsSchema = z.object({
   recentBooks: z.array(RecentReadingSchema),
 })
 
+export const DailyWritingSchema = z.object({
+  date: z.string(),
+  characters: z.number().int().nonnegative(),
+  seconds: z.number().int().nonnegative(),
+})
+
+export const HourlyWritingSchema = z.object({
+  hour: z.number().int().min(0).max(23),
+  characters: z.number().int().nonnegative(),
+  seconds: z.number().int().nonnegative(),
+})
+
+export const WorkWritingStatSchema = z.object({
+  workId: z.string(),
+  title: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative(),
+  seconds: z.number().int().nonnegative(),
+  sessions: z.number().int().nonnegative(),
+  lastWrittenAt: z.string().nullable(),
+})
+
+export const WritingStatsSchema = z.object({
+  totalSeconds: z.number().int().nonnegative(),
+  todaySeconds: z.number().int().nonnegative(),
+  weekSeconds: z.number().int().nonnegative(),
+  monthSeconds: z.number().int().nonnegative(),
+  totalCharacters: z.number().int().nonnegative(),
+  todayCharacters: z.number().int().nonnegative(),
+  weekCharacters: z.number().int().nonnegative(),
+  monthCharacters: z.number().int().nonnegative(),
+  activeDays: z.number().int().nonnegative(),
+  streakDays: z.number().int().nonnegative(),
+  longestStreakDays: z.number().int().nonnegative(),
+  averagePerActiveDayCharacters: z.number().int().nonnegative(),
+  bestDay: DailyWritingSchema.nullable(),
+  writingSpeed: z.number().nonnegative(),
+  todayWritingSpeed: z.number().nonnegative(),
+  totalSessions: z.number().int().nonnegative(),
+  currentWords: z.number().int().nonnegative(),
+  hourly: z.array(HourlyWritingSchema),
+  daily: z.array(DailyWritingSchema),
+  workStats: z.array(WorkWritingStatSchema),
+})
+
 export const HighlightAnnotationSchema = z.object({
   id: z.string(),
   highlightId: z.string(),

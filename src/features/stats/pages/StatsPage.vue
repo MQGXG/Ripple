@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import WritingStatsPanel from '@/features/stats/components/WritingStatsPanel.vue'
 import { getReadingStats, setReadingGoals, type ReadingGoalInput } from '@/features/stats/services/stats'
 import {
   addDays,
@@ -17,10 +18,13 @@ import { toIpcError } from '@/services/ipc/invoke'
 import type { ReadingStats } from '@/types/app'
 
 type Period = 'week' | 'month' | 'year'
+type StatsView = 'reading' | 'writing'
 
 const stats = ref<ReadingStats | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
+const view = ref<StatsView>('reading')
+const writingPanel = ref<InstanceType<typeof WritingStatsPanel> | null>(null)
 const period = ref<Period>('week')
 const anchor = ref(dateKey(new Date()))
 const calendarMonth = ref(dateKey(new Date()).slice(0, 7))
@@ -89,6 +93,11 @@ const periodTabs: Array<{ value: Period; label: string }> = [
   { value: 'week', label: '周' },
   { value: 'month', label: '月' },
   { value: 'year', label: '年' },
+]
+
+const viewTabs: Array<{ value: StatsView; label: string }> = [
+  { value: 'reading', label: '阅读统计' },
+  { value: 'writing', label: '码字统计' },
 ]
 
 function startOfWeek(date: Date): Date {
@@ -409,6 +418,15 @@ async function load() {
   }
 }
 
+async function refreshActive() {
+  if (view.value === 'reading') {
+    await load()
+    return
+  }
+
+  await writingPanel.value?.reload()
+}
+
 onMounted(() => {
   void load()
 })
@@ -418,21 +436,37 @@ onMounted(() => {
   <section class="mx-auto max-w-6xl px-6 py-8">
     <PageHeader
       eyebrow="统计"
-      title="阅读统计"
-      description="记录阅读时长、阅读速度、连续天数与内容积累。数据只保存在本地资料库。"
+      title="数据统计"
+      description="记录阅读与写作数据：时长、字数、速度、连续天数与内容积累。数据只保存在本地资料库。"
     >
       <template #actions>
         <button
           type="button"
           class="rounded-md border border-line px-3 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink"
-          :disabled="loading"
-          @click="load"
+          :disabled="view === 'reading' && loading"
+          @click="refreshActive"
         >
           刷新
         </button>
       </template>
     </PageHeader>
 
+    <div class="mb-6 flex items-center gap-1 rounded-lg border border-line bg-canvas/60 p-1" role="tablist" aria-label="统计类型">
+      <button
+        v-for="tab in viewTabs"
+        :key="tab.value"
+        type="button"
+        role="tab"
+        :aria-selected="view === tab.value"
+        class="rounded-md px-4 py-1.5 text-xs transition"
+        :class="view === tab.value ? 'bg-surface-muted text-ink' : 'text-ink/45 hover:text-ink'"
+        @click="view = tab.value"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <template v-if="view === 'reading'">
     <p v-if="loading" class="py-16 text-center text-sm text-ink/40">正在汇总阅读数据…</p>
     <p v-else-if="error" class="py-16 text-center text-sm text-danger">{{ error }}</p>
 
@@ -888,5 +922,8 @@ onMounted(() => {
         年鉴与日历按本地日期聚合，保留最近一年每日数据。
       </p>
     </div>
+    </template>
+
+    <WritingStatsPanel v-else ref="writingPanel" />
   </section>
 </template>

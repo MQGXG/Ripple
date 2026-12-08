@@ -32,3 +32,4 @@ pub mod writer_import;
 pub mod writer_work_covers;
 pub mod writer_work_groups;
 pub mod writer_works;
+pub mod writing_stats;

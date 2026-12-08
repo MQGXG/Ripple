@@ -38,6 +38,8 @@ AppShell
 
 主窗口使用 32px 自绘标题栏 `WindowTitleBar`（品牌 + 最小化 / 最大化 / 关闭），颜色只取语义 token；拖动与双击最大化走 `data-tauri-drag-region="deep"`，窗口操作走 `src/platform/window` 的 Tauri API，浏览器开发模式不渲染。独立阅读窗与伴读窗保留 Rust 侧原生标题栏。
 
+统计页 `/stats` 提供「阅读统计 / 码字统计」两个视图：阅读统计保留原有时长、目标、热力图、书籍排行；码字统计按周 / 月 / 年展示字数、时长、速度、连续天数、活动热力图、日历、时段与作品字数排行。码字数据由写作页 `useWriterSessionStats` 在输入时累计，每 60 秒或离开写作页时写入。
+
 书库页支持：
 
 - 网格 / 列表视图切换，分别写入 `ripple.library.view`。
@@ -234,6 +236,7 @@ features/writer/
 │  ├─ useWriterTypography.ts
 │  ├─ useWriterFonts.ts
 │  ├─ useWriterViewSettings.ts
+│  ├─ useWriterSessionStats.ts
 │  └─ useWriterSidebarFolds.ts
 └─ services/
    ├─ writerWorks.ts

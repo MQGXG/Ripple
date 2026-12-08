@@ -22,6 +22,7 @@ import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSa
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
+import { useWriterSessionStats } from '@/features/writer/composables/useWriterSessionStats'
 import {
   useWriterWorkspace,
   type FolderScope,
@@ -122,6 +123,7 @@ const settingsTab = ref<WriterSettingsTab>('font')
 const typography = useWriterTypography()
 const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
+const writerSessionStats = useWriterSessionStats()
 const now = ref(new Date())
 const sessionStart = Date.now()
 const chapterBaseWords = ref(0)
@@ -243,6 +245,7 @@ watch(
 
 onMounted(async () => {
   window.addEventListener('keydown', onWriterKeydown)
+  document.addEventListener('visibilitychange', writerSessionStats.onVisibilityChange)
   void writerFonts.load()
   clockTimer = window.setInterval(() => {
     now.value = new Date()
@@ -275,6 +278,8 @@ onMounted(async () => {
 
   try {
     closeUnlisten = await getCurrentWindow().onCloseRequested(async (event) => {
+      writerSessionStats.flush()
+
       if (allowClose) return
 
       const titlePending = title.value.trim() !== savedTitle.value
@@ -306,6 +311,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWriterKeydown)
+  document.removeEventListener('visibilitychange', writerSessionStats.onVisibilityChange)
+  writerSessionStats.stop()
   clearWordPreviewTimer()
   if (clockTimer !== null) window.clearInterval(clockTimer)
   clockTimer = null
@@ -314,6 +321,7 @@ onBeforeUnmount(() => {
 })
 
 onBeforeRouteLeave(async () => {
+  writerSessionStats.flush()
   await commitTitle()
   await autoSave.flush()
   await forceSnapshot()
@@ -348,6 +356,7 @@ function syncActiveDocument() {
     versionError.value = null
     liveWordCount.value = 0
     chapterBaseWords.value = 0
+    writerSessionStats.stop()
     return
   }
 
@@ -363,6 +372,7 @@ function syncActiveDocument() {
   versionError.value = null
   liveWordCount.value = document.wordCount
   chapterBaseWords.value = document.wordCount
+  writerSessionStats.begin(document.id, document.wordCount)
 
   if (versionOpen.value) {
     void loadVersions()
@@ -433,6 +443,7 @@ function onEditorReady(adapter: EditorAdapter) {
 function onEditorUpdate() {
   autoSave.markDirty()
   liveWordCount.value = countWords(documentTextFromJson(editor.value?.getJSON()))
+  writerSessionStats.setWordCount(liveWordCount.value)
 
   // 列表字数按 300ms 节流预览，避免每次按键都过滤整份目录。
   if (wordPreviewTimer === null) {

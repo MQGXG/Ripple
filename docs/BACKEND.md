@@ -25,6 +25,8 @@
 | `DocumentVersionService` | 初始版本、手动 / 自动快照、版本恢复、保留策略 |
 | `DocumentAssetService` | 文档图片校验、托管、引用计数与 `pending_cleanup` |
 | `DocumentMarkdownService` | Markdown / 纯文本文件读写边界；转换由前端 EditorAdapter 完成 |
+| `ReadingStatsService` | 阅读会话、阅读目标与统计聚合 |
+| `WritingStatsService` | 码字会话、写作时长 / 字数与作品聚合 |
 | `NoteService` | 笔记管理 |
 | `KnowledgeService` | 知识卡片与关系 |
 | `TagService` | 标签与实体关联 |

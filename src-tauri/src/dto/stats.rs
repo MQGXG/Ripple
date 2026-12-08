@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::stats::ReadingStats;
+use crate::domain::stats::{ReadingStats, WritingStats};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -211,6 +211,128 @@ impl From<ReadingStats> for ReadingStatsDto {
                     title: item.title,
                     progress_percent: item.progress_percent,
                     last_read_at: item.last_read_at,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordWritingSessionInputDto {
+    pub document_id: String,
+    pub started_at: String,
+    pub ended_at: String,
+    pub duration_seconds: i64,
+    pub characters_written: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyWritingDto {
+    pub date: String,
+    pub characters: i64,
+    pub seconds: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HourlyWritingDto {
+    pub hour: i32,
+    pub characters: i64,
+    pub seconds: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkWritingStatDto {
+    pub work_id: String,
+    pub title: String,
+    pub word_count: i64,
+    pub characters: i64,
+    pub seconds: i64,
+    pub sessions: i64,
+    pub last_written_at: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WritingStatsDto {
+    pub total_seconds: i64,
+    pub today_seconds: i64,
+    pub week_seconds: i64,
+    pub month_seconds: i64,
+    pub total_characters: i64,
+    pub today_characters: i64,
+    pub week_characters: i64,
+    pub month_characters: i64,
+    pub active_days: i64,
+    pub streak_days: i64,
+    pub longest_streak_days: i64,
+    pub average_per_active_day_characters: i64,
+    pub best_day: Option<DailyWritingDto>,
+    pub writing_speed: f64,
+    pub today_writing_speed: f64,
+    pub total_sessions: i64,
+    pub current_words: i64,
+    pub hourly: Vec<HourlyWritingDto>,
+    pub daily: Vec<DailyWritingDto>,
+    pub work_stats: Vec<WorkWritingStatDto>,
+}
+
+impl From<WritingStats> for WritingStatsDto {
+    fn from(stats: WritingStats) -> Self {
+        Self {
+            total_seconds: stats.total_seconds,
+            today_seconds: stats.today_seconds,
+            week_seconds: stats.week_seconds,
+            month_seconds: stats.month_seconds,
+            total_characters: stats.total_characters,
+            today_characters: stats.today_characters,
+            week_characters: stats.week_characters,
+            month_characters: stats.month_characters,
+            active_days: stats.active_days,
+            streak_days: stats.streak_days,
+            longest_streak_days: stats.longest_streak_days,
+            average_per_active_day_characters: stats.average_per_active_day_characters,
+            best_day: stats.best_day.map(|day| DailyWritingDto {
+                date: day.date,
+                characters: day.characters,
+                seconds: day.seconds,
+            }),
+            writing_speed: stats.writing_speed,
+            today_writing_speed: stats.today_writing_speed,
+            total_sessions: stats.total_sessions,
+            current_words: stats.current_words,
+            hourly: stats
+                .hourly
+                .into_iter()
+                .map(|item| HourlyWritingDto {
+                    hour: item.hour,
+                    characters: item.characters,
+                    seconds: item.seconds,
+                })
+                .collect(),
+            daily: stats
+                .daily
+                .into_iter()
+                .map(|item| DailyWritingDto {
+                    date: item.date,
+                    characters: item.characters,
+                    seconds: item.seconds,
+                })
+                .collect(),
+            work_stats: stats
+                .work_stats
+                .into_iter()
+                .map(|item| WorkWritingStatDto {
+                    work_id: item.work_id,
+                    title: item.title,
+                    word_count: item.word_count,
+                    characters: item.characters,
+                    seconds: item.seconds,
+                    sessions: item.sessions,
+                    last_written_at: item.last_written_at,
                 })
                 .collect(),
         }

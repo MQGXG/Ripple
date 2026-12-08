@@ -35,6 +35,7 @@
 | 阅读 | `content_color_settings` | 内容上色总开关与分类开关 |
 | 写作 | `document_folders` | 文档文件夹 |
 | 写作 | `documents` | 写作文档 |
+| 写作 | `writing_sessions` | 码字时长与新增字数会话 |
 | 写作 | `document_versions` | 文档版本历史 |
 | 写作 | `document_assets` | 文档引用的图片等资源 |
 | 知识 | `excerpts` | 从书籍或资料中摘录的内容 |
@@ -82,6 +83,12 @@
 `period`、`target_seconds`、`updated_at`
 
 `period` 只允许 `day` / `week` / `month`，`target_seconds` 为 0 表示未设置。目标只影响统计页进度展示，不阻断阅读。
+
+### `writing_sessions`
+
+`id`、`document_id`、`work_id`、`started_at`、`ended_at`、`duration_seconds`、`characters_written`、`created_at`
+
+写作页按实际输入累计时长与新增字数，每 60 秒或离开写作页时写入一条会话。`duration_seconds` 只统计可见窗口内的输入时间，隐藏窗口与超过 2 分钟的空档不计入；`characters_written` 为两次上报之间的净新增字数，删除内容不产生负数字数。`document_id` / `work_id` 用于按作品聚合，文档软删除后历史会话仍保留。
 
 ### `term_highlights`
 `id`、`book_id`、`color`、`terms_json`、`created_at`、`updated_at`
@@ -266,7 +273,7 @@ V1 规则：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -274,9 +281,9 @@ V1 规则：
 - 版本：`schema_metadata.schema_version = '1'`
 - 执行时机：应用启动时 `infrastructure::database::pool::init_pool` 创建连接池后自动执行。
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
-- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
+- 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`writing_sessions`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 仍为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
-- `0002`–`0015` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器。
+- `0002`–`0016` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

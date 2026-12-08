@@ -23,3 +23,4 @@ pub mod term_highlight_repository;
 pub mod writer_font_repository;
 pub mod writer_work_group_repository;
 pub mod writer_work_repository;
+pub mod writing_stats_repository;

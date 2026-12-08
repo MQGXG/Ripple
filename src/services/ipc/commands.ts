@@ -124,6 +124,8 @@ export const Commands = {
   readingSessionRecord: 'reading_session_record',
   readingStatsGet: 'reading_stats_get',
   readingGoalsSet: 'reading_goals_set',
+  writingSessionRecord: 'writing_session_record',
+  writingStatsGet: 'writing_stats_get',
   tasksList: 'tasks_list',
 } as const
 

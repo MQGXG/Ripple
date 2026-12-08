@@ -259,13 +259,13 @@ fn speed_per_minute(characters: i64, seconds: i64) -> f64 {
     characters as f64 / (seconds as f64 / 60.0)
 }
 
-fn local_date(value: &str) -> Option<String> {
+pub(crate) fn local_date(value: &str) -> Option<String> {
     DateTime::parse_from_rfc3339(value)
         .ok()
         .map(|date| date.with_timezone(&Local).date_naive().to_string())
 }
 
-fn current_streak(by_day: &BTreeMap<String, i64>, today: NaiveDate) -> i64 {
+pub(crate) fn current_streak(by_day: &BTreeMap<String, i64>, today: NaiveDate) -> i64 {
     let active: HashSet<&str> = by_day.keys().map(String::as_str).collect();
     let mut cursor = if active.contains(today.to_string().as_str()) {
         today
@@ -282,7 +282,7 @@ fn current_streak(by_day: &BTreeMap<String, i64>, today: NaiveDate) -> i64 {
     streak
 }
 
-fn longest_streak(by_day: &BTreeMap<String, i64>) -> i64 {
+pub(crate) fn longest_streak(by_day: &BTreeMap<String, i64>) -> i64 {
     let mut dates: Vec<NaiveDate> = by_day
         .keys()
         .filter_map(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())

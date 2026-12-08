@@ -183,6 +183,51 @@ export interface ReadingStats {
   recentBooks: RecentReading[]
 }
 
+export interface DailyWriting {
+  date: string
+  characters: number
+  seconds: number
+}
+
+export interface HourlyWriting {
+  hour: number
+  characters: number
+  seconds: number
+}
+
+export interface WorkWritingStat {
+  workId: string
+  title: string
+  wordCount: number
+  characters: number
+  seconds: number
+  sessions: number
+  lastWrittenAt: string | null
+}
+
+export interface WritingStats {
+  totalSeconds: number
+  todaySeconds: number
+  weekSeconds: number
+  monthSeconds: number
+  totalCharacters: number
+  todayCharacters: number
+  weekCharacters: number
+  monthCharacters: number
+  activeDays: number
+  streakDays: number
+  longestStreakDays: number
+  averagePerActiveDayCharacters: number
+  bestDay: DailyWriting | null
+  writingSpeed: number
+  todayWritingSpeed: number
+  totalSessions: number
+  currentWords: number
+  hourly: HourlyWriting[]
+  daily: DailyWriting[]
+  workStats: WorkWritingStat[]
+}
+
 export interface Bookmark {
   id: string
   bookId: string

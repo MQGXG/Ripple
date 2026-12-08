@@ -1,7 +1,7 @@
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { ReadingStatsSchema } from '@/services/ipc/schemas'
-import type { ReadingStats } from '@/types/app'
+import { ReadingStatsSchema, WritingStatsSchema } from '@/services/ipc/schemas'
+import type { ReadingStats, WritingStats } from '@/types/app'
 
 export interface ReadingSessionInput {
   bookId: string
@@ -29,4 +29,22 @@ export interface ReadingGoalInput {
 
 export async function setReadingGoals(goals: ReadingGoalInput[]): Promise<void> {
   await invokeCommand<unknown>(Commands.readingGoalsSet, { input: { goals } })
+}
+
+export interface WritingSessionInput {
+  documentId: string
+  startedAt: string
+  endedAt: string
+  durationSeconds: number
+  charactersWritten: number
+}
+
+export async function recordWritingSession(input: WritingSessionInput): Promise<void> {
+  await invokeCommand<void>(Commands.writingSessionRecord, { input })
+}
+
+export async function getWritingStats(): Promise<WritingStats> {
+  const raw = await invokeCommand<unknown>(Commands.writingStatsGet)
+
+  return WritingStatsSchema.parse(raw)
 }
