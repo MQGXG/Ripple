@@ -60,6 +60,7 @@ export const Commands = {
   documentsReadMarkdown: 'documents_read_markdown',
   documentsReadText: 'documents_read_text',
   documentsExportMarkdown: 'documents_export_markdown',
+  documentsExportText: 'documents_export_text',
   documentsExportMarkdownFolder: 'documents_export_markdown_folder',
   documentsUploadAsset: 'documents_upload_asset',
   bookmarksCreate: 'bookmarks_create',

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
 import VersionHistoryPanel from '@/features/writer/components/VersionHistoryPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterSettingsPanel, {
@@ -21,6 +22,11 @@ import {
 } from '@/features/writer/composables/useWriterWorkspace'
 import { uploadDocumentAsset } from '@/features/writer/services/documentAssets'
 import { createDocument, getDocumentWordTotal } from '@/features/writer/services/documents'
+import {
+  prepareChapterExport,
+  writeChapterExport,
+  type ChapterExportFormat,
+} from '@/features/writer/services/chapterExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import { exportMarkdownFile, readMarkdownFile } from '@/features/writer/services/documentMarkdown'
 import {
@@ -37,7 +43,7 @@ import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { DocumentVersionSummary } from '@/types/app'
+import type { DocumentSummary, DocumentVersionSummary } from '@/types/app'
 
 const route = useRoute()
 const router = useRouter()
@@ -55,6 +61,10 @@ const baseRevision = ref(0)
 const versionOpen = ref(false)
 const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
+const chapterExportOpen = ref(false)
+const chapterExportTarget = ref<DocumentSummary | null>(null)
+const chapterExportSaving = ref(false)
+const chapterExportError = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
@@ -671,6 +681,113 @@ async function deleteCurrentDocument() {
   await refreshTotalWords()
 }
 
+/** 右键菜单：导出任意章节；当前章节先落盘，避免导出旧内容。 */
+async function onExportDocument(document: DocumentSummary) {
+  if (workspace.activeDocument.value?.id === document.id) {
+    if (!(await ensureSavedBeforeChange())) return
+  }
+
+  chapterExportTarget.value = document
+  chapterExportError.value = null
+  chapterExportOpen.value = true
+}
+
+function closeChapterExport() {
+  if (chapterExportSaving.value) return
+  chapterExportOpen.value = false
+}
+
+async function confirmChapterExport(payload: {
+  filename: string
+  format: ChapterExportFormat
+}) {
+  const target = chapterExportTarget.value
+  if (!target || chapterExportSaving.value) return
+
+  chapterExportError.value = null
+  chapterExportSaving.value = true
+
+  try {
+    if (workspace.activeDocument.value?.id === target.id) {
+      if (!(await commitTitle())) {
+        chapterExportError.value = '标题尚未保存成功，已取消导出。'
+        return
+      }
+
+      await autoSave.flush()
+
+      if (autoSave.isDirty.value) {
+        chapterExportError.value = '正文尚未保存成功，已取消导出。'
+        return
+      }
+    }
+
+    const prepared = await prepareChapterExport(target.id, payload.format)
+
+    if (prepared.warnings.length > 0) {
+      const confirmed = window.confirm(
+        `导出前请注意：\n\n${prepared.warnings.join('\n')}\n\n继续导出？`,
+      )
+      if (!confirmed) return
+    }
+
+    const isMarkdown = payload.format === 'md'
+    const path = await save({
+      defaultPath: `${sanitizeFilename(payload.filename)}${isMarkdown ? '.md' : '.txt'}`,
+      filters: isMarkdown
+        ? [{ name: 'Markdown', extensions: ['md'] }]
+        : [{ name: '文本文件', extensions: ['txt'] }],
+    })
+
+    if (!path) return
+
+    await writeChapterExport(path, payload.format, prepared.content)
+    chapterExportOpen.value = false
+  } catch (cause) {
+    chapterExportError.value = toIpcError(cause).message
+  } finally {
+    chapterExportSaving.value = false
+  }
+}
+
+/** 右键菜单：按 ID 重命名，当前章节先提交标题。 */
+async function onRenameDocument(document: DocumentSummary) {
+  if (workspace.activeDocument.value?.id === document.id) {
+    if (!(await commitTitle())) return
+  }
+
+  const currentTitle =
+    workspace.activeDocument.value?.id === document.id
+      ? workspace.activeDocument.value.title
+      : document.title
+  const next = window.prompt('重命名章节', currentTitle)
+  if (!next) return
+
+  const titleText = next.trim()
+  if (!titleText || titleText === currentTitle) return
+
+  const saved = await workspace.renameDocumentById(document.id, titleText)
+
+  if (saved && workspace.activeDocument.value?.id === document.id) {
+    title.value = titleText
+    savedTitle.value = titleText
+  }
+}
+
+/** 右键菜单：删除非当前章节；当前章节复用已有的保存保护流程。 */
+async function onDeleteDocument(document: DocumentSummary) {
+  if (workspace.activeDocument.value?.id === document.id) {
+    await deleteCurrentDocument()
+    return
+  }
+
+  if (!window.confirm(`将「${document.title}」移入回收站？`)) return
+
+  if (await workspace.deleteDocumentById(document.id)) {
+    await refreshTotalWords()
+  }
+}
+
 function sanitizeFilename(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, '_').trim() || '未命名文档'
 }
@@ -696,6 +813,9 @@ function sanitizeFilename(value: string): string {
       @restore-document="onRestoreDocument"
       @purge-document="onPurgeDocument"
       @reorder-documents="workspace.reorderDocumentList"
+      @export-document="onExportDocument"
+      @rename-document="onRenameDocument"
+      @delete-document="onDeleteDocument"
       @set-trash="onSetTrash"
     />
 
@@ -980,5 +1100,14 @@ function sanitizeFilename(value: string): string {
         />
       </div>
     </main>
+
+    <ChapterExportDialog
+      :open="chapterExportOpen"
+      :title="chapterExportTarget?.title ?? ''"
+      :saving="chapterExportSaving"
+      :error="chapterExportError"
+      @close="closeChapterExport"
+      @submit="confirmChapterExport"
+    />
   </section>
 </template>

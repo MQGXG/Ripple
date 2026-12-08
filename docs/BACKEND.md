@@ -21,7 +21,7 @@
 | `DocumentService` | 文档 CRUD、内容保存、`revision` 乐观锁、章节排序、软删除 / 恢复 / 彻底删除 |
 | `DocumentVersionService` | 初始版本、手动 / 自动快照、版本恢复、保留策略 |
 | `DocumentAssetService` | 文档图片校验、托管、引用计数与 `pending_cleanup` |
-| `DocumentMarkdownService` | Markdown 文件读写边界；转换由前端 EditorAdapter 完成 |
+| `DocumentMarkdownService` | Markdown / 纯文本文件读写边界；转换由前端 EditorAdapter 完成 |
 | `NoteService` | 笔记管理 |
 | `KnowledgeService` | 知识卡片与关系 |
 | `TagService` | 标签与实体关联 |

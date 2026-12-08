@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
+import ContextMenu from '@/components/ui/ContextMenu.vue'
+import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import { libraryAssetUrl } from '@/services/ipc/assets'
 import type { WriterWork } from '@/types/app'
 
@@ -24,12 +26,19 @@ const emit = defineEmits<{
   toggleSelect: [id: string]
 }>()
 
-const menuOpen = ref(false)
-const menuPosition = ref({ left: 0, top: 0 })
+const menu = useContextMenu()
 
 const coverUrl = computed(() =>
   props.work.coverPath ? libraryAssetUrl(props.work.coverPath) : null,
 )
+
+const menuItems = computed<ContextMenuItem[]>(() => [
+  { id: 'hide', label: props.work.hiddenAt ? '取消隐藏' : '隐藏作品' },
+  { id: 'edit', label: '修改信息' },
+  { id: 'moveGroup', label: '移动到分组' },
+  { id: 'export', label: '导出书籍' },
+  { id: 'remove', label: '移入回收站', danger: true },
+])
 
 function activate() {
   if (props.selectMode) {
@@ -41,24 +50,22 @@ function activate() {
   emit('open', props.work.id)
 }
 
-function setMenuPosition(clientX: number, clientY: number) {
-  menuPosition.value = {
-    left: Math.max(8, Math.min(clientX, window.innerWidth - 168)),
-    top: Math.max(8, Math.min(clientY, window.innerHeight - 220)),
-  }
-}
-
 function openMenuAt(event: MouseEvent) {
   if (props.deleted || props.selectMode) return
-  event.preventDefault()
-  setMenuPosition(event.clientX, event.clientY)
-  menuOpen.value = true
+  menu.openAt(event, menuItems.value)
 }
 
 function openMenuFromButton(event: MouseEvent) {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  setMenuPosition(rect.right - 8, rect.bottom + 4)
-  menuOpen.value = true
+  if (props.deleted || props.selectMode) return
+  menu.openFromElement(event, menuItems.value, { right: 8, below: 4 })
+}
+
+function onMenuSelect(id: string) {
+  if (id === 'hide') emit('hide', props.work)
+  if (id === 'edit') emit('edit', props.work)
+  if (id === 'moveGroup') emit('moveGroup', props.work)
+  if (id === 'export') emit('export', props.work)
+  if (id === 'remove') emit('remove', props.work)
 }
 
 function formatCount(value: number): string {
@@ -148,56 +155,15 @@ function formatCount(value: number): string {
       </button>
     </div>
 
-    <Teleport to="body">
-      <button
-        v-if="menuOpen"
-        type="button"
-        class="fixed inset-0 z-40 cursor-default"
-        aria-label="关闭菜单"
-        @click="menuOpen = false"
-      />
-      <div
-        v-if="menuOpen"
-        class="fixed z-50 w-36 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
-        :style="{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }"
-      >
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('hide', work)"
-        >
-          {{ work.hiddenAt ? '取消隐藏' : '隐藏作品' }}
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('edit', work)"
-        >
-          修改信息
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('moveGroup', work)"
-        >
-          移动到分组
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('export', work)"
-        >
-          导出书籍
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-danger/80 transition hover:bg-danger-soft hover:text-danger"
-          @click="menuOpen = false; emit('remove', work)"
-        >
-          移入回收站
-        </button>
-      </div>
-    </Teleport>
+    <ContextMenu
+      :open="menu.open.value"
+      :x="menu.x.value"
+      :y="menu.y.value"
+      :items="menuItems"
+      :width="144"
+      @select="onMenuSelect"
+      @close="menu.close"
+    />
 
     <button
       type="button"

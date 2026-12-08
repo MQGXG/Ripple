@@ -1,0 +1,102 @@
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { getSetting, setSetting } = vi.hoisted(() => ({
+  getSetting: vi.fn<() => string | null>(() => null),
+  setSetting: vi.fn(),
+}))
+
+vi.mock('@/services/settings', () => ({
+  getSetting,
+  setSetting,
+  SettingsKeys: { writerSidebarFolds: 'ui.writer.sidebarFolds' },
+}))
+
+import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
+import type { DocumentSummary } from '@/types/app'
+
+function summary(id: string, title: string): DocumentSummary {
+  return {
+    id,
+    workId: 'work-1',
+    folderId: null,
+    title,
+    wordCount: 0,
+    revision: 0,
+    sortOrder: 0,
+    preview: '',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    deletedAt: null,
+  }
+}
+
+const documents = [summary('doc-1', '第一章'), summary('doc-2', '第二章')]
+
+function mountSidebar(showTrash = false) {
+  return mount(WriterSidebar, {
+    attachTo: document.body,
+    props: {
+      folders: [],
+      documents,
+      activeFolder: 'all',
+      showTrash,
+      activeDocumentId: null,
+      loading: false,
+    },
+  })
+}
+
+function menuItem(label: string): HTMLElement | undefined {
+  return Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    (item) => item.textContent?.trim() === label,
+  )
+}
+
+describe('WriterSidebar 章节右键菜单', () => {
+  beforeEach(() => {
+    getSetting.mockReset()
+    getSetting.mockReturnValue(null)
+    setSetting.mockReset()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('右键章节后可以导出该章节', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+
+    expect(menuItem('打开')).toBeDefined()
+    expect(menuItem('导出章节')).toBeDefined()
+    expect(menuItem('重命名')).toBeDefined()
+    expect(menuItem('删除章节')).toBeDefined()
+
+    menuItem('导出章节')?.click()
+
+    expect(wrapper.emitted('exportDocument')?.[0]).toEqual([documents[0]])
+    wrapper.unmount()
+  })
+
+  it('右键章节后可以重命名和删除', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.findAll('[data-document-id]')[1]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    menuItem('重命名')?.click()
+
+    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    menuItem('删除章节')?.click()
+
+    expect(wrapper.emitted('renameDocument')?.[0]).toEqual([documents[1]])
+    expect(wrapper.emitted('deleteDocument')?.[0]).toEqual([documents[0]])
+    wrapper.unmount()
+  })
+
+  it('回收站内不打开章节菜单', async () => {
+    const wrapper = mountSidebar(true)
+    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+
+    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    wrapper.unmount()
+  })
+})

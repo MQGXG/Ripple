@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。当前 W1 收尾缺口见第 4 节技术债。 |
+| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD。当前 W1 收尾缺口见第 4 节技术债。 |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
@@ -56,15 +56,17 @@
 
 ## 5. 验证基线
 
-2026-12-08 全量基线（W1 P0 修复后）：
+2026-12-08 全量基线（W1 P0 + P1）：
 
-- 前端：56 个测试文件，320 个用例通过。
-- Rust：200 个测试通过。
+- 前端：61 个测试文件，334 个用例通过。
+- Rust：201 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
 
 2026-12-08 P0 定向验证：新增 `writer-workspace-reorder`、`writer-sidebar-drag`、`writer-work-export-order`、`writer-page-p0` 4 个前端测试文件（10 个用例），覆盖拖拽排序、导出顺序、隐藏作品进入、删除前提交标题与 flush；`cargo test --lib document` 35 个通过。
+
+2026-12-08 P1 定向验证：新增 `context-menu`、`writer-sidebar-menu`、`writer-chapter-export`、`writer-chapter-export-dialog`、`writer-work-card-menu` 5 个前端测试文件（14 个用例），并补 `documents_export_text` Rust 测试。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 

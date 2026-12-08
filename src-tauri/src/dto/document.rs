@@ -325,3 +325,10 @@ pub struct ExportMarkdownInputDto {
     pub path: String,
     pub markdown: String,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportTextInputDto {
+    pub path: String,
+    pub text: String,
+}

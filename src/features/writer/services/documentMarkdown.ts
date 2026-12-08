@@ -32,6 +32,17 @@ export async function exportMarkdownFile(
   return MarkdownExportResultSchema.parse(raw)
 }
 
+export async function exportTextFile(
+  path: string,
+  text: string,
+): Promise<MarkdownExportResult> {
+  const raw = await invokeCommand<unknown>(Commands.documentsExportText, {
+    input: { path, text },
+  })
+
+  return MarkdownExportResultSchema.parse(raw)
+}
+
 export interface MarkdownFolderFileDraft {
   filename: string
   markdown: string

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed } from 'vue'
 
+import ContextMenu from '@/components/ui/ContextMenu.vue'
+import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import type { WriterWorkGroup } from '@/types/app'
 
-defineProps<{
+const props = defineProps<{
   group: WriterWorkGroup
   count: number
 }>()
@@ -15,26 +17,26 @@ const emit = defineEmits<{
   dissolve: [group: WriterWorkGroup]
 }>()
 
-const menuOpen = ref(false)
-const menuPosition = ref({ left: 0, top: 0 })
+const menu = useContextMenu()
 
-function setMenuPosition(clientX: number, clientY: number) {
-  menuPosition.value = {
-    left: Math.max(8, Math.min(clientX, window.innerWidth - 152)),
-    top: Math.max(8, Math.min(clientY, window.innerHeight - 160)),
-  }
-}
+const menuItems = computed<ContextMenuItem[]>(() => [
+  { id: 'hide', label: props.group.hiddenAt ? '取消隐藏' : '隐藏分组' },
+  { id: 'rename', label: '修改分组' },
+  { id: 'dissolve', label: '解散分组', danger: true },
+])
 
 function openMenuAt(event: MouseEvent) {
-  event.preventDefault()
-  setMenuPosition(event.clientX, event.clientY)
-  menuOpen.value = true
+  menu.openAt(event, menuItems.value)
 }
 
 function openMenuFromButton(event: MouseEvent) {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  setMenuPosition(rect.right - 8, rect.bottom + 4)
-  menuOpen.value = true
+  menu.openFromElement(event, menuItems.value, { right: 8, below: 4 })
+}
+
+function onMenuSelect(id: string) {
+  if (id === 'hide') emit('hide', props.group)
+  if (id === 'rename') emit('rename', props.group)
+  if (id === 'dissolve') emit('dissolve', props.group)
 }
 </script>
 
@@ -74,42 +76,15 @@ function openMenuFromButton(event: MouseEvent) {
       </button>
     </div>
 
-    <Teleport to="body">
-      <button
-        v-if="menuOpen"
-        type="button"
-        class="fixed inset-0 z-40 cursor-default"
-        aria-label="关闭菜单"
-        @click="menuOpen = false"
-      />
-      <div
-        v-if="menuOpen"
-        class="fixed z-50 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
-        :style="{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }"
-      >
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('hide', group)"
-        >
-          {{ group.hiddenAt ? '取消隐藏' : '隐藏分组' }}
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="menuOpen = false; emit('rename', group)"
-        >
-          修改分组
-        </button>
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-danger/80 transition hover:bg-danger-soft hover:text-danger"
-          @click="menuOpen = false; emit('dissolve', group)"
-        >
-          解散分组
-        </button>
-      </div>
-    </Teleport>
+    <ContextMenu
+      :open="menu.open.value"
+      :x="menu.x.value"
+      :y="menu.y.value"
+      :items="menuItems"
+      :width="128"
+      @select="onMenuSelect"
+      @close="menu.close"
+    />
 
     <button
       type="button"

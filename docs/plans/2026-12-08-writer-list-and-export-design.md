@@ -1,7 +1,7 @@
 # 写作列表交互与统一导入导出设计
 
 - 日期：2026-12-08
-- 状态：设计稿，待实施
+- 状态：设计稿，P1 已实施，P2–P6 待实施
 - 范围：Windows 桌面（Tauri 2）
 - 相关文档：[WRITER.md](../WRITER.md)、[FRONTEND.md](../FRONTEND.md)、[IPC_API.md](../IPC_API.md)、[DATABASE.md](../DATABASE.md)、[DEPENDENCIES.md](../DEPENDENCIES.md)
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 
+import ContextMenu from '@/components/ui/ContextMenu.vue'
+import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
 import type { FolderScope } from '@/features/writer/composables/useWriterWorkspace'
 import type { DocumentFolder, DocumentSummary } from '@/types/app'
@@ -26,6 +28,9 @@ const emit = defineEmits<{
   restoreDocument: [id: string]
   purgeDocument: [id: string]
   reorderDocuments: [orderedIds: string[]]
+  exportDocument: [document: DocumentSummary]
+  renameDocument: [document: DocumentSummary]
+  deleteDocument: [document: DocumentSummary]
 }>()
 
 interface FolderRow extends DocumentFolder {
@@ -38,6 +43,15 @@ const menuOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 const draggingId = ref<string | null>(null)
 const dragOverId = ref<string | null>(null)
+const chapterMenu = useContextMenu()
+const chapterMenuTarget = ref<DocumentSummary | null>(null)
+
+const chapterMenuItems: ContextMenuItem[] = [
+  { id: 'open', label: '打开' },
+  { id: 'export', label: '导出章节' },
+  { id: 'rename', label: '重命名' },
+  { id: 'delete', label: '删除章节', danger: true },
+]
 
 watch(
   () => props.activeDocumentId,
@@ -125,6 +139,23 @@ function openTrash() {
 
 function backToDocuments() {
   emit('setTrash', false)
+}
+
+/** 章节右键菜单：回收站内不提供编辑动作。 */
+function openChapterMenu(event: MouseEvent, document: DocumentSummary) {
+  if (props.showTrash) return
+  chapterMenuTarget.value = document
+  chapterMenu.openAt(event, chapterMenuItems)
+}
+
+function onChapterMenuSelect(id: string) {
+  const target = chapterMenuTarget.value
+  if (!target) return
+
+  if (id === 'open') emit('openDocument', target.id)
+  if (id === 'export') emit('exportDocument', target)
+  if (id === 'rename') emit('renameDocument', target)
+  if (id === 'delete') emit('deleteDocument', target)
 }
 
 function resetDrag() {
@@ -364,6 +395,7 @@ function onDrop(event: DragEvent, target: DocumentSummary) {
               dragOverId === document.id ? 'ring-1 ring-accent/60' : '',
             ]"
             :draggable="!showTrash"
+            @contextmenu.prevent="openChapterMenu($event, document)"
             @dragstart="onDragStart($event, document)"
             @dragover="onDragOver($event, document)"
             @dragleave="onDragLeave(document)"
@@ -407,5 +439,15 @@ function onDrop(event: DragEvent, target: DocumentSummary) {
         </li>
       </ul>
     </div>
+
+    <ContextMenu
+      :open="chapterMenu.open.value"
+      :x="chapterMenu.x.value"
+      :y="chapterMenu.y.value"
+      :items="chapterMenuItems"
+      :width="144"
+      @select="onChapterMenuSelect"
+      @close="chapterMenu.close"
+    />
   </aside>
 </template>

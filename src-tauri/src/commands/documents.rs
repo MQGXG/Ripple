@@ -13,10 +13,10 @@ use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFo
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
     DocumentSummaryDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
-    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ListDocumentsInputDto,
-    MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
-    RenameDocumentInputDto, ReorderDocumentsInputDto, RestoreDocumentVersionInputDto,
-    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
+    ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto,
+    MoveDocumentInputDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
+    RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -237,6 +237,18 @@ pub async fn documents_export_markdown(
     input: ExportMarkdownInputDto,
 ) -> Result<MarkdownExportResultDto, crate::error::AppError> {
     let result = DocumentMarkdownService::export(&input.path, &input.markdown)?;
+
+    Ok(MarkdownExportResultDto {
+        path: result.path,
+        bytes: result.bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_export_text(
+    input: ExportTextInputDto,
+) -> Result<MarkdownExportResultDto, crate::error::AppError> {
+    let result = DocumentMarkdownService::export_text(&input.path, &input.text)?;
 
     Ok(MarkdownExportResultDto {
         path: result.path,

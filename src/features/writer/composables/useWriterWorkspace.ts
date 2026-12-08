@@ -109,10 +109,16 @@ export function useWriterWorkspace(workId: string) {
 
   async function renameActiveDocument(title: string): Promise<boolean> {
     if (!activeDocument.value) return false
+    return renameDocumentById(activeDocument.value.id, title)
+  }
 
+  /** 按 ID 重命名；右键菜单可操作非当前章节。 */
+  async function renameDocumentById(id: string, title: string): Promise<boolean> {
     try {
-      const summary = await renameDocument(activeDocument.value.id, title)
-      activeDocument.value = { ...activeDocument.value, ...summary }
+      const summary = await renameDocument(id, title)
+      if (activeDocument.value?.id === id) {
+        activeDocument.value = { ...activeDocument.value, ...summary }
+      }
       replaceSummary(summary)
       return true
     } catch (cause) {
@@ -155,13 +161,19 @@ export function useWriterWorkspace(workId: string) {
 
   async function deleteActiveDocument() {
     if (!activeDocument.value) return
+    await deleteDocumentById(activeDocument.value.id)
+  }
 
+  /** 按 ID 软删除；右键菜单可操作非当前章节。 */
+  async function deleteDocumentById(id: string): Promise<boolean> {
     try {
-      await deleteDocument(activeDocument.value.id)
-      activeDocument.value = null
+      await deleteDocument(id)
+      if (activeDocument.value?.id === id) activeDocument.value = null
       await loadDocuments()
+      return true
     } catch (cause) {
       error.value = toIpcError(cause).message
+      return false
     }
   }
 
@@ -256,9 +268,11 @@ export function useWriterWorkspace(workId: string) {
     openDocument,
     createNewDocument,
     renameActiveDocument,
+    renameDocumentById,
     moveDocumentToFolder,
     reorderDocumentList,
     deleteActiveDocument,
+    deleteDocumentById,
     restoreDocumentById,
     purgeDocumentById,
     createFolder,
