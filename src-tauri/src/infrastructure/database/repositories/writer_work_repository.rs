@@ -234,6 +234,23 @@ impl<'a> WriterWorkRepository<'a> {
         Ok(result.rows_affected() > 0)
     }
 
+    /// 仅更新作品的最近更新时间；用于追加章节后刷新码字台排序。
+    pub async fn touch_in(
+        conn: &mut SqliteConnection,
+        id: &str,
+        updated_at: &str,
+    ) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE writer_works SET updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(updated_at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn set_cover_in(
         conn: &mut SqliteConnection,
         id: &str,

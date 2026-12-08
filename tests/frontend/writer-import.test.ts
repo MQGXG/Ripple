@@ -8,6 +8,7 @@ vi.mock('@/services/ipc/invoke', () => ({ invokeCommand }))
 
 import { Commands } from '@/services/ipc/commands'
 import {
+  appendWriterImport,
   commitWriterImport,
   prepareWriterImport,
 } from '@/features/writer/services/writerWorks'
@@ -65,5 +66,30 @@ describe('写作导入 service', () => {
       },
     })
     expect(result).toEqual({ workId: 'work-1', title: '龙族', chapters: 2 })
+  })
+
+  it('append 调用 writer_import_append 并返回章节 ID', async () => {
+    invokeCommand.mockResolvedValue({
+      workId: 'work-1',
+      chapters: 1,
+      documentIds: ['doc-2'],
+    })
+
+    const result = await appendWriterImport({
+      workId: 'work-1',
+      chapters: [{ title: '第2章', contentJson: { type: 'doc', content: [] } }],
+    })
+
+    expect(invokeCommand).toHaveBeenCalledWith(Commands.writerImportAppend, {
+      input: {
+        workId: 'work-1',
+        chapters: [{ title: '第2章', contentJson: { type: 'doc', content: [] } }],
+      },
+    })
+    expect(result).toEqual({
+      workId: 'work-1',
+      chapters: 1,
+      documentIds: ['doc-2'],
+    })
   })
 })

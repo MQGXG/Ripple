@@ -2,17 +2,19 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::writer_import::{
-    WriterImportCommitChapter, WriterImportCommitInput, WriterImportService,
+    WriterImportAppendInput, WriterImportCommitChapter, WriterImportCommitInput,
+    WriterImportService,
 };
 use crate::application::writer_work_covers::WriterWorkCoverService;
 use crate::application::writer_works::{
     CreateWriterWorkInput, DeskOrderItem, UpdateWriterWorkInput, WriterWorkService,
 };
 use crate::dto::writer_work::{
-    CommitWriterImportInputDto, CreateWriterWorkInputDto, ListWriterWorksInputDto,
-    MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto, ReorderWriterDeskInputDto,
-    SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto, UpdateWriterWorkInputDto,
-    WriterImportChapterPreviewDto, WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
+    AppendWriterImportInputDto, CommitWriterImportInputDto, CreateWriterWorkInputDto,
+    ListWriterWorksInputDto, MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto,
+    ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto,
+    UpdateWriterWorkInputDto, WriterImportAppendResultDto, WriterImportChapterPreviewDto,
+    WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
 };
 
 #[tauri::command]
@@ -206,5 +208,31 @@ pub async fn writer_import_commit(
         work_id: result.work_id,
         title: result.title,
         chapters: result.chapters,
+    })
+}
+
+#[tauri::command]
+pub async fn writer_import_append(
+    state: State<'_, AppState>,
+    input: AppendWriterImportInputDto,
+) -> Result<WriterImportAppendResultDto, crate::error::AppError> {
+    let result = WriterImportService::new(&state.pool)
+        .append(WriterImportAppendInput {
+            work_id: input.work_id,
+            chapters: input
+                .chapters
+                .into_iter()
+                .map(|chapter| WriterImportCommitChapter {
+                    title: chapter.title,
+                    content_json: chapter.content_json,
+                })
+                .collect(),
+        })
+        .await?;
+
+    Ok(WriterImportAppendResultDto {
+        work_id: result.work_id,
+        chapters: result.chapters,
+        document_ids: result.document_ids,
     })
 }

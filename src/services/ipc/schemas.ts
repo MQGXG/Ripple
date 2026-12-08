@@ -116,6 +116,12 @@ export const WriterImportResultSchema = z.object({
   chapters: z.number().int().nonnegative(),
 })
 
+export const WriterImportAppendResultSchema = z.object({
+  workId: z.string(),
+  chapters: z.number().int().nonnegative(),
+  documentIds: z.array(z.string()),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

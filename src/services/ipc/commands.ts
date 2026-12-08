@@ -36,6 +36,7 @@ export const Commands = {
   writerWorksPurge: 'writer_works_purge',
   writerImportPrepare: 'writer_import_prepare',
   writerImportCommit: 'writer_import_commit',
+  writerImportAppend: 'writer_import_append',
   writerDeskReorder: 'writer_desk_reorder',
   writerWorkGroupsList: 'writer_work_groups_list',
   writerWorkGroupsCreate: 'writer_work_groups_create',

@@ -28,7 +28,9 @@ import {
   type ChapterExportFormat,
 } from '@/features/writer/services/chapterExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
-import { exportMarkdownFile, readMarkdownFile } from '@/features/writer/services/documentMarkdown'
+import { exportMarkdownFile } from '@/features/writer/services/documentMarkdown'
+import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
+import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
 import {
   createDocumentVersion,
   listDocumentVersions,
@@ -36,7 +38,6 @@ import {
 } from '@/features/writer/services/documentVersions'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 import {
-  parseMarkdownToDocument,
   serializeDocumentToMarkdown,
 } from '@/features/writer/services/editor/markdownConversion'
 import { countWords } from '@/features/writer/services/wordCount'
@@ -464,38 +465,48 @@ async function insertImage() {
   }
 }
 
-async function importMarkdown() {
+/** 把整本书追加到当前作品末尾，支持 TXT / MD / EPUB / DOCX。 */
+async function importChapters() {
   if (!(await ensureSavedBeforeChange())) return
 
   const path = await open({
     multiple: false,
-    filters: [{ name: 'Markdown', extensions: ['md', 'markdown'] }],
+    filters: [
+      {
+        name: '书籍 / 文本 / Word',
+        extensions: ['md', 'markdown', 'txt', 'epub', 'docx'],
+      },
+    ],
   })
 
   if (!path || Array.isArray(path)) return
 
   try {
-    const file = await readMarkdownFile(path)
-    const parsed = parseMarkdownToDocument(file.text)
+    const preview = await prepareWriterImport(path)
+    const converted = convertWriterImportChapters(preview)
 
-    if (parsed.warnings.length > 0) {
+    if (converted.warnings.length > 0) {
+      const details = converted.warnings.slice(0, 10).join('\n')
+      const more =
+        converted.warnings.length > 10
+          ? `\n…共 ${converted.warnings.length} 条提示`
+          : ''
       const confirmed = window.confirm(
-        `以下内容可能无法完整导入：\n\n${parsed.warnings.join('\n')}\n\n继续导入？`,
+        `以下内容可能无法完整导入：\n\n${details}${more}\n\n继续导入？`,
       )
       if (!confirmed) return
     }
 
-    const created = await createDocument({
+    const result = await appendWriterImport({
       workId,
-      title: file.filename.replace(/\.(md|markdown)$/i, '') || '导入的文档',
-      folderId: workspace.activeFolder.value === 'all' || workspace.activeFolder.value === 'ungrouped'
-        ? null
-        : workspace.activeFolder.value,
-      contentJson: parsed.contentJson,
+      chapters: converted.chapters,
     })
 
     await workspace.refresh()
-    await workspace.openDocument(created.id)
+
+    const first = result.documentIds[0]
+    if (first) await workspace.openDocument(first)
+
     await refreshTotalWords()
   } catch (cause) {
     actionError.value = toIpcError(cause).message
@@ -926,7 +937,7 @@ function sanitizeFilename(value: string): string {
             <button
               type="button"
               class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              @click="importMarkdown"
+              @click="importChapters"
             >
               导入
             </button>

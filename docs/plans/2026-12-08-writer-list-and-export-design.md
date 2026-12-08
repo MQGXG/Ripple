@@ -1,7 +1,7 @@
 # 写作列表交互与统一导入导出设计
 
 - 日期：2026-12-08
-- 状态：设计稿，P1–P3、P4a / P4b 与 DOCX 写作导入已实施，导出管线 P4–P6 待实施。
+- 状态：设计稿，P1–P3、P4a / P4b、DOCX 导入与追加续写已实施，导出管线 P4–P6 待实施。
 - 范围：Windows 桌面（Tauri 2）
 - 相关文档：[WRITER.md](../WRITER.md)、[FRONTEND.md](../FRONTEND.md)、[IPC_API.md](../IPC_API.md)、[DATABASE.md](../DATABASE.md)、[DEPENDENCIES.md](../DEPENDENCIES.md)
 
@@ -610,11 +610,12 @@ writer_import_commit({ title, author, description, chapters[{ title, contentJson
 1. **P4a**：TXT / MD 的 prepare + commit，章节拆分，事务落库。
 2. **P4b**：EPUB 正文提取与导入。
 3. **DOCX 导入**：已提前完成，按 Heading 1 拆章并转 Markdown。
-4. **后续**：PDF 文本层导入、DOCX 导出、追加到现有作品的续写模式。
+4. **追加续写**：已实现，写作页可把整本追加到现有作品末尾。
+5. **后续**：PDF 文本层导入、DOCX 导出。
 
 ### 15.7 非目标
 
-- 追加到现有作品（续写模式）本期不做，后续单独设计章节排序、重名与回滚。
+- 追加到现有作品已实现；后续重名策略、跨文件夹追加与更细的冲突提示仍可继续完善。
 - PDF 导入本期不做；DOCX 导入已完成，DOCX 导出后续。
 - 图片、复杂版式、脚注、表格的完整保真不做，降级时给 warning。
 - 不绕过 EPUB / PDF 的 DRM。

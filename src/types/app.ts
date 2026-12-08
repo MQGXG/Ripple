@@ -403,6 +403,12 @@ export interface WriterImportResult {
   chapters: number
 }
 
+export interface WriterImportAppendResult {
+  workId: string
+  chapters: number
+  documentIds: string[]
+}
+
 export interface WriterWork {
   id: string
   title: string

@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、TXT / MD / EPUB 整书导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD。P2 已抽出共享 `useDragSort`，章节侧栏与作品排序页复用同一套拖拽逻辑。P3 已新增 `documents_tree` 轻量目录、侧栏虚拟滚动与本地搜索，整本导出改用目录接口并取消 500 章硬拒绝。P4a 已将码字台导入改为 Rust 解析 TXT / MD、按章节拆分，并在事务内创建作品、章节与初始版本；P4b 已补 EPUB spine 正文提取，图片与复杂样式降级为 warning；DOCX 导入已按 Heading 1 拆章并保留基础格式。当前 W1 收尾缺口见第 4 节技术债。 |
+| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、TXT / MD / EPUB 整书导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD。P2 已抽出共享 `useDragSort`，章节侧栏与作品排序页复用同一套拖拽逻辑。P3 已新增 `documents_tree` 轻量目录、侧栏虚拟滚动与本地搜索，整本导出改用目录接口并取消 500 章硬拒绝。P4a 已将码字台导入改为 Rust 解析 TXT / MD、按章节拆分，并在事务内创建作品、章节与初始版本；P4b 已补 EPUB spine 正文提取，图片与复杂样式降级为 warning；DOCX 导入已按 Heading 1 拆章并保留基础格式；写作页已支持把整本追加到现有作品末尾，排序从末尾继续。当前 W1 收尾缺口见第 4 节技术债。 |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
@@ -58,8 +58,8 @@
 
 2026-12-08 全量基线（W1 P0–P3 + P4a）：
 
-- 前端：65 个测试文件，349 个用例通过。
-- Rust：212 个测试通过。
+- 前端：66 个测试文件，352 个用例通过。
+- Rust：214 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
@@ -78,6 +78,8 @@
 
 2026-12-08 DOCX 导入定向验证：新增 DOCX 标题/加粗/图片 warning/无标题单章测试与写作导入测试；`docx.rs` 独立解析 `word/document.xml`，不执行宏或外部关系。
 
+2026-12-08 追加导入定向验证：新增 `writer_import_append` 事务追加测试、非法章节回滚测试与前端 append service 测试；写作页工具栏可把整本追加到当前作品末尾。
+
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 
 ## 6. 文档漂移提醒
@@ -85,7 +87,7 @@
 - 本次已修正：基线提交、工作区状态、M4 / W1 状态、写作技术债、定向测试结果；并同步 `WRITER.md`、`FRONTEND.md`、`ROADMAP.md`、`ADR/0008-writer-works-and-memos.md` 与 `DATABASE.md` 的写作现状。
 - `docs/FRONTEND.md` 中的 `useWriterStore` 已标注为规划；M4 使用 `WriterPage` + feature composable 管理页面状态，不提前引入全局 Store。
 - 写作前端模块清单已按实际代码更新为 `useWriterWorkspace` / `useWriterAutoSave` / `useWriterTypography` / `useWriterFonts` / `useWriterViewSettings` / `useWriterSidebarFolds`，组件清单同步为 `WriterSettingsPanel.vue` 等现有文件，不再保留 `WriterTypographyPanel.vue`、`WriterMorePanel.vue`。
-- `WRITER.md` 已修正作品彻底删除、首次快照与图片导出提示三处与代码不一致的表述；章节排序、隐藏作品进入、删除前保存、右键菜单、单章导出、通用拖拽、长目录与整书导入（TXT / MD / EPUB / DOCX）已按 P0–P4b 及 DOCX 导入修复并同步。剩余限制为活动目录 10000 章上限、回收站 500 条、单文件导出 5 MB、版本全文预览，以及写作导入暂不支持 PDF 与追加续写。
+- `WRITER.md` 已修正作品彻底删除、首次快照与图片导出提示三处与代码不一致的表述；章节排序、隐藏作品进入、删除前保存、右键菜单、单章导出、通用拖拽、长目录、整书导入（TXT / MD / EPUB / DOCX）与追加续写已按 P0–P4b 及导入增强修复并同步。剩余限制为活动目录 10000 章上限、回收站 500 条、单文件导出 5 MB、版本全文预览，以及写作导入暂不支持 PDF。
 - `ROADMAP.md` 已修正 W1 仍写「待提交」以及「V1 不新增 migration」的旧说法：W1 已提交，作品层、分组、字数口径、字体与章节排序分别对应 `0010`–`0014` migration。
 - 发现文档与代码不一致时，先指出，再更新文档；不要按过时文档改代码。
 

@@ -35,14 +35,13 @@ import {
   renameWriterWorkGroup,
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
-import { parseMarkdownToDocument } from '@/features/writer/services/editor/markdownConversion'
-import { plainTextToDocument } from '@/features/writer/services/plainText'
+import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
 import { exportWriterWork, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
 import { getCurrentWebview } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { WriterImportCommitChapter, WriterWork, WriterWorkGroup } from '@/types/app'
+import type { WriterWork, WriterWorkGroup } from '@/types/app'
 
 const router = useRouter()
 
@@ -242,23 +241,14 @@ async function importPaths(paths: string[]) {
 
       try {
         const preview = await prepareWriterImport(path)
-        warnings += preview.warnings.length
-
-        const chapters: WriterImportCommitChapter[] = preview.chapters.map((chapter) => {
-          if (preview.format === 'markdown') {
-            const parsed = parseMarkdownToDocument(chapter.text)
-            warnings += parsed.warnings.length
-            return { title: chapter.title, contentJson: parsed.contentJson }
-          }
-
-          return { title: chapter.title, contentJson: plainTextToDocument(chapter.text) }
-        })
+        const converted = convertWriterImportChapters(preview)
+        warnings += converted.warnings.length
 
         const result = await commitWriterImport({
           title: preview.title,
           author: preview.author,
           description: preview.description,
-          chapters,
+          chapters: converted.chapters,
         })
 
         if (activeGroupId.value !== 'all') {

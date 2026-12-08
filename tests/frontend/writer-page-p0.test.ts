@@ -36,7 +36,11 @@ vi.mock('vue-router', () => ({
   onBeforeRouteLeave: vi.fn(),
 }))
 
-vi.mock('@/features/writer/services/writerWorks', () => ({ listWriterWorks }))
+vi.mock('@/features/writer/services/writerWorks', () => ({
+  listWriterWorks,
+  prepareWriterImport: vi.fn(),
+  appendWriterImport: vi.fn(),
+}))
 
 vi.mock('@/features/writer/services/documents', () => ({
   createDocument: vi.fn(),

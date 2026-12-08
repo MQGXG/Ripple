@@ -1,12 +1,14 @@
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {
+  WriterImportAppendResultSchema,
   WriterImportPreviewSchema,
   WriterImportResultSchema,
   WriterWorkListSchema,
   WriterWorkSchema,
 } from '@/services/ipc/schemas'
 import type {
+  WriterImportAppendResult,
   WriterImportCommitChapter,
   WriterImportPreview,
   WriterImportResult,
@@ -136,4 +138,18 @@ export async function commitWriterImport(input: {
     },
   })
   return WriterImportResultSchema.parse(raw)
+}
+
+/** 追加章节到现有作品；排序从当前末尾继续。 */
+export async function appendWriterImport(input: {
+  workId: string
+  chapters: WriterImportCommitChapter[]
+}): Promise<WriterImportAppendResult> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportAppend, {
+    input: {
+      workId: input.workId,
+      chapters: input.chapters,
+    },
+  })
+  return WriterImportAppendResultSchema.parse(raw)
 }

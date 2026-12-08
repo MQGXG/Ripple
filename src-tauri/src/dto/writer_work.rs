@@ -208,3 +208,18 @@ pub struct WriterImportResultDto {
     pub title: String,
     pub chapters: usize,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppendWriterImportInputDto {
+    pub work_id: String,
+    pub chapters: Vec<WriterImportCommitChapterDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportAppendResultDto {
+    pub work_id: String,
+    pub chapters: usize,
+    pub document_ids: Vec<String>,
+}

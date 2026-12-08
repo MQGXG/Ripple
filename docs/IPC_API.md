@@ -262,6 +262,7 @@
 | `writer_desk_reorder` | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }` | `void` |
 | `writer_import_prepare` | `{ input: { path } }` | `WriterImportPreview` |
 | `writer_import_commit` | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }> } }` | `WriterImportResult` |
+| `writer_import_append` | `{ input: { workId, chapters: Array<{ title, contentJson }> } }` | `WriterImportAppendResult` |
 
 约定：
 
@@ -275,7 +276,8 @@
 - `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
 - `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown` / `.epub` / `.docx`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 按 spine 提取正文，图片与复杂样式降级为 warning；DOCX 按 Heading 1 拆章并转为 Markdown；PDF 后续。
 - `writer_import_commit` 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚，不留下半个作品。单章 JSON ≤ 10 MB，单章正文 ≤ 200 万字符，章节 ≤ 5000。
-- 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown 保留原文，由前端转 TipTap。
+- `writer_import_append` 把章节追加到现有作品末尾，`sortOrder` 从当前最大值继续；作品章节总数 ≤ 10000；同样在事务内写章节与初始版本，失败整体回滚。返回新章节 ID，供前端打开第一张新章节。
+- 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown / DOCX 保留原文，由前端转 TipTap。
 - 错误码：`WRITER_IMPORT_FAILED`；底层解析错误仍可能返回 `BOOK_PARSE_FAILED`。
 - 隐藏只写 `hidden_at`，不影响章节与回收站。
 - 封面复制到 `library/covers/works/<uuid>.<ext>`；支持 PNG / JPG / WebP，≤ 10 MB，校验文件魔数。
@@ -449,6 +451,12 @@ interface WriterImportResult {
   workId: string
   title: string
   chapters: number
+}
+
+interface WriterImportAppendResult {
+  workId: string
+  chapters: number
+  documentIds: string[]
 }
 
 interface DocumentFolder {
