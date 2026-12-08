@@ -1,6 +1,7 @@
 use chrono::Utc;
 use serde_json::Value;
 use sqlx::SqlitePool;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::application::document_versions::DocumentVersionService;
@@ -58,6 +59,11 @@ pub struct MoveDocumentInput {
     pub folder_id: Option<String>,
 }
 
+pub struct ReorderDocumentsInput {
+    pub work_id: String,
+    pub ordered_ids: Vec<String>,
+}
+
 pub struct DocumentService<'a> {
     pool: &'a SqlitePool,
 }
@@ -104,6 +110,9 @@ impl<'a> DocumentService<'a> {
         };
 
         let now = Utc::now().to_rfc3339();
+        let mut tx = self.pool.begin().await?;
+        let sort_order =
+            DocumentRepository::next_sort_order_in(&mut tx, work_id.as_deref()).await?;
         let document = Document {
             id: Uuid::new_v4().to_string(),
             work_id: work_id.clone(),
@@ -113,12 +122,12 @@ impl<'a> DocumentService<'a> {
             content_text: content_text.clone(),
             word_count,
             revision: 0,
+            sort_order,
             created_at: now.clone(),
             updated_at: now.clone(),
             deleted_at: None,
         };
 
-        let mut tx = self.pool.begin().await?;
         DocumentRepository::create_in(&mut tx, &document).await?;
 
         let initial = DocumentVersion {
@@ -245,6 +254,43 @@ impl<'a> DocumentService<'a> {
             .get_summary(&id)
             .await?
             .ok_or_else(document_not_found)
+    }
+
+    /// 重排当前作品内指定章节。传入顺序会占用这些章节原有的排序槽位。
+    pub async fn reorder(&self, input: ReorderDocumentsInput) -> Result<(), AppError> {
+        let work_id = normalize_optional_id(Some(input.work_id), "作品 ID")?
+            .ok_or_else(|| invalid("作品 ID 不能为空"))?;
+
+        if input.ordered_ids.is_empty() {
+            return Err(invalid("章节顺序不能为空"));
+        }
+
+        if input.ordered_ids.len() > MAX_LIMIT as usize {
+            return Err(invalid("单次最多重排 500 个章节"));
+        }
+
+        let mut seen = HashSet::new();
+        let mut ordered_ids = Vec::with_capacity(input.ordered_ids.len());
+
+        for id in input.ordered_ids {
+            let id = normalize_id(&id)?;
+
+            if !seen.insert(id.clone()) {
+                return Err(invalid("章节顺序包含重复项"));
+            }
+
+            ordered_ids.push(id);
+        }
+
+        let mut tx = self.pool.begin().await?;
+
+        if !DocumentRepository::reorder_in(&mut tx, &work_id, &ordered_ids).await? {
+            tx.rollback().await?;
+            return Err(invalid("章节不属于当前作品或已删除"));
+        }
+
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn delete(&self, id: &str) -> Result<(), AppError> {

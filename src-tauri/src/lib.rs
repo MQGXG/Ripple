@@ -80,6 +80,7 @@ pub fn run() {
             commands::documents::documents_update,
             commands::documents::documents_rename,
             commands::documents::documents_move,
+            commands::documents::documents_reorder,
             commands::documents::documents_delete,
             commands::documents::documents_restore,
             commands::documents::documents_purge,

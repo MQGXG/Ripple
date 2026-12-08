@@ -1,4 +1,5 @@
 use sqlx::{SqliteConnection, SqlitePool};
+use std::collections::HashMap;
 
 use crate::domain::document::{Document, DocumentStatus, DocumentSummary};
 use crate::error::AppError;
@@ -20,6 +21,7 @@ struct DocumentRow {
     content_text: String,
     word_count: i64,
     revision: i64,
+    sort_order: i64,
     created_at: String,
     updated_at: String,
     deleted_at: Option<String>,
@@ -36,6 +38,7 @@ impl From<DocumentRow> for Document {
             content_text: row.content_text,
             word_count: row.word_count,
             revision: row.revision,
+            sort_order: row.sort_order,
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
@@ -52,6 +55,7 @@ struct DocumentSummaryRow {
     preview: String,
     word_count: i64,
     revision: i64,
+    sort_order: i64,
     created_at: String,
     updated_at: String,
     deleted_at: Option<String>,
@@ -67,6 +71,7 @@ impl From<DocumentSummaryRow> for DocumentSummary {
             preview: row.preview,
             word_count: row.word_count,
             revision: row.revision,
+            sort_order: row.sort_order,
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
@@ -75,12 +80,12 @@ impl From<DocumentSummaryRow> for DocumentSummary {
 }
 
 const SELECT_COLUMNS: &str = "SELECT id, work_id, folder_id, title, content_json, content_text,
-        word_count, revision, created_at, updated_at, deleted_at
+        word_count, revision, sort_order, created_at, updated_at, deleted_at
  FROM documents";
 
 const SUMMARY_COLUMNS: &str = "SELECT id, work_id, folder_id, title,
         substr(content_text, 1, 200) AS preview,
-        word_count, revision, created_at, updated_at, deleted_at
+        word_count, revision, sort_order, created_at, updated_at, deleted_at
  FROM documents";
 
 pub struct DocumentRepository<'a> {
@@ -123,7 +128,9 @@ impl<'a> DocumentRepository<'a> {
         }
 
         match status {
-            DocumentStatus::Active => sql.push_str(" ORDER BY updated_at DESC, id DESC LIMIT ?"),
+            DocumentStatus::Active => {
+                sql.push_str(" ORDER BY sort_order ASC, created_at ASC, id ASC LIMIT ?")
+            }
             DocumentStatus::Deleted => sql.push_str(" ORDER BY deleted_at DESC, id DESC LIMIT ?"),
         }
 
@@ -214,8 +221,8 @@ impl<'a> DocumentRepository<'a> {
         sqlx::query(
             "INSERT INTO documents
              (id, work_id, folder_id, title, content_json, content_text, word_count,
-              revision, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              revision, sort_order, created_at, updated_at, deleted_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&document.id)
         .bind(&document.work_id)
@@ -225,6 +232,7 @@ impl<'a> DocumentRepository<'a> {
         .bind(&document.content_text)
         .bind(document.word_count)
         .bind(document.revision)
+        .bind(document.sort_order)
         .bind(&document.created_at)
         .bind(&document.updated_at)
         .bind(&document.deleted_at)
@@ -232,6 +240,77 @@ impl<'a> DocumentRepository<'a> {
         .await?;
 
         Ok(())
+    }
+
+    /// 新章节追加到当前作品末尾；不依赖客户端传入顺序。
+    pub async fn next_sort_order_in(
+        conn: &mut SqliteConnection,
+        work_id: Option<&str>,
+    ) -> Result<i64, AppError> {
+        let (next,): (i64,) =
+            match work_id {
+                Some(work_id) => {
+                    sqlx::query_as(
+                        "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM documents WHERE work_id = ?",
+                    )
+                    .bind(work_id)
+                    .fetch_one(&mut *conn)
+                    .await?
+                }
+                None => sqlx::query_as(
+                    "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM documents WHERE work_id IS NULL",
+                )
+                .fetch_one(&mut *conn)
+                .await?,
+            };
+
+        Ok(next)
+    }
+
+    /// 把指定章节重新分配为它们当前占用的排序槽位。
+    /// 只调整传入章节，保留其它章节（例如未在当前目录显示）的相对位置。
+    pub async fn reorder_in(
+        conn: &mut SqliteConnection,
+        work_id: &str,
+        ordered_ids: &[String],
+    ) -> Result<bool, AppError> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT id, sort_order FROM documents
+             WHERE work_id = ? AND deleted_at IS NULL",
+        )
+        .bind(work_id)
+        .fetch_all(&mut *conn)
+        .await?;
+
+        let current: HashMap<&str, i64> = rows
+            .iter()
+            .map(|(id, sort_order)| (id.as_str(), *sort_order))
+            .collect();
+
+        let mut slots = Vec::with_capacity(ordered_ids.len());
+
+        for id in ordered_ids {
+            let Some(sort_order) = current.get(id.as_str()) else {
+                return Ok(false);
+            };
+            slots.push(*sort_order);
+        }
+
+        slots.sort_unstable();
+
+        for (id, sort_order) in ordered_ids.iter().zip(slots) {
+            sqlx::query(
+                "UPDATE documents SET sort_order = ?
+                 WHERE id = ? AND work_id = ? AND deleted_at IS NULL",
+            )
+            .bind(sort_order)
+            .bind(id)
+            .bind(work_id)
+            .execute(&mut *conn)
+            .await?;
+        }
+
+        Ok(true)
     }
 
     #[cfg(test)]
@@ -471,6 +550,7 @@ mod tests {
             content_text: String::new(),
             word_count: 0,
             revision: 0,
+            sort_order: 0,
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             deleted_at: None,

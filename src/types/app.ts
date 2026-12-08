@@ -358,6 +358,7 @@ export interface DocumentSummary {
   title: string
   wordCount: number
   revision: number
+  sortOrder: number
   preview: string
   createdAt: string
   updatedAt: string

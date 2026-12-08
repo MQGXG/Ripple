@@ -7,7 +7,7 @@ use crate::application::document_versions::{
 };
 use crate::application::documents::{
     CreateDocumentInput, DocumentService, ListDocumentsInput, MoveDocumentInput,
-    RenameDocumentInput, UpdateDocumentInput,
+    RenameDocumentInput, ReorderDocumentsInput, UpdateDocumentInput,
 };
 use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
 use crate::dto::document::{
@@ -15,8 +15,8 @@ use crate::dto::document::{
     DocumentSummaryDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
     ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ListDocumentsInputDto,
     MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
-    RenameDocumentInputDto, RestoreDocumentVersionInputDto, UpdateDocumentInputDto,
-    UploadDocumentAssetInputDto,
+    RenameDocumentInputDto, ReorderDocumentsInputDto, RestoreDocumentVersionInputDto,
+    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -120,6 +120,19 @@ pub async fn documents_move(
         .await?;
 
     Ok(DocumentSummaryDto::from(summary))
+}
+
+#[tauri::command]
+pub async fn documents_reorder(
+    state: State<'_, AppState>,
+    input: ReorderDocumentsInputDto,
+) -> Result<(), crate::error::AppError> {
+    DocumentService::new(&state.pool)
+        .reorder(ReorderDocumentsInput {
+            work_id: input.work_id,
+            ordered_ids: input.ordered_ids,
+        })
+        .await
 }
 
 #[tauri::command]

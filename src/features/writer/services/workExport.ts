@@ -28,7 +28,29 @@ interface ChapterExport {
   markdown: string
   warnings: string[]
   folderId: string | null
+  sortOrder: number
   createdAt: string
+}
+
+export interface ChapterOrderKey {
+  folderId: string | null
+  sortOrder: number
+  createdAt: string
+}
+
+/**
+ * 章节导出顺序：先按文件夹顺序，再按作品内手动排序，最后用创建时间兜底。
+ * 与写作页侧栏目录保持一致，避免导出顺序和用户看到的顺序不同。
+ */
+export function compareChapterOrder(
+  a: ChapterOrderKey,
+  b: ChapterOrderKey,
+  folderOrder: Map<string, number>,
+): number {
+  const folderA = a.folderId ? (folderOrder.get(a.folderId) ?? 0) : -1
+  const folderB = b.folderId ? (folderOrder.get(b.folderId) ?? 0) : -1
+
+  return folderA - folderB || a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt)
 }
 
 async function loadChapters(work: WriterWork) {
@@ -46,12 +68,7 @@ async function loadChapters(work: WriterWork) {
   }
 
   const folderOrder = new Map(folders.map((folder) => [folder.id, folder.sortOrder]))
-  const ordered = [...documents].sort((a, b) => {
-    const folderA = a.folderId ? (folderOrder.get(a.folderId) ?? 0) : -1
-    const folderB = b.folderId ? (folderOrder.get(b.folderId) ?? 0) : -1
-
-    return folderA - folderB || a.createdAt.localeCompare(b.createdAt)
-  })
+  const ordered = [...documents].sort((a, b) => compareChapterOrder(a, b, folderOrder))
 
   const chapters: ChapterExport[] = []
   const warnings: string[] = []
@@ -69,6 +86,7 @@ async function loadChapters(work: WriterWork) {
       markdown: converted.markdown.trim(),
       warnings: converted.warnings,
       folderId: document.folderId,
+      sortOrder: document.sortOrder,
       createdAt: document.createdAt,
     })
   }

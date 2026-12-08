@@ -74,6 +74,7 @@ export const DocumentSummarySchema = z.object({
   title: z.string(),
   wordCount: z.number().int().nonnegative(),
   revision: z.number().int().nonnegative(),
+  sortOrder: z.number().int().nonnegative(),
   preview: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

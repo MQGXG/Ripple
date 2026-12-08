@@ -336,6 +336,7 @@
 | `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |
 | `documents_rename` | `{ input: { id, title } }` | `DocumentSummary` |
 | `documents_move` | `{ input: { id, folderId: string \| null } }` | `DocumentSummary` |
+| `documents_reorder` | `{ input: { workId, orderedIds: string[] } }` | `void` |
 | `documents_delete` | `{ id }` | `void` |
 | `documents_restore` | `{ id }` | `DocumentDetail` |
 | `documents_purge` | `{ id }` | `void` |
@@ -343,7 +344,8 @@
 约定：
 
 - `documents_list` 的 `workId` 用于限定作品；`folderId` 省略表示作品内全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
-- `documents_list` 当前按 `updated_at DESC` 返回，不提供章节手动排序；`limit` 默认 200、上限 500，前端目录固定请求 200 条且没有分页。
+- `documents_list` 在 `status = active` 时按 `sortOrder ASC, createdAt ASC, id ASC` 返回；`limit` 默认 200、上限 500，前端目录固定请求 200 条且没有分页。
+- `documents_reorder` 只重排 `orderedIds` 中的章节，这些章节占用原有排序槽位，未传入章节相对位置不变；`orderedIds` 不能为空、不能重复，且必须属于当前作品。排序不递增 `revision`，也不改 `updatedAt`。
 - `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 的文档，用于状态栏的“全书字数”；不随当前文件夹过滤。
 - `documents_create` 的 `workId` 决定章节归属；若传 `folderId`，文件夹必须属于同一作品。
 - `documents_move` 会校验目标文件夹属于文档当前作品。
@@ -440,6 +442,7 @@ interface DocumentSummary {
   title: string
   wordCount: number
   revision: number
+  sortOrder: number
   preview: string
   createdAt: string
   updatedAt: string

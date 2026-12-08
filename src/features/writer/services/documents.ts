@@ -108,6 +108,16 @@ export async function moveDocument(
   return DocumentSummarySchema.parse(raw)
 }
 
+/** 重排当前作品内的章节；orderedIds 只包含需要调整的章节。 */
+export async function reorderDocuments(
+  workId: string,
+  orderedIds: string[],
+): Promise<void> {
+  await invokeCommand<void>(Commands.documentsReorder, {
+    input: { workId, orderedIds },
+  })
+}
+
 export async function deleteDocument(id: string): Promise<void> {
   await invokeCommand<void>(Commands.documentsDelete, { id })
 }

@@ -25,6 +25,7 @@ const emit = defineEmits<{
   deleteFolder: [id: string]
   restoreDocument: [id: string]
   purgeDocument: [id: string]
+  reorderDocuments: [orderedIds: string[]]
 }>()
 
 interface FolderRow extends DocumentFolder {
@@ -35,6 +36,8 @@ interface FolderRow extends DocumentFolder {
 const folds = useWriterSidebarFolds()
 const menuOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
+const draggingId = ref<string | null>(null)
+const dragOverId = ref<string | null>(null)
 
 watch(
   () => props.activeDocumentId,
@@ -122,6 +125,55 @@ function openTrash() {
 
 function backToDocuments() {
   emit('setTrash', false)
+}
+
+function resetDrag() {
+  draggingId.value = null
+  dragOverId.value = null
+}
+
+function onDragStart(event: DragEvent, document: DocumentSummary) {
+  if (props.showTrash) return
+
+  draggingId.value = document.id
+  dragOverId.value = null
+
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', document.id)
+  }
+}
+
+function onDragOver(event: DragEvent, document: DocumentSummary) {
+  if (props.showTrash || !draggingId.value || draggingId.value === document.id) return
+
+  event.preventDefault()
+  dragOverId.value = document.id
+
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function onDragLeave(document: DocumentSummary) {
+  if (dragOverId.value === document.id) dragOverId.value = null
+}
+
+function onDrop(event: DragEvent, target: DocumentSummary) {
+  event.preventDefault()
+
+  const sourceId = draggingId.value
+  resetDrag()
+
+  if (!sourceId || sourceId === target.id) return
+
+  const orderedIds = props.documents.map((document) => document.id)
+  const from = orderedIds.indexOf(sourceId)
+  const to = orderedIds.indexOf(target.id)
+
+  if (from < 0 || to < 0) return
+
+  orderedIds.splice(from, 1)
+  orderedIds.splice(to, 0, sourceId)
+  emit('reorderDocuments', orderedIds)
 }
 </script>
 
@@ -303,11 +355,20 @@ function backToDocuments() {
           <div
             :data-document-id="document.id"
             class="group relative rounded-md transition"
-            :class="
+            :class="[
               activeDocumentId === document.id && !showTrash
                 ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
-                : 'text-ink/75 hover:bg-surface-muted'
-            "
+                : 'text-ink/75 hover:bg-surface-muted',
+              showTrash ? '' : 'cursor-grab active:cursor-grabbing',
+              draggingId === document.id ? 'opacity-40' : '',
+              dragOverId === document.id ? 'ring-1 ring-accent/60' : '',
+            ]"
+            :draggable="!showTrash"
+            @dragstart="onDragStart($event, document)"
+            @dragover="onDragOver($event, document)"
+            @dragleave="onDragLeave(document)"
+            @drop="onDrop($event, document)"
+            @dragend="resetDrag"
           >
             <span
               v-if="activeDocumentId === document.id && !showTrash"

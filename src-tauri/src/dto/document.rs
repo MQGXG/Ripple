@@ -43,6 +43,7 @@ pub struct DocumentSummaryDto {
     pub title: String,
     pub word_count: i64,
     pub revision: i64,
+    pub sort_order: i64,
     pub preview: String,
     pub created_at: String,
     pub updated_at: String,
@@ -58,6 +59,7 @@ impl From<DocumentSummary> for DocumentSummaryDto {
             title: summary.title,
             word_count: summary.word_count,
             revision: summary.revision,
+            sort_order: summary.sort_order,
             preview: summary.preview,
             created_at: summary.created_at,
             updated_at: summary.updated_at,
@@ -77,6 +79,7 @@ pub struct DocumentDetailDto {
     pub content_text: String,
     pub word_count: i64,
     pub revision: i64,
+    pub sort_order: i64,
     pub preview: String,
     pub created_at: String,
     pub updated_at: String,
@@ -101,6 +104,7 @@ impl TryFrom<Document> for DocumentDetailDto {
             content_text: document.content_text,
             word_count: document.word_count,
             revision: document.revision,
+            sort_order: document.sort_order,
             preview,
             created_at: document.created_at,
             updated_at: document.updated_at,
@@ -282,6 +286,13 @@ pub struct MoveDocumentInputDto {
     pub id: String,
     #[serde(default)]
     pub folder_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReorderDocumentsInputDto {
+    pub work_id: String,
+    pub ordered_ids: Vec<String>,
 }
 
 #[derive(Deserialize)]

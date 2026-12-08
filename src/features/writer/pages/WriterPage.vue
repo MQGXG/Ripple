@@ -99,9 +99,11 @@ const autoSave = useWriterAutoSave({
   onSaved: (document) => {
     const previousWordCount =
       workspace.activeDocument.value?.wordCount ?? document.wordCount
-    workspace.applySavedDocument(document)
+    // 标题重命名可能晚于正文保存返回，避免旧响应把标题回滚。
+    const confirmedTitle = savedTitle.value || document.title
+    workspace.applySavedDocument({ ...document, title: confirmedTitle })
     baseRevision.value = document.revision
-    savedTitle.value = document.title
+    savedTitle.value = confirmedTitle
 
     if (totalWordCount.value !== null) {
       totalWordCount.value += document.wordCount - previousWordCount
@@ -164,12 +166,16 @@ onMounted(async () => {
   try {
     closeUnlisten = await getCurrentWindow().onCloseRequested(async (event) => {
       if (allowClose) return
-      if (!autoSave.isDirty.value && !autoSave.isSaving.value) return
+
+      const titlePending = title.value.trim() !== savedTitle.value
+      if (!autoSave.isDirty.value && !autoSave.isSaving.value && !titlePending) return
 
       event.preventDefault()
+      await commitTitle()
       await autoSave.flush()
 
-      if (!autoSave.isDirty.value) {
+      const titleStillPending = title.value.trim() !== savedTitle.value
+      if (!autoSave.isDirty.value && !titleStillPending) {
         allowClose = true
         await getCurrentWindow().close()
         return
@@ -198,8 +204,9 @@ onBeforeUnmount(() => {
 })
 
 onBeforeRouteLeave(async () => {
+  await commitTitle()
   await autoSave.flush()
-  if (!autoSave.isDirty.value) return true
+  if (!autoSave.isDirty.value && title.value.trim() === savedTitle.value) return true
   return window.confirm('文档尚未保存，仍要离开吗？')
 })
 
@@ -240,6 +247,8 @@ function syncActiveDocument() {
  * 保存失败时让用户明确选择：继续会丢失未保存内容，取消则留在当前文档。
  */
 async function ensureSavedBeforeChange(): Promise<boolean> {
+  if (!(await commitTitle())) return false
+
   if (!autoSave.isDirty.value && !autoSave.isSaving.value) return true
 
   await autoSave.flush()
@@ -314,7 +323,8 @@ async function refreshTotalWords() {
 
 async function loadWorksSafely() {
   try {
-    return await listWriterWorks()
+    // 写作页允许通过 ID 打开隐藏作品；码字台是否展示隐藏作品仍由自身控制。
+    return await listWriterWorks(false, true)
   } catch {
     return null
   }
@@ -398,21 +408,27 @@ function formatDuration(totalSeconds: number): string {
   return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-async function commitTitle() {
+async function commitTitle(): Promise<boolean> {
   const document = workspace.activeDocument.value
-  if (!document || titleDocumentId.value !== document.id) return
+  if (!document || titleDocumentId.value !== document.id) return true
 
   const next = title.value.trim()
   if (!next) {
     title.value = savedTitle.value
-    return
+    return true
   }
 
-  if (next === savedTitle.value) return
+  if (next === savedTitle.value) {
+    title.value = next
+    return true
+  }
 
-  await workspace.renameActiveDocument(next)
+  const saved = await workspace.renameActiveDocument(next)
+  if (!saved) return false
+
   savedTitle.value = next
   title.value = next
+  return true
 }
 
 async function insertImage() {
@@ -639,6 +655,18 @@ async function deleteCurrentDocument() {
   if (!document) return
 
   if (!window.confirm(`将「${document.title}」移入回收站？`)) return
+
+  // 删除前先提交标题并落盘正文，避免确认框触发的 blur 与删除请求竞态。
+  if (!(await commitTitle())) return
+  await autoSave.flush()
+
+  if (autoSave.isDirty.value) {
+    const confirmed = window.confirm(
+      '当前内容尚未保存成功，仍要移入回收站吗？取消后可返回继续编辑。',
+    )
+    if (!confirmed) return
+  }
+
   await workspace.deleteActiveDocument()
   await refreshTotalWords()
 }
@@ -667,6 +695,7 @@ function sanitizeFilename(value: string): string {
       @delete-folder="workspace.deleteFolder"
       @restore-document="onRestoreDocument"
       @purge-document="onPurgeDocument"
+      @reorder-documents="workspace.reorderDocumentList"
       @set-trash="onSetTrash"
     />
 

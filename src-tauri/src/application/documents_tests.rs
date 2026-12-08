@@ -244,6 +244,88 @@ async fn moves_renames_deletes_restores_and_purges_document() {
 }
 
 #[tokio::test]
+async fn appends_and_reorders_documents_within_work() {
+    let pool = test_pool().await;
+    sqlx::query(
+        "INSERT INTO writer_works (id, title, order_index, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind("work-1")
+    .bind("作品")
+    .bind(0_i64)
+    .bind("2026-01-01T00:00:00Z")
+    .bind("2026-01-01T00:00:00Z")
+    .execute(&pool)
+    .await
+    .expect("work");
+
+    let service = DocumentService::new(&pool);
+    let mut ids = Vec::new();
+
+    for (index, title) in ["第一章", "第二章", "第三章"].iter().enumerate() {
+        let created = service
+            .create(CreateDocumentInput {
+                work_id: Some("work-1".to_string()),
+                title: Some((*title).to_string()),
+                folder_id: None,
+                content_json: Some(content("正文")),
+            })
+            .await
+            .expect("create");
+
+        assert_eq!(created.sort_order, index as i64);
+        ids.push(created.id);
+    }
+
+    let before = service
+        .list(ListDocumentsInput {
+            work_id: Some("work-1".to_string()),
+            folder_id: None,
+            status: None,
+            query: None,
+            limit: Some(10),
+        })
+        .await
+        .expect("list");
+    assert_eq!(
+        before.iter().map(|doc| doc.id.as_str()).collect::<Vec<_>>(),
+        ids.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+
+    service
+        .reorder(ReorderDocumentsInput {
+            work_id: "work-1".to_string(),
+            ordered_ids: vec![ids[2].clone(), ids[0].clone(), ids[1].clone()],
+        })
+        .await
+        .expect("reorder");
+
+    let after = service
+        .list(ListDocumentsInput {
+            work_id: Some("work-1".to_string()),
+            folder_id: None,
+            status: None,
+            query: None,
+            limit: Some(10),
+        })
+        .await
+        .expect("list");
+    assert_eq!(
+        after.iter().map(|doc| doc.id.as_str()).collect::<Vec<_>>(),
+        vec![ids[2].as_str(), ids[0].as_str(), ids[1].as_str()]
+    );
+
+    let error = service
+        .reorder(ReorderDocumentsInput {
+            work_id: "work-1".to_string(),
+            ordered_ids: vec![ids[0].clone(), "missing".to_string()],
+        })
+        .await
+        .expect_err("missing document");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+}
+
+#[tokio::test]
 async fn rejects_invalid_content_title_and_missing_folder() {
     let pool = test_pool().await;
     let service = DocumentService::new(&pool);

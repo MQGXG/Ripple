@@ -96,7 +96,7 @@
 
 ### `documents`
 
-`id`、`work_id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`created_at`、`updated_at`、`deleted_at`
+`id`、`work_id`、`folder_id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`sort_order`、`created_at`、`updated_at`、`deleted_at`
 
 `work_id` 指向 `writer_works`；章节与卷必须属于同一作品。旧数据在 `0010_writer_works.sql` 中归入默认作品「我的作品」。
 
@@ -114,7 +114,7 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 文档软删除只写 `deleted_at`；恢复清除 `deleted_at`；彻底删除要求文档已在回收站，并在同一事务内删除版本 / 资源行与文档行。重命名与移动只更新元数据，不递增 `revision`。
 
-`documents` 当前没有独立的章节排序字段，`documents_list` 按 `updated_at DESC` 返回；因此最近编辑的章节会排到最前，不保证「第 1 章、第 2 章」的稳定顺序，作品导出则按 `created_at` 升序，两者可能不一致。章节手动排序需要后续 migration 增加 `sort_order`，属已知缺口。
+`sort_order` 是作品内章节稳定排序：`documents_list` 在 `status = active` 时按 `sort_order ASC, created_at ASC, id ASC` 返回，不再按 `updated_at` 排序；回收站仍按 `deleted_at DESC`。新章节创建时追加到当前作品末尾（`MAX(sort_order) + 1`），不依赖客户端传顺序。`documents_reorder` 只重排传入章节：这些章节占用它们原有的排序槽位，未传入的章节（例如其他文件夹或已删除章节）相对位置不变；传入空列表、重复 ID 或不属于当前作品的 ID 会被拒绝。`0014_document_sort_order.sql` 增加该字段并按 `created_at` 回填旧数据；作品导出使用同一 `sort_order` 顺序。
 
 ### `document_versions`
 
@@ -264,7 +264,7 @@ V1 可评估：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -274,7 +274,7 @@ V1 可评估：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 仍为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
-- `0002`–`0012` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数。
+- `0002`–`0014` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 

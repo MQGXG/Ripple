@@ -50,6 +50,7 @@ export const Commands = {
   documentsUpdate: 'documents_update',
   documentsRename: 'documents_rename',
   documentsMove: 'documents_move',
+  documentsReorder: 'documents_reorder',
   documentsDelete: 'documents_delete',
   documentsRestore: 'documents_restore',
   documentsPurge: 'documents_purge',

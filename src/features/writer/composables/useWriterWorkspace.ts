@@ -8,6 +8,7 @@ import {
   moveDocument,
   purgeDocument,
   renameDocument,
+  reorderDocuments,
   restoreDocument,
 } from '@/features/writer/services/documents'
 import {
@@ -106,15 +107,17 @@ export function useWriterWorkspace(workId: string) {
     }
   }
 
-  async function renameActiveDocument(title: string) {
-    if (!activeDocument.value) return
+  async function renameActiveDocument(title: string): Promise<boolean> {
+    if (!activeDocument.value) return false
 
     try {
       const summary = await renameDocument(activeDocument.value.id, title)
       activeDocument.value = { ...activeDocument.value, ...summary }
       replaceSummary(summary)
+      return true
     } catch (cause) {
       error.value = toIpcError(cause).message
+      return false
     }
   }
 
@@ -126,6 +129,26 @@ export function useWriterWorkspace(workId: string) {
       }
       replaceSummary(summary)
     } catch (cause) {
+      error.value = toIpcError(cause).message
+    }
+  }
+
+  /** 侧栏拖拽后先乐观更新，失败再恢复原顺序。 */
+  async function reorderDocumentList(orderedIds: string[]) {
+    const previous = documents.value
+    const byId = new Map(previous.map((document) => [document.id, document]))
+    const next = orderedIds
+      .map((id) => byId.get(id))
+      .filter((document): document is DocumentSummary => document !== undefined)
+
+    if (next.length !== previous.length) return
+
+    documents.value = next
+
+    try {
+      await reorderDocuments(workId, orderedIds)
+    } catch (cause) {
+      documents.value = previous
       error.value = toIpcError(cause).message
     }
   }
@@ -234,6 +257,7 @@ export function useWriterWorkspace(workId: string) {
     createNewDocument,
     renameActiveDocument,
     moveDocumentToFolder,
+    reorderDocumentList,
     deleteActiveDocument,
     restoreDocumentById,
     purgeDocumentById,
@@ -252,6 +276,7 @@ function summaryFromDetail(document: DocumentDetail): DocumentSummary {
     title: document.title,
     wordCount: document.wordCount,
     revision: document.revision,
+    sortOrder: document.sortOrder,
     preview: document.contentText.slice(0, 200),
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
