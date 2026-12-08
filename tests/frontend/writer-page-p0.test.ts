@@ -31,7 +31,7 @@ const {
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { workId: 'work-hidden' } }),
+  useRoute: () => ({ params: { workId: 'work-hidden' }, query: {} }),
   useRouter: () => ({ replace, push }),
   onBeforeRouteLeave: vi.fn(),
 }))

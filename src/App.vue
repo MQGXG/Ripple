@@ -73,6 +73,7 @@ const navigation = [
 ]
 
 const utilities = [
+  { to: '/search', label: '搜索', icon: 'search' as const },
   { to: '/stats', label: '统计', icon: 'stats' as const },
   { to: '/tasks', label: '任务', icon: 'tasks' as const },
   { to: '/settings', label: '设置', icon: 'settings' as const },

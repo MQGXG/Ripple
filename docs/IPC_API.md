@@ -39,6 +39,18 @@
 - 前端在 `main.ts` 启动时调用一次 `settings_get_all`，之后写入按 250ms 合并；读取失败时不允许回写，避免默认值覆盖用户数据。
 - 错误码：`SETTINGS_INVALID_INPUT`。
 
+### 搜索
+
+- `search_all`
+
+约定：
+
+- `search_all`：`{ input: { query, limit? } }` → `SearchResult[]`。
+- `query` 修剪后不能为空，≤ 100 字符；`limit` 默认 20、最大 50。
+- 3 个字符及以上走 FTS5 trigram；1–2 个字符回退 LIKE。
+- 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`；`bookId` / `workId` / `documentId` 用于前端跳转。
+- 软删除数据不会返回；错误码：`SEARCH_INVALID_INPUT`。
+
 ### 书籍
 
 - `books_import`
@@ -469,6 +481,16 @@ interface WriterImportAppendResult {
   workId: string
   chapters: number
   documentIds: string[]
+}
+
+interface SearchResult {
+  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note'
+  id: string
+  title: string
+  snippet: string
+  bookId: string | null
+  workId: string | null
+  documentId: string | null
 }
 
 interface DocumentFolder {

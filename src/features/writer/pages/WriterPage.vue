@@ -174,6 +174,11 @@ onMounted(async () => {
   await workspace.refresh()
   await refreshTotalWords()
 
+  const requestedDocument = route.query.document
+  if (typeof requestedDocument === 'string' && requestedDocument) {
+    await workspace.openDocumentInWork(requestedDocument, workId)
+  }
+
   try {
     closeUnlisten = await getCurrentWindow().onCloseRequested(async (event) => {
       if (allowClose) return

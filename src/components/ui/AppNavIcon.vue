@@ -5,6 +5,7 @@ defineProps<{
     | 'read'
     | 'write'
     | 'stats'
+    | 'search'
     | 'tasks'
     | 'settings'
     | 'zhiwei'
@@ -38,6 +39,10 @@ defineProps<{
     <template v-else-if="name === 'write'">
       <path d="m14.5 5.5 4 4" />
       <path d="M4 20l1.2-4.2L15.8 5.2a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L8.2 18.8 4 20Z" />
+    </template>
+    <template v-else-if="name === 'search'">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
     </template>
     <template v-else-if="name === 'stats'">
       <path d="M4 20h16" />

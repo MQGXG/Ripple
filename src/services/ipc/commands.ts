@@ -8,6 +8,7 @@ export const Commands = {
   backupInspect: 'backup_inspect',
   backupPrepareRestore: 'backup_prepare_restore',
   appRestart: 'app_restart',
+  searchAll: 'search_all',
   settingsGetAll: 'settings_get_all',
   settingsSet: 'settings_set',
   booksList: 'books_list',

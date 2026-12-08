@@ -145,6 +145,18 @@ export const RestorePreparationSchema = z.object({
   createdAt: z.string(),
 })
 
+export const SearchResultSchema = z.object({
+  kind: z.enum(['book', 'chapter', 'document', 'excerpt', 'note']),
+  id: z.string(),
+  title: z.string(),
+  snippet: z.string(),
+  bookId: z.string().nullable(),
+  workId: z.string().nullable(),
+  documentId: z.string().nullable(),
+})
+
+export const SearchResultListSchema = z.array(SearchResultSchema)
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

@@ -68,6 +68,7 @@ pub fn run() {
             commands::backup::backup_inspect,
             commands::backup::backup_prepare_restore,
             commands::backup::app_restart,
+            commands::search::search_all,
             commands::settings::settings_get_all,
             commands::settings::settings_set,
             commands::books::books_list,

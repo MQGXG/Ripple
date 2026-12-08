@@ -19,6 +19,7 @@ pub mod reader;
 pub mod reader_background;
 pub mod reader_notes;
 pub mod reader_window;
+pub mod search;
 pub mod settings;
 pub mod stats;
 pub mod tags;

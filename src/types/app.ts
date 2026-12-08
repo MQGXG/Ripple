@@ -432,6 +432,18 @@ export interface RestorePreparation {
   createdAt: string
 }
 
+export type SearchResultKind = 'book' | 'chapter' | 'document' | 'excerpt' | 'note'
+
+export interface SearchResult {
+  kind: SearchResultKind
+  id: string
+  title: string
+  snippet: string
+  bookId: string | null
+  workId: string | null
+  documentId: string | null
+}
+
 export interface WriterWork {
   id: string
   title: string

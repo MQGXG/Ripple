@@ -77,6 +77,8 @@ AppShell
 
 页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
 
+**SearchPage** 位于 `/search`，侧栏「搜索」入口：输入 250ms 防抖调用 `search_all`，结果按写作章节、书籍、书库章节、摘录与笔记分组；写作结果通过 `?document=` 打开当前作品内的对应章节。
+
 ### 1.1 设计 Token 与基础组件
 
 - 颜色只从 `src/styles/tokens.css` 的语义变量取，`src/styles/main.css` 用 `@theme inline` 映射为 Tailwind 工具类。

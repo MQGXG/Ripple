@@ -99,13 +99,30 @@ export function useWriterWorkspace(workId: string) {
   }
 
   async function openDocument(id: string) {
+    await openDocumentInWork(id)
+  }
+
+  /** 打开章节；传入作品 ID 时拒绝跨作品打开，避免搜索结果越界。 */
+  async function openDocumentInWork(
+    id: string,
+    expectedWorkId?: string,
+  ): Promise<boolean> {
     loading.value = true
     error.value = null
 
     try {
-      activeDocument.value = await getDocument(id)
+      const document = await getDocument(id)
+
+      if (expectedWorkId && document.workId !== expectedWorkId) {
+        error.value = '章节不属于当前作品'
+        return false
+      }
+
+      activeDocument.value = document
+      return true
     } catch (cause) {
       error.value = toIpcError(cause).message
+      return false
     } finally {
       loading.value = false
     }
@@ -279,6 +296,7 @@ export function useWriterWorkspace(workId: string) {
     selectFolder,
     setTrash,
     openDocument,
+    openDocumentInWork,
     createNewDocument,
     renameActiveDocument,
     renameDocumentById,

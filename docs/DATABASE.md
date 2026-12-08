@@ -238,25 +238,27 @@ V1 规则：
 
 ## 6. 全文搜索与中文分词
 
-SQLite FTS5 可以承担本地全文索引，但 `unicode61` 不提供适合中文的完整分词能力。
+已落地 `0015_search_fts.sql`：
 
-V1 可评估：
-
-- 中文二元/多元 n-gram 索引。
-- 自定义 tokenizer。
-- 应用层中文切词后写入搜索字段。
-- 结构化字段检索与全文索引组合。
-
-先实现标题、作者、标签和正文的基础搜索，再用中文测试语料评估召回率与性能。详见 [SEARCH.md](SEARCH.md)。
+- FTS5 `trigram` tokenizer，支持中文子串检索（3 个字符及以上）。
+- 按实体拆表：
+  - `search_books`：书名、作者 JSON、简介
+  - `search_chapters`：书库章节标题
+  - `search_documents`：写作章节标题、`content_text`
+  - `search_excerpts`：摘录内容、备注
+  - `search_notes`：笔记标题、正文
+- 1–2 个字符的查询由应用层回退到 `LIKE`，避免 trigram 无法命中。
+- 搜索结果会回表连接原表，过滤 `deleted_at`，并返回可导航的 `bookId` / `workId` / `documentId`。
+- 当前不索引标签、知识卡片与阅读标注；中文切词/二元索引仍是后续优化项。
 
 ## 7. FTS 索引一致性
 
-- 插入时同步写入 FTS。
-- 更新时先删除旧索引，再按新内容和软删除状态决定是否重新插入。
-- 软删除时从 FTS 移除。
-- 恢复时重新加入 FTS。
-- migration 或修复工具应支持重建全文索引。
-- 对触发器与软删除流程编写测试。
+- 触发器在 `books`、`book_chapters`、`documents`、`excerpts`、`notes` 插入时写入 FTS。
+- 更新时先按旧 `rowid` 删除，再写入新内容。
+- 软删除不删除 FTS 行，查询时回表过滤 `deleted_at`；恢复后无需重建索引。
+- 硬删除由触发器移除 FTS 行。
+- migration 会回填现有数据；后续如发现索引漂移，可新增重建 migration 或维护命令。
+- 对 FTS 触发器、软删除过滤和 1–2 字回退已有测试。
 
 ## 8. Migration 规则
 
@@ -274,7 +276,7 @@ V1 可评估：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations`、`search_history`（M5 搜索）、`backup_records`（M6 备份）与 `attachments` 仍为**预留表**：仅建表，当前无读写代码，随对应里程碑接入。
-- `0002`–`0014` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段。
+- `0002`–`0015` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：FTS5 索引表（M1 定分词方案后新增）、AI 会话表（V1 不实现）。
 
