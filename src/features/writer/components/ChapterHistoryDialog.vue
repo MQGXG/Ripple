@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import ChapterReplayPanel from '@/features/writer/components/ChapterReplayPanel.vue'
 import HistorySettingsDialog from '@/features/writer/components/HistorySettingsDialog.vue'
 import { diffText } from '@/features/writer/services/textDiff'
 import type { DocumentVersionDetail, DocumentVersionSummary } from '@/types/app'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
 
 const compare = ref(false)
 const settingsOpen = ref(false)
+const tab = ref<'backup' | 'replay'>('backup')
 
 const diff = computed(() =>
   props.detail ? diffText(props.currentText, props.detail.contentText) : null,
@@ -39,6 +41,7 @@ watch(
   (open) => {
     if (open) {
       compare.value = false
+      tab.value = 'backup'
       window.addEventListener('keydown', onKeydown)
     } else {
       settingsOpen.value = false
@@ -75,6 +78,14 @@ function formatTime(value: string): string {
 function versionLabel(version: DocumentVersionSummary): string {
   return version.isAuto ? '自动快照' : (version.changeSummary ?? '手动快照')
 }
+
+function handleSelect(version: DocumentVersionSummary) {
+  emit('select', version)
+}
+
+function handleRestore(version: DocumentVersionSummary) {
+  emit('restore', version)
+}
 </script>
 
 <template>
@@ -94,7 +105,30 @@ function versionLabel(version: DocumentVersionSummary): string {
           <div class="flex items-center gap-6">
             <h2 class="text-base font-semibold text-ink">章节历史</h2>
             <div class="flex items-center gap-1 text-xs">
-              <span class="rounded bg-surface-muted px-2 py-1 font-medium text-ink">历史备份</span>
+              <button
+                type="button"
+                class="rounded px-2 py-1 transition"
+                :class="
+                  tab === 'backup'
+                    ? 'bg-surface-muted font-medium text-ink'
+                    : 'text-ink/50 hover:bg-surface-muted hover:text-ink'
+                "
+                @click="tab = 'backup'"
+              >
+                历史备份
+              </button>
+              <button
+                type="button"
+                class="rounded px-2 py-1 transition"
+                :class="
+                  tab === 'replay'
+                    ? 'bg-surface-muted font-medium text-ink'
+                    : 'text-ink/50 hover:bg-surface-muted hover:text-ink'
+                "
+                @click="tab = 'replay'"
+              >
+                写作回放
+              </button>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -132,7 +166,7 @@ function versionLabel(version: DocumentVersionSummary): string {
           </div>
         </header>
 
-        <div class="grid min-h-0 flex-1 grid-cols-[220px_1fr]">
+        <div v-if="tab === 'backup'" class="grid min-h-0 flex-1 grid-cols-[220px_1fr]">
           <aside class="min-h-0 overflow-y-auto border-r border-line">
             <div v-if="loading" class="px-4 py-6 text-xs text-ink/40">正在加载版本…</div>
             <div v-else-if="versions.length === 0" class="px-4 py-6 text-xs text-ink/40">
@@ -264,6 +298,17 @@ function versionLabel(version: DocumentVersionSummary): string {
             </div>
           </div>
         </div>
+
+        <ChapterReplayPanel
+          v-else
+          :versions="versions"
+          :selected-version="selectedVersion"
+          :detail="detail"
+          :detail-loading="detailLoading"
+          :restoring="restoring"
+          @select="handleSelect"
+          @restore="handleRestore"
+        />
       </section>
 
       <HistorySettingsDialog

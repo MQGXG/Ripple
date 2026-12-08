@@ -62,6 +62,17 @@ describe('ChapterHistoryDialog', () => {
     expect(wrapper.text()).toContain('恢复后删除')
   })
 
+  it('切换到写作回放显示回放面板', async () => {
+    const wrapper = mountDialog()
+    const replayTab = wrapper.findAll('button').find((item) => item.text() === '写作回放')
+
+    await replayTab!.trigger('click')
+
+    expect(wrapper.text()).toContain('拖动刻度查看')
+    expect(wrapper.text()).toContain('新版正文')
+    expect(wrapper.text()).toContain('只读预览')
+  })
+
   it('对比开关组锚定右侧，不被图例挤动', async () => {
     const wrapper = mountDialog()
 
