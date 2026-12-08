@@ -1,7 +1,7 @@
 # 章节历史与写作回放设计
 
 - 日期：2026-12-08
-- 状态：设计稿，W2a 已实施，W2b / W2c 待实施
+- 状态：设计稿，W2a / W2b 已实施，W2c 待实施
 - 范围：Windows 桌面（Tauri 2）
 - 相关文档：[WRITER.md](../WRITER.md)、[DATABASE.md](../DATABASE.md)、[IPC_API.md](../IPC_API.md)、[BACKUP.md](../BACKUP.md)、[FRONTEND.md](../FRONTEND.md)
 
@@ -316,6 +316,8 @@ documents_history_cleanup
 - 超过 `maxBytes` 时，优先删除最旧的自动版本。
 - 仍超限时提示用户清理手动版本，不静默删除手动历史。
 - 容量检查可放在自动快照后执行，避免每次保存都统计全库。
+
+> W2b 实施说明：已实现设置、统计与手动清理；`maxBytes` 超限的自动清理尚未接入，当前只作为显示与容量参考，避免在保存路径静默删除数据。
 
 ## 7. 写作回放
 

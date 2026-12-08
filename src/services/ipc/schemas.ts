@@ -176,6 +176,24 @@ export const DocumentVersionDetailSchema = z.object({
   createdAt: z.string(),
 })
 
+export const DocumentHistoryStatsSchema = z.object({
+  totalCount: z.number().int().nonnegative(),
+  totalBytes: z.number().int().nonnegative(),
+  autoCount: z.number().int().nonnegative(),
+  manualCount: z.number().int().nonnegative(),
+  documentCount: z.number().int().nonnegative(),
+  documentBytes: z.number().int().nonnegative(),
+  documentAutoCount: z.number().int().nonnegative(),
+  documentManualCount: z.number().int().nonnegative(),
+  oldestAt: z.string().nullable(),
+  newestAt: z.string().nullable(),
+})
+
+export const DocumentHistoryCleanupResultSchema = z.object({
+  removed: z.number().int().nonnegative(),
+  freedBytes: z.number().int().nonnegative(),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

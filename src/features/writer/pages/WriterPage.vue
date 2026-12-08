@@ -1156,6 +1156,7 @@ function sanitizeFilename(value: string): string {
 
           <ChapterHistoryDialog
             :open="versionOpen && !focusMode"
+            :document-id="documentId"
             :versions="versions"
             :loading="versionsLoading"
             :selected-version="selectedVersion"

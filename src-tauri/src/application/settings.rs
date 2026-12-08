@@ -10,7 +10,7 @@ use crate::infrastructure::database::repositories::app_settings_repository::AppS
 pub const SETTINGS_PREFIX: &str = "ui.";
 
 /// 允许前端写入的设置键白名单，避免任意键污染数据库。
-pub const ALLOWED_KEYS: [&str; 10] = [
+pub const ALLOWED_KEYS: [&str; 11] = [
     "ui.appearance",
     "ui.reader.preferences",
     "ui.reader.chapterRules",
@@ -21,6 +21,7 @@ pub const ALLOWED_KEYS: [&str; 10] = [
     "ui.writer.sidebarFolds",
     "ui.writer.view",
     "ui.backup",
+    "ui.history",
 ];
 
 const MAX_KEY_CHARS: usize = 64;

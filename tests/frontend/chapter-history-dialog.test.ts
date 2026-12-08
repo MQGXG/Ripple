@@ -29,6 +29,7 @@ function mountDialog() {
   return mount(ChapterHistoryDialog, {
     props: {
       open: true,
+      documentId: 'doc-1',
       versions: [version],
       loading: false,
       selectedVersion: version,

@@ -72,13 +72,13 @@ V1 不安装 `@tiptap/extension-text-align`、`@tiptap/extension-highlight`、`@
 
 ### 转换边界
 
-| 场景 | 规则 |
-|---|---|
-| 新建文档 | 存 TipTap JSON，`content_text` 与 `word_count` 由服务端从 JSON 派生 |
-| 导入 .md | 前端 `EditorAdapter` 解析为 TipTap JSON，再由 `documents_create` 一次入库 |
-| 导出 .md | 由 `EditorAdapter` 从 TipTap JSON 生成，再经受控文件命令写出 |
-| 源码模式 | V1 不做；后续使用 CodeMirror 独立视图，切换时整体转换 |
-| 无法双向往返 | 显式警告；不静默丢弃 |
+| 场景         | 规则                                                                      |
+| ------------ | ------------------------------------------------------------------------- |
+| 新建文档     | 存 TipTap JSON，`content_text` 与 `word_count` 由服务端从 JSON 派生       |
+| 导入 .md     | 前端 `EditorAdapter` 解析为 TipTap JSON，再由 `documents_create` 一次入库 |
+| 导出 .md     | 由 `EditorAdapter` 从 TipTap JSON 生成，再经受控文件命令写出              |
+| 源码模式     | V1 不做；后续使用 CodeMirror 独立视图，切换时整体转换                     |
+| 无法双向往返 | 显式警告；不静默丢弃                                                      |
 
 不要让 TipTap 与 CodeMirror 同时对同一份内容做双向实时编辑；源码模式必须是独立视图，切换时整体转换。
 
@@ -275,7 +275,7 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 活动章节通过 `documents_tree` 加载全部轻量元数据，侧栏虚拟滚动并支持本地搜索；单作品上限 10000 章，超过后提示拆分作品。回收站仍使用 `documents_list`，单次最多 500 条。
 - 单文件导出上限 5 MB；分章文件夹导出最多 5000 个文件、总计 200 MB。
 - 写作导入当前支持 TXT / MD / EPUB / DOCX，单文件 ≤ 50 MB、章节 ≤ 5000；PDF 与追加到现有作品的续写模式后续。
-- 版本历史已支持全文预览、与当前正文对比和安全恢复；仍没有版本全文搜索与写作回放。
+- 版本历史已支持全文预览、与当前正文对比和安全恢复；可配置自动快照间隔、自动/手动保留数量与容量上限，并可按章节、天数或全库清理自动版本。仍没有版本全文搜索与写作回放；容量超限的自动清理尚未接入。
 - 前端实时字数按编辑器纯文本统计，不包含图片 `alt`；服务端 `document_text` 会包含图片 `alt`，含图片说明时两侧字数可能不同。
 
 ## 10. M4 实施拆分与验收

@@ -68,6 +68,8 @@ export const Commands = {
   documentsCreateVersion: 'documents_create_version',
   documentsListVersions: 'documents_list_versions',
   documentsGetVersion: 'documents_get_version',
+  documentsHistoryStats: 'documents_history_stats',
+  documentsHistoryCleanup: 'documents_history_cleanup',
   documentsRestoreVersion: 'documents_restore_version',
   documentsReadMarkdown: 'documents_read_markdown',
   documentsReadText: 'documents_read_text',

@@ -53,6 +53,17 @@ impl From<DocumentVersionSummaryRow> for DocumentVersionSummary {
     }
 }
 
+/// 版本占用统计行；字节按 content_json/content_text 的文本长度估算。
+#[derive(sqlx::FromRow, Default)]
+pub struct DocumentVersionStatsRow {
+    pub total_count: i64,
+    pub total_bytes: i64,
+    pub auto_count: i64,
+    pub manual_count: i64,
+    pub oldest_at: Option<String>,
+    pub newest_at: Option<String>,
+}
+
 const SUMMARY_COLUMNS: &str = "SELECT id, document_id, version_number,
         CASE WHEN change_summary IS NULL THEN 1 ELSE 0 END AS is_auto,
         change_summary, substr(content_text, 1, 200) AS preview, created_at
@@ -65,6 +76,33 @@ pub struct DocumentVersionRepository<'a> {
 impl<'a> DocumentVersionRepository<'a> {
     pub fn new(pool: &'a SqlitePool) -> Self {
         Self { pool }
+    }
+
+    /// 统计全部版本或指定文档的版本数量与字节占用。
+    pub async fn stats(
+        &self,
+        document_id: Option<&str>,
+    ) -> Result<DocumentVersionStatsRow, AppError> {
+        let mut sql = String::from(
+            "SELECT COUNT(*) AS total_count,
+                    COALESCE(SUM(LENGTH(content_json) + LENGTH(content_text)), 0) AS total_bytes,
+                    COALESCE(SUM(CASE WHEN change_summary IS NULL THEN 1 ELSE 0 END), 0) AS auto_count,
+                    COALESCE(SUM(CASE WHEN change_summary IS NOT NULL THEN 1 ELSE 0 END), 0) AS manual_count,
+                    MIN(created_at) AS oldest_at,
+                    MAX(created_at) AS newest_at
+             FROM document_versions",
+        );
+
+        if document_id.is_some() {
+            sql.push_str(" WHERE document_id = ?");
+        }
+
+        let mut query = sqlx::query_as::<_, DocumentVersionStatsRow>(&sql);
+        if let Some(id) = document_id {
+            query = query.bind(id);
+        }
+
+        Ok(query.fetch_one(self.pool).await?)
     }
 
     pub async fn list(
@@ -214,6 +252,56 @@ impl<'a> DocumentVersionRepository<'a> {
             .await?;
 
         Ok(result.rows_affected())
+    }
+
+    /// 清理自动版本：只删除非最新版本，手动/恢复版本不受影响。
+    /// 返回 (删除数量, 释放字节估算)。
+    pub async fn cleanup_auto_in(
+        conn: &mut SqliteConnection,
+        document_id: Option<&str>,
+        cutoff: Option<&str>,
+    ) -> Result<(u64, i64), AppError> {
+        let mut conditions = String::from(
+            "v.change_summary IS NULL AND EXISTS (
+                SELECT 1 FROM document_versions newer
+                WHERE newer.document_id = v.document_id
+                  AND newer.version_number > v.version_number
+            )",
+        );
+        let mut binds: Vec<&str> = Vec::new();
+
+        if let Some(id) = document_id {
+            conditions.push_str(" AND v.document_id = ?");
+            binds.push(id);
+        }
+
+        if let Some(cutoff) = cutoff {
+            conditions.push_str(" AND v.created_at < ?");
+            binds.push(cutoff);
+        }
+
+        let sum_sql = format!(
+            "SELECT COALESCE(SUM(LENGTH(v.content_json) + LENGTH(v.content_text)), 0)
+             FROM document_versions v WHERE {conditions}"
+        );
+        let mut sum_query = sqlx::query_scalar::<_, i64>(&sum_sql);
+        for bind in &binds {
+            sum_query = sum_query.bind(*bind);
+        }
+        let freed_bytes = sum_query.fetch_one(&mut *conn).await?;
+
+        let delete_sql = format!(
+            "DELETE FROM document_versions WHERE id IN (
+                SELECT v.id FROM document_versions v WHERE {conditions}
+            )"
+        );
+        let mut delete_query = sqlx::query(&delete_sql);
+        for bind in &binds {
+            delete_query = delete_query.bind(*bind);
+        }
+        let removed = delete_query.execute(&mut *conn).await?.rows_affected();
+
+        Ok((removed, freed_bytes))
     }
 
     /// 自动版本保留 `auto_limit` 个；非自动版本合计保留 `manual_limit` 个。

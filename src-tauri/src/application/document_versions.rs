@@ -2,14 +2,11 @@ use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
+use crate::application::document_history::HistorySettings;
 use crate::domain::document::{count_words, Document, DocumentVersion, DocumentVersionSummary};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::database::repositories::document_version_repository::DocumentVersionRepository;
-
-pub(crate) const AUTO_SNAPSHOT_INTERVAL_MINUTES: i64 = 10;
-pub(crate) const AUTO_VERSION_LIMIT: i64 = 20;
-pub(crate) const NON_AUTO_VERSION_LIMIT: i64 = 50;
 
 const MAX_SUMMARY_CHARS: usize = 200;
 const DEFAULT_VERSION_LIMIT: i64 = 50;
@@ -78,6 +75,8 @@ impl<'a> DocumentVersionService<'a> {
             return Err(revision_conflict(document.revision));
         }
 
+        let settings = HistorySettings::load(self.pool).await;
+
         let mut tx = self.pool.begin().await?;
         let number =
             DocumentVersionRepository::next_version_number_in(&mut tx, &document_id).await?;
@@ -95,8 +94,8 @@ impl<'a> DocumentVersionService<'a> {
         DocumentVersionRepository::prune_in(
             &mut tx,
             &document_id,
-            AUTO_VERSION_LIMIT,
-            NON_AUTO_VERSION_LIMIT,
+            settings.auto_retention,
+            settings.manual_retention,
         )
         .await?;
         tx.commit().await?;
@@ -122,6 +121,7 @@ impl<'a> DocumentVersionService<'a> {
             .filter(|version| version.document_id == document_id)
             .ok_or_else(version_not_found)?;
 
+        let settings = HistorySettings::load(self.pool).await;
         let now = Utc::now().to_rfc3339();
         let word_count = count_words(&version.content_text);
         let mut tx = self.pool.begin().await?;
@@ -156,8 +156,8 @@ impl<'a> DocumentVersionService<'a> {
         DocumentVersionRepository::prune_in(
             &mut tx,
             &document_id,
-            AUTO_VERSION_LIMIT,
-            NON_AUTO_VERSION_LIMIT,
+            settings.auto_retention,
+            settings.manual_retention,
         )
         .await?;
         tx.commit().await?;
@@ -176,6 +176,7 @@ impl<'a> DocumentVersionService<'a> {
         content_text: &str,
     ) -> Result<(), AppError> {
         let repository = DocumentVersionRepository::new(self.pool);
+        let settings = HistorySettings::load(self.pool).await;
 
         if let Some(latest) = repository.latest_version(document_id).await? {
             if latest.content_json == content_json {
@@ -185,7 +186,7 @@ impl<'a> DocumentVersionService<'a> {
 
         let last_auto = repository.latest_auto_created_at(document_id).await?;
         let now = Utc::now();
-        if !is_auto_snapshot_due(last_auto.as_deref(), &now) {
+        if !is_auto_snapshot_due(last_auto.as_deref(), &now, settings.auto_snapshot_minutes) {
             return Ok(());
         }
 
@@ -206,8 +207,8 @@ impl<'a> DocumentVersionService<'a> {
         DocumentVersionRepository::prune_in(
             &mut tx,
             document_id,
-            AUTO_VERSION_LIMIT,
-            NON_AUTO_VERSION_LIMIT,
+            settings.auto_retention,
+            settings.manual_retention,
         )
         .await?;
         tx.commit().await?;
@@ -216,7 +217,11 @@ impl<'a> DocumentVersionService<'a> {
     }
 }
 
-fn is_auto_snapshot_due(last_auto: Option<&str>, now: &DateTime<Utc>) -> bool {
+fn is_auto_snapshot_due(
+    last_auto: Option<&str>,
+    now: &DateTime<Utc>,
+    interval_minutes: i64,
+) -> bool {
     let Some(last_auto) = last_auto else {
         return true;
     };
@@ -227,7 +232,7 @@ fn is_auto_snapshot_due(last_auto: Option<&str>, now: &DateTime<Utc>) -> bool {
 
     now.signed_duration_since(last_auto.with_timezone(&Utc))
         .num_minutes()
-        >= AUTO_SNAPSHOT_INTERVAL_MINUTES
+        >= interval_minutes
 }
 
 fn normalize_summary(summary: Option<String>) -> Result<String, AppError> {

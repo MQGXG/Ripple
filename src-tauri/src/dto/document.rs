@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::application::document_history::{CleanupResult, HistoryStats};
 use crate::application::document_snapshots::DocumentSnapshotResult;
 use crate::domain::document::{
     count_words, Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
@@ -392,6 +393,68 @@ pub struct RestoreDocumentVersionInputDto {
 pub struct GetDocumentVersionInputDto {
     pub document_id: String,
     pub version_id: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentHistoryStatsDto {
+    pub total_count: i64,
+    pub total_bytes: i64,
+    pub auto_count: i64,
+    pub manual_count: i64,
+    pub document_count: i64,
+    pub document_bytes: i64,
+    pub document_auto_count: i64,
+    pub document_manual_count: i64,
+    pub oldest_at: Option<String>,
+    pub newest_at: Option<String>,
+}
+
+impl From<HistoryStats> for DocumentHistoryStatsDto {
+    fn from(stats: HistoryStats) -> Self {
+        Self {
+            total_count: stats.total_count,
+            total_bytes: stats.total_bytes,
+            auto_count: stats.auto_count,
+            manual_count: stats.manual_count,
+            document_count: stats.document_count,
+            document_bytes: stats.document_bytes,
+            document_auto_count: stats.document_auto_count,
+            document_manual_count: stats.document_manual_count,
+            oldest_at: stats.oldest_at,
+            newest_at: stats.newest_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentHistoryStatsInputDto {
+    pub document_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentHistoryCleanupInputDto {
+    pub scope: String,
+    pub document_id: Option<String>,
+    pub older_than_days: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentHistoryCleanupResultDto {
+    pub removed: u64,
+    pub freed_bytes: i64,
+}
+
+impl From<CleanupResult> for DocumentHistoryCleanupResultDto {
+    fn from(result: CleanupResult) -> Self {
+        Self {
+            removed: result.removed,
+            freed_bytes: result.freed_bytes,
+        }
+    }
 }
 
 #[derive(Deserialize)]

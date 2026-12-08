@@ -2,6 +2,7 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::document_assets::{DocumentAssetService, UploadDocumentAssetInput};
+use crate::application::document_history::{CleanupInput, DocumentHistoryService};
 use crate::application::document_snapshots::{DocumentSnapshotInput, DocumentSnapshotService};
 use crate::application::document_versions::{
     CreateManualVersionInput, DocumentVersionService, RestoreVersionInput,
@@ -13,13 +14,14 @@ use crate::application::documents::{
 use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
-    DocumentSnapshotInputDto, DocumentSnapshotResultDto, DocumentSummaryDto, DocumentTreeItemDto,
-    DocumentVersionDetailDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
-    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
-    GetDocumentVersionInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
-    MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
-    RenameDocumentInputDto, ReorderDocumentsInputDto, RestoreDocumentVersionInputDto,
-    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+    DocumentHistoryCleanupInputDto, DocumentHistoryCleanupResultDto, DocumentHistoryStatsDto,
+    DocumentHistoryStatsInputDto, DocumentSnapshotInputDto, DocumentSnapshotResultDto,
+    DocumentSummaryDto, DocumentTreeItemDto, DocumentVersionDetailDto, DocumentVersionSummaryDto,
+    DocumentWordTotalInputDto, ExportMarkdownFolderInputDto, ExportMarkdownInputDto,
+    ExportTextInputDto, GetDocumentVersionInputDto, ListDocumentTreeInputDto,
+    ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto,
+    MoveDocumentInputDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
+    RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -222,6 +224,34 @@ pub async fn documents_get_version(
         .await?;
 
     DocumentVersionDetailDto::try_from(version)
+}
+
+#[tauri::command]
+pub async fn documents_history_stats(
+    state: State<'_, AppState>,
+    input: DocumentHistoryStatsInputDto,
+) -> Result<DocumentHistoryStatsDto, crate::error::AppError> {
+    let stats = DocumentHistoryService::new(&state.pool)
+        .stats(input.document_id.as_deref())
+        .await?;
+
+    Ok(DocumentHistoryStatsDto::from(stats))
+}
+
+#[tauri::command]
+pub async fn documents_history_cleanup(
+    state: State<'_, AppState>,
+    input: DocumentHistoryCleanupInputDto,
+) -> Result<DocumentHistoryCleanupResultDto, crate::error::AppError> {
+    let result = DocumentHistoryService::new(&state.pool)
+        .cleanup(CleanupInput {
+            scope: input.scope,
+            document_id: input.document_id,
+            older_than_days: input.older_than_days,
+        })
+        .await?;
+
+    Ok(DocumentHistoryCleanupResultDto::from(result))
 }
 
 #[tauri::command]

@@ -463,6 +463,24 @@ export interface DocumentVersionDetail {
   createdAt: string
 }
 
+export interface DocumentHistoryStats {
+  totalCount: number
+  totalBytes: number
+  autoCount: number
+  manualCount: number
+  documentCount: number
+  documentBytes: number
+  documentAutoCount: number
+  documentManualCount: number
+  oldestAt: string | null
+  newestAt: string | null
+}
+
+export interface DocumentHistoryCleanupResult {
+  removed: number
+  freedBytes: number
+}
+
 export interface WriterWork {
   id: string
   title: string

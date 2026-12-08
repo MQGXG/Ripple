@@ -2,14 +2,13 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import HistorySettingsDialog from '@/features/writer/components/HistorySettingsDialog.vue'
 import { diffText } from '@/features/writer/services/textDiff'
-import type {
-  DocumentVersionDetail,
-  DocumentVersionSummary,
-} from '@/types/app'
+import type { DocumentVersionDetail, DocumentVersionSummary } from '@/types/app'
 
 const props = defineProps<{
   open: boolean
+  documentId: string | null
   versions: DocumentVersionSummary[]
   loading: boolean
   selectedVersion: DocumentVersionSummary | null
@@ -29,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const compare = ref(false)
+const settingsOpen = ref(false)
 
 const diff = computed(() =>
   props.detail ? diffText(props.currentText, props.detail.contentText) : null,
@@ -41,6 +41,7 @@ watch(
       compare.value = false
       window.addEventListener('keydown', onKeydown)
     } else {
+      settingsOpen.value = false
       window.removeEventListener('keydown', onKeydown)
     }
   },
@@ -52,7 +53,7 @@ onBeforeUnmount(() => {
 })
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.open) {
+  if (event.key === 'Escape' && props.open && !settingsOpen.value) {
     event.preventDefault()
     emit('close')
   }
@@ -107,6 +108,14 @@ function versionLabel(version: DocumentVersionSummary): string {
             </button>
             <button
               type="button"
+              class="rounded px-2 py-1 text-xs text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+              title="历史设置"
+              @click="settingsOpen = true"
+            >
+              设置
+            </button>
+            <button
+              type="button"
               class="rounded border border-line px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
               @click="emit('create')"
             >
@@ -153,7 +162,10 @@ function versionLabel(version: DocumentVersionSummary): string {
                   <div class="mt-1 text-[11px] text-ink/40">
                     {{ formatTime(version.createdAt) }}
                   </div>
-                  <p v-if="version.preview" class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-ink/50">
+                  <p
+                    v-if="version.preview"
+                    class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-ink/50"
+                  >
                     {{ version.preview }}
                   </p>
                 </button>
@@ -162,7 +174,9 @@ function versionLabel(version: DocumentVersionSummary): string {
           </aside>
 
           <div class="flex min-h-0 flex-col">
-            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-4">
+            <div
+              class="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-4"
+            >
               <div v-if="selectedVersion">
                 <p class="text-sm font-medium text-ink">
                   {{ versionLabel(selectedVersion) }}
@@ -210,7 +224,8 @@ function versionLabel(version: DocumentVersionSummary): string {
                           ? 'rounded-sm bg-danger-soft text-danger line-through'
                           : ''
                     "
-                  >{{ part.text }}</span>
+                    >{{ part.text }}</span
+                  >
                 </div>
                 <div v-else class="whitespace-pre-wrap text-sm leading-8 text-ink/80">
                   {{ detail.contentText || '（空章节）' }}
@@ -221,10 +236,7 @@ function versionLabel(version: DocumentVersionSummary): string {
             <!-- 底部固定：左侧提示与图例按需扩展，开关组用 ml-auto 锚定右侧，避免图例出现时挤动开关 -->
             <div class="flex items-center gap-3 border-t border-line px-6 py-3">
               <span class="shrink-0 text-[11px] text-ink/35">仅保存在本机</span>
-              <div
-                v-if="compare"
-                class="flex shrink-0 items-center gap-2 text-[11px] text-ink/45"
-              >
+              <div v-if="compare" class="flex shrink-0 items-center gap-2 text-[11px] text-ink/45">
                 <span class="rounded-sm bg-accent/15 px-1.5 py-0.5 text-accent">恢复后新增</span>
                 <span class="rounded-sm bg-danger-soft px-1.5 py-0.5 text-danger">恢复后删除</span>
               </div>
@@ -253,6 +265,13 @@ function versionLabel(version: DocumentVersionSummary): string {
           </div>
         </div>
       </section>
+
+      <HistorySettingsDialog
+        :open="settingsOpen"
+        :document-id="documentId"
+        @close="settingsOpen = false"
+        @updated="emit('refresh')"
+      />
     </div>
   </Teleport>
 </template>

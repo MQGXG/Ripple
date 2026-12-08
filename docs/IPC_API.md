@@ -36,7 +36,7 @@
 
 - `settings_get_all`：无入参 → `{ values: Record<string, string> }`，只返回 `ui.` 前缀的键；值统一为 JSON 文本。
 - `settings_set`：`{ key: string, valueJson: string }` → `void`；键必须在白名单内，值必须为合法 JSON 且不超过 64 KB。
-- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.backup`。
+- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.backup`、`ui.history`。
 - 前端在 `main.ts` 启动时调用一次 `settings_get_all`，之后写入按 250ms 合并；读取失败时不允许回写，避免默认值覆盖用户数据。
 - 错误码：`SETTINGS_INVALID_INPUT`。
 
@@ -272,22 +272,22 @@
 
 #### 作品
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `writer_works_list` | `{ input: { includeDeleted?: boolean, includeHidden?: boolean } }` | `WriterWork[]` |
-| `writer_works_create` | `{ input: { title, author?, description? } }` | `WriterWork` |
-| `writer_works_update` | `{ input: { id, title, author?, description? } }` | `WriterWork` |
-| `writer_works_delete` | `{ id }` | `void` |
-| `writer_works_restore` | `{ id }` | `WriterWork` |
-| `writer_works_set_cover` | `{ input: { id, sourcePath } }` | `WriterWork` |
-| `writer_works_clear_cover` | `{ id }` | `WriterWork` |
-| `writer_works_set_hidden` | `{ input: { id, hidden } }` | `WriterWork` |
-| `writer_works_move_to_group` | `{ input: { id, groupId: string \| null } }` | `WriterWork` |
-| `writer_works_purge` | `{ id }` | `void` |
-| `writer_desk_reorder` | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }` | `void` |
-| `writer_import_prepare` | `{ input: { path } }` | `WriterImportPreview` |
-| `writer_import_commit` | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }> } }` | `WriterImportResult` |
-| `writer_import_append` | `{ input: { workId, chapters: Array<{ title, contentJson }> } }` | `WriterImportAppendResult` |
+| 命令                         | 入参                                                                                   | 返回                       |
+| ---------------------------- | -------------------------------------------------------------------------------------- | -------------------------- |
+| `writer_works_list`          | `{ input: { includeDeleted?: boolean, includeHidden?: boolean } }`                     | `WriterWork[]`             |
+| `writer_works_create`        | `{ input: { title, author?, description? } }`                                          | `WriterWork`               |
+| `writer_works_update`        | `{ input: { id, title, author?, description? } }`                                      | `WriterWork`               |
+| `writer_works_delete`        | `{ id }`                                                                               | `void`                     |
+| `writer_works_restore`       | `{ id }`                                                                               | `WriterWork`               |
+| `writer_works_set_cover`     | `{ input: { id, sourcePath } }`                                                        | `WriterWork`               |
+| `writer_works_clear_cover`   | `{ id }`                                                                               | `WriterWork`               |
+| `writer_works_set_hidden`    | `{ input: { id, hidden } }`                                                            | `WriterWork`               |
+| `writer_works_move_to_group` | `{ input: { id, groupId: string \| null } }`                                           | `WriterWork`               |
+| `writer_works_purge`         | `{ id }`                                                                               | `void`                     |
+| `writer_desk_reorder`        | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }`                         | `void`                     |
+| `writer_import_prepare`      | `{ input: { path } }`                                                                  | `WriterImportPreview`      |
+| `writer_import_commit`       | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }> } }` | `WriterImportResult`       |
+| `writer_import_append`       | `{ input: { workId, chapters: Array<{ title, contentJson }> } }`                       | `WriterImportAppendResult` |
 
 约定：
 
@@ -310,13 +310,13 @@
 
 #### 作品分组
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `writer_work_groups_list` | `{ input: { includeHidden?: boolean } }` | `WriterWorkGroup[]` |
-| `writer_work_groups_create` | `{ input: { name } }` | `WriterWorkGroup` |
-| `writer_work_groups_rename` | `{ input: { id, name } }` | `WriterWorkGroup` |
-| `writer_work_groups_set_hidden` | `{ input: { id, hidden } }` | `WriterWorkGroup` |
-| `writer_work_groups_delete` | `{ id }` | `void` |
+| 命令                            | 入参                                     | 返回                |
+| ------------------------------- | ---------------------------------------- | ------------------- |
+| `writer_work_groups_list`       | `{ input: { includeHidden?: boolean } }` | `WriterWorkGroup[]` |
+| `writer_work_groups_create`     | `{ input: { name } }`                    | `WriterWorkGroup`   |
+| `writer_work_groups_rename`     | `{ input: { id, name } }`                | `WriterWorkGroup`   |
+| `writer_work_groups_set_hidden` | `{ input: { id, hidden } }`              | `WriterWorkGroup`   |
+| `writer_work_groups_delete`     | `{ id }`                                 | `void`              |
 
 约定：
 
@@ -327,11 +327,11 @@
 
 #### 写作字体
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `writer_fonts_list` | 无 | `WriterFont[]` |
-| `writer_fonts_import` | `{ input: { sourcePath, name? } }` | `WriterFont` |
-| `writer_fonts_delete` | `{ id }` | `void` |
+| 命令                  | 入参                               | 返回           |
+| --------------------- | ---------------------------------- | -------------- |
+| `writer_fonts_list`   | 无                                 | `WriterFont[]` |
+| `writer_fonts_import` | `{ input: { sourcePath, name? } }` | `WriterFont`   |
+| `writer_fonts_delete` | `{ id }`                           | `void`         |
 
 约定：
 
@@ -343,12 +343,12 @@
 
 #### 文件夹
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `document_folders_list` | `{ input: { workId? } }` | `DocumentFolder[]` |
-| `document_folders_create` | `{ input: { workId?, name, parentId? } }` | `DocumentFolder` |
-| `document_folders_rename` | `{ input: { id, name } }` | `DocumentFolder` |
-| `document_folders_delete` | `{ id }` | `{ movedDocuments: number }` |
+| 命令                      | 入参                                      | 返回                         |
+| ------------------------- | ----------------------------------------- | ---------------------------- |
+| `document_folders_list`   | `{ input: { workId? } }`                  | `DocumentFolder[]`           |
+| `document_folders_create` | `{ input: { workId?, name, parentId? } }` | `DocumentFolder`             |
+| `document_folders_rename` | `{ input: { id, name } }`                 | `DocumentFolder`             |
+| `document_folders_delete` | `{ id }`                                  | `{ movedDocuments: number }` |
 
 约定：
 
@@ -360,21 +360,21 @@
 
 #### 文档
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `documents_list` | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]` |
-| `documents_tree` | `{ input: { workId, query? } }` | `DocumentTreeItem[]` |
-| `documents_word_total` | `{ input: { workId } }` | `number` |
-| `documents_create` | `{ input: { workId?, title?, folderId?, contentJson? } }` | `DocumentDetail` |
-| `documents_get` | `{ id }` | `DocumentDetail` |
-| `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |
-| `documents_snapshot` | `{ input: { id, force?, minIntervalSeconds?, retention? } }` | `DocumentSnapshotResult` |
-| `documents_rename` | `{ input: { id, title } }` | `DocumentSummary` |
-| `documents_move` | `{ input: { id, folderId: string \| null } }` | `DocumentSummary` |
-| `documents_reorder` | `{ input: { workId, orderedIds: string[] } }` | `void` |
-| `documents_delete` | `{ id }` | `void` |
-| `documents_restore` | `{ id }` | `DocumentDetail` |
-| `documents_purge` | `{ id }` | `void` |
+| 命令                   | 入参                                                                                                | 返回                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ |
+| `documents_list`       | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]`      |
+| `documents_tree`       | `{ input: { workId, query? } }`                                                                     | `DocumentTreeItem[]`     |
+| `documents_word_total` | `{ input: { workId } }`                                                                             | `number`                 |
+| `documents_create`     | `{ input: { workId?, title?, folderId?, contentJson? } }`                                           | `DocumentDetail`         |
+| `documents_get`        | `{ id }`                                                                                            | `DocumentDetail`         |
+| `documents_update`     | `{ input: { id, baseRevision, contentJson } }`                                                      | `DocumentDetail`         |
+| `documents_snapshot`   | `{ input: { id, force?, minIntervalSeconds?, retention? } }`                                        | `DocumentSnapshotResult` |
+| `documents_rename`     | `{ input: { id, title } }`                                                                          | `DocumentSummary`        |
+| `documents_move`       | `{ input: { id, folderId: string \| null } }`                                                       | `DocumentSummary`        |
+| `documents_reorder`    | `{ input: { workId, orderedIds: string[] } }`                                                       | `void`                   |
+| `documents_delete`     | `{ id }`                                                                                            | `void`                   |
+| `documents_restore`    | `{ id }`                                                                                            | `DocumentDetail`         |
+| `documents_purge`      | `{ id }`                                                                                            | `void`                   |
 
 约定：
 
@@ -396,34 +396,38 @@
 
 #### 版本
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `documents_create_version` | `{ input: { id, baseRevision, changeSummary? } }` | `DocumentVersionSummary` |
-| `documents_list_versions` | `{ documentId, limit? }` | `DocumentVersionSummary[]` |
-| `documents_get_version` | `{ input: { documentId, versionId } }` | `DocumentVersionDetail` |
-| `documents_restore_version` | `{ input: { id, versionId, baseRevision } }` | `DocumentDetail` |
+| 命令                        | 入参                                                | 返回                           |
+| --------------------------- | --------------------------------------------------- | ------------------------------ |
+| `documents_create_version`  | `{ input: { id, baseRevision, changeSummary? } }`   | `DocumentVersionSummary`       |
+| `documents_list_versions`   | `{ documentId, limit? }`                            | `DocumentVersionSummary[]`     |
+| `documents_get_version`     | `{ input: { documentId, versionId } }`              | `DocumentVersionDetail`        |
+| `documents_history_stats`   | `{ input: { documentId? } }`                        | `DocumentHistoryStats`         |
+| `documents_history_cleanup` | `{ input: { scope, documentId?, olderThanDays? } }` | `DocumentHistoryCleanupResult` |
+| `documents_restore_version` | `{ input: { id, versionId, baseRevision } }`        | `DocumentDetail`               |
 
 约定：
 
 - 创建文档时写入版本 1，`changeSummary` 为 `初始版本`。
 - `documents_get_version` 返回版本全文；版本必须属于指定文档，已删除文档仍可读取历史，恢复要求文档活动。`contentJson` 解析失败返回 `DOCUMENT_INVALID_INPUT`。
 - `changeSummary = null` 表示自动快照；非空表示初始 / 手动 / 恢复版本。
-- 自动快照：保存成功后，距最近自动快照 ≥ 10 分钟且内容与最近版本不同时写入；自动版本保留最近 20 个，非自动版本合计保留最近 50 个。
+- 自动快照间隔、自动/手动保留数量读取 `ui.history` 设置；缺省为 10 分钟、自动 20 个、手动 50 个。
+- `documents_history_stats` 返回全库与指定章节的版本数量与字节估算；`documentId` 省略时只统计全库。
+- `documents_history_cleanup` 只删除自动版本：`scope = document | olderThan | all`，每章最新一条版本始终保留，手动/恢复版本不受影响。`olderThan` 默认 30 天。
 - `documents_restore_version` 在同一事务内更新文档并插入新版本，`changeSummary` 为 `恢复自版本 N`；不覆盖历史。
 - 手动快照 / 恢复都要求 `baseRevision` 匹配。
-- 当前只提供版本摘要列表，不提供版本全文读取或行级 diff 命令；恢复前无法预览版本正文，属 W2。
+- 版本全文预览、与当前正文对比和安全恢复已实现；写作回放属 W2c。
 - 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_VERSION_NOT_FOUND`、`DOCUMENT_REVISION_CONFLICT`、`DOCUMENT_INVALID_INPUT`。
 
 #### Markdown 与资源
 
-| 命令 | 入参 | 返回 |
-|---|---|---|
-| `documents_read_markdown` | `{ path }` | `{ filename, text }` |
-| `documents_read_text` | `{ path }` | `{ filename, text }` |
-| `documents_export_markdown` | `{ input: { path, markdown } }` | `{ path, bytes }` |
-| `documents_export_text` | `{ input: { path, text } }` | `{ path, bytes }` |
+| 命令                               | 入参                                                                         | 返回                          |
+| ---------------------------------- | ---------------------------------------------------------------------------- | ----------------------------- |
+| `documents_read_markdown`          | `{ path }`                                                                   | `{ filename, text }`          |
+| `documents_read_text`              | `{ path }`                                                                   | `{ filename, text }`          |
+| `documents_export_markdown`        | `{ input: { path, markdown } }`                                              | `{ path, bytes }`             |
+| `documents_export_text`            | `{ input: { path, text } }`                                                  | `{ path, bytes }`             |
 | `documents_export_markdown_folder` | `{ input: { directory, folderName, files: Array<{ filename, markdown }> } }` | `{ directory, files, bytes }` |
-| `documents_upload_asset` | `{ input: { documentId, path } }` | `DocumentAsset` |
+| `documents_upload_asset`           | `{ input: { documentId, path } }`                                            | `DocumentAsset`               |
 
 约定：
 
@@ -559,6 +563,24 @@ interface DocumentVersionDetail {
   contentText: string
   wordCount: number
   createdAt: string
+}
+
+interface DocumentHistoryStats {
+  totalCount: number
+  totalBytes: number
+  autoCount: number
+  manualCount: number
+  documentCount: number
+  documentBytes: number
+  documentAutoCount: number
+  documentManualCount: number
+  oldestAt: string | null
+  newestAt: string | null
+}
+
+interface DocumentHistoryCleanupResult {
+  removed: number
+  freedBytes: number
 }
 
 interface DocumentAsset {
