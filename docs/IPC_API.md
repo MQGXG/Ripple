@@ -400,11 +400,13 @@
 |---|---|---|
 | `documents_create_version` | `{ input: { id, baseRevision, changeSummary? } }` | `DocumentVersionSummary` |
 | `documents_list_versions` | `{ documentId, limit? }` | `DocumentVersionSummary[]` |
+| `documents_get_version` | `{ input: { documentId, versionId } }` | `DocumentVersionDetail` |
 | `documents_restore_version` | `{ input: { id, versionId, baseRevision } }` | `DocumentDetail` |
 
 约定：
 
 - 创建文档时写入版本 1，`changeSummary` 为 `初始版本`。
+- `documents_get_version` 返回版本全文；版本必须属于指定文档，已删除文档仍可读取历史，恢复要求文档活动。`contentJson` 解析失败返回 `DOCUMENT_INVALID_INPUT`。
 - `changeSummary = null` 表示自动快照；非空表示初始 / 手动 / 恢复版本。
 - 自动快照：保存成功后，距最近自动快照 ≥ 10 分钟且内容与最近版本不同时写入；自动版本保留最近 20 个，非自动版本合计保留最近 50 个。
 - `documents_restore_version` 在同一事务内更新文档并插入新版本，`changeSummary` 为 `恢复自版本 N`；不覆盖历史。
@@ -544,6 +546,18 @@ interface DocumentVersionSummary {
   isAuto: boolean
   changeSummary: string | null
   preview: string
+  createdAt: string
+}
+
+interface DocumentVersionDetail {
+  id: string
+  documentId: string
+  versionNumber: number
+  isAuto: boolean
+  changeSummary: string | null
+  contentJson: Record<string, unknown>
+  contentText: string
+  wordCount: number
   createdAt: string
 }
 

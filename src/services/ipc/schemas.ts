@@ -164,6 +164,18 @@ export const DocumentSnapshotResultSchema = z.object({
   jsonPath: z.string().nullable(),
 })
 
+export const DocumentVersionDetailSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  versionNumber: z.number().int().positive(),
+  isAuto: z.boolean(),
+  changeSummary: z.string().nullable(),
+  contentJson: z.record(z.string(), z.unknown()),
+  contentText: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

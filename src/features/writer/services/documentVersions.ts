@@ -2,10 +2,15 @@ import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {
   DocumentDetailSchema,
+  DocumentVersionDetailSchema,
   DocumentVersionSummaryListSchema,
   DocumentVersionSummarySchema,
 } from '@/services/ipc/schemas'
-import type { DocumentDetail, DocumentVersionSummary } from '@/types/app'
+import type {
+  DocumentDetail,
+  DocumentVersionDetail,
+  DocumentVersionSummary,
+} from '@/types/app'
 
 export interface CreateDocumentVersionDraft {
   id: string
@@ -29,6 +34,17 @@ export async function listDocumentVersions(
   })
 
   return DocumentVersionSummaryListSchema.parse(raw)
+}
+
+export async function getDocumentVersion(
+  documentId: string,
+  versionId: string,
+): Promise<DocumentVersionDetail> {
+  const raw = await invokeCommand<unknown>(Commands.documentsGetVersion, {
+    input: { documentId, versionId },
+  })
+
+  return DocumentVersionDetailSchema.parse(raw)
 }
 
 export async function createDocumentVersion(

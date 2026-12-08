@@ -67,6 +67,7 @@ export const Commands = {
   documentsPurge: 'documents_purge',
   documentsCreateVersion: 'documents_create_version',
   documentsListVersions: 'documents_list_versions',
+  documentsGetVersion: 'documents_get_version',
   documentsRestoreVersion: 'documents_restore_version',
   documentsReadMarkdown: 'documents_read_markdown',
   documentsReadText: 'documents_read_text',

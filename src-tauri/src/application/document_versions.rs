@@ -50,6 +50,22 @@ impl<'a> DocumentVersionService<'a> {
             .await
     }
 
+    /// 读取版本全文；允许读取已删除文档的历史版本。
+    pub async fn get_detail(
+        &self,
+        document_id: &str,
+        version_id: &str,
+    ) -> Result<DocumentVersion, AppError> {
+        let document_id = normalize_id(document_id)?;
+        let version_id = normalize_id(version_id)?;
+
+        DocumentVersionRepository::new(self.pool)
+            .get(&version_id)
+            .await?
+            .filter(|version| version.document_id == document_id)
+            .ok_or_else(version_not_found)
+    }
+
     pub async fn create_manual(
         &self,
         input: CreateManualVersionInput,
@@ -354,6 +370,19 @@ mod tests {
 
         let list = service.list("doc-1", Some(10)).await.expect("list");
         assert_eq!(list.len(), 1);
+
+        let detail = service
+            .get_detail("doc-1", &snapshot.id)
+            .await
+            .expect("detail");
+        assert_eq!(detail.id, snapshot.id);
+        assert_eq!(detail.content_json, EMPTY_DOCUMENT_JSON);
+
+        let error = service
+            .get_detail("other-doc", &snapshot.id)
+            .await
+            .expect_err("wrong document");
+        assert_eq!(error.code(), "DOCUMENT_VERSION_NOT_FOUND");
 
         let restored = service
             .restore(RestoreVersionInput {

@@ -3,8 +3,8 @@ use serde_json::Value;
 
 use crate::application::document_snapshots::DocumentSnapshotResult;
 use crate::domain::document::{
-    Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
-    DocumentVersionSummary,
+    count_words, Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
+    DocumentVersion, DocumentVersionSummary,
 };
 use crate::error::AppError;
 
@@ -166,6 +166,43 @@ impl From<DocumentVersionSummary> for DocumentVersionSummaryDto {
             preview: summary.preview,
             created_at: summary.created_at,
         }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentVersionDetailDto {
+    pub id: String,
+    pub document_id: String,
+    pub version_number: i64,
+    pub is_auto: bool,
+    pub change_summary: Option<String>,
+    pub content_json: Value,
+    pub content_text: String,
+    pub word_count: i64,
+    pub created_at: String,
+}
+
+impl TryFrom<DocumentVersion> for DocumentVersionDetailDto {
+    type Error = AppError;
+
+    fn try_from(version: DocumentVersion) -> Result<Self, Self::Error> {
+        let content_json = serde_json::from_str(&version.content_json).map_err(|_| {
+            AppError::business("DOCUMENT_INVALID_INPUT", "版本内容已损坏，无法读取")
+        })?;
+        let word_count = count_words(&version.content_text);
+
+        Ok(Self {
+            id: version.id,
+            document_id: version.document_id,
+            version_number: version.version_number,
+            is_auto: version.change_summary.is_none(),
+            change_summary: version.change_summary,
+            content_json,
+            content_text: version.content_text,
+            word_count,
+            created_at: version.created_at,
+        })
     }
 }
 
@@ -348,6 +385,13 @@ pub struct RestoreDocumentVersionInputDto {
     pub id: String,
     pub version_id: String,
     pub base_revision: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetDocumentVersionInputDto {
+    pub document_id: String,
+    pub version_id: String,
 }
 
 #[derive(Deserialize)]

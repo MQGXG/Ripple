@@ -1,7 +1,7 @@
 # 章节历史与写作回放设计
 
 - 日期：2026-12-08
-- 状态：设计稿，待实施
+- 状态：设计稿，W2a 已实施，W2b / W2c 待实施
 - 范围：Windows 桌面（Tauri 2）
 - 相关文档：[WRITER.md](../WRITER.md)、[DATABASE.md](../DATABASE.md)、[IPC_API.md](../IPC_API.md)、[BACKUP.md](../BACKUP.md)、[FRONTEND.md](../FRONTEND.md)
 

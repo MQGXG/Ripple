@@ -4,7 +4,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
-import VersionHistoryPanel from '@/features/writer/components/VersionHistoryPanel.vue'
+import ChapterHistoryDialog from '@/features/writer/components/ChapterHistoryDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
@@ -35,6 +35,7 @@ import { convertWriterImportChapters } from '@/features/writer/services/writerIm
 import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
 import {
   createDocumentVersion,
+  getDocumentVersion,
   listDocumentVersions,
   restoreDocumentVersion,
 } from '@/features/writer/services/documentVersions'
@@ -46,7 +47,12 @@ import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { DocumentDetail, DocumentSummary, DocumentVersionSummary } from '@/types/app'
+import type {
+  DocumentDetail,
+  DocumentSummary,
+  DocumentVersionDetail,
+  DocumentVersionSummary,
+} from '@/types/app'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,6 +70,12 @@ const baseRevision = ref(0)
 const versionOpen = ref(false)
 const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
+const selectedVersion = ref<DocumentVersionSummary | null>(null)
+const versionDetail = ref<DocumentVersionDetail | null>(null)
+const versionDetailLoading = ref(false)
+const versionRestoring = ref(false)
+const versionError = ref<string | null>(null)
+let versionRequestId = 0
 const chapterExportOpen = ref(false)
 const chapterExportTarget = ref<DocumentSummary | null>(null)
 const chapterExportSaving = ref(false)
@@ -124,6 +136,9 @@ async function forceSnapshotCurrent() {
 }
 
 const documentId = computed(() => workspace.activeDocument.value?.id ?? null)
+const historyCurrentText = computed(
+  () => editor.value?.getText() ?? workspace.activeDocument.value?.contentText ?? '',
+)
 
 const typedWords = computed(() =>
   Math.max(0, liveWordCount.value - chapterBaseWords.value),
@@ -270,6 +285,7 @@ onBeforeRouteLeave(async () => {
 
 function syncActiveDocument() {
   const document = workspace.activeDocument.value
+  versionRequestId += 1
   autoSave.resetForDocument()
   actionError.value = null
 
@@ -281,6 +297,10 @@ function syncActiveDocument() {
     editor.value = null
     editorKey.value += 1
     versions.value = []
+    selectedVersion.value = null
+    versionDetail.value = null
+    versionDetailLoading.value = false
+    versionError.value = null
     liveWordCount.value = 0
     chapterBaseWords.value = 0
     return
@@ -292,6 +312,10 @@ function syncActiveDocument() {
   baseRevision.value = document.revision
   editorKey.value += 1
   versions.value = []
+  selectedVersion.value = null
+  versionDetail.value = null
+  versionDetailLoading.value = false
+  versionError.value = null
   liveWordCount.value = document.wordCount
   chapterBaseWords.value = document.wordCount
 
@@ -598,8 +622,15 @@ async function exportMarkdown() {
 }
 
 async function toggleVersions() {
+  if (!versionOpen.value) {
+    await commitTitle()
+    await autoSave.flush()
+  }
+
   versionOpen.value = !versionOpen.value
+
   if (versionOpen.value) {
+    versionError.value = null
     await loadVersions()
   }
 }
@@ -609,12 +640,44 @@ async function loadVersions() {
   if (!document) return
 
   versionsLoading.value = true
+  versionError.value = null
+
   try {
-    versions.value = await listDocumentVersions(document.id, 50)
+    const list = await listDocumentVersions(document.id, 100)
+    versions.value = list
+    const preferred = selectedVersion.value
+      ? list.find((version) => version.id === selectedVersion.value?.id)
+      : null
+    await selectVersion(preferred ?? list[0] ?? null)
   } catch (cause) {
-    actionError.value = toIpcError(cause).message
+    versionError.value = toIpcError(cause).message
   } finally {
     versionsLoading.value = false
+  }
+}
+
+async function selectVersion(version: DocumentVersionSummary | null) {
+  selectedVersion.value = version
+  versionDetail.value = null
+
+  if (!version) return
+
+  const document = workspace.activeDocument.value
+  if (!document) return
+
+  const current = ++versionRequestId
+  versionDetailLoading.value = true
+  versionError.value = null
+
+  try {
+    const detail = await getDocumentVersion(document.id, version.id)
+    if (current === versionRequestId) versionDetail.value = detail
+  } catch (cause) {
+    if (current === versionRequestId) {
+      versionError.value = toIpcError(cause).message
+    }
+  } finally {
+    if (current === versionRequestId) versionDetailLoading.value = false
   }
 }
 
@@ -625,7 +688,7 @@ async function createManualVersion() {
   await autoSave.flush()
 
   if (autoSave.isDirty.value) {
-    actionError.value = '当前内容尚未保存成功，已取消创建快照。'
+    versionError.value = '当前内容尚未保存成功，已取消创建快照。'
     return
   }
 
@@ -634,9 +697,10 @@ async function createManualVersion() {
       id: document.id,
       baseRevision: baseRevision.value,
     })
+    selectedVersion.value = null
     await loadVersions()
   } catch (cause) {
-    actionError.value = toIpcError(cause).message
+    versionError.value = toIpcError(cause).message
   }
 }
 
@@ -644,18 +708,27 @@ async function restoreVersion(version: DocumentVersionSummary) {
   const document = workspace.activeDocument.value
   if (!document) return
 
-  if (!window.confirm(`恢复到版本 v${version.versionNumber}？当前内容会生成一个新的恢复版本。`)) {
+  const label = version.isAuto ? '自动快照' : (version.changeSummary ?? '手动快照')
+  if (
+    !window.confirm(
+      `恢复到版本 v${version.versionNumber}（${label}）？\n\n将替换当前标题与正文。\n恢复前会保存当前正文的章节快照，并生成一个新的恢复版本。`,
+    )
+  ) {
     return
   }
 
   await autoSave.flush()
 
   if (autoSave.isDirty.value) {
-    actionError.value = '当前内容尚未保存成功，已取消恢复版本。'
+    versionError.value = '当前内容尚未保存成功，已取消恢复版本。'
     return
   }
 
+  versionRestoring.value = true
+  versionError.value = null
+
   try {
+    await forceSnapshotCurrent()
     const restored = await restoreDocumentVersion({
       id: document.id,
       versionId: version.id,
@@ -674,9 +747,12 @@ async function restoreVersion(version: DocumentVersionSummary) {
     }
     editorKey.value += 1
     autoSave.resetForDocument()
+    selectedVersion.value = null
     await loadVersions()
   } catch (cause) {
-    actionError.value = toIpcError(cause).message
+    versionError.value = toIpcError(cause).message
+  } finally {
+    versionRestoring.value = false
   }
 }
 
@@ -1078,14 +1154,20 @@ function sanitizeFilename(value: string): string {
             @close="settingsOpen = false"
           />
 
-          <VersionHistoryPanel
-            v-if="versionOpen && !focusMode"
+          <ChapterHistoryDialog
+            :open="versionOpen && !focusMode"
             :versions="versions"
             :loading="versionsLoading"
-            :current-revision="baseRevision"
+            :selected-version="selectedVersion"
+            :detail="versionDetail"
+            :detail-loading="versionDetailLoading"
+            :current-text="historyCurrentText"
+            :restoring="versionRestoring"
+            :error="versionError"
             @close="versionOpen = false"
             @refresh="loadVersions"
             @create="createManualVersion"
+            @select="selectVersion"
             @restore="restoreVersion"
           />
         </div>

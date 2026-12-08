@@ -14,8 +14,9 @@ use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFo
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
     DocumentSnapshotInputDto, DocumentSnapshotResultDto, DocumentSummaryDto, DocumentTreeItemDto,
-    DocumentVersionSummaryDto, DocumentWordTotalInputDto, ExportMarkdownFolderInputDto,
-    ExportMarkdownInputDto, ExportTextInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
+    DocumentVersionDetailDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
+    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
+    GetDocumentVersionInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
     MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
     RenameDocumentInputDto, ReorderDocumentsInputDto, RestoreDocumentVersionInputDto,
     UpdateDocumentInputDto, UploadDocumentAssetInputDto,
@@ -209,6 +210,18 @@ pub async fn documents_list_versions(
         .into_iter()
         .map(DocumentVersionSummaryDto::from)
         .collect())
+}
+
+#[tauri::command]
+pub async fn documents_get_version(
+    state: State<'_, AppState>,
+    input: GetDocumentVersionInputDto,
+) -> Result<DocumentVersionDetailDto, crate::error::AppError> {
+    let version = DocumentVersionService::new(&state.pool)
+        .get_detail(&input.document_id, &input.version_id)
+        .await?;
+
+    DocumentVersionDetailDto::try_from(version)
 }
 
 #[tauri::command]

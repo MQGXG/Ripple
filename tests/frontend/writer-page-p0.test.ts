@@ -66,6 +66,7 @@ vi.mock('@/features/writer/services/documentFolders', () => ({
 
 vi.mock('@/features/writer/services/documentVersions', () => ({
   createDocumentVersion: vi.fn(),
+  getDocumentVersion: vi.fn(),
   listDocumentVersions: vi.fn().mockResolvedValue([]),
   restoreDocumentVersion: vi.fn(),
 }))
@@ -183,7 +184,7 @@ async function mountPage() {
         WriterToolbar: WriterToolbarStub,
         WriterStatusBar: true,
         WriterSettingsPanel: true,
-        VersionHistoryPanel: true,
+        ChapterHistoryDialog: true,
       },
     },
   })

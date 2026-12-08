@@ -451,6 +451,18 @@ export interface DocumentSnapshotResult {
   jsonPath: string | null
 }
 
+export interface DocumentVersionDetail {
+  id: string
+  documentId: string
+  versionNumber: number
+  isAuto: boolean
+  changeSummary: string | null
+  contentJson: Record<string, unknown>
+  contentText: string
+  wordCount: number
+  createdAt: string
+}
+
 export interface WriterWork {
   id: string
   title: string

@@ -105,6 +105,7 @@ pub fn run() {
             commands::documents::documents_purge,
             commands::documents::documents_create_version,
             commands::documents::documents_list_versions,
+            commands::documents::documents_get_version,
             commands::documents::documents_restore_version,
             commands::documents::documents_read_markdown,
             commands::documents::documents_read_text,
