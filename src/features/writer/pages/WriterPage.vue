@@ -22,6 +22,8 @@ import {
 } from '@/features/writer/composables/useWriterWorkspace'
 import { uploadDocumentAsset } from '@/features/writer/services/documentAssets'
 import { createDocument, getDocumentWordTotal } from '@/features/writer/services/documents'
+import { snapshotDocument } from '@/features/writer/services/documentSnapshots'
+import { loadChapterSnapshotPreferences } from '@/features/settings/services/backupPreferences'
 import {
   prepareChapterExport,
   writeChapterExport,
@@ -44,7 +46,7 @@ import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { DocumentSummary, DocumentVersionSummary } from '@/types/app'
+import type { DocumentDetail, DocumentSummary, DocumentVersionSummary } from '@/types/app'
 
 const route = useRoute()
 const router = useRouter()
@@ -83,6 +85,43 @@ const liveWordCount = ref(0)
 const totalWordCount = ref<number | null>(null)
 let closeUnlisten: (() => void) | null = null
 let allowClose = false
+const lastSnapshotAt = new Map<string, number>()
+
+function maybeSnapshot(document: DocumentDetail) {
+  const preferences = loadChapterSnapshotPreferences()
+  if (!preferences.enabled) return
+
+  const now = Date.now()
+  const interval = preferences.intervalMinutes * 60_000
+  const last = lastSnapshotAt.get(document.id) ?? 0
+
+  if (now - last < interval) return
+
+  lastSnapshotAt.set(document.id, now)
+  void snapshotDocument(document.id, {
+    minIntervalSeconds: preferences.intervalMinutes * 60,
+    retention: preferences.retention,
+  }).catch((cause) => {
+    console.warn('章节快照失败', cause)
+  })
+}
+
+async function forceSnapshotCurrent() {
+  const id = documentId.value
+  if (!id) return
+
+  const preferences = loadChapterSnapshotPreferences()
+  if (!preferences.enabled) return
+
+  try {
+    await snapshotDocument(id, {
+      force: true,
+      retention: preferences.retention,
+    })
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  }
+}
 
 const documentId = computed(() => workspace.activeDocument.value?.id ?? null)
 
@@ -115,6 +154,7 @@ const autoSave = useWriterAutoSave({
     workspace.applySavedDocument({ ...document, title: confirmedTitle })
     baseRevision.value = document.revision
     savedTitle.value = confirmedTitle
+    maybeSnapshot(document)
 
     if (totalWordCount.value !== null) {
       totalWordCount.value += document.wordCount - previousWordCount
@@ -189,6 +229,7 @@ onMounted(async () => {
       event.preventDefault()
       await commitTitle()
       await autoSave.flush()
+      await forceSnapshotCurrent()
 
       const titleStillPending = title.value.trim() !== savedTitle.value
       if (!autoSave.isDirty.value && !titleStillPending) {
@@ -222,6 +263,7 @@ onBeforeUnmount(() => {
 onBeforeRouteLeave(async () => {
   await commitTitle()
   await autoSave.flush()
+  await forceSnapshotCurrent()
   if (!autoSave.isDirty.value && title.value.trim() === savedTitle.value) return true
   return window.confirm('文档尚未保存，仍要离开吗？')
 })
@@ -693,6 +735,7 @@ async function deleteCurrentDocument() {
     if (!confirmed) return
   }
 
+  await forceSnapshotCurrent()
   await workspace.deleteActiveDocument()
   await refreshTotalWords()
 }

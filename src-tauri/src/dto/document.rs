@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::application::document_snapshots::DocumentSnapshotResult;
 use crate::domain::document::{
     Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
     DocumentVersionSummary,
@@ -368,4 +369,44 @@ pub struct ExportMarkdownInputDto {
 pub struct ExportTextInputDto {
     pub path: String,
     pub text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentSnapshotInputDto {
+    pub id: String,
+    #[serde(default)]
+    pub force: bool,
+    #[serde(default = "default_snapshot_interval")]
+    pub min_interval_seconds: u64,
+    #[serde(default = "default_snapshot_retention")]
+    pub retention: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentSnapshotResultDto {
+    pub skipped: bool,
+    pub directory: Option<String>,
+    pub txt_path: Option<String>,
+    pub json_path: Option<String>,
+}
+
+impl From<DocumentSnapshotResult> for DocumentSnapshotResultDto {
+    fn from(result: DocumentSnapshotResult) -> Self {
+        Self {
+            skipped: result.skipped,
+            directory: result.directory,
+            txt_path: result.txt_path,
+            json_path: result.json_path,
+        }
+    }
+}
+
+fn default_snapshot_interval() -> u64 {
+    600
+}
+
+fn default_snapshot_retention() -> u32 {
+    20
 }

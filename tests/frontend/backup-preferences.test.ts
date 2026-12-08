@@ -30,6 +30,8 @@ describe('backupPreferences', () => {
     expect(preferences.enabled).toBe(false)
     expect(preferences.intervalMinutes).toBe(10)
     expect(preferences.retention).toBe(10)
+    expect(preferences.chapterSnapshotsEnabled).toBe(true)
+    expect(preferences.chapterSnapshotRetention).toBe(20)
   })
 
   it('会限制频率和保留份数范围', () => {
@@ -63,6 +65,9 @@ describe('backupPreferences', () => {
       intervalMinutes: 10,
       retention: 10,
       lastBackupAt: null,
+      chapterSnapshotsEnabled: true,
+      chapterSnapshotIntervalMinutes: 10,
+      chapterSnapshotRetention: 20,
     })
 
     expect(setSetting).toHaveBeenCalledWith(
@@ -73,6 +78,9 @@ describe('backupPreferences', () => {
         intervalMinutes: 10,
         retention: 10,
         lastBackupAt: null,
+        chapterSnapshotsEnabled: true,
+        chapterSnapshotIntervalMinutes: 10,
+        chapterSnapshotRetention: 20,
       }),
     )
   })

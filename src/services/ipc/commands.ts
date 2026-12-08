@@ -58,6 +58,7 @@ export const Commands = {
   documentsCreate: 'documents_create',
   documentsGet: 'documents_get',
   documentsUpdate: 'documents_update',
+  documentsSnapshot: 'documents_snapshot',
   documentsRename: 'documents_rename',
   documentsMove: 'documents_move',
   documentsReorder: 'documents_reorder',

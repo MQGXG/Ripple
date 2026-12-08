@@ -368,6 +368,7 @@
 | `documents_create` | `{ input: { workId?, title?, folderId?, contentJson? } }` | `DocumentDetail` |
 | `documents_get` | `{ id }` | `DocumentDetail` |
 | `documents_update` | `{ input: { id, baseRevision, contentJson } }` | `DocumentDetail` |
+| `documents_snapshot` | `{ input: { id, force?, minIntervalSeconds?, retention? } }` | `DocumentSnapshotResult` |
 | `documents_rename` | `{ input: { id, title } }` | `DocumentSummary` |
 | `documents_move` | `{ input: { id, folderId: string \| null } }` | `DocumentSummary` |
 | `documents_reorder` | `{ input: { workId, orderedIds: string[] } }` | `void` |
@@ -387,6 +388,7 @@
 - `documents_create` 的 `contentJson` 用于 Markdown 导入；省略时写入 `{ "type": "doc", "content": [] }`。
 - `content_text` 与 `word_count` 由服务端从 `contentJson` 派生，前端不传。
 - `documents_update` 使用 `baseRevision` 做乐观锁；成功后 `revision + 1`。旧 revision 返回 `DOCUMENT_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
+- `documents_snapshot` 把当前章节写入 `backups/chapters/<workId>/<documentId>/` 的 `.txt` 与 `.json`；`force` 忽略节流，`minIntervalSeconds` 默认 600，`retention` 默认 20，只清理该章旧快照。`skipped=true` 表示未到节流时间。
 - `documents_rename` / `documents_move` 只改元数据，不递增 `revision`。
 - `documents_delete` 只写 `deleted_at`；`documents_restore` 清除；`documents_purge` 要求文档已在回收站，彻底删除版本 / 资源行 / 文档行，并按引用计数清理物理文件。
 - 标题 1–200 字符，默认 `无标题文档`；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 200，最大 500。

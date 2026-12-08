@@ -96,6 +96,7 @@ pub fn run() {
             commands::documents::documents_create,
             commands::documents::documents_get,
             commands::documents::documents_update,
+            commands::documents::documents_snapshot,
             commands::documents::documents_rename,
             commands::documents::documents_move,
             commands::documents::documents_reorder,

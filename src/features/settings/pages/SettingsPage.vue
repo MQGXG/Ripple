@@ -371,6 +371,41 @@ onBeforeUnmount(() => {
                 @change="saveBackupSettings"
               />
             </label>
+
+            <label class="flex items-center gap-2 text-sm text-ink/70">
+              <input
+                v-model="backupPreferences.chapterSnapshotsEnabled"
+                type="checkbox"
+                class="accent-[var(--ripple-accent)]"
+                @change="saveBackupSettings"
+              />
+              章节快照
+            </label>
+
+            <label class="block">
+              <span class="text-xs text-ink/45">章节快照频率</span>
+              <select
+                v-model.number="backupPreferences.chapterSnapshotIntervalMinutes"
+                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                @change="saveBackupSettings"
+              >
+                <option v-for="item in backupIntervals" :key="item.value" :value="item.value">
+                  {{ item.label }}
+                </option>
+              </select>
+            </label>
+
+            <label class="block">
+              <span class="text-xs text-ink/45">章节快照保留</span>
+              <input
+                v-model.number="backupPreferences.chapterSnapshotRetention"
+                type="number"
+                min="1"
+                max="100"
+                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                @change="saveBackupSettings"
+              />
+            </label>
           </div>
 
           <div class="space-y-3">
@@ -396,6 +431,7 @@ onBeforeUnmount(() => {
 
             <p class="text-[11px] leading-relaxed text-ink/35">
               自动备份只在应用打开时运行；关闭期间错过的备份会在下次打开后补跑。
+              章节快照写入资料库 `backups/chapters/`，用于找回单章，不替代完整备份。
             </p>
           </div>
         </div>

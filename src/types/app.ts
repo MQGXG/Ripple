@@ -444,6 +444,13 @@ export interface SearchResult {
   documentId: string | null
 }
 
+export interface DocumentSnapshotResult {
+  skipped: boolean
+  directory: string | null
+  txtPath: string | null
+  jsonPath: string | null
+}
+
 export interface WriterWork {
   id: string
   title: string

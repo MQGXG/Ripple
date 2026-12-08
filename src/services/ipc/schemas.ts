@@ -157,6 +157,13 @@ export const SearchResultSchema = z.object({
 
 export const SearchResultListSchema = z.array(SearchResultSchema)
 
+export const DocumentSnapshotResultSchema = z.object({
+  skipped: z.boolean(),
+  directory: z.string().nullable(),
+  txtPath: z.string().nullable(),
+  jsonPath: z.string().nullable(),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

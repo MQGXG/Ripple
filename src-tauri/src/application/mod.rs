@@ -7,6 +7,7 @@ pub mod bookmarks;
 pub mod books;
 pub mod document_assets;
 pub mod document_folders;
+pub mod document_snapshots;
 pub mod document_versions;
 pub mod documents;
 pub mod documents_markdown;

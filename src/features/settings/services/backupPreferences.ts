@@ -6,6 +6,9 @@ export interface BackupPreferences {
   intervalMinutes: number
   retention: number
   lastBackupAt: string | null
+  chapterSnapshotsEnabled: boolean
+  chapterSnapshotIntervalMinutes: number
+  chapterSnapshotRetention: number
 }
 
 export const DEFAULT_BACKUP_INTERVAL_MINUTES = 10
@@ -33,6 +36,18 @@ export function normalizeBackupPreferences(
       ? Math.round(value.retention)
       : DEFAULT_BACKUP_RETENTION
 
+  const snapshotInterval =
+    typeof value.chapterSnapshotIntervalMinutes === 'number' &&
+    Number.isFinite(value.chapterSnapshotIntervalMinutes)
+      ? Math.round(value.chapterSnapshotIntervalMinutes)
+      : DEFAULT_BACKUP_INTERVAL_MINUTES
+
+  const snapshotRetention =
+    typeof value.chapterSnapshotRetention === 'number' &&
+    Number.isFinite(value.chapterSnapshotRetention)
+      ? Math.round(value.chapterSnapshotRetention)
+      : 20
+
   return {
     enabled: typeof value.enabled === 'boolean' ? value.enabled : false,
     directory,
@@ -42,6 +57,12 @@ export function normalizeBackupPreferences(
       typeof value.lastBackupAt === 'string' && value.lastBackupAt
         ? value.lastBackupAt
         : null,
+    chapterSnapshotsEnabled:
+      typeof value.chapterSnapshotsEnabled === 'boolean'
+        ? value.chapterSnapshotsEnabled
+        : true,
+    chapterSnapshotIntervalMinutes: Math.min(1440, Math.max(1, snapshotInterval)),
+    chapterSnapshotRetention: Math.min(100, Math.max(1, snapshotRetention)),
   }
 }
 
@@ -61,4 +82,18 @@ export function loadBackupPreferences(fallbackDirectory: string): BackupPreferen
 
 export function saveBackupPreferences(preferences: BackupPreferences): void {
   setSetting(SettingsKeys.backup, JSON.stringify(preferences))
+}
+
+export function loadChapterSnapshotPreferences(): {
+  enabled: boolean
+  intervalMinutes: number
+  retention: number
+} {
+  const preferences = loadBackupPreferences('')
+
+  return {
+    enabled: preferences.chapterSnapshotsEnabled,
+    intervalMinutes: preferences.chapterSnapshotIntervalMinutes,
+    retention: preferences.chapterSnapshotRetention,
+  }
 }

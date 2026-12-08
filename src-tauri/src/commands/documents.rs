@@ -2,6 +2,7 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::document_assets::{DocumentAssetService, UploadDocumentAssetInput};
+use crate::application::document_snapshots::{DocumentSnapshotInput, DocumentSnapshotService};
 use crate::application::document_versions::{
     CreateManualVersionInput, DocumentVersionService, RestoreVersionInput,
 };
@@ -12,12 +13,12 @@ use crate::application::documents::{
 use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
-    DocumentSummaryDto, DocumentTreeItemDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
-    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
-    ListDocumentTreeInputDto, ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto,
-    MarkdownFolderExportResultDto, MoveDocumentInputDto, RenameDocumentInputDto,
-    ReorderDocumentsInputDto, RestoreDocumentVersionInputDto, UpdateDocumentInputDto,
-    UploadDocumentAssetInputDto,
+    DocumentSnapshotInputDto, DocumentSnapshotResultDto, DocumentSummaryDto, DocumentTreeItemDto,
+    DocumentVersionSummaryDto, DocumentWordTotalInputDto, ExportMarkdownFolderInputDto,
+    ExportMarkdownInputDto, ExportTextInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
+    MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
+    RenameDocumentInputDto, ReorderDocumentsInputDto, RestoreDocumentVersionInputDto,
+    UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -308,4 +309,21 @@ pub async fn documents_upload_asset(
         .await?;
 
     Ok(DocumentAssetDto::from(asset))
+}
+
+#[tauri::command]
+pub async fn documents_snapshot(
+    state: State<'_, AppState>,
+    input: DocumentSnapshotInputDto,
+) -> Result<DocumentSnapshotResultDto, crate::error::AppError> {
+    let result = DocumentSnapshotService::new(&state.pool, &state.storage)
+        .snapshot(DocumentSnapshotInput {
+            document_id: input.id,
+            force: input.force,
+            min_interval_seconds: input.min_interval_seconds,
+            retention: input.retention,
+        })
+        .await?;
+
+    Ok(DocumentSnapshotResultDto::from(result))
 }
