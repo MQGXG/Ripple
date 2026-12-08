@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { getSetting, setSetting } = vi.hoisted(() => ({
@@ -67,7 +67,9 @@ describe('WriterSidebar 章节右键菜单', () => {
 
   it('右键章节后可以导出该章节', async () => {
     const wrapper = mountSidebar()
-    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    await wrapper
+      .findAll('[data-document-id]')[0]!
+      .trigger('contextmenu', { clientX: 20, clientY: 20 })
 
     expect(menuItem('打开')).toBeDefined()
     expect(menuItem('导出章节')).toBeDefined()
@@ -82,10 +84,14 @@ describe('WriterSidebar 章节右键菜单', () => {
 
   it('右键章节后可以重命名和删除', async () => {
     const wrapper = mountSidebar()
-    await wrapper.findAll('[data-document-id]')[1]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    await wrapper
+      .findAll('[data-document-id]')[1]!
+      .trigger('contextmenu', { clientX: 20, clientY: 20 })
     menuItem('重命名')?.click()
 
-    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    await wrapper
+      .findAll('[data-document-id]')[0]!
+      .trigger('contextmenu', { clientX: 20, clientY: 20 })
     menuItem('删除章节')?.click()
 
     expect(wrapper.emitted('renameDocument')?.[0]).toEqual([documents[1]])
@@ -95,9 +101,45 @@ describe('WriterSidebar 章节右键菜单', () => {
 
   it('回收站内不打开章节菜单', async () => {
     const wrapper = mountSidebar(true)
-    await wrapper.findAll('[data-document-id]')[0]!.trigger('contextmenu', { clientX: 20, clientY: 20 })
+    await wrapper
+      .findAll('[data-document-id]')[0]!
+      .trigger('contextmenu', { clientX: 20, clientY: 20 })
 
     expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('新建分卷使用浮层输入而不是原生 prompt', async () => {
+    const prompt = vi.spyOn(window, 'prompt')
+    const wrapper = mountSidebar()
+
+    await wrapper.get('[aria-label="更多"]').trigger('click')
+    const create = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '新建分卷',
+    )
+    expect(create).toBeDefined()
+
+    create!.click()
+    await flushPromises()
+
+    expect(prompt).not.toHaveBeenCalled()
+    const dialog = document.body.querySelector('[aria-label="新建分卷"]')
+    expect(dialog).not.toBeNull()
+
+    const input = dialog!.querySelector('input') as HTMLInputElement
+    input.value = '第二卷'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const confirm = Array.from(dialog!.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '确定',
+    )
+    confirm!.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('createFolder')?.[0]).toEqual(['第二卷', null])
+
+    prompt.mockRestore()
     wrapper.unmount()
   })
 })

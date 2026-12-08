@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
+import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import { useDragSort } from '@/composables/useDragSort'
 import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
@@ -46,6 +47,27 @@ const menuOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 const chapterMenu = useContextMenu()
 const chapterMenuTarget = ref<DocumentSummary | null>(null)
+
+interface FolderDialogState {
+  mode: 'create' | 'rename'
+  parentId: string | null
+  folder: DocumentFolder | null
+}
+
+const folderDialog = ref<FolderDialogState | null>(null)
+
+const folderDialogTitle = computed(() => {
+  const dialog = folderDialog.value
+  if (!dialog) return ''
+
+  if (dialog.mode === 'rename') {
+    return dialog.folder?.parentId ? '重命名文件夹' : '重命名分卷'
+  }
+
+  return dialog.parentId ? '新建子文件夹' : '新建分卷'
+})
+
+const folderDialogInitial = computed(() => folderDialog.value?.folder?.name ?? '')
 
 const chapterMenuItems: ContextMenuItem[] = [
   { id: 'open', label: '打开' },
@@ -188,19 +210,30 @@ function folderButtonClass(scope: FolderScope): string {
 
 function promptCreateFolder(parentId: string | null) {
   menuOpen.value = false
-  const name = window.prompt(parentId ? '新建子文件夹名称' : '新建文件夹名称')
-  if (!name?.trim()) return
-  emit('createFolder', name.trim(), parentId)
+  folderDialog.value = { mode: 'create', parentId, folder: null }
 }
 
 function promptRenameFolder(folder: DocumentFolder) {
-  const name = window.prompt('重命名文件夹', folder.name)
-  if (!name?.trim() || name.trim() === folder.name) return
-  emit('renameFolder', folder.id, name.trim())
+  folderDialog.value = { mode: 'rename', parentId: folder.parentId, folder }
+}
+
+function submitFolder(name: string) {
+  const dialog = folderDialog.value
+  folderDialog.value = null
+  if (!dialog) return
+
+  if (dialog.mode === 'create') {
+    emit('createFolder', name, dialog.parentId)
+    return
+  }
+
+  if (!dialog.folder || name === dialog.folder.name) return
+  emit('renameFolder', dialog.folder.id, name)
 }
 
 function confirmDeleteFolder(folder: DocumentFolder) {
-  if (window.confirm(`删除文件夹「${folder.name}」？其中的文档会移动到未分组。`)) {
+  const label = folder.parentId ? '文件夹' : '分卷'
+  if (window.confirm(`删除${label}「${folder.name}」？其中的文档会移动到未分组。`)) {
     emit('deleteFolder', folder.id)
   }
 }
@@ -333,7 +366,7 @@ function onChapterMenuSelect(id: string) {
           class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
           @click="promptCreateFolder(null)"
         >
-          新建文件夹
+          新建分卷
         </button>
         <button
           type="button"
@@ -411,7 +444,7 @@ function onChapterMenuSelect(id: string) {
               <button
                 type="button"
                 class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
-                title="删除文件夹"
+                :title="folder.parentId ? '删除文件夹' : '删除分卷'"
                 @click.stop="confirmDeleteFolder(folder)"
               >
                 ×
@@ -441,7 +474,9 @@ function onChapterMenuSelect(id: string) {
     >
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
-        {{ showTrash ? '回收站为空。' : searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。' }}
+        {{
+          showTrash ? '回收站为空。' : searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。'
+        }}
       </div>
       <ul v-else class="relative" :style="{ height: `${totalHeight}px` }">
         <li
@@ -515,6 +550,15 @@ function onChapterMenuSelect(id: string) {
       :width="144"
       @select="onChapterMenuSelect"
       @close="chapterMenu.close"
+    />
+
+    <TextPromptDialog
+      :open="folderDialog !== null"
+      :title="folderDialogTitle"
+      :initial-value="folderDialogInitial"
+      :placeholder="folderDialogTitle"
+      @confirm="submitFolder"
+      @close="folderDialog = null"
     />
   </aside>
 </template>

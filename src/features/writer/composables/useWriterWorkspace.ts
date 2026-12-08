@@ -19,12 +19,7 @@ import {
   renameDocumentFolder,
 } from '@/features/writer/services/documentFolders'
 import { toIpcError } from '@/services/ipc/invoke'
-import type {
-  DocumentDetail,
-  DocumentFolder,
-  DocumentSummary,
-  DocumentTreeItem,
-} from '@/types/app'
+import type { DocumentDetail, DocumentFolder, DocumentSummary, DocumentTreeItem } from '@/types/app'
 
 export type FolderScope = 'all' | 'ungrouped' | string
 
@@ -103,10 +98,7 @@ export function useWriterWorkspace(workId: string) {
   }
 
   /** 打开章节；传入作品 ID 时拒绝跨作品打开，避免搜索结果越界。 */
-  async function openDocumentInWork(
-    id: string,
-    expectedWorkId?: string,
-  ): Promise<boolean> {
+  async function openDocumentInWork(id: string, expectedWorkId?: string): Promise<boolean> {
     loading.value = true
     error.value = null
 
@@ -165,6 +157,16 @@ export function useWriterWorkspace(workId: string) {
       error.value = toIpcError(cause).message
       return false
     }
+  }
+
+  /** 本地预览当前文档的标题/字数，不写库；用于输入时即时同步左侧列表。 */
+  function previewActiveDocument(patch: { title?: string; wordCount?: number }) {
+    const active = activeDocument.value
+    if (!active) return
+
+    const next = { ...active, ...patch }
+    activeDocument.value = next
+    replaceSummary(summaryFromDetail(next))
   }
 
   async function moveDocumentToFolder(id: string, folderId: string | null) {
@@ -300,6 +302,7 @@ export function useWriterWorkspace(workId: string) {
     createNewDocument,
     renameActiveDocument,
     renameDocumentById,
+    previewActiveDocument,
     moveDocumentToFolder,
     reorderDocumentList,
     deleteActiveDocument,
@@ -313,10 +316,7 @@ export function useWriterWorkspace(workId: string) {
   }
 }
 
-function filterByFolder(
-  documents: DocumentSummary[],
-  scope: FolderScope,
-): DocumentSummary[] {
+function filterByFolder(documents: DocumentSummary[], scope: FolderScope): DocumentSummary[] {
   if (scope === 'all') return documents
   if (scope === 'ungrouped') return documents.filter((document) => document.folderId === null)
   return documents.filter((document) => document.folderId === scope)
@@ -325,9 +325,7 @@ function filterByFolder(
 function filterByQuery(documents: DocumentSummary[], query: string): DocumentSummary[] {
   const keyword = query.trim().toLocaleLowerCase('zh-CN')
   if (!keyword) return documents
-  return documents.filter((document) =>
-    document.title.toLocaleLowerCase('zh-CN').includes(keyword),
-  )
+  return documents.filter((document) => document.title.toLocaleLowerCase('zh-CN').includes(keyword))
 }
 
 function treeItemToSummary(item: DocumentTreeItem): DocumentSummary {

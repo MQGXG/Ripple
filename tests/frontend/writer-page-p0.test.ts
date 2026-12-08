@@ -159,6 +159,9 @@ const editorAdapter = {
 
 const WriterSidebarStub = defineComponent({
   name: 'WriterSidebar',
+  props: {
+    documents: { type: Array, default: () => [] },
+  },
   emits: ['open-document', 'select-folder', 'set-trash'],
   template: '<div />',
 })
@@ -252,5 +255,19 @@ describe('WriterPage P0 行为', () => {
     expect(updateDocument.mock.invocationCallOrder[0]).toBeLessThan(
       deleteDocument.mock.invocationCallOrder[0],
     )
+  })
+
+  it('修改标题时左侧列表即时同步', async () => {
+    wrapper = await mountPage()
+    await openChapter(wrapper)
+
+    await wrapper.get('input.writer-chapter-title').setValue('即时标题')
+    await flushPromises()
+
+    const documents = wrapper.findComponent(WriterSidebarStub).props('documents') as Array<{
+      id: string
+      title: string
+    }>
+    expect(documents.find((item) => item.id === 'doc-1')?.title).toBe('即时标题')
   })
 })

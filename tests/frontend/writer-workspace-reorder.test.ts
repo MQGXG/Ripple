@@ -30,7 +30,7 @@ vi.mock('@/features/writer/services/documentFolders', () => ({
 }))
 
 import { useWriterWorkspace } from '@/features/writer/composables/useWriterWorkspace'
-import type { DocumentSummary, DocumentTreeItem } from '@/types/app'
+import type { DocumentDetail, DocumentSummary, DocumentTreeItem } from '@/types/app'
 
 function treeItem(
   id: string,
@@ -59,12 +59,17 @@ function summary(id: string, sortOrder: number): DocumentSummary {
   }
 }
 
+function detail(id: string, title: string): DocumentDetail {
+  return {
+    ...summary(id, 0),
+    title,
+    contentJson: {},
+    contentText: '',
+  }
+}
+
 async function setupWorkspace() {
-  listDocumentTree.mockResolvedValue([
-    treeItem('a', 0),
-    treeItem('b', 1),
-    treeItem('c', 2),
-  ])
+  listDocumentTree.mockResolvedValue([treeItem('a', 0), treeItem('b', 1), treeItem('c', 2)])
   listDocuments.mockResolvedValue([])
   listDocumentFolders.mockResolvedValue([])
 
@@ -111,6 +116,20 @@ describe('useWriterWorkspace 章节排序', () => {
     expect(reorderDocuments).not.toHaveBeenCalled()
     expect(workspace.documents.value.map((document) => document.id)).toEqual(['a', 'b', 'c'])
   })
+
+  it('本地预览标题和字数会即时同步到列表', async () => {
+    const workspace = await setupWorkspace()
+    workspace.applySavedDocument(detail('a', '旧标题'))
+
+    workspace.previewActiveDocument({ title: '新标题', wordCount: 42 })
+
+    expect(workspace.activeDocument.value?.title).toBe('新标题')
+    expect(workspace.activeDocument.value?.wordCount).toBe(42)
+
+    const item = workspace.documents.value.find((document) => document.id === 'a')
+    expect(item?.title).toBe('新标题')
+    expect(item?.wordCount).toBe(42)
+  })
 })
 
 describe('useWriterWorkspace 长目录与搜索', () => {
@@ -122,10 +141,7 @@ describe('useWriterWorkspace 长目录与搜索', () => {
   })
 
   it('活动章节使用轻量目录，按文件夹过滤', async () => {
-    listDocumentTree.mockResolvedValue([
-      treeItem('a', 0, 'folder-1'),
-      treeItem('b', 1, 'folder-2'),
-    ])
+    listDocumentTree.mockResolvedValue([treeItem('a', 0, 'folder-1'), treeItem('b', 1, 'folder-2')])
     listDocuments.mockResolvedValue([])
     listDocumentFolders.mockResolvedValue([])
 

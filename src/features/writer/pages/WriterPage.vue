@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
 import ChapterHistoryDialog from '@/features/writer/components/ChapterHistoryDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
@@ -40,9 +41,7 @@ import {
   restoreDocumentVersion,
 } from '@/features/writer/services/documentVersions'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
-import {
-  serializeDocumentToMarkdown,
-} from '@/features/writer/services/editor/markdownConversion'
+import { serializeDocumentToMarkdown } from '@/features/writer/services/editor/markdownConversion'
 import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
@@ -76,10 +75,14 @@ const versionDetailLoading = ref(false)
 const versionRestoring = ref(false)
 const versionError = ref<string | null>(null)
 let versionRequestId = 0
+let wordPreviewTimer: ReturnType<typeof setTimeout> | null = null
 const chapterExportOpen = ref(false)
 const chapterExportTarget = ref<DocumentSummary | null>(null)
 const chapterExportSaving = ref(false)
 const chapterExportError = ref<string | null>(null)
+const renameDialogOpen = ref(false)
+const renameTarget = ref<DocumentSummary | null>(null)
+const renameInitialTitle = ref('')
 const actionError = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
@@ -140,21 +143,15 @@ const historyCurrentText = computed(
   () => editor.value?.getText() ?? workspace.activeDocument.value?.contentText ?? '',
 )
 
-const typedWords = computed(() =>
-  Math.max(0, liveWordCount.value - chapterBaseWords.value),
-)
+const typedWords = computed(() => Math.max(0, liveWordCount.value - chapterBaseWords.value))
 const elapsedSeconds = computed(() =>
   Math.max(0, Math.floor((now.value.getTime() - sessionStart) / 1000)),
 )
 const elapsedLabel = computed(() => formatDuration(elapsedSeconds.value))
 const wordSpeed = computed(() =>
-  elapsedSeconds.value < 3
-    ? 0
-    : Math.round(typedWords.value / (elapsedSeconds.value / 3600)),
+  elapsedSeconds.value < 3 ? 0 : Math.round(typedWords.value / (elapsedSeconds.value / 3600)),
 )
-const currentTimeLabel = computed(() =>
-  now.value.toLocaleString('zh-CN', { hour12: false }),
-)
+const currentTimeLabel = computed(() => now.value.toLocaleString('zh-CN', { hour12: false }))
 
 const autoSave = useWriterAutoSave({
   documentId,
@@ -162,13 +159,13 @@ const autoSave = useWriterAutoSave({
   getContent: () =>
     (editor.value?.getJSON() as unknown as Record<string, unknown> | undefined) ?? null,
   onSaved: (document) => {
-    const previousWordCount =
-      workspace.activeDocument.value?.wordCount ?? document.wordCount
-    // 标题重命名可能晚于正文保存返回，避免旧响应把标题回滚。
-    const confirmedTitle = savedTitle.value || document.title
-    workspace.applySavedDocument({ ...document, title: confirmedTitle })
+    const previousWordCount = workspace.activeDocument.value?.wordCount ?? document.wordCount
+    // 标题重命名可能晚于正文保存返回；正在输入的标题优先展示，但不当作已保存。
+    const pendingTitle = titleDocumentId.value === document.id ? title.value.trim() : ''
+    const displayTitle = pendingTitle || savedTitle.value || document.title
+    workspace.applySavedDocument({ ...document, title: displayTitle })
     baseRevision.value = document.revision
-    savedTitle.value = confirmedTitle
+    if (!pendingTitle) savedTitle.value = displayTitle
     maybeSnapshot(document)
 
     if (totalWordCount.value !== null) {
@@ -254,9 +251,7 @@ onMounted(async () => {
       }
 
       // 保存失败：给用户一次明确选择，取消后回到编辑器继续处理。
-      const discard = window.confirm(
-        '文档尚未保存成功，仍要关闭吗？选择“取消”可返回继续编辑。',
-      )
+      const discard = window.confirm('文档尚未保存成功，仍要关闭吗？选择“取消”可返回继续编辑。')
       if (discard) {
         allowClose = true
         await getCurrentWindow().close()
@@ -269,6 +264,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWriterKeydown)
+  clearWordPreviewTimer()
   if (clockTimer !== null) window.clearInterval(clockTimer)
   clockTimer = null
   autoSave.dispose()
@@ -286,6 +282,7 @@ onBeforeRouteLeave(async () => {
 function syncActiveDocument() {
   const document = workspace.activeDocument.value
   versionRequestId += 1
+  clearWordPreviewTimer()
   autoSave.resetForDocument()
   actionError.value = null
 
@@ -337,9 +334,7 @@ async function ensureSavedBeforeChange(): Promise<boolean> {
 
   if (!autoSave.isDirty.value) return true
 
-  return window.confirm(
-    '当前文档尚未保存成功，继续操作会丢失未保存的修改。仍要继续吗？',
-  )
+  return window.confirm('当前文档尚未保存成功，继续操作会丢失未保存的修改。仍要继续吗？')
 }
 
 async function onSelectFolder(scope: FolderScope) {
@@ -382,6 +377,30 @@ function onEditorReady(adapter: EditorAdapter) {
 function onEditorUpdate() {
   autoSave.markDirty()
   liveWordCount.value = countWords(editor.value?.getText() ?? '')
+
+  // 列表字数按 300ms 节流预览，避免每次按键都过滤整份目录。
+  if (wordPreviewTimer === null) {
+    wordPreviewTimer = setTimeout(() => {
+      wordPreviewTimer = null
+      workspace.previewActiveDocument({ wordCount: liveWordCount.value })
+    }, 300)
+  }
+}
+
+function clearWordPreviewTimer() {
+  if (wordPreviewTimer !== null) {
+    clearTimeout(wordPreviewTimer)
+    wordPreviewTimer = null
+  }
+}
+
+function onTitleInput() {
+  const document = workspace.activeDocument.value
+  if (!document || titleDocumentId.value !== document.id) return
+
+  workspace.previewActiveDocument({
+    title: title.value.trim() || savedTitle.value || document.title,
+  })
 }
 
 function onEditorBlur() {
@@ -558,10 +577,7 @@ async function importChapters() {
 
     if (converted.warnings.length > 0) {
       const details = converted.warnings.slice(0, 10).join('\n')
-      const more =
-        converted.warnings.length > 10
-          ? `\n…共 ${converted.warnings.length} 条提示`
-          : ''
+      const more = converted.warnings.length > 10 ? `\n…共 ${converted.warnings.length} 条提示` : ''
       const confirmed = window.confirm(
         `以下内容可能无法完整导入：\n\n${details}${more}\n\n继续导入？`,
       )
@@ -832,10 +848,7 @@ function closeChapterExport() {
   chapterExportOpen.value = false
 }
 
-async function confirmChapterExport(payload: {
-  filename: string
-  format: ChapterExportFormat
-}) {
+async function confirmChapterExport(payload: { filename: string; format: ChapterExportFormat }) {
   const target = chapterExportTarget.value
   if (!target || chapterExportSaving.value) return
 
@@ -895,11 +908,20 @@ async function onRenameDocument(document: DocumentSummary) {
     workspace.activeDocument.value?.id === document.id
       ? workspace.activeDocument.value.title
       : document.title
-  const next = window.prompt('重命名章节', currentTitle)
-  if (!next) return
+
+  renameTarget.value = document
+  renameInitialTitle.value = currentTitle
+  renameDialogOpen.value = true
+}
+
+async function submitRename(next: string) {
+  const document = renameTarget.value
+  renameDialogOpen.value = false
+  renameTarget.value = null
+  if (!document) return
 
   const titleText = next.trim()
-  if (!titleText || titleText === currentTitle) return
+  if (!titleText || titleText === renameInitialTitle.value) return
 
   const saved = await workspace.renameDocumentById(document.id, titleText)
 
@@ -907,6 +929,11 @@ async function onRenameDocument(document: DocumentSummary) {
     title.value = titleText
     savedTitle.value = titleText
   }
+}
+
+function closeRenameDialog() {
+  renameDialogOpen.value = false
+  renameTarget.value = null
 }
 
 /** 右键菜单：删除非当前章节；当前章节复用已有的保存保护流程。 */
@@ -1022,10 +1049,7 @@ function sanitizeFilename(value: string): string {
             >
               ☰ 目录
             </button>
-            <span
-              class="max-w-40 truncate text-[11px] font-medium text-ink/70"
-              :title="workTitle"
-            >
+            <span class="max-w-40 truncate text-[11px] font-medium text-ink/70" :title="workTitle">
               {{ workTitle }}
             </span>
             <span class="mx-1 h-4 w-px shrink-0 bg-line" />
@@ -1039,11 +1063,7 @@ function sanitizeFilename(value: string): string {
               @change="onMoveChange"
             >
               <option value="">未分组</option>
-              <option
-                v-for="folder in workspace.folders.value"
-                :key="folder.id"
-                :value="folder.id"
-              >
+              <option v-for="folder in workspace.folders.value" :key="folder.id" :value="folder.id">
                 {{ folder.name }}
               </option>
             </select>
@@ -1127,6 +1147,7 @@ function sanitizeFilename(value: string): string {
                 type="text"
                 class="writer-chapter-title"
                 placeholder="无标题文档"
+                @input="onTitleInput"
                 @keydown.enter.prevent="commitTitle"
                 @blur="commitTitle"
               />
@@ -1170,6 +1191,15 @@ function sanitizeFilename(value: string): string {
             @create="createManualVersion"
             @select="selectVersion"
             @restore="restoreVersion"
+          />
+
+          <TextPromptDialog
+            :open="renameDialogOpen"
+            title="重命名章节"
+            :initial-value="renameInitialTitle"
+            placeholder="章节标题"
+            @confirm="submitRename"
+            @close="closeRenameDialog"
           />
         </div>
 
