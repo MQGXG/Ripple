@@ -36,6 +36,8 @@ AppShell
 
 主侧栏支持三种状态：展开（完整文字与图标）、收起（64px 图标栏）、隐藏（内容全宽，左侧浮动按钮恢复）。状态写入 `localStorage` 的 `ripple.shell.sidebar`，刷新后保留；图标使用 `AppNavIcon`，颜色跟随当前主题与皮肤。
 
+主窗口使用 32px 自绘标题栏 `WindowTitleBar`（品牌 + 最小化 / 最大化 / 关闭），颜色只取语义 token；拖动与双击最大化走 `data-tauri-drag-region="deep"`，窗口操作走 `src/platform/window` 的 Tauri API，浏览器开发模式不渲染。独立阅读窗与伴读窗保留 Rust 侧原生标题栏。
+
 书库页支持：
 
 - 网格 / 列表视图切换，分别写入 `ripple.library.view`。

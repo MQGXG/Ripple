@@ -31,7 +31,8 @@
 | 文件对话框           | 选择导入文件 / 备份目录 | 是                           |
 | 应用数据目录         | 定位资料库              | 是                           |
 | 自定义资源协议       | 读取托管 EPUB / PDF / 文档图片 | 是（scope 限资料库）         |
-| 窗口主题             | 原生标题栏跟随应用主题  | 是                           |
+| 窗口主题             | 独立阅读窗标题栏跟随应用主题 | 是                       |
+| 窗口控制             | 主窗口最小化 / 最大化 / 关闭与拖动 | 是（仅主窗口 main）     |
 | 窗口全屏             | 阅读页进入 / 退出全屏   | 是（仅 set / is fullscreen） |
 | 打开外部链接         | 打开帮助与官网          | 是                           |
 | Shell / 任意文件系统 | —                       | 否                           |
@@ -40,7 +41,7 @@
 
 ### 窗口与 WebView 行为
 
-- 原生标题栏通过 `core:window:allow-set-theme` 与应用浅色/深色主题同步。
+- 主窗口标题栏由前端自绘，颜色跟随语义 token；独立阅读窗通过 `core:window:allow-set-theme` 与应用浅色/深色主题同步。主窗口额外开放 `allow-minimize`、`allow-toggle-maximize`、`allow-close` 与 `allow-start-dragging`，只作用于 `main` 窗口。
 - 阅读页全屏只开放 `core:window:allow-is-fullscreen` 与 `core:window:allow-set-fullscreen`，离开阅读页时退出全屏。
 - 应用页面与 EPUB iframe 都阻止默认 `contextmenu`，避免 WebView2 的刷新、打印、检查菜单。
 - F12 / Ctrl+Shift+I 只在开发模式可用；生产构建默认不启用 devtools。

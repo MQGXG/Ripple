@@ -37,6 +37,7 @@ V1 的产品目标是先把 Windows 桌面单机工作流做稳定，不是多�
 | 多窗口 / 独立阅读窗 | `src-tauri/src/commands/reader_window.rs`、`readerWindows.ts` | 移动端没有对应多窗口模型，需要降级为单窗口页面 |
 | 伴读窗 | `reader_window.rs` 的 `reader-float` | 置顶、无边框、跳过任务栏是桌面能力 |
 | 全局快捷键 | `src/app/composables/useGlobalHotkeys.ts` | `tauri-plugin-global-shortcut` 是桌面能力 |
+| 自绘窗口标题栏 | `src/app/components/WindowTitleBar.vue`、`tauri.conf.json` 的 `decorations: false` | 无边框窗口与自定义窗口控件是桌面能力；移动端使用系统标题栏 |
 | 窗口置顶 / 跳过任务栏 | capabilities 与伴读窗构建参数 | 移动端不可用 |
 | 本地任意文件路径访问 | 文件导入、封面、背景图 | 浏览器与移动端文件权限模型不同 |
 | `http://asset.localhost` 资源协议 | `src/services/ipc/assets.ts` | macOS / Linux 通常使用 `asset://localhost`，必须改用 `convertFileSrc` 或平台适配函数 |
@@ -47,6 +48,7 @@ V1 的产品目标是先把 Windows 桌面单机工作流做稳定，不是多�
 - `src/services/ipc/assets.ts` 写死 Windows / Android 形式的 asset URL。
 - `src-tauri/src/commands/reader_window.rs` 使用 `WebviewWindowBuilder`、多窗口、`tauri::Wry`、WebView2 参数。
 - `src-tauri/capabilities/*.json` 使用 `desktop-schema.json`，包含桌面窗口与全局快捷键权限。
+- 主窗口 `decorations: false`，标题栏由前端自绘：拖动、双击最大化、最小化 / 最大化 / 关闭走 Tauri 窗口 API；Windows 11 悬停最大化按钮的贴靠布局不可用，拖拽贴边仍可用。
 - `src-tauri/gen/` 只有 `schemas`，没有 `apple/`、`android/` 或平台专用 Tauri 配置。
 - 前端 Tauri 能力已集中到 `src/platform/`（window / events / dialog / shortcuts）；当前仍是桌面实现的再导出，跨平台时替换该层即可。
 

@@ -7,6 +7,8 @@ import { useAppearance } from '@/theme/useAppearance'
 import { useCompanionWindow } from '@/app/composables/useCompanionWindow'
 import { useGlobalHotkeys } from '@/app/composables/useGlobalHotkeys'
 import { useAutoBackup } from '@/app/composables/useAutoBackup'
+import WindowTitleBar from '@/app/components/WindowTitleBar.vue'
+import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
 const router = useRouter()
@@ -22,6 +24,9 @@ const {
   start: startCompanionWindow,
   cleanup: cleanupCompanionWindow,
 } = useCompanionWindow({ router })
+
+// 只有主窗口使用自绘标题栏；独立阅读窗和伴读窗由 Rust 侧创建，保留各自边框。
+const showTitleBar = !detached && isTauriRuntime()
 
 const { registerHotkey, unregisterHotkey } = useGlobalHotkeys({
   enabled: !companion && !detached,
@@ -84,130 +89,136 @@ const utilities = [
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-canvas text-ink" :style="backgroundStyle">
-    <button
-      v-if="!detached && hidden && !writerEditorActive"
-      type="button"
-      class="fixed left-0 top-1/2 z-40 -translate-y-1/2 rounded-r-md border border-l-0 border-line bg-canvas px-1.5 py-3 text-ink/45 shadow-sm transition hover:bg-surface-muted hover:text-ink"
-      title="显示侧栏"
-      aria-label="显示侧栏"
-      @click="sidebarState = 'expanded'"
-    >
-      <AppNavIcon name="show" />
-    </button>
+  <div class="flex h-screen flex-col overflow-hidden bg-canvas text-ink" :style="backgroundStyle">
+    <WindowTitleBar v-if="showTitleBar" />
 
-    <aside
-      v-if="!detached && !hidden && !writerEditorActive"
-      class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-200"
-      :class="collapsed ? 'w-16 px-2' : 'w-56 px-3'"
-      :style="sidebarStyle"
-    >
-      <RouterLink
-        to="/"
-        class="mb-6 block rounded-md transition hover:bg-surface-muted"
-        :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'px-2 py-1'"
-        title="Ripple 观澜"
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <button
+        v-if="!detached && hidden && !writerEditorActive"
+        type="button"
+        class="fixed left-0 top-1/2 z-40 -translate-y-1/2 rounded-r-md border border-l-0 border-line bg-canvas px-1.5 py-3 text-ink/45 shadow-sm transition hover:bg-surface-muted hover:text-ink"
+        title="显示侧栏"
+        aria-label="显示侧栏"
+        @click="sidebarState = 'expanded'"
       >
-        <img
-          v-if="collapsed"
-          :src="logoUrl"
-          alt="Ripple 观澜"
-          class="h-8 w-8 rounded-md object-cover"
-        />
-        <div v-else class="flex items-center gap-2">
-          <img :src="logoUrl" alt="" class="h-8 w-8 shrink-0 rounded-md object-cover" />
-          <div class="min-w-0">
-            <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
-            <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
-          </div>
-        </div>
-      </RouterLink>
+        <AppNavIcon name="show" />
+      </button>
 
-      <nav class="space-y-1">
+      <aside
+        v-if="!detached && !hidden && !writerEditorActive"
+        class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-200"
+        :class="collapsed ? 'w-16 px-2' : 'w-56 px-3'"
+        :style="sidebarStyle"
+      >
         <RouterLink
-          v-for="item in navigation"
-          :key="item.to"
-          :to="item.to"
-          :title="item.label"
-          class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
-          :class="[
-            collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2',
-            { 'bg-surface-muted text-ink': item.to === '/writer' && writerSectionActive },
-          ]"
-          exact-active-class="bg-surface-muted text-ink"
+          to="/"
+          class="mb-6 block rounded-md transition hover:bg-surface-muted"
+          :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'px-2 py-1'"
+          title="Ripple 观澜"
         >
-          <AppNavIcon :name="item.icon" />
-          <span v-if="!collapsed">{{ item.label }}</span>
+          <img
+            v-if="collapsed"
+            :src="logoUrl"
+            alt="Ripple 观澜"
+            class="h-8 w-8 rounded-md object-cover"
+          />
+          <div v-else class="flex items-center gap-2">
+            <img :src="logoUrl" alt="" class="h-8 w-8 shrink-0 rounded-md object-cover" />
+            <div class="min-w-0">
+              <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
+              <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
+            </div>
+          </div>
         </RouterLink>
-      </nav>
 
-      <div class="mt-6 border-t border-line pt-4">
         <nav class="space-y-1">
           <RouterLink
-            v-for="item in utilities"
+            v-for="item in navigation"
             :key="item.to"
             :to="item.to"
             :title="item.label"
             class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
-            :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
+            :class="[
+              collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2',
+              { 'bg-surface-muted text-ink': item.to === '/writer' && writerSectionActive },
+            ]"
             exact-active-class="bg-surface-muted text-ink"
           >
             <AppNavIcon :name="item.icon" />
             <span v-if="!collapsed">{{ item.label }}</span>
           </RouterLink>
         </nav>
-      </div>
 
-      <RouterLink
-        to="/zhiwei"
-        :title="collapsed ? '知微' : undefined"
-        class="mt-8 rounded-md text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
-        :class="collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'block px-2 py-2'"
-      >
-        <template v-if="collapsed">
-          <AppNavIcon name="zhiwei" />
-        </template>
-        <template v-else>知微 · 精读与笔记 →</template>
-      </RouterLink>
+        <div class="mt-6 border-t border-line pt-4">
+          <nav class="space-y-1">
+            <RouterLink
+              v-for="item in utilities"
+              :key="item.to"
+              :to="item.to"
+              :title="item.label"
+              class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+              :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
+              exact-active-class="bg-surface-muted text-ink"
+            >
+              <AppNavIcon :name="item.icon" />
+              <span v-if="!collapsed">{{ item.label }}</span>
+            </RouterLink>
+          </nav>
+        </div>
 
-      <div
-        class="mt-auto flex items-center gap-1 border-t border-line pt-3"
-        :class="collapsed ? 'justify-center' : 'justify-end'"
-      >
-        <button
-          v-if="collapsed"
-          type="button"
-          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
-          title="展开侧栏"
-          aria-label="展开侧栏"
-          @click="sidebarState = 'expanded'"
+        <RouterLink
+          to="/zhiwei"
+          :title="collapsed ? '知微' : undefined"
+          class="mt-8 rounded-md text-xs leading-relaxed text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+          :class="
+            collapsed ? 'mx-auto flex h-9 w-9 items-center justify-center' : 'block px-2 py-2'
+          "
         >
-          <AppNavIcon name="expand" />
-        </button>
-        <button
-          v-else
-          type="button"
-          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
-          title="收起为图标"
-          aria-label="收起为图标"
-          @click="sidebarState = 'collapsed'"
-        >
-          <AppNavIcon name="collapse" />
-        </button>
-        <button
-          type="button"
-          class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
-          title="隐藏侧栏"
-          aria-label="隐藏侧栏"
-          @click="sidebarState = 'hidden'"
-        >
-          <AppNavIcon name="hide" />
-        </button>
-      </div>
-    </aside>
+          <template v-if="collapsed">
+            <AppNavIcon name="zhiwei" />
+          </template>
+          <template v-else>知微 · 精读与笔记 →</template>
+        </RouterLink>
 
-    <main class="min-w-0 flex-1 overflow-y-auto">
-      <RouterView />
-    </main>
+        <div
+          class="mt-auto flex items-center gap-1 border-t border-line pt-3"
+          :class="collapsed ? 'justify-center' : 'justify-end'"
+        >
+          <button
+            v-if="collapsed"
+            type="button"
+            class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+            title="展开侧栏"
+            aria-label="展开侧栏"
+            @click="sidebarState = 'expanded'"
+          >
+            <AppNavIcon name="expand" />
+          </button>
+          <button
+            v-else
+            type="button"
+            class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+            title="收起为图标"
+            aria-label="收起为图标"
+            @click="sidebarState = 'collapsed'"
+          >
+            <AppNavIcon name="collapse" />
+          </button>
+          <button
+            type="button"
+            class="rounded p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+            title="隐藏侧栏"
+            aria-label="隐藏侧栏"
+            @click="sidebarState = 'hidden'"
+          >
+            <AppNavIcon name="hide" />
+          </button>
+        </div>
+      </aside>
+
+      <main class="min-w-0 flex-1 overflow-y-auto">
+        <RouterView />
+      </main>
+    </div>
   </div>
 </template>

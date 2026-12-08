@@ -58,9 +58,9 @@
 
 ## 5. 验证基线
 
-2026-12-08 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索）：
+2026-12-09 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索）：
 
-- 前端：87 个测试文件，446 个用例通过。
+- 前端：88 个测试文件，450 个用例通过。
 - Rust：229 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
@@ -99,6 +99,8 @@
 2026-12-08 底部状态栏定向验证：移除与顶部设置重复的「排版」入口，保留「打字机」「专注」；新增 `writer-status-bar` 前端测试（2 个用例），覆盖入口集合与切换事件。
 
 2026-12-09 章节分组定向验证：顶部原生下拉改为「移到…」按钮 + `WriterFolderPicker` 层级弹层，分卷 / 文件夹分级展示并标注「当前」，与侧栏「全部 / 未分组 / 分卷」筛选在命名和职责上分开；新增 `writer-folder-picker` 前端测试（3 个用例）。
+
+2026-12-09 自绘标题栏定向验证：主窗口改为 `decorations: false`，新增 `WindowTitleBar` / `WindowControlIcon`，标题栏颜色跟随语义 token；拖动与双击最大化使用 `data-tauri-drag-region="deep"`，最小化 / 最大化 / 关闭走 Tauri 窗口 API，并补充 `default` capability 的窗口控制权限；新增 `window-title-bar` 前端测试（4 个用例）。浏览器开发模式与独立阅读窗不渲染自绘标题栏。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 

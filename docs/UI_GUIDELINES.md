@@ -26,6 +26,8 @@
 3. **主内容区**：书库、阅读器、笔记或编辑器。
 4. **辅助面板**：目录、批注、笔记、属性，按需显示。
 
+主窗口标题栏由 `src/app/components/WindowTitleBar.vue` 自绘，高 32px：左侧品牌标识，右侧最小化 / 最大化 / 关闭。背景用 `bg-canvas`、边框用 `border-line`、悬停用 `bg-surface-muted`、关闭悬停用 `bg-danger`，不写死色值，自动跟随浅色 / 深色 / 皮肤。拖动区使用 `data-tauri-drag-region="deep"`，按钮等可交互元素自动排除；双击标题栏切换最大化。
+
 左侧导航：观澜（总览）/ 阅读（书库）/ 写作 / 任务 / 设置。最近阅读、高亮、摘录作为页内区域，不单独占一级入口。
 
 底部：标签管理、搜索、设置、本地资料库状态。
@@ -140,7 +142,7 @@
 document.documentElement.dataset.theme = 'dark'
 ```
 
-主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；原生标题栏通过 `getCurrentWindow().setTheme()` 同步。阅读器使用独立的 `ripple.reader.preferences` 与阅读配色：阅读页局部覆盖语义 token，EPUB iframe 注入样式，TXT / Markdown 直接应用，PDF 外围跟随且页面保持白底。
+主题偏好目前写入 `localStorage` 的 `ripple.appearance`。应用 UI 已经可以随 token 切换；主窗口使用自绘标题栏并直接读取语义 token，独立阅读窗仍通过 `getCurrentWindow().setTheme()` 同步窗口主题。阅读器使用独立的 `ripple.reader.preferences` 与阅读配色：阅读页局部覆盖语义 token，EPUB iframe 注入样式，TXT / Markdown 直接应用，PDF 外围跟随且页面保持白底。
 
 ### 5.5 圆角与阴影
 
@@ -155,7 +157,7 @@ document.documentElement.dataset.theme = 'dark'
 - 自定义背景图上传尚未接入；接入时需要校验图片、压缩、托管到资料库并支持恢复默认。
 - 皮肤只影响应用界面；阅读页使用独立阅读配色，不强制继承皮肤。
 - EPUB iframe、TXT / Markdown 正文、PDF 外围都已分别处理；PDF 页面内容默认保持白底。
-- 原生标题栏颜色由 Tauri 窗口主题同步；WebView2 默认右键菜单已拦截，F12 保留在开发模式。
+- 主窗口标题栏由前端自绘并跟随语义 token；独立阅读窗仍由 Tauri 窗口主题同步。WebView2 默认右键菜单已拦截，F12 保留在开发模式。
 
 ### 5.7 阅读器配色
 
