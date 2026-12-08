@@ -162,7 +162,7 @@ pub async fn writer_import_prepare(
     state: State<'_, AppState>,
     input: PrepareWriterImportInputDto,
 ) -> Result<WriterImportPreviewDto, crate::error::AppError> {
-    let preview = WriterImportService::new(&state.pool).prepare_text(&input.path)?;
+    let preview = WriterImportService::new(&state.pool).prepare(&input.path)?;
 
     Ok(WriterImportPreviewDto {
         title: preview.title,

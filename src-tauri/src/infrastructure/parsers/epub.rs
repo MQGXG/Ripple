@@ -15,7 +15,7 @@ use super::epub_url::{normalize_entry_name, percent_decode, resolve_zip_path};
 const MAX_ZIP_ENTRIES: usize = 10_000;
 const MAX_TOTAL_UNCOMPRESSED: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_XML_BYTES: u64 = 8 * 1024 * 1024;
-const MAX_CHAPTERS: usize = 5_000;
+pub(super) const MAX_CHAPTERS: usize = 5_000;
 
 #[derive(Debug, Clone, Default)]
 pub struct ParsedEpub {
@@ -141,7 +141,7 @@ pub fn parse_epub(path: &Path) -> Result<ParsedEpub, AppError> {
     })
 }
 
-fn ensure_limits(archive: &mut ZipArchive<File>) -> Result<(), AppError> {
+pub(super) fn ensure_limits(archive: &mut ZipArchive<File>) -> Result<(), AppError> {
     if archive.len() > MAX_ZIP_ENTRIES {
         return Err(parse_error("EPUB 条目数量超过上限"));
     }
@@ -160,7 +160,7 @@ fn ensure_limits(archive: &mut ZipArchive<File>) -> Result<(), AppError> {
     Ok(())
 }
 
-fn read_entry(archive: &mut ZipArchive<File>, name: &str) -> Result<String, AppError> {
+pub(super) fn read_entry(archive: &mut ZipArchive<File>, name: &str) -> Result<String, AppError> {
     let normalized = normalize_entry_name(name);
 
     let resolved = if archive.by_name(name).is_ok() {
@@ -190,7 +190,7 @@ fn read_entry(archive: &mut ZipArchive<File>, name: &str) -> Result<String, AppE
     String::from_utf8(bytes).map_err(|_| parse_error(format!("{resolved} 不是 UTF-8")))
 }
 
-fn find_rootfile(container: &str) -> Result<String, AppError> {
+pub(super) fn find_rootfile(container: &str) -> Result<String, AppError> {
     let mut reader = Reader::from_str(container);
 
     loop {
@@ -216,7 +216,7 @@ fn find_rootfile(container: &str) -> Result<String, AppError> {
 }
 
 #[derive(Default)]
-struct OpfPackage {
+pub(super) struct OpfPackage {
     title: Option<String>,
     creators: Vec<String>,
     language: Option<String>,
@@ -224,18 +224,18 @@ struct OpfPackage {
     publisher: Option<String>,
     published_at: Option<String>,
     toc_id: Option<String>,
-    manifest: HashMap<String, ManifestItem>,
-    spine: Vec<String>,
+    pub(super) manifest: HashMap<String, ManifestItem>,
+    pub(super) spine: Vec<String>,
 }
 
-struct ManifestItem {
-    href: String,
-    media_type: String,
-    properties: String,
+pub(super) struct ManifestItem {
+    pub(super) href: String,
+    pub(super) media_type: String,
+    pub(super) properties: String,
 }
 
 impl OpfPackage {
-    fn ncx_href(&self) -> Option<String> {
+    pub(super) fn ncx_href(&self) -> Option<String> {
         if let Some(id) = &self.toc_id {
             if let Some(item) = self.manifest.get(id) {
                 return Some(item.href.clone());
@@ -269,7 +269,7 @@ enum Field {
     Date,
 }
 
-fn parse_opf(xml: &str) -> Result<OpfPackage, AppError> {
+pub(super) fn parse_opf(xml: &str) -> Result<OpfPackage, AppError> {
     let mut reader = Reader::from_str(xml);
     let mut package = OpfPackage::default();
     let mut section = Section::None;
@@ -419,13 +419,13 @@ fn insert_manifest_item(package: &mut OpfPackage, event: &BytesStart<'_>) {
 }
 
 #[derive(Default)]
-struct TocNode {
-    title: Option<String>,
-    href: Option<String>,
-    children: Vec<TocNode>,
+pub(super) struct TocNode {
+    pub(super) title: Option<String>,
+    pub(super) href: Option<String>,
+    pub(super) children: Vec<TocNode>,
 }
 
-fn parse_nav(xml: &str, filter_toc: bool) -> Result<Vec<TocNode>, AppError> {
+pub(super) fn parse_nav(xml: &str, filter_toc: bool) -> Result<Vec<TocNode>, AppError> {
     let mut reader = Reader::from_str(xml);
     let mut roots = Vec::new();
     let mut stack: Vec<TocNode> = Vec::new();
@@ -519,7 +519,7 @@ fn is_toc_nav(event: &BytesStart<'_>) -> bool {
     false
 }
 
-fn parse_ncx(xml: &str) -> Result<Vec<TocNode>, AppError> {
+pub(super) fn parse_ncx(xml: &str) -> Result<Vec<TocNode>, AppError> {
     let mut reader = Reader::from_str(xml);
     let mut roots = Vec::new();
     let mut stack: Vec<TocNode> = Vec::new();
@@ -648,17 +648,17 @@ fn chapters_from_spine(package: &OpfPackage) -> Vec<ParsedChapter> {
     chapters
 }
 
-fn has_property(properties: &str, expected: &str) -> bool {
+pub(super) fn has_property(properties: &str, expected: &str) -> bool {
     properties
         .split_whitespace()
         .any(|value| value.eq_ignore_ascii_case(expected))
 }
 
-fn is_tag(name: &[u8], expected: &[u8]) -> bool {
+pub(super) fn is_tag(name: &[u8], expected: &[u8]) -> bool {
     local_name(name) == expected
 }
 
-fn local_name(name: &[u8]) -> &[u8] {
+pub(super) fn local_name(name: &[u8]) -> &[u8] {
     match name.iter().rposition(|byte| *byte == b':') {
         Some(index) => &name[index + 1..],
         None => name,
@@ -678,7 +678,7 @@ fn attr_value(event: &BytesStart<'_>, name: &str) -> Option<String> {
     None
 }
 
-fn decode_text(text: &BytesText<'_>) -> String {
+pub(super) fn decode_text(text: &BytesText<'_>) -> String {
     let decoded = match text.decode() {
         Ok(value) => value.into_owned(),
         Err(_) => return String::new(),
@@ -690,7 +690,7 @@ fn decode_text(text: &BytesText<'_>) -> String {
     }
 }
 
-fn clean_text(value: &str) -> String {
+pub(super) fn clean_text(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -718,7 +718,7 @@ fn truncate_chars(value: String, max: usize) -> String {
     }
 }
 
-fn href_stem(href: &str) -> Option<String> {
+pub(super) fn href_stem(href: &str) -> Option<String> {
     let path = href.split('#').next().unwrap_or(href);
     let file = path.rsplit('/').next()?;
     let stem = file.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(file);
@@ -732,11 +732,11 @@ fn href_stem(href: &str) -> Option<String> {
     }
 }
 
-fn zip_error(error: ZipError) -> AppError {
+pub(super) fn zip_error(error: ZipError) -> AppError {
     parse_error(format!("不是有效的 EPUB：{error}"))
 }
 
-fn parse_error(message: impl Into<String>) -> AppError {
+pub(super) fn parse_error(message: impl Into<String>) -> AppError {
     AppError::business("BOOK_PARSE_FAILED", message)
 }
 

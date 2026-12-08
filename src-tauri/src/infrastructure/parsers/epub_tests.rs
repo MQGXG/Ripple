@@ -1,4 +1,5 @@
 use super::*;
+use crate::infrastructure::parsers::parse_epub_content;
 use std::io::Write;
 use uuid::Uuid;
 use zip::write::SimpleFileOptions;
@@ -118,4 +119,60 @@ fn resolves_zip_paths_and_percent_encoding() {
         "OEBPS/text/ch 1.xhtml"
     );
     assert_eq!(resolve_zip_path("OEBPS", "/root.xhtml"), "root.xhtml");
+}
+
+#[test]
+fn extracts_epub_content_in_spine_order() {
+    let opf = r#"<?xml version="1.0"?>
+<package version="3.0" xmlns="http://www.idpf.org/2007/opf">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>测试之书</dc:title>
+    <dc:creator>张三</dc:creator>
+    <dc:description>一本测试书</dc:description>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="ch1"/>
+    <itemref idref="ch2"/>
+  </spine>
+</package>"#;
+    let nav = r#"<?xml version="1.0"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <body>
+    <nav epub:type="toc">
+      <ol>
+        <li><a href="ch1.xhtml">第一章</a></li>
+        <li><a href="ch2.xhtml">第二章</a></li>
+      </ol>
+    </nav>
+  </body>
+</html>"#;
+    let ch1 = r#"<html><body><h1>第一章</h1><p>正文一</p><p>第二段</p><img src="a.png" alt="图"/></body></html>"#;
+    let ch2 = r#"<html><body><h1>第二章</h1><p>正文二</p><script>bad()</script></body></html>"#;
+
+    let path = temp_epub(&[
+        ("META-INF/container.xml", CONTAINER),
+        ("OEBPS/content.opf", opf),
+        ("OEBPS/nav.xhtml", nav),
+        ("OEBPS/ch1.xhtml", ch1),
+        ("OEBPS/ch2.xhtml", ch2),
+    ]);
+
+    let parsed = parse_epub_content(&path).expect("content");
+    assert_eq!(parsed.title, "测试之书");
+    assert_eq!(parsed.authors, vec!["张三".to_string()]);
+    assert_eq!(parsed.chapters.len(), 2);
+    assert_eq!(parsed.chapters[0].title, "第一章");
+    assert_eq!(parsed.chapters[0].text, "正文一\n第二段");
+    assert_eq!(parsed.chapters[1].text, "正文二");
+    assert!(parsed
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("图片")));
+
+    let _ = std::fs::remove_file(path);
 }

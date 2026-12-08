@@ -273,7 +273,7 @@
 - `writer_works_delete` 只软删除作品，章节与卷保留；`restore` 恢复并清除隐藏标记。
 - `writer_works_purge` 只允许回收站中的作品，彻底删除章节、版本、资源、卷与作品，并清理封面文件。
 - `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
-- `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 正文提取属 P4b，PDF / DOCX 后续。
+- `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown` / `.epub`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 按 spine 提取正文，图片与复杂样式降级为 warning；PDF / DOCX 后续。
 - `writer_import_commit` 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚，不留下半个作品。单章 JSON ≤ 10 MB，单章正文 ≤ 200 万字符，章节 ≤ 5000。
 - 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown 保留原文，由前端转 TipTap。
 - 错误码：`WRITER_IMPORT_FAILED`；底层解析错误仍可能返回 `BOOK_PARSE_FAILED`。

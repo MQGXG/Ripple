@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::database::repositories::document_version_repository::DocumentVersionRepository;
 use crate::infrastructure::database::repositories::writer_work_repository::WriterWorkRepository;
+use crate::infrastructure::parsers::parse_epub_content;
 use crate::infrastructure::parsers::txt::{is_heading, parse_text};
 
 const MAX_IMPORT_CHAPTERS: usize = 5_000;
@@ -79,9 +80,14 @@ impl<'a> WriterImportService<'a> {
         Self { pool }
     }
 
-    /// 解析 TXT / Markdown，返回章节预览与文本，由前端转换成 TipTap 后再 commit。
-    pub fn prepare_text(&self, path: &str) -> Result<WriterImportPreview, AppError> {
-        let target = validate_text_path(path)?;
+    /// 解析 TXT / Markdown / EPUB，返回章节预览与文本，由前端转换成 TipTap 后再 commit。
+    pub fn prepare(&self, path: &str) -> Result<WriterImportPreview, AppError> {
+        let target = validate_import_path(path)?;
+
+        if extension_of(&target) == "epub" {
+            return Self::prepare_epub(&target);
+        }
+
         let parsed = parse_text(&target)?;
         let format = if extension_of(&target) == "md" {
             ImportTextFormat::Markdown
@@ -122,6 +128,36 @@ impl<'a> WriterImportService<'a> {
                 .map(|(title, text)| WriterImportChapterPreview { title, text })
                 .collect(),
             warnings,
+        })
+    }
+
+    /// 解析 EPUB 正文；图片和复杂样式由解析层降级为 warning。
+    fn prepare_epub(path: &Path) -> Result<WriterImportPreview, AppError> {
+        let parsed = parse_epub_content(path).map_err(|error| import_error(error.to_string()))?;
+
+        if parsed.chapters.is_empty() {
+            return Err(import_error("EPUB 没有可导入的正文"));
+        }
+
+        Ok(WriterImportPreview {
+            title: parsed.title,
+            author: if parsed.authors.is_empty() {
+                None
+            } else {
+                Some(parsed.authors.join("、"))
+            },
+            description: parsed.description,
+            format: ImportTextFormat::Plain,
+            chapters: parsed
+                .chapters
+                .into_iter()
+                .take(MAX_IMPORT_CHAPTERS)
+                .map(|chapter| WriterImportChapterPreview {
+                    title: chapter.title,
+                    text: chapter.text,
+                })
+                .collect(),
+            warnings: parsed.warnings,
         })
     }
 
@@ -212,7 +248,7 @@ impl<'a> WriterImportService<'a> {
     }
 }
 
-fn validate_text_path(path: &str) -> Result<std::path::PathBuf, AppError> {
+fn validate_import_path(path: &str) -> Result<std::path::PathBuf, AppError> {
     let trimmed = path.trim();
 
     if trimmed.is_empty() {
@@ -222,8 +258,8 @@ fn validate_text_path(path: &str) -> Result<std::path::PathBuf, AppError> {
     let target = Path::new(trimmed);
     let extension = extension_of(target);
 
-    if !matches!(extension.as_str(), "txt" | "md" | "markdown") {
-        return Err(import_error("写作导入目前支持 TXT / MD / Markdown"));
+    if !matches!(extension.as_str(), "txt" | "md" | "markdown" | "epub") {
+        return Err(import_error("写作导入目前支持 TXT / MD / EPUB"));
     }
 
     Ok(target.to_path_buf())
@@ -392,6 +428,9 @@ mod tests {
     use super::*;
     use serde_json::json;
     use sqlx::sqlite::SqlitePoolOptions;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
 
     async fn test_pool() -> SqlitePool {
         let pool = SqlitePoolOptions::new()
@@ -430,7 +469,7 @@ mod tests {
         let path = temp_text("书名：龙族\n作者：江南\n第1章 开始\n正文一\n第2章 继续\n正文二\n");
 
         let preview = WriterImportService::new(&pool)
-            .prepare_text(&path.to_string_lossy())
+            .prepare(&path.to_string_lossy())
             .expect("prepare");
 
         assert_eq!(preview.title, "龙族");
@@ -451,7 +490,7 @@ mod tests {
         std::fs::write(&path, "# 第一章\n\n正文一\n\n## 第二章\n\n**正文二**\n").expect("write");
 
         let preview = WriterImportService::new(&pool)
-            .prepare_text(&path.to_string_lossy())
+            .prepare(&path.to_string_lossy())
             .expect("prepare");
 
         assert_eq!(preview.format, ImportTextFormat::Markdown);
@@ -472,11 +511,81 @@ mod tests {
         std::fs::write(&path, encoded.as_ref()).expect("write");
 
         let preview = WriterImportService::new(&pool)
-            .prepare_text(&path.to_string_lossy())
+            .prepare(&path.to_string_lossy())
             .expect("prepare");
 
         assert_eq!(preview.title, "测试书");
         assert_eq!(preview.chapters[0].text, "正文");
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    fn temp_epub() -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("ripple-import-{}.epub", Uuid::new_v4()));
+        let file = std::fs::File::create(&path).expect("epub file");
+        let mut writer = ZipWriter::new(file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        let entries = [
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>"#,
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0"?>
+<package version="3.0" xmlns="http://www.idpf.org/2007/opf">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>EPUB 测试</dc:title>
+    <dc:creator>作者</dc:creator>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="ch1"/></spine>
+</package>"#,
+            ),
+            (
+                "OEBPS/nav.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+<nav epub:type="toc"><ol><li><a href="ch1.xhtml">第一章</a></li></ol></nav>
+</body></html>"#,
+            ),
+            (
+                "OEBPS/ch1.xhtml",
+                "<html><body><h1>第一章</h1><p>正文一</p></body></html>",
+            ),
+        ];
+
+        for (name, content) in entries {
+            writer.start_file(name, options).expect("zip entry");
+            writer.write_all(content.as_bytes()).expect("write entry");
+        }
+
+        writer.finish().expect("finish zip");
+        path
+    }
+
+    #[tokio::test]
+    async fn prepares_epub_content() {
+        let pool = test_pool().await;
+        let path = temp_epub();
+
+        let preview = WriterImportService::new(&pool)
+            .prepare(&path.to_string_lossy())
+            .expect("prepare epub");
+
+        assert_eq!(preview.title, "EPUB 测试");
+        assert_eq!(preview.author.as_deref(), Some("作者"));
+        assert_eq!(preview.format, ImportTextFormat::Plain);
+        assert_eq!(preview.chapters.len(), 1);
+        assert_eq!(preview.chapters[0].title, "第一章");
+        assert_eq!(preview.chapters[0].text, "正文一");
 
         let _ = std::fs::remove_file(path);
     }
