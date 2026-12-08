@@ -4,9 +4,10 @@ import {
   DocumentDetailSchema,
   DocumentSummaryListSchema,
   DocumentSummarySchema,
+  DocumentTreeItemListSchema,
   DocumentWordTotalSchema,
 } from '@/services/ipc/schemas'
-import type { DocumentDetail, DocumentSummary } from '@/types/app'
+import type { DocumentDetail, DocumentSummary, DocumentTreeItem } from '@/types/app'
 
 export type DocumentListStatus = 'active' | 'deleted'
 
@@ -49,6 +50,17 @@ export async function listDocuments(
 
   const raw = await invokeCommand<unknown>(Commands.documentsList, { input })
   return DocumentSummaryListSchema.parse(raw)
+}
+
+/** 作品目录轻量列表；用于长作品侧栏与整本导出，不返回正文预览。 */
+export async function listDocumentTree(
+  workId: string,
+  query?: string,
+): Promise<DocumentTreeItem[]> {
+  const raw = await invokeCommand<unknown>(Commands.documentsTree, {
+    input: { workId, query },
+  })
+  return DocumentTreeItemListSchema.parse(raw)
 }
 
 /** 当前作品未删除文档的字数合计，用于状态栏的“全书字数”。 */

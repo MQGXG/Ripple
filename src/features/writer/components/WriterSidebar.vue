@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
@@ -16,6 +16,7 @@ const props = defineProps<{
   activeDocumentId: string | null
   loading: boolean
   autoLocate?: boolean
+  searchQuery: string
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   exportDocument: [document: DocumentSummary]
   renameDocument: [document: DocumentSummary]
   deleteDocument: [document: DocumentSummary]
+  'update:searchQuery': [value: string]
 }>()
 
 interface FolderRow extends DocumentFolder {
@@ -52,24 +54,109 @@ const chapterMenuItems: ContextMenuItem[] = [
   { id: 'delete', label: '删除章节', danger: true },
 ]
 
+const DOC_ROW_HEIGHT = 56
+const TRASH_ROW_HEIGHT = 76
+const OVERSCAN = 6
+
+const listViewport = ref<HTMLElement | null>(null)
+const scrollTop = ref(0)
+const viewportHeight = ref(0)
+let listObserver: ResizeObserver | null = null
+
+const searchText = computed({
+  get: () => props.searchQuery,
+  set: (value: string) => emit('update:searchQuery', value),
+})
+const searchActive = computed(() => props.searchQuery.trim().length > 0)
+const rowHeight = computed(() => (props.showTrash ? TRASH_ROW_HEIGHT : DOC_ROW_HEIGHT))
+const totalHeight = computed(() => props.documents.length * rowHeight.value)
+
+/** 只渲染视口附近的章节，长作品不再一次性生成上千个 DOM 节点。 */
+const visibleDocuments = computed(() => {
+  const height = viewportHeight.value || 600
+  const start = Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - OVERSCAN)
+  const end = Math.min(
+    props.documents.length,
+    Math.ceil((scrollTop.value + height) / rowHeight.value) + OVERSCAN,
+  )
+
+  return props.documents.slice(start, end).map((document, index) => ({
+    document,
+    top: (start + index) * rowHeight.value,
+  }))
+})
+
 const dragSort = useDragSort<DocumentSummary>({
   items: computed(() => props.documents),
   getId: (document) => document.id,
   scope: () =>
     `documents:work:${props.documents[0]?.workId ?? 'unknown'}:folder:${props.activeFolder}`,
-  canDrag: () => !props.showTrash,
+  canDrag: () => !props.showTrash && !searchActive.value,
   onReorder: (orderedIds) => emit('reorderDocuments', orderedIds),
 })
+
+onMounted(() => {
+  updateViewportHeight()
+
+  if (typeof ResizeObserver !== 'undefined' && listViewport.value) {
+    listObserver = new ResizeObserver(updateViewportHeight)
+    listObserver.observe(listViewport.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  listObserver?.disconnect()
+  listObserver = null
+})
+
+function updateViewportHeight() {
+  viewportHeight.value = listViewport.value?.clientHeight ?? 0
+}
+
+function onListScroll(event: Event) {
+  scrollTop.value = (event.currentTarget as HTMLElement).scrollTop
+}
+
+/** 拖拽靠近列表上下边缘时自动滚动，虚拟列表下也能拖到视口外。 */
+function onListDragOver(event: DragEvent) {
+  if (!dragSort.draggingId.value || !listViewport.value) return
+
+  const rect = listViewport.value.getBoundingClientRect()
+  const edge = 40
+
+  if (event.clientY < rect.top + edge) {
+    listViewport.value.scrollTop -= 16
+  } else if (event.clientY > rect.bottom - edge) {
+    listViewport.value.scrollTop += 16
+  }
+}
+
+watch(
+  () => [props.activeFolder, props.searchQuery, props.showTrash],
+  () => {
+    scrollTop.value = 0
+    if (listViewport.value) listViewport.value.scrollTop = 0
+  },
+)
 
 watch(
   () => props.activeDocumentId,
   async (id) => {
     if (!id || !props.autoLocate) return
     await nextTick()
-    const target = root.value?.querySelector<HTMLElement>(
-      `[data-document-id="${CSS.escape(id)}"]`,
-    )
-    target?.scrollIntoView({ block: 'nearest' })
+
+    const index = props.documents.findIndex((document) => document.id === id)
+    const viewport = listViewport.value
+    if (index < 0 || !viewport) return
+
+    const top = index * rowHeight.value
+    const bottom = top + rowHeight.value
+
+    if (top < viewport.scrollTop) {
+      viewport.scrollTop = top
+    } else if (bottom > viewport.scrollTop + viewport.clientHeight) {
+      viewport.scrollTop = bottom - viewport.clientHeight
+    }
   },
 )
 
@@ -258,9 +345,9 @@ function onChapterMenuSelect(id: string) {
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+    <div class="shrink-0 px-2 pt-2">
       <template v-if="!showTrash">
-        <div class="space-y-0.5">
+        <div class="max-h-72 space-y-0.5 overflow-y-auto">
           <button
             type="button"
             class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
@@ -336,15 +423,36 @@ function onChapterMenuSelect(id: string) {
         <div class="my-2 border-t border-line" />
       </template>
 
+      <label class="mb-1 block">
+        <input
+          v-model="searchText"
+          type="search"
+          class="w-full rounded border border-line bg-canvas px-2 py-1 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
+          placeholder="搜索章节"
+        />
+      </label>
+    </div>
+
+    <div
+      ref="listViewport"
+      class="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+      @scroll="onListScroll"
+      @dragover="onListDragOver"
+    >
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
-        {{ showTrash ? '回收站为空。' : '这个分类下还没有章节。' }}
+        {{ showTrash ? '回收站为空。' : searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。' }}
       </div>
-      <ul v-else class="space-y-0.5">
-        <li v-for="document in documents" :key="document.id">
+      <ul v-else class="relative" :style="{ height: `${totalHeight}px` }">
+        <li
+          v-for="{ document, top } in visibleDocuments"
+          :key="document.id"
+          class="absolute inset-x-0"
+          :style="{ top: `${top}px`, height: `${rowHeight}px` }"
+        >
           <div
             :data-document-id="document.id"
-            class="group relative rounded-md transition"
+            class="group relative h-full rounded-md transition"
             :class="[
               activeDocumentId === document.id && !showTrash
                 ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
@@ -367,7 +475,7 @@ function onChapterMenuSelect(id: string) {
             />
             <button
               type="button"
-              class="block w-full px-2.5 py-1.5 text-left disabled:cursor-default"
+              class="block h-full w-full px-2.5 py-1.5 text-left disabled:cursor-default"
               :disabled="showTrash"
               @click="emit('openDocument', document.id)"
             >

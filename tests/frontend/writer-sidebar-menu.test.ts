@@ -43,6 +43,7 @@ function mountSidebar(showTrash = false) {
       showTrash,
       activeDocumentId: null,
       loading: false,
+      searchQuery: '',
     },
   })
 }

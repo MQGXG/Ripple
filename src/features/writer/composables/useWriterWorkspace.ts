@@ -1,9 +1,10 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import {
   createDocument,
   deleteDocument,
   getDocument,
+  listDocumentTree,
   listDocuments,
   moveDocument,
   purgeDocument,
@@ -18,18 +19,27 @@ import {
   renameDocumentFolder,
 } from '@/features/writer/services/documentFolders'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { DocumentDetail, DocumentFolder, DocumentSummary } from '@/types/app'
+import type {
+  DocumentDetail,
+  DocumentFolder,
+  DocumentSummary,
+  DocumentTreeItem,
+} from '@/types/app'
 
 export type FolderScope = 'all' | 'ungrouped' | string
 
 export function useWriterWorkspace(workId: string) {
   const folders = ref<DocumentFolder[]>([])
-  const documents = ref<DocumentSummary[]>([])
+  const allDocuments = ref<DocumentSummary[]>([])
+  const query = ref('')
   const activeFolder = ref<FolderScope>('all')
   const showTrash = ref(false)
   const activeDocument = ref<DocumentDetail | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+
+  /** 当前作用域内的章节；搜索只在本地过滤，不重新请求后端。 */
+  const documents = computed(() => filterByQuery(allDocuments.value, query.value))
 
   async function refresh() {
     loading.value = true
@@ -38,10 +48,10 @@ export function useWriterWorkspace(workId: string) {
     try {
       const [nextFolders, nextDocuments] = await Promise.all([
         listDocumentFolders(workId),
-        listDocuments(buildListFilter()),
+        loadVisibleDocuments(),
       ])
       folders.value = nextFolders
-      documents.value = nextDocuments
+      allDocuments.value = nextDocuments
     } catch (cause) {
       error.value = toIpcError(cause).message
     } finally {
@@ -54,7 +64,7 @@ export function useWriterWorkspace(workId: string) {
     error.value = null
 
     try {
-      documents.value = await listDocuments(buildListFilter())
+      allDocuments.value = await loadVisibleDocuments()
     } catch (cause) {
       error.value = toIpcError(cause).message
     } finally {
@@ -62,10 +72,21 @@ export function useWriterWorkspace(workId: string) {
     }
   }
 
+  /** 回收站仍用分页列表；活动章节使用轻量目录，避免长作品被 200/500 截断。 */
+  async function loadVisibleDocuments(): Promise<DocumentSummary[]> {
+    if (showTrash.value) {
+      return listDocuments({ workId, status: 'deleted', limit: 500 })
+    }
+
+    const tree = await listDocumentTree(workId)
+    return filterByFolder(tree.map(treeItemToSummary), activeFolder.value)
+  }
+
   async function selectFolder(scope: FolderScope) {
     activeFolder.value = scope
     showTrash.value = false
     activeDocument.value = null
+    query.value = ''
     await loadDocuments()
   }
 
@@ -73,6 +94,7 @@ export function useWriterWorkspace(workId: string) {
     if (showTrash.value === value) return
     showTrash.value = value
     activeDocument.value = null
+    query.value = ''
     await loadDocuments()
   }
 
@@ -99,6 +121,7 @@ export function useWriterWorkspace(workId: string) {
           : activeFolder.value
       const created = await createDocument({ title: '无标题文档', folderId, workId })
       activeDocument.value = created
+      query.value = ''
       await loadDocuments()
       return created
     } catch (cause) {
@@ -133,7 +156,8 @@ export function useWriterWorkspace(workId: string) {
       if (activeDocument.value?.id === id) {
         activeDocument.value = { ...activeDocument.value, ...summary }
       }
-      replaceSummary(summary)
+      // 移动后重新按当前文件夹过滤，避免章节留在原文件夹列表里。
+      await loadDocuments()
     } catch (cause) {
       error.value = toIpcError(cause).message
     }
@@ -141,7 +165,9 @@ export function useWriterWorkspace(workId: string) {
 
   /** 侧栏拖拽后先乐观更新，失败再恢复原顺序。 */
   async function reorderDocumentList(orderedIds: string[]) {
-    const previous = documents.value
+    if (showTrash.value || query.value.trim()) return
+
+    const previous = allDocuments.value
     const byId = new Map(previous.map((document) => [document.id, document]))
     const next = orderedIds
       .map((id) => byId.get(id))
@@ -149,12 +175,12 @@ export function useWriterWorkspace(workId: string) {
 
     if (next.length !== previous.length) return
 
-    documents.value = next
+    allDocuments.value = next
 
     try {
       await reorderDocuments(workId, orderedIds)
     } catch (cause) {
-      documents.value = previous
+      allDocuments.value = previous
       error.value = toIpcError(cause).message
     }
   }
@@ -181,6 +207,7 @@ export function useWriterWorkspace(workId: string) {
     try {
       activeDocument.value = await restoreDocument(id)
       showTrash.value = false
+      query.value = ''
       await refresh()
     } catch (cause) {
       error.value = toIpcError(cause).message
@@ -219,6 +246,7 @@ export function useWriterWorkspace(workId: string) {
     try {
       await deleteDocumentFolder(id)
       if (activeFolder.value === id) activeFolder.value = 'all'
+      query.value = ''
       await refresh()
     } catch (cause) {
       error.value = toIpcError(cause).message
@@ -231,31 +259,16 @@ export function useWriterWorkspace(workId: string) {
   }
 
   function replaceSummary(summary: DocumentSummary) {
-    const index = documents.value.findIndex((item) => item.id === summary.id)
+    const index = allDocuments.value.findIndex((item) => item.id === summary.id)
     if (index >= 0) {
-      documents.value[index] = summary
-    }
-  }
-
-  function buildListFilter() {
-    const folderId =
-      activeFolder.value === 'all'
-        ? undefined
-        : activeFolder.value === 'ungrouped'
-          ? null
-          : activeFolder.value
-
-    return {
-      workId,
-      folderId,
-      status: showTrash.value ? ('deleted' as const) : ('active' as const),
-      limit: 200,
+      allDocuments.value[index] = summary
     }
   }
 
   return {
     folders,
     documents,
+    query,
     activeFolder,
     showTrash,
     activeDocument,
@@ -279,6 +292,39 @@ export function useWriterWorkspace(workId: string) {
     renameFolder,
     deleteFolder,
     applySavedDocument,
+  }
+}
+
+function filterByFolder(
+  documents: DocumentSummary[],
+  scope: FolderScope,
+): DocumentSummary[] {
+  if (scope === 'all') return documents
+  if (scope === 'ungrouped') return documents.filter((document) => document.folderId === null)
+  return documents.filter((document) => document.folderId === scope)
+}
+
+function filterByQuery(documents: DocumentSummary[], query: string): DocumentSummary[] {
+  const keyword = query.trim().toLocaleLowerCase('zh-CN')
+  if (!keyword) return documents
+  return documents.filter((document) =>
+    document.title.toLocaleLowerCase('zh-CN').includes(keyword),
+  )
+}
+
+function treeItemToSummary(item: DocumentTreeItem): DocumentSummary {
+  return {
+    id: item.id,
+    workId: item.workId,
+    folderId: item.folderId,
+    title: item.title,
+    wordCount: item.wordCount,
+    revision: 0,
+    sortOrder: item.sortOrder,
+    preview: '',
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    deletedAt: null,
   }
 }
 

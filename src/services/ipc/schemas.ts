@@ -83,6 +83,19 @@ export const DocumentSummarySchema = z.object({
 
 export const DocumentSummaryListSchema = z.array(DocumentSummarySchema)
 
+export const DocumentTreeItemSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  folderId: z.string().nullable(),
+  title: z.string(),
+  sortOrder: z.number().int().nonnegative(),
+  wordCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const DocumentTreeItemListSchema = z.array(DocumentTreeItemSchema)
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

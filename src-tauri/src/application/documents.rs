@@ -6,8 +6,8 @@ use uuid::Uuid;
 
 use crate::application::document_versions::DocumentVersionService;
 use crate::domain::document::{
-    count_words, document_text, Document, DocumentStatus, DocumentSummary, DocumentVersion,
-    EMPTY_DOCUMENT_JSON,
+    count_words, document_text, Document, DocumentStatus, DocumentSummary, DocumentTreeItem,
+    DocumentVersion, EMPTY_DOCUMENT_JSON,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
@@ -26,6 +26,7 @@ const MAX_JSON_BYTES: usize = 10 * 1024 * 1024;
 const MAX_TEXT_CHARS: usize = 2_000_000;
 const DEFAULT_LIMIT: i64 = 200;
 const MAX_LIMIT: i64 = 500;
+const MAX_TREE_ITEMS: usize = 10_000;
 const DEFAULT_TITLE: &str = "无标题文档";
 
 pub struct ListDocumentsInput {
@@ -34,6 +35,11 @@ pub struct ListDocumentsInput {
     pub status: Option<String>,
     pub query: Option<String>,
     pub limit: Option<u32>,
+}
+
+pub struct ListDocumentTreeInput {
+    pub work_id: String,
+    pub query: Option<String>,
 }
 
 pub struct CreateDocumentInput {
@@ -89,6 +95,29 @@ impl<'a> DocumentService<'a> {
                 limit,
             )
             .await
+    }
+
+    /// 作品目录的轻量列表，供长作品侧栏与整本导出使用。
+    pub async fn tree(
+        &self,
+        input: ListDocumentTreeInput,
+    ) -> Result<Vec<DocumentTreeItem>, AppError> {
+        let work_id = normalize_optional_id(Some(input.work_id), "作品 ID")?
+            .ok_or_else(|| invalid("作品 ID 不能为空"))?;
+        let query_text = normalize_query(input.query)?;
+
+        let items = DocumentRepository::new(self.pool)
+            .list_tree(&work_id, query_text.as_deref())
+            .await?;
+
+        if items.len() > MAX_TREE_ITEMS {
+            return Err(AppError::business(
+                "DOCUMENT_TREE_TOO_LARGE",
+                "作品章节超过 10000 章，请拆分作品后再打开目录",
+            ));
+        }
+
+        Ok(items)
     }
 
     /// 未删除文档的字数合计。传入作品时只统计该作品。

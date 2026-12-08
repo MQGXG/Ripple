@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::domain::document::{
-    Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentVersionSummary,
+    Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
+    DocumentVersionSummary,
 };
 use crate::error::AppError;
 
@@ -64,6 +65,34 @@ impl From<DocumentSummary> for DocumentSummaryDto {
             created_at: summary.created_at,
             updated_at: summary.updated_at,
             deleted_at: summary.deleted_at,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentTreeItemDto {
+    pub id: String,
+    pub work_id: String,
+    pub folder_id: Option<String>,
+    pub title: String,
+    pub sort_order: i64,
+    pub word_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<DocumentTreeItem> for DocumentTreeItemDto {
+    fn from(item: DocumentTreeItem) -> Self {
+        Self {
+            id: item.id,
+            work_id: item.work_id,
+            folder_id: item.folder_id,
+            title: item.title,
+            sort_order: item.sort_order,
+            word_count: item.word_count,
+            created_at: item.created_at,
+            updated_at: item.updated_at,
         }
     }
 }
@@ -244,6 +273,14 @@ pub struct ListDocumentsInputDto {
     pub query: Option<String>,
     #[serde(default)]
     pub limit: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListDocumentTreeInputDto {
+    pub work_id: String,
+    #[serde(default)]
+    pub query: Option<String>,
 }
 
 #[derive(Deserialize)]

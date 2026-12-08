@@ -114,7 +114,7 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 文档软删除只写 `deleted_at`；恢复清除 `deleted_at`；彻底删除要求文档已在回收站，并在同一事务内删除版本 / 资源行与文档行。重命名与移动只更新元数据，不递增 `revision`。
 
-`sort_order` 是作品内章节稳定排序：`documents_list` 在 `status = active` 时按 `sort_order ASC, created_at ASC, id ASC` 返回，不再按 `updated_at` 排序；回收站仍按 `deleted_at DESC`。新章节创建时追加到当前作品末尾（`MAX(sort_order) + 1`），不依赖客户端传顺序。`documents_reorder` 只重排传入章节：这些章节占用它们原有的排序槽位，未传入的章节（例如其他文件夹或已删除章节）相对位置不变；传入空列表、重复 ID 或不属于当前作品的 ID 会被拒绝。`0014_document_sort_order.sql` 增加该字段并按 `created_at` 回填旧数据；作品导出使用同一 `sort_order` 顺序。
+`sort_order` 是作品内章节稳定排序：`documents_list` 在 `status = active` 时按 `sort_order ASC, created_at ASC, id ASC` 返回，不再按 `updated_at` 排序；回收站仍按 `deleted_at DESC`。新章节创建时追加到当前作品末尾（`MAX(sort_order) + 1`），不依赖客户端传顺序。`documents_reorder` 只重排传入章节：这些章节占用它们原有的排序槽位，未传入的章节（例如其他文件夹或已删除章节）相对位置不变；传入空列表、重复 ID 或不属于当前作品的 ID 会被拒绝。`documents_tree` 使用同一排序，但只读取轻量字段，不读取 `content_text`，用于长作品目录与整本导出。`0014_document_sort_order.sql` 增加该字段并按 `created_at` 回填旧数据；作品导出使用同一 `sort_order` 顺序。
 
 ### `document_versions`
 

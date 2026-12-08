@@ -16,7 +16,7 @@
 | M1 数据库与资料库 | 基本完成 | SQLite 连接池、WAL、migration、书籍 / 文件 / 章节 / 分组 repository、路径安全、两阶段文件导入。未完成：S1-2 中文分词、S1-5 WAL 一致性备份、FTS 索引 |
 | M2 导入与阅读 | 完成 | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览 |
 | M3 标注与知识整理 | 完成 | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页 |
-| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD。P2 已抽出共享 `useDragSort`，章节侧栏与作品排序页复用同一套拖拽逻辑。当前 W1 收尾缺口见第 4 节技术债。 |
+| M4 写作系统 | W1 已提交，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 / 分章导出、彻底删除、md/txt 拖拽导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。版本全文预览与行级 diff 属 W2，大纲属 W3，剧本与增强包属 W4 / W5，备忘录属 W1-D（未开始）。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD。P2 已抽出共享 `useDragSort`，章节侧栏与作品排序页复用同一套拖拽逻辑。P3 已新增 `documents_tree` 轻量目录、侧栏虚拟滚动与本地搜索，整本导出改用目录接口并取消 500 章硬拒绝。当前 W1 收尾缺口见第 4 节技术债。 |
 | M5 搜索、备份与发布 | 未开始 | 无全局搜索 service / command / FTS migration；无 backup service / command；`search_history`、`backup_records` 表尚未使用；Windows 安装包与升级验证未完成 |
 
 ## 2. 路线图之外的已完成能力
@@ -50,16 +50,16 @@
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
 - `ReaderPage.vue` 当前 **1400 行**，低于 1500 行阈值，仍有约 100 行缓冲；`check:structure` 无提示。后续若继续加阅读器功能，建议先抽出 locator 桥接。
 - 写作目录已按 `documents.sort_order` 稳定排序，并支持侧栏拖拽重排（`documents_reorder`）；作品导出复用同一顺序。排序字段由 `0014_document_sort_order.sql` 增加并回填。
-- 写作台章节列表单次 `limit: 200`，没有分页、加载更多或目录搜索；长作品会静默截断。后端 `documents_list` 已支持标题关键词 `query`，前端尚未接入。
+- 活动章节目录已改用 `documents_tree` 轻量接口，侧栏虚拟滚动 + 本地搜索，单作品上限 10000 章；回收站仍使用 `documents_list` 单次 500 条。
 - 版本历史只展示摘要与 200 字预览，没有全文预览或行级 diff；版本全文属 W2，需新增 `documents_get_version` 类命令。
 - 写作前端测试已补 `WriterPage` P0 组件测试，覆盖隐藏作品进入、删除前提交标题与 flush；`WriterDeskPage`、导入流程与 E2E 仍缺组件 / 集成测试。
 
 ## 5. 验证基线
 
-2026-12-08 全量基线（W1 P0 + P1 + P2）：
+2026-12-08 全量基线（W1 P0 + P1 + P2 + P3）：
 
-- 前端：62 个测试文件，339 个用例通过。
-- Rust：201 个测试通过。
+- 前端：64 个测试文件，347 个用例通过。
+- Rust：202 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
@@ -70,6 +70,8 @@
 
 2026-12-08 P2 定向验证：新增 `use-drag-sort` 测试文件（5 个用例），覆盖顺序计算、列表隔离、canDrag、拖到自身与高亮清理；章节侧栏与作品排序页迁移后原拖拽测试保持通过。
 
+2026-12-08 P3 定向验证：新增 `documents_tree` 轻量目录、`writer-sidebar-virtual` 虚拟列表与 `writer-work-export-folder` 分批导出测试；`documents` Rust 测试 13 个通过；整本导出改用目录接口，取消 500 章硬拒绝，分章导出按 20 章分批写入，上限 5000 个文件 / 200 MB。
+
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 
 ## 6. 文档漂移提醒
@@ -77,7 +79,7 @@
 - 本次已修正：基线提交、工作区状态、M4 / W1 状态、写作技术债、定向测试结果；并同步 `WRITER.md`、`FRONTEND.md`、`ROADMAP.md`、`ADR/0008-writer-works-and-memos.md` 与 `DATABASE.md` 的写作现状。
 - `docs/FRONTEND.md` 中的 `useWriterStore` 已标注为规划；M4 使用 `WriterPage` + feature composable 管理页面状态，不提前引入全局 Store。
 - 写作前端模块清单已按实际代码更新为 `useWriterWorkspace` / `useWriterAutoSave` / `useWriterTypography` / `useWriterFonts` / `useWriterViewSettings` / `useWriterSidebarFolds`，组件清单同步为 `WriterSettingsPanel.vue` 等现有文件，不再保留 `WriterTypographyPanel.vue`、`WriterMorePanel.vue`。
-- `WRITER.md` 已修正作品彻底删除、首次快照与图片导出提示三处与代码不一致的表述；章节排序、隐藏作品进入与删除前保存已按 P0 修复并同步，剩余已知限制为 200 章截断与版本全文预览。
+- `WRITER.md` 已修正作品彻底删除、首次快照与图片导出提示三处与代码不一致的表述；章节排序、隐藏作品进入、删除前保存、右键菜单、单章导出、通用拖拽与长目录已按 P0–P3 修复并同步。剩余限制为活动目录 10000 章上限、回收站 500 条、单文件导出 5 MB 与版本全文预览。
 - `ROADMAP.md` 已修正 W1 仍写「待提交」以及「V1 不新增 migration」的旧说法：W1 已提交，作品层、分组、字数口径、字体与章节排序分别对应 `0010`–`0014` migration。
 - 发现文档与代码不一致时，先指出，再更新文档；不要按过时文档改代码。
 

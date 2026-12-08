@@ -804,6 +804,8 @@ function sanitizeFilename(value: string): string {
       :active-document-id="workspace.activeDocument.value?.id ?? null"
       :loading="workspace.loading.value"
       :auto-locate="viewSettings.settings.value.autoLocateDocument"
+      :search-query="workspace.query.value"
+      @update:search-query="workspace.query.value = $event"
       @select-folder="onSelectFolder"
       @open-document="onOpenDocument"
       @create-document="onCreateDocument"

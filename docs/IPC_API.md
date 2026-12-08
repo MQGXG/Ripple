@@ -330,6 +330,7 @@
 | 命令 | 入参 | 返回 |
 |---|---|---|
 | `documents_list` | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]` |
+| `documents_tree` | `{ input: { workId, query? } }` | `DocumentTreeItem[]` |
 | `documents_word_total` | `{ input: { workId } }` | `number` |
 | `documents_create` | `{ input: { workId?, title?, folderId?, contentJson? } }` | `DocumentDetail` |
 | `documents_get` | `{ id }` | `DocumentDetail` |
@@ -344,7 +345,8 @@
 约定：
 
 - `documents_list` 的 `workId` 用于限定作品；`folderId` 省略表示作品内全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
-- `documents_list` 在 `status = active` 时按 `sortOrder ASC, createdAt ASC, id ASC` 返回；`limit` 默认 200、上限 500，前端目录固定请求 200 条且没有分页。
+- `documents_tree` 是活动章节目录的轻量接口：只返回 `id / workId / folderId / title / sortOrder / wordCount / createdAt / updatedAt`，不返回正文预览或内容；按 `sortOrder` 稳定排序，最多 10000 章，超过返回 `DOCUMENT_TREE_TOO_LARGE`。写作页目录与整本导出使用该接口。
+- `documents_list` 仍保留 `limit` 默认 200、上限 500，主要用于回收站与兼容旧调用；活动章节侧栏不再依赖该分页。
 - `documents_reorder` 只重排 `orderedIds` 中的章节，这些章节占用原有排序槽位，未传入章节相对位置不变；`orderedIds` 不能为空、不能重复，且必须属于当前作品。排序不递增 `revision`，也不改 `updatedAt`。
 - `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 的文档，用于状态栏的“全书字数”；不随当前文件夹过滤。
 - `documents_create` 的 `workId` 决定章节归属；若传 `folderId`，文件夹必须属于同一作品。
@@ -355,7 +357,7 @@
 - `documents_rename` / `documents_move` 只改元数据，不递增 `revision`。
 - `documents_delete` 只写 `deleted_at`；`documents_restore` 清除；`documents_purge` 要求文档已在回收站，彻底删除版本 / 资源行 / 文档行，并按引用计数清理物理文件。
 - 标题 1–200 字符，默认 `无标题文档`；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 200，最大 500。
-- 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_INVALID_INPUT`、`DOCUMENT_REVISION_CONFLICT`、`STORAGE_PATH_ESCAPE`。
+- 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_INVALID_INPUT`、`DOCUMENT_REVISION_CONFLICT`、`DOCUMENT_TREE_TOO_LARGE`、`STORAGE_PATH_ESCAPE`。
 
 #### 版本
 
@@ -392,7 +394,7 @@
 - `documents_read_text` 读取 `.txt`，≤ 5 MB，UTF-8；用于码字台拖拽导入。
 - `documents_read_markdown` 只接受 `.md` / `.markdown`，≤ 5 MB，UTF-8；`documents_export_markdown` 只接受 `.md` / `.markdown`，内容 ≤ 5 MB，父目录必须存在。
 - `documents_export_text` 只接受 `.txt`，内容 ≤ 5 MB，父目录必须存在；用于单章导出纯文本。
-- `documents_export_markdown_folder` 在用户选择目录下创建作品子目录，每章一个 `.md`；单章 ≤ 5 MB，总计 ≤ 50 MB，文件名拒绝路径分隔符与重复。
+- `documents_export_markdown_folder` 在用户选择目录下创建作品子目录，每章一个 `.md`；单章 ≤ 5 MB，总计 ≤ 200 MB，最多 5000 个文件，文件名拒绝路径分隔符与重复。
 - `documents_upload_asset` 只接受 PNG / JPEG / WebP / GIF，≤ 10 MB，校验文件魔数；写入 `attachments/<sha256>.<ext>`，元数据写 `document_assets`。
 - 图片 `src` 只保存 `attachments/` 开头的相对路径；拒绝绝对路径、`..`、`file://`、`javascript:`、`data:`。
 - 错误码：`DOCUMENT_MARKDOWN_INVALID`、`DOCUMENT_EXPORT_FAILED`、`DOCUMENT_ASSET_INVALID`、`DOCUMENT_NOT_FOUND`、`STORAGE_PATH_ESCAPE`。
@@ -454,6 +456,17 @@ interface DocumentSummary {
 interface DocumentDetail extends DocumentSummary {
   contentJson: Record<string, unknown>
   contentText: string
+}
+
+interface DocumentTreeItem {
+  id: string
+  workId: string
+  folderId: string | null
+  title: string
+  sortOrder: number
+  wordCount: number
+  createdAt: string
+  updatedAt: string
 }
 
 interface DocumentVersionSummary {

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   listWriterWorks,
   listDocuments,
+  listDocumentTree,
   listDocumentFolders,
   getDocument,
   getDocumentWordTotal,
@@ -18,6 +19,7 @@ const {
 } = vi.hoisted(() => ({
   listWriterWorks: vi.fn(),
   listDocuments: vi.fn(),
+  listDocumentTree: vi.fn(),
   listDocumentFolders: vi.fn(),
   getDocument: vi.fn(),
   getDocumentWordTotal: vi.fn(),
@@ -42,6 +44,7 @@ vi.mock('@/features/writer/services/documents', () => ({
   getDocument,
   getDocumentWordTotal,
   listDocuments,
+  listDocumentTree,
   moveDocument: vi.fn(),
   purgeDocument: vi.fn(),
   renameDocument,
@@ -198,6 +201,7 @@ describe('WriterPage P0 行为', () => {
   beforeEach(() => {
     listWriterWorks.mockResolvedValue([hiddenWork])
     listDocuments.mockResolvedValue([chapter])
+    listDocumentTree.mockResolvedValue([chapter])
     listDocumentFolders.mockResolvedValue([])
     getDocument.mockResolvedValue(detail)
     getDocumentWordTotal.mockResolvedValue(2)

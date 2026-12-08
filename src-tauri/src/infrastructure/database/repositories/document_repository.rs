@@ -1,7 +1,7 @@
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 
-use crate::domain::document::{Document, DocumentStatus, DocumentSummary};
+use crate::domain::document::{Document, DocumentStatus, DocumentSummary, DocumentTreeItem};
 use crate::error::AppError;
 
 #[derive(Debug, Clone, Copy)]
@@ -88,6 +88,33 @@ const SUMMARY_COLUMNS: &str = "SELECT id, work_id, folder_id, title,
         word_count, revision, sort_order, created_at, updated_at, deleted_at
  FROM documents";
 
+#[derive(sqlx::FromRow)]
+struct DocumentTreeRow {
+    id: String,
+    work_id: String,
+    folder_id: Option<String>,
+    title: String,
+    sort_order: i64,
+    word_count: i64,
+    created_at: String,
+    updated_at: String,
+}
+
+impl From<DocumentTreeRow> for DocumentTreeItem {
+    fn from(row: DocumentTreeRow) -> Self {
+        Self {
+            id: row.id,
+            work_id: row.work_id,
+            folder_id: row.folder_id,
+            title: row.title,
+            sort_order: row.sort_order,
+            word_count: row.word_count,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+}
+
 pub struct DocumentRepository<'a> {
     pool: &'a SqlitePool,
 }
@@ -152,6 +179,35 @@ impl<'a> DocumentRepository<'a> {
 
         let rows = query.fetch_all(self.pool).await?;
         Ok(rows.into_iter().map(DocumentSummary::from).collect())
+    }
+
+    /// 作品目录的轻量列表：不读取 content_text / preview，避免长作品把正文带进目录。
+    pub async fn list_tree(
+        &self,
+        work_id: &str,
+        query_text: Option<&str>,
+    ) -> Result<Vec<DocumentTreeItem>, AppError> {
+        let mut sql = String::from(
+            "SELECT id, work_id, folder_id, title, sort_order, word_count, created_at, updated_at
+             FROM documents
+             WHERE work_id = ? AND deleted_at IS NULL",
+        );
+
+        if query_text.is_some() {
+            sql.push_str(" AND title LIKE ? ESCAPE '\\'");
+        }
+
+        // 多取 1 行用于 application 层判断是否超过上限。
+        sql.push_str(" ORDER BY sort_order ASC, created_at ASC, id ASC LIMIT 10001");
+
+        let mut query = sqlx::query_as::<_, DocumentTreeRow>(&sql).bind(work_id);
+
+        if let Some(query_text) = query_text {
+            query = query.bind(like_pattern(query_text));
+        }
+
+        let rows = query.fetch_all(self.pool).await?;
+        Ok(rows.into_iter().map(DocumentTreeItem::from).collect())
     }
 
     /// 未删除文档的字数合计。传入作品时只统计该作品。

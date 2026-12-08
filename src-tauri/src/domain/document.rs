@@ -51,6 +51,19 @@ pub struct DocumentSummary {
     pub deleted_at: Option<String>,
 }
 
+/// 长作品目录的轻量节点：只包含侧栏需要的字段，不返回正文预览。
+#[derive(Debug, Clone)]
+pub struct DocumentTreeItem {
+    pub id: String,
+    pub work_id: String,
+    pub folder_id: Option<String>,
+    pub title: String,
+    pub sort_order: i64,
+    pub word_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentStatus {
     Active,

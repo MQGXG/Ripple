@@ -141,8 +141,8 @@ impl DocumentMarkdownService {
             return Err(export_error("没有可导出的章节"));
         }
 
-        if files.len() > 1_000 {
-            return Err(export_error("一次最多导出 1000 个章节文件"));
+        if files.len() > 5_000 {
+            return Err(export_error("一次最多导出 5000 个章节文件"));
         }
 
         let mut seen = std::collections::HashSet::new();
@@ -162,8 +162,8 @@ impl DocumentMarkdownService {
             total += file.markdown.len() as u64;
         }
 
-        if total > 50 * 1024 * 1024 {
-            return Err(export_error("导出内容总大小超过 50 MB"));
+        if total > 200 * 1024 * 1024 {
+            return Err(export_error("导出内容总大小超过 200 MB"));
         }
 
         let target_dir = base.join(&folder_name);

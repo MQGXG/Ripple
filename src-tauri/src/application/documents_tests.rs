@@ -326,6 +326,59 @@ async fn appends_and_reorders_documents_within_work() {
 }
 
 #[tokio::test]
+async fn lists_lightweight_tree_and_filters_by_title() {
+    let pool = test_pool().await;
+    sqlx::query(
+        "INSERT INTO writer_works (id, title, order_index, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind("work-1")
+    .bind("作品")
+    .bind(0_i64)
+    .bind("2026-01-01T00:00:00Z")
+    .bind("2026-01-01T00:00:00Z")
+    .execute(&pool)
+    .await
+    .expect("work");
+
+    let service = DocumentService::new(&pool);
+    for title in ["第一章", "第二章"] {
+        service
+            .create(CreateDocumentInput {
+                work_id: Some("work-1".to_string()),
+                title: Some(title.to_string()),
+                folder_id: None,
+                content_json: Some(content("正文")),
+            })
+            .await
+            .expect("create");
+    }
+
+    let tree = service
+        .tree(ListDocumentTreeInput {
+            work_id: "work-1".to_string(),
+            query: None,
+        })
+        .await
+        .expect("tree");
+    assert_eq!(tree.len(), 2);
+    assert_eq!(tree[0].title, "第一章");
+    assert_eq!(tree[0].work_id, "work-1");
+    assert_eq!(tree[0].sort_order, 0);
+    assert_eq!(tree[0].word_count, 2);
+
+    let filtered = service
+        .tree(ListDocumentTreeInput {
+            work_id: "work-1".to_string(),
+            query: Some("第二".to_string()),
+        })
+        .await
+        .expect("filtered tree");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].title, "第二章");
+}
+
+#[tokio::test]
 async fn rejects_invalid_content_title_and_missing_folder() {
     let pool = test_pool().await;
     let service = DocumentService::new(&pool);

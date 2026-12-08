@@ -6,17 +6,18 @@ use crate::application::document_versions::{
     CreateManualVersionInput, DocumentVersionService, RestoreVersionInput,
 };
 use crate::application::documents::{
-    CreateDocumentInput, DocumentService, ListDocumentsInput, MoveDocumentInput,
-    RenameDocumentInput, ReorderDocumentsInput, UpdateDocumentInput,
+    CreateDocumentInput, DocumentService, ListDocumentTreeInput, ListDocumentsInput,
+    MoveDocumentInput, RenameDocumentInput, ReorderDocumentsInput, UpdateDocumentInput,
 };
 use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
-    DocumentSummaryDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
+    DocumentSummaryDto, DocumentTreeItemDto, DocumentVersionSummaryDto, DocumentWordTotalInputDto,
     ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
-    ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto,
-    MoveDocumentInputDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
-    RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
+    ListDocumentTreeInputDto, ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto,
+    MarkdownFolderExportResultDto, MoveDocumentInputDto, RenameDocumentInputDto,
+    ReorderDocumentsInputDto, RestoreDocumentVersionInputDto, UpdateDocumentInputDto,
+    UploadDocumentAssetInputDto,
 };
 
 #[tauri::command]
@@ -38,6 +39,21 @@ pub async fn documents_list(
         .into_iter()
         .map(DocumentSummaryDto::from)
         .collect())
+}
+
+#[tauri::command]
+pub async fn documents_tree(
+    state: State<'_, AppState>,
+    input: ListDocumentTreeInputDto,
+) -> Result<Vec<DocumentTreeItemDto>, crate::error::AppError> {
+    let items = DocumentService::new(&state.pool)
+        .tree(ListDocumentTreeInput {
+            work_id: input.work_id,
+            query: input.query,
+        })
+        .await?;
+
+    Ok(items.into_iter().map(DocumentTreeItemDto::from).collect())
 }
 
 #[tauri::command]

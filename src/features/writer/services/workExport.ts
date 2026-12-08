@@ -4,7 +4,7 @@ import {
   exportMarkdownFile,
   exportMarkdownFolder,
 } from '@/features/writer/services/documentMarkdown'
-import { getDocument, listDocuments } from '@/features/writer/services/documents'
+import { getDocument, listDocumentTree } from '@/features/writer/services/documents'
 import { serializeDocumentToMarkdown } from '@/features/writer/services/editor/markdownConversion'
 import type { WriterWork } from '@/types/app'
 
@@ -21,7 +21,8 @@ export interface WorkFolderExportResult {
 }
 
 const MAX_EXPORT_BYTES = 5 * 1024 * 1024
-const MAX_FOLDER_BYTES = 50 * 1024 * 1024
+const MAX_FOLDER_BYTES = 200 * 1024 * 1024
+const FOLDER_CHUNK_SIZE = 20
 
 interface ChapterExport {
   title: string
@@ -53,27 +54,29 @@ export function compareChapterOrder(
   return folderA - folderB || a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt)
 }
 
-async function loadChapters(work: WriterWork) {
-  const [documents, folders] = await Promise.all([
-    listDocuments({ workId: work.id, status: 'active', limit: 500 }),
+/** 只加载目录元数据并排好序，正文在导出时逐章读取。 */
+async function loadChapterPlan(work: WriterWork) {
+  const [tree, folders] = await Promise.all([
+    listDocumentTree(work.id),
     listDocumentFolders(work.id),
   ])
 
-  if (documents.length === 0) {
+  if (tree.length === 0) {
     throw new Error('这个作品还没有可导出的章节。')
   }
 
-  if (documents.length >= 500) {
-    throw new Error('作品章节达到 500 章，暂不支持一次导出，请先拆分作品。')
-  }
-
   const folderOrder = new Map(folders.map((folder) => [folder.id, folder.sortOrder]))
-  const ordered = [...documents].sort((a, b) => compareChapterOrder(a, b, folderOrder))
+  const plan = [...tree].sort((a, b) => compareChapterOrder(a, b, folderOrder))
 
+  return { plan, folderOrder }
+}
+
+async function loadChapters(work: WriterWork) {
+  const { plan, folderOrder } = await loadChapterPlan(work)
   const chapters: ChapterExport[] = []
   const warnings: string[] = []
 
-  for (const summary of ordered) {
+  for (const summary of plan) {
     const document = await getDocument(summary.id)
     const converted = serializeDocumentToMarkdown(document.contentJson)
 
@@ -108,7 +111,7 @@ function headerLines(work: WriterWork): string[] {
   return lines
 }
 
-/** 合并为一个 Markdown 文件。 */
+/** 合并为一个 Markdown 文件；大作品应使用分章文件夹。 */
 export async function exportWriterWork(
   work: WriterWork,
 ): Promise<WorkExportResult | null> {
@@ -137,7 +140,10 @@ export async function exportWriterWork(
   return { path, chapters: chapters.length, warnings }
 }
 
-/** 导出为「作品名/0001-章节.md」的分章文件夹。 */
+/**
+ * 导出为「作品名/0001-章节.md」的分章文件夹。
+ * 每次只读取 20 章，避免长作品把全部正文同时放进内存与单次 IPC。
+ */
 export async function exportWriterWorkFolder(
   work: WriterWork,
 ): Promise<WorkFolderExportResult | null> {
@@ -149,46 +155,70 @@ export async function exportWriterWorkFolder(
 
   if (!directory || Array.isArray(directory)) return null
 
-  const { chapters, warnings } = await loadChapters(work)
-  const files: Array<{ filename: string; markdown: string }> = []
+  const { plan } = await loadChapterPlan(work)
+  const folderName = sanitizeFilename(work.title)
+  const warnings: string[] = []
   const indexLines = headerLines(work)
-
   indexLines.push('## 目录', '')
 
-  chapters.forEach((chapter, index) => {
-    const number = String(index + 1).padStart(4, '0')
-    const filename = `${number}-${sanitizeFilename(chapter.title)}.md`
+  let files = 0
+  let totalBytes = 0
+  let targetDirectory = directory
 
-    files.push({
-      filename,
-      markdown: `# ${chapter.title}\n\n${chapter.markdown}\n`,
+  for (let start = 0; start < plan.length; start += FOLDER_CHUNK_SIZE) {
+    const chunk = plan.slice(start, start + FOLDER_CHUNK_SIZE)
+    const chunkFiles: Array<{ filename: string; markdown: string }> = []
+
+    for (const [offset, summary] of chunk.entries()) {
+      const document = await getDocument(summary.id)
+      const converted = serializeDocumentToMarkdown(document.contentJson)
+
+      for (const warning of converted.warnings) {
+        warnings.push(`${document.title}：${warning}`)
+      }
+
+      const chapterNumber = start + offset + 1
+      const number = String(chapterNumber).padStart(4, '0')
+      const filename = `${number}-${sanitizeFilename(document.title)}.md`
+
+      chunkFiles.push({
+        filename,
+        markdown: `# ${document.title}\n\n${converted.markdown.trim()}\n`,
+      })
+      indexLines.push(`${chapterNumber}. [${document.title}](${encodeURI(filename)})`)
+    }
+
+    const result = await exportMarkdownFolder({
+      directory,
+      folderName,
+      files: chunkFiles,
     })
-    indexLines.push(`${index + 1}. [${chapter.title}](${encodeURI(filename)})`)
-  })
 
-  files.unshift({
-    filename: '0000-目录.md',
-    markdown: indexLines.join('\n') + '\n',
-  })
+    targetDirectory = result.directory
+    files += result.files
+    totalBytes += result.bytes
 
-  const totalBytes = files.reduce(
-    (sum, file) => sum + new TextEncoder().encode(file.markdown).length,
-    0,
-  )
-
-  if (totalBytes > MAX_FOLDER_BYTES) {
-    throw new Error('导出内容总大小超过 50 MB，请先拆分作品。')
+    if (totalBytes > MAX_FOLDER_BYTES) {
+      throw new Error('导出内容总大小超过 200 MB，请先拆分作品。')
+    }
   }
 
-  const result = await exportMarkdownFolder({
+  const indexMarkdown = indexLines.join('\n') + '\n'
+  const indexResult = await exportMarkdownFolder({
     directory,
-    folderName: sanitizeFilename(work.title),
-    files,
+    folderName,
+    files: [{ filename: '0000-目录.md', markdown: indexMarkdown }],
   })
 
+  totalBytes += indexResult.bytes
+
+  if (totalBytes > MAX_FOLDER_BYTES) {
+    throw new Error('导出内容总大小超过 200 MB，请先拆分作品。')
+  }
+
   return {
-    directory: result.directory,
-    files: result.files,
+    directory: targetDirectory,
+    files: files + indexResult.files,
     warnings,
   }
 }

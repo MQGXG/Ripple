@@ -365,6 +365,17 @@ export interface DocumentSummary {
   deletedAt: string | null
 }
 
+export interface DocumentTreeItem {
+  id: string
+  workId: string
+  folderId: string | null
+  title: string
+  sortOrder: number
+  wordCount: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface WriterWork {
   id: string
   title: string

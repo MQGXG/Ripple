@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { listDocuments, listDocumentFolders, reorderDocuments } = vi.hoisted(() => ({
-  listDocuments: vi.fn(),
-  listDocumentFolders: vi.fn(),
-  reorderDocuments: vi.fn(),
-}))
+const { listDocuments, listDocumentTree, listDocumentFolders, reorderDocuments } = vi.hoisted(
+  () => ({
+    listDocuments: vi.fn(),
+    listDocumentTree: vi.fn(),
+    listDocumentFolders: vi.fn(),
+    reorderDocuments: vi.fn(),
+  }),
+)
 
 vi.mock('@/features/writer/services/documents', () => ({
   createDocument: vi.fn(),
   deleteDocument: vi.fn(),
   getDocument: vi.fn(),
   listDocuments,
+  listDocumentTree,
   moveDocument: vi.fn(),
   purgeDocument: vi.fn(),
   renameDocument: vi.fn(),
@@ -26,26 +30,42 @@ vi.mock('@/features/writer/services/documentFolders', () => ({
 }))
 
 import { useWriterWorkspace } from '@/features/writer/composables/useWriterWorkspace'
-import type { DocumentSummary } from '@/types/app'
+import type { DocumentSummary, DocumentTreeItem } from '@/types/app'
 
-function summary(id: string, sortOrder: number): DocumentSummary {
+function treeItem(
+  id: string,
+  sortOrder: number,
+  folderId: string | null = null,
+  title = id,
+): DocumentTreeItem {
   return {
     id,
     workId: 'work-1',
-    folderId: null,
-    title: id,
-    wordCount: 0,
-    revision: 0,
+    folderId,
+    title,
     sortOrder,
-    preview: '',
+    wordCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
+  }
+}
+
+function summary(id: string, sortOrder: number): DocumentSummary {
+  return {
+    ...treeItem(id, sortOrder),
+    revision: 0,
+    preview: '',
     deletedAt: null,
   }
 }
 
 async function setupWorkspace() {
-  listDocuments.mockResolvedValue([summary('a', 0), summary('b', 1), summary('c', 2)])
+  listDocumentTree.mockResolvedValue([
+    treeItem('a', 0),
+    treeItem('b', 1),
+    treeItem('c', 2),
+  ])
+  listDocuments.mockResolvedValue([])
   listDocumentFolders.mockResolvedValue([])
 
   const workspace = useWriterWorkspace('work-1')
@@ -57,6 +77,7 @@ async function setupWorkspace() {
 describe('useWriterWorkspace 章节排序', () => {
   beforeEach(() => {
     listDocuments.mockReset()
+    listDocumentTree.mockReset()
     listDocumentFolders.mockReset()
     reorderDocuments.mockReset()
   })
@@ -89,5 +110,64 @@ describe('useWriterWorkspace 章节排序', () => {
 
     expect(reorderDocuments).not.toHaveBeenCalled()
     expect(workspace.documents.value.map((document) => document.id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('useWriterWorkspace 长目录与搜索', () => {
+  beforeEach(() => {
+    listDocuments.mockReset()
+    listDocumentTree.mockReset()
+    listDocumentFolders.mockReset()
+    reorderDocuments.mockReset()
+  })
+
+  it('活动章节使用轻量目录，按文件夹过滤', async () => {
+    listDocumentTree.mockResolvedValue([
+      treeItem('a', 0, 'folder-1'),
+      treeItem('b', 1, 'folder-2'),
+    ])
+    listDocuments.mockResolvedValue([])
+    listDocumentFolders.mockResolvedValue([])
+
+    const workspace = useWriterWorkspace('work-1')
+    await workspace.selectFolder('folder-1')
+
+    expect(listDocumentTree).toHaveBeenCalledWith('work-1')
+    expect(workspace.documents.value.map((document) => document.id)).toEqual(['a'])
+  })
+
+  it('搜索只过滤本地目录，不重复请求后端', async () => {
+    const workspace = await setupWorkspace()
+    const calls = listDocumentTree.mock.calls.length
+
+    workspace.query.value = 'B'
+
+    expect(workspace.documents.value.map((document) => document.id)).toEqual(['b'])
+    expect(listDocumentTree.mock.calls.length).toBe(calls)
+  })
+
+  it('搜索时禁止拖拽排序', async () => {
+    const workspace = await setupWorkspace()
+    workspace.query.value = 'a'
+
+    await workspace.reorderDocumentList(['a', 'b', 'c'])
+
+    expect(reorderDocuments).not.toHaveBeenCalled()
+  })
+
+  it('回收站仍使用删除列表', async () => {
+    listDocumentTree.mockResolvedValue([])
+    listDocuments.mockResolvedValue([summary('deleted-1', 0)])
+    listDocumentFolders.mockResolvedValue([])
+
+    const workspace = useWriterWorkspace('work-1')
+    await workspace.setTrash(true)
+
+    expect(listDocuments).toHaveBeenCalledWith({
+      workId: 'work-1',
+      status: 'deleted',
+      limit: 500,
+    })
+    expect(workspace.documents.value.map((document) => document.id)).toEqual(['deleted-1'])
   })
 })
