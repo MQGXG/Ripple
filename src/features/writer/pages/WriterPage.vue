@@ -48,7 +48,7 @@ import {
   restoreDocumentVersion,
 } from '@/features/writer/services/documentVersions'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
-import { countWords } from '@/features/writer/services/wordCount'
+import { countWords, documentTextFromJson } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
@@ -423,7 +423,7 @@ function onEditorReady(adapter: EditorAdapter) {
 
 function onEditorUpdate() {
   autoSave.markDirty()
-  liveWordCount.value = countWords(editor.value?.getText() ?? '')
+  liveWordCount.value = countWords(documentTextFromJson(editor.value?.getJSON()))
 
   // 列表字数按 300ms 节流预览，避免每次按键都过滤整份目录。
   if (wordPreviewTimer === null) {
@@ -793,7 +793,7 @@ async function restoreVersion(version: DocumentVersionSummary) {
   const label = version.isAuto ? '自动快照' : (version.changeSummary ?? '手动快照')
   if (
     !window.confirm(
-      `恢复到版本 v${version.versionNumber}（${label}）？\n\n将替换${isCurrent ? '当前' : '该'}章节的标题与正文。\n恢复前会保存章节快照，并生成一个新的恢复版本。`,
+      `恢复到版本 v${version.versionNumber}（${label}）？\n\n将替换${isCurrent ? '当前' : '该'}章节的正文，标题保持不变。\n恢复前会先保存当前正文为版本快照，并生成一个新的恢复版本。`,
     )
   ) {
     return
@@ -803,7 +803,17 @@ async function restoreVersion(version: DocumentVersionSummary) {
     await autoSave.flush()
 
     if (autoSave.isDirty.value) {
-      versionError.value = '当前内容尚未保存成功，已取消恢复版本。'
+      const copy = window.confirm(
+        '当前内容尚未保存成功，无法直接恢复版本。是否先将当前内容复制为新文档？',
+      )
+      if (copy) {
+        const created = await copyCurrentContentToNewDocument('未保存副本')
+        if (created) {
+          versionError.value = '当前内容已复制为新文档，请确认后再恢复版本。'
+        }
+      } else {
+        versionError.value = '当前内容尚未保存成功，已取消恢复版本。'
+      }
       return
     }
   }
@@ -857,24 +867,33 @@ async function reloadFromServer() {
   syncActiveDocument()
 }
 
-async function copyConflictToNewDocument() {
+async function copyCurrentContentToNewDocument(suffix: string): Promise<boolean> {
   const document = workspace.activeDocument.value
   const content = editor.value?.getJSON() as unknown as Record<string, unknown> | undefined
-  if (!document || !content) return
+  if (!document || !content) {
+    actionError.value = '当前编辑器内容不可用，无法创建副本。'
+    return false
+  }
 
   try {
     const created = await createDocument({
       workId,
-      title: `${document.title}（冲突副本）`,
+      title: `${document.title}（${suffix}）`,
       folderId: document.folderId,
       contentJson: content,
     })
     await workspace.refresh()
     await workspace.openDocument(created.id)
     await refreshTotalWords()
+    return true
   } catch (cause) {
     actionError.value = toIpcError(cause).message
+    return false
   }
+}
+
+function copyConflictToNewDocument() {
+  void copyCurrentContentToNewDocument('冲突副本')
 }
 
 async function onMoveChange(event: Event) {

@@ -35,6 +35,7 @@ import {
   renameWriterWorkGroup,
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
+import { runBatchSequential } from '@/features/writer/services/batch'
 import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
 import { exportWriterWork, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
@@ -177,30 +178,34 @@ onUnmounted(() => {
 async function setupDragDrop() {
   if (!isTauriRuntime()) return
 
-  dragUnlisten = await getCurrentWebview().onDragDropEvent((event) => {
-    const payload = event.payload
+  try {
+    dragUnlisten = await getCurrentWebview().onDragDropEvent((event) => {
+      const payload = event.payload
 
-    if (payload.type === 'enter' || payload.type === 'over') {
-      dragActive.value = true
-      return
-    }
-
-    if (payload.type === 'leave') {
-      dragActive.value = false
-      return
-    }
-
-    if (payload.type === 'drop') {
-      dragActive.value = false
-      const paths = payload.paths.filter(isImportFile)
-
-      if (paths.length > 0) {
-        void importPaths(paths)
-      } else {
-        error.value = '只支持拖入 .md / .markdown / .txt / .epub / .docx 文件。'
+      if (payload.type === 'enter' || payload.type === 'over') {
+        dragActive.value = true
+        return
       }
-    }
-  })
+
+      if (payload.type === 'leave') {
+        dragActive.value = false
+        return
+      }
+
+      if (payload.type === 'drop') {
+        dragActive.value = false
+        const paths = payload.paths.filter(isImportFile)
+
+        if (paths.length > 0) {
+          void importPaths(paths)
+        } else {
+          error.value = '只支持拖入 .md / .markdown / .txt / .epub / .docx 文件。'
+        }
+      }
+    })
+  } catch {
+    // 拖拽导入是增强能力；窗口 API 不可用时不影响码字台其他操作。
+  }
 }
 
 function isImportFile(path: string): boolean {
@@ -664,9 +669,8 @@ function clearSelection() {
   selectedIds.value = []
 }
 
-async function runBatch(operation: (id: string) => Promise<unknown>): Promise<number> {
-  const results = await Promise.allSettled(selectedIds.value.map(operation))
-  return results.filter((result) => result.status === 'rejected').length
+function runBatch(operation: (id: string) => Promise<unknown>): Promise<number> {
+  return runBatchSequential([...selectedIds.value], operation)
 }
 
 async function batchHide() {

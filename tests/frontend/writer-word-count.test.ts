@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { countWords } from '@/features/writer/services/wordCount'
+import {
+  countWords,
+  documentTextFromJson,
+} from '@/features/writer/services/wordCount'
 
 describe('countWords', () => {
   it('counts CJK characters one by one', () => {
@@ -27,5 +30,46 @@ describe('countWords', () => {
   it('handles empty and line-broken text', () => {
     expect(countWords('')).toBe(0)
     expect(countWords('第一段\n第二段')).toBe(6)
+  })
+})
+
+describe('documentTextFromJson', () => {
+  it('extracts text from blocks and hard breaks', () => {
+    const text = documentTextFromJson({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '第一段' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '第二段' }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: '第一行' },
+            { type: 'hardBreak' },
+            { type: 'text', text: '第二行' },
+          ],
+        },
+      ],
+    })
+
+    expect(text).toBe('第一段\n第二段\n第一行\n第二行')
+    expect(countWords(text)).toBe(12)
+  })
+
+  it('counts image alt text like the backend', () => {
+    const text = documentTextFromJson({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '插图' }] },
+        { type: 'image', attrs: { src: 'attachments/a.png', alt: '配图说明' } },
+      ],
+    })
+
+    expect(text).toBe('插图\n配图说明')
+    expect(countWords(text)).toBe(6)
+  })
+
+  it('ignores empty and malformed nodes', () => {
+    expect(documentTextFromJson(null)).toBe('')
+    expect(documentTextFromJson({ type: 'doc', content: [null, 42] })).toBe('')
   })
 })

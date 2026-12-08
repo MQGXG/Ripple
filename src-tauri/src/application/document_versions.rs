@@ -126,6 +126,23 @@ impl<'a> DocumentVersionService<'a> {
         let word_count = count_words(&version.content_text);
         let mut tx = self.pool.begin().await?;
 
+        // 恢复会覆盖当前正文。先在同一个事务里保存当前内容，
+        // 避免用户恢复旧版本后无法找回恢复前的正文。
+        if document.content_json != version.content_json {
+            let number =
+                DocumentVersionRepository::next_version_number_in(&mut tx, &document_id).await?;
+            let snapshot = DocumentVersion {
+                id: Uuid::new_v4().to_string(),
+                document_id: document_id.clone(),
+                version_number: number,
+                content_json: document.content_json.clone(),
+                content_text: document.content_text.clone(),
+                change_summary: Some("恢复前自动快照".to_string()),
+                created_at: now.clone(),
+            };
+            DocumentVersionRepository::create_in(&mut tx, &snapshot).await?;
+        }
+
         if !DocumentRepository::update_content_in(
             &mut tx,
             &document_id,
@@ -435,6 +452,70 @@ mod tests {
             .expect("throttled");
         let list = service.list("doc-1", Some(10)).await.expect("list");
         assert_eq!(list.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn restore_snapshots_current_content_before_overwriting() {
+        let pool = test_pool().await;
+        seed_document(&pool).await;
+        let service = DocumentVersionService::new(&pool);
+
+        let snapshot = service
+            .create_manual(CreateManualVersionInput {
+                document_id: "doc-1".to_string(),
+                base_revision: 0,
+                change_summary: Some("版本 1".to_string()),
+            })
+            .await
+            .expect("manual snapshot");
+
+        let current_json = serde_json::json!({
+            "type": "doc",
+            "content": [{
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "当前内容" }]
+            }]
+        })
+        .to_string();
+        let current_text = "当前内容";
+        let mut tx = pool.begin().await.expect("transaction");
+        assert!(DocumentRepository::update_content_in(
+            &mut tx,
+            "doc-1",
+            0,
+            &current_json,
+            current_text,
+            count_words(current_text),
+            "2026-01-02T00:00:00Z",
+        )
+        .await
+        .expect("update current content"));
+        tx.commit().await.expect("commit");
+
+        let restored = service
+            .restore(RestoreVersionInput {
+                document_id: "doc-1".to_string(),
+                version_id: snapshot.id,
+                base_revision: 1,
+            })
+            .await
+            .expect("restore");
+
+        assert_eq!(restored.revision, 2);
+        assert_eq!(restored.content_text, "");
+
+        let list = service.list("doc-1", Some(10)).await.expect("list");
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].change_summary.as_deref(), Some("恢复自版本 1"));
+        assert_eq!(list[1].change_summary.as_deref(), Some("恢复前自动快照"));
+        assert_eq!(list[2].change_summary.as_deref(), Some("版本 1"));
+
+        let detail = service
+            .get_detail("doc-1", &list[1].id)
+            .await
+            .expect("snapshot detail");
+        assert_eq!(detail.content_json, current_json);
+        assert_eq!(detail.content_text, current_text);
     }
 
     #[tokio::test]
