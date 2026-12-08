@@ -19,6 +19,7 @@
 | `ExcerptService` | 摘录创建、编辑与来源定位 |
 | `DocumentFolderService` | 文档文件夹创建、重命名、删除；删除时把文档移动到未分组 |
 | `DocumentService` | 文档 CRUD、内容保存、`revision` 乐观锁、章节排序、轻量目录、软删除 / 恢复 / 彻底删除 |
+| `WriterImportService` | TXT / MD 整书解析、章节拆分、事务内创建作品与章节 |
 | `DocumentVersionService` | 初始版本、手动 / 自动快照、版本恢复、保留策略 |
 | `DocumentAssetService` | 文档图片校验、托管、引用计数与 `pending_cleanup` |
 | `DocumentMarkdownService` | Markdown / 纯文本文件读写边界；转换由前端 EditorAdapter 完成 |
@@ -163,7 +164,7 @@
 ### 4.4 已落地的写作实现
 
 - `infrastructure/database/repositories/document_*_repository.rs`、`writer_work_repository.rs`、`writer_work_group_repository.rs`、`writer_font_repository.rs`：文件夹、文档、版本、资源、`pending_cleanup`、作品、作品分组与字体。
-- `application/document_folders.rs`、`documents.rs`、`document_versions.rs`、`document_assets.rs`、`documents_markdown.rs`、`writer_works.rs`、`writer_work_groups.rs`、`writer_fonts.rs`：校验、事务、版本、资源、Markdown 文件边界、作品聚合与字体导入。
+- `application/document_folders.rs`、`documents.rs`、`document_versions.rs`、`document_assets.rs`、`documents_markdown.rs`、`writer_works.rs`、`writer_import.rs`、`writer_work_groups.rs`、`writer_fonts.rs`：校验、事务、版本、资源、Markdown 文件边界、作品聚合、整书导入与字体导入。
 - `dto/document.rs`、`dto/writer_work.rs`、`dto/writer_font.rs` + `commands/document_folders.rs` / `commands/documents.rs` / `commands/writer_works.rs` / `commands/writer_work_groups.rs` / `commands/writer_fonts.rs`：IPC 契约与命令注册。
 - 已覆盖 repository、application 与 DTO contract 测试；S0-1 / S0-2 正式样本与手动冒烟仍待补。写作台页面级组件测试与 E2E 仍为空。
 

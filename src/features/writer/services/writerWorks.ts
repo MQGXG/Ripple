@@ -1,7 +1,17 @@
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
-import { WriterWorkListSchema, WriterWorkSchema } from '@/services/ipc/schemas'
-import type { WriterWork } from '@/types/app'
+import {
+  WriterImportPreviewSchema,
+  WriterImportResultSchema,
+  WriterWorkListSchema,
+  WriterWorkSchema,
+} from '@/services/ipc/schemas'
+import type {
+  WriterImportCommitChapter,
+  WriterImportPreview,
+  WriterImportResult,
+  WriterWork,
+} from '@/types/app'
 
 export interface WriterWorkDraft {
   title: string
@@ -100,4 +110,30 @@ export async function reorderWriterDesk(
   await invokeCommand<void>(Commands.writerDeskReorder, {
     input: { items },
   })
+}
+
+/** 解析整本书，返回章节文本，由前端转换成 TipTap。 */
+export async function prepareWriterImport(path: string): Promise<WriterImportPreview> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportPrepare, {
+    input: { path },
+  })
+  return WriterImportPreviewSchema.parse(raw)
+}
+
+/** 在一个事务内创建作品、章节与初始版本。 */
+export async function commitWriterImport(input: {
+  title: string
+  author?: string | null
+  description?: string | null
+  chapters: WriterImportCommitChapter[]
+}): Promise<WriterImportResult> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportCommit, {
+    input: {
+      title: input.title,
+      author: input.author ?? null,
+      description: input.description ?? null,
+      chapters: input.chapters,
+    },
+  })
+  return WriterImportResultSchema.parse(raw)
 }

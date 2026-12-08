@@ -96,6 +96,26 @@ export const DocumentTreeItemSchema = z.object({
 
 export const DocumentTreeItemListSchema = z.array(DocumentTreeItemSchema)
 
+export const WriterImportChapterPreviewSchema = z.object({
+  title: z.string(),
+  text: z.string(),
+})
+
+export const WriterImportPreviewSchema = z.object({
+  title: z.string(),
+  author: z.string().nullable(),
+  description: z.string().nullable(),
+  format: z.enum(['plain', 'markdown']),
+  chapters: z.array(WriterImportChapterPreviewSchema),
+  warnings: z.array(z.string()),
+})
+
+export const WriterImportResultSchema = z.object({
+  workId: z.string(),
+  title: z.string(),
+  chapters: z.number().int().nonnegative(),
+})
+
 export const DocumentWordTotalSchema = z.number().int().nonnegative()
 
 export const WriterWorkSchema = z.object({

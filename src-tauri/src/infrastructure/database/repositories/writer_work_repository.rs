@@ -171,6 +171,21 @@ impl<'a> WriterWorkRepository<'a> {
         Ok(next)
     }
 
+    /// 事务内计算作品排序，避免导入时与其它写入并发拿到同一个序号。
+    pub async fn next_sort_order_in(conn: &mut SqliteConnection) -> Result<i64, AppError> {
+        let (next,): (i64,) = sqlx::query_as(
+            "SELECT COALESCE(MAX(order_index), -1) + 1 FROM (
+                 SELECT order_index FROM writer_works
+                 UNION ALL
+                 SELECT order_index FROM writer_work_groups
+             )",
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+
+        Ok(next)
+    }
+
     pub async fn create_in(conn: &mut SqliteConnection, work: &WriterWork) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO writer_works

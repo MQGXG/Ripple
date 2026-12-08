@@ -105,6 +105,8 @@ pub fn run() {
             commands::writer_works::writer_works_move_to_group,
             commands::writer_works::writer_works_purge,
             commands::writer_works::writer_desk_reorder,
+            commands::writer_works::writer_import_prepare,
+            commands::writer_works::writer_import_commit,
             commands::writer_fonts::writer_fonts_list,
             commands::writer_fonts::writer_fonts_import,
             commands::writer_fonts::writer_fonts_delete,

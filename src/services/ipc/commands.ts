@@ -34,6 +34,8 @@ export const Commands = {
   writerWorksSetHidden: 'writer_works_set_hidden',
   writerWorksMoveToGroup: 'writer_works_move_to_group',
   writerWorksPurge: 'writer_works_purge',
+  writerImportPrepare: 'writer_import_prepare',
+  writerImportCommit: 'writer_import_commit',
   writerDeskReorder: 'writer_desk_reorder',
   writerWorkGroupsList: 'writer_work_groups_list',
   writerWorkGroupsCreate: 'writer_work_groups_create',

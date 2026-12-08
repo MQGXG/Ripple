@@ -260,6 +260,8 @@
 | `writer_works_move_to_group` | `{ input: { id, groupId: string \| null } }` | `WriterWork` |
 | `writer_works_purge` | `{ id }` | `void` |
 | `writer_desk_reorder` | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }` | `void` |
+| `writer_import_prepare` | `{ input: { path } }` | `WriterImportPreview` |
+| `writer_import_commit` | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }> } }` | `WriterImportResult` |
 
 约定：
 
@@ -271,6 +273,10 @@
 - `writer_works_delete` 只软删除作品，章节与卷保留；`restore` 恢复并清除隐藏标记。
 - `writer_works_purge` 只允许回收站中的作品，彻底删除章节、版本、资源、卷与作品，并清理封面文件。
 - `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
+- `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 正文提取属 P4b，PDF / DOCX 后续。
+- `writer_import_commit` 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚，不留下半个作品。单章 JSON ≤ 10 MB，单章正文 ≤ 200 万字符，章节 ≤ 5000。
+- 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown 保留原文，由前端转 TipTap。
+- 错误码：`WRITER_IMPORT_FAILED`；底层解析错误仍可能返回 `BOOK_PARSE_FAILED`。
 - 隐藏只写 `hidden_at`，不影响章节与回收站。
 - 封面复制到 `library/covers/works/<uuid>.<ext>`；支持 PNG / JPG / WebP，≤ 10 MB，校验文件魔数。
 - 错误码：`WRITER_WORK_NOT_FOUND`、`WRITER_WORK_INVALID_INPUT`、`WRITER_WORK_COVER_INVALID`、`WRITER_WORK_GROUP_NOT_FOUND`。
@@ -426,6 +432,23 @@ interface WriterWorkGroup {
   hiddenAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+type WriterImportTextFormat = 'plain' | 'markdown'
+
+interface WriterImportPreview {
+  title: string
+  author: string | null
+  description: string | null
+  format: WriterImportTextFormat
+  chapters: Array<{ title: string; text: string }>
+  warnings: string[]
+}
+
+interface WriterImportResult {
+  workId: string
+  title: string
+  chapters: number
 }
 
 interface DocumentFolder {

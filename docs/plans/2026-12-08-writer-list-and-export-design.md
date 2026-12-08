@@ -1,7 +1,7 @@
 # 写作列表交互与统一导入导出设计
 
 - 日期：2026-12-08
-- 状态：设计稿，P1–P3 已实施，P4–P6 待实施
+- 状态：设计稿，P1–P3 已实施，P4a（TXT / MD 写作导入）已实施，P4b–P6 待实施。
 - 范围：Windows 桌面（Tauri 2）
 - 相关文档：[WRITER.md](../WRITER.md)、[FRONTEND.md](../FRONTEND.md)、[IPC_API.md](../IPC_API.md)、[DATABASE.md](../DATABASE.md)、[DEPENDENCIES.md](../DEPENDENCIES.md)
 
@@ -538,3 +538,88 @@ books_export               { bookId, path, format }
 - 文件对话框继续走 `src/platform/dialog`；Rust 侧路径、临时目录与清理逻辑必须限制在资料库或用户选择目录内。
 - 不新增任意文件系统访问；capability 只开放导出所需的最小权限。
 - Web、移动端与云导出不在本期设计范围。
+
+## 15. 写作导入（TXT / MD / EPUB 先行）
+
+### 15.1 目标
+
+码字台「导入书籍」不再只按单章导入，而是由 Rust 解析整本书、按章节拆分，创建 `writer_work` + `documents`，用户可以直接继续编辑或续写。
+
+当前 5 MB 单章限制会导致超过 5 MB 的 TXT 无法导入，这与“接手其他软件写好的整本书”不符。导入上限应改为整书级限制，而不是单章文件限制。
+
+### 15.2 与书库导入的关系
+
+共享文件解析与编码处理，不共享落库：
+
+- 书库：`book` + `book_chapters` + 原文件 + 阅读定位。
+- 写作：`writer_work` + `documents` + TipTap JSON。
+
+现有能力：
+
+- TXT / MD：`parse_text` 已支持 UTF-8 / UTF-16 / GB18030，并按 `第 X 章`、`第 X 卷`、`Chapter N` 切分目录。
+- EPUB：目前只解析元数据与目录，不读取正文；需要新增 spine / XHTML 正文提取。
+- PDF：目前只保存原文件并由 pdf.js 渲染，不提取正文，不能直接用于写作导入。
+
+### 15.3 两阶段导入
+
+```text
+writer_import_prepare(path)
+  -> { title, author, description, format, chapters[{ title, text }], warnings }
+
+前端按格式转换每章：
+  - markdown -> parseMarkdownToDocument
+  - plain    -> plainTextToDocument
+  - epub     -> 后续由 Rust 返回块结构或 HTML 再转换
+
+writer_import_commit({ title, author, description, chapters[{ title, contentJson }] })
+  -> { workId, title, chapters }
+```
+
+`writer_import_commit` 在一个事务内完成：
+
+1. 创建 `writer_work`。
+2. 按顺序创建 `documents`，写入 TipTap JSON、`content_text`、`word_count`。
+3. 为每章写入初始版本。
+4. 任一步失败整体回滚，不留下半个作品。
+
+限制：
+
+- prepare：单文件 ≤ 50 MB，章节 ≤ 5000。
+- commit：单章 JSON ≤ 10 MB，章节 ≤ 5000，标题按写作规范校验 / 截断。
+- 超过限制返回明确错误，不静默截断。
+
+### 15.4 章节拆分
+
+- TXT：复用 `parse_text` 的章节 `line_index`；章节正文从标题下一行开始，到下一章标题前结束。
+- MD：在 TXT 规则上额外识别 `#` / `##` 标题；正文保留 Markdown，由前端转 TipTap，避免 Rust 重复实现 Markdown 语法。
+- 没有识别到标题：整本作为单章「全文」。
+- EPUB：按 nav / spine 顺序读取 XHTML，提取标题、段落与基础行内样式；图片、复杂 CSS、脚本降级并记录 warning。
+- 标题行不重复写入正文。
+- 段落规则：按非空行分段；连续空行合并，避免生成大量空段落。
+
+### 15.5 UI 与错误
+
+- 码字台导入支持多文件；每个文件执行 prepare → 转换 → commit。
+- 成功后提示「已导入《书名》，N 章」；失败显示文件名与原因。
+- 若当前在某个作品分组中，导入后移动到该分组。
+- P4a 先同步导入；大文件后续接任务中心、进度与取消。
+- 不显示不可用格式；EPUB 未实现前不出现在文件过滤器里。
+
+### 15.6 实施顺序
+
+1. **P4a**：TXT / MD 的 prepare + commit，章节拆分，事务落库。
+2. **P4b**：EPUB 正文提取与导入。
+3. **后续**：PDF 文本层导入、DOCX 导入、追加到现有作品的续写模式。
+
+### 15.7 非目标
+
+- 追加到现有作品（续写模式）本期不做，后续单独设计章节排序、重名与回滚。
+- PDF / DOCX 导入本期不做。
+- 图片、复杂版式、脚注、表格的完整保真不做，降级时给 warning。
+- 不绕过 EPUB / PDF 的 DRM。
+
+### 15.8 测试
+
+- Rust：TXT GB18030、章节切分、无标题、超限、事务回滚、初始版本写入。
+- 前端：prepare/commit 映射、Markdown 章节转换、导入成功 / 失败提示、分组移动。
+- 手动：5 MB 以上 TXT、1000 章作品、中文标题、浅色 / 深色 / 皮肤与缩放。

@@ -376,6 +376,33 @@ export interface DocumentTreeItem {
   updatedAt: string
 }
 
+export type WriterImportTextFormat = 'plain' | 'markdown'
+
+export interface WriterImportChapterPreview {
+  title: string
+  text: string
+}
+
+export interface WriterImportPreview {
+  title: string
+  author: string | null
+  description: string | null
+  format: WriterImportTextFormat
+  chapters: WriterImportChapterPreview[]
+  warnings: string[]
+}
+
+export interface WriterImportCommitChapter {
+  title: string
+  contentJson: Record<string, unknown>
+}
+
+export interface WriterImportResult {
+  workId: string
+  title: string
+  chapters: number
+}
+
 export interface WriterWork {
   id: string
   title: string

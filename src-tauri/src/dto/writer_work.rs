@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::domain::writer_work::{WriterWorkGroup, WriterWorkSummary};
 
@@ -156,4 +157,54 @@ pub struct ReorderWriterDeskItemDto {
 #[serde(rename_all = "camelCase")]
 pub struct ReorderWriterDeskInputDto {
     pub items: Vec<ReorderWriterDeskItemDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrepareWriterImportInputDto {
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportChapterPreviewDto {
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportPreviewDto {
+    pub title: String,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub format: String,
+    pub chapters: Vec<WriterImportChapterPreviewDto>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportCommitChapterDto {
+    pub title: String,
+    pub content_json: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitWriterImportInputDto {
+    pub title: String,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    pub chapters: Vec<WriterImportCommitChapterDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportResultDto {
+    pub work_id: String,
+    pub title: String,
+    pub chapters: usize,
 }

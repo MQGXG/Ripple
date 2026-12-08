@@ -16,10 +16,12 @@ import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupD
 import WriterWorkGroupPicker from '@/features/writer/components/WriterWorkGroupPicker.vue'
 import {
   clearWriterWorkCover,
+  commitWriterImport,
   createWriterWork,
   deleteWriterWork,
   listWriterWorks,
   moveWriterWorkToGroup,
+  prepareWriterImport,
   purgeWriterWork,
   restoreWriterWork,
   setWriterWorkCover,
@@ -33,8 +35,6 @@ import {
   renameWriterWorkGroup,
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
-import { readMarkdownFile, readTextFile } from '@/features/writer/services/documentMarkdown'
-import { createDocument } from '@/features/writer/services/documents'
 import { parseMarkdownToDocument } from '@/features/writer/services/editor/markdownConversion'
 import { plainTextToDocument } from '@/features/writer/services/plainText'
 import { exportWriterWork, exportWriterWorkFolder } from '@/features/writer/services/workExport'
@@ -42,7 +42,7 @@ import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
 import { getCurrentWebview } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { WriterWork, WriterWorkGroup } from '@/types/app'
+import type { WriterImportCommitChapter, WriterWork, WriterWorkGroup } from '@/types/app'
 
 const router = useRouter()
 
@@ -62,7 +62,6 @@ const dragActive = ref(false)
 let dragUnlisten: UnlistenFn | null = null
 
 const IMPORT_EXTENSIONS = ['.md', '.markdown', '.txt']
-const MAX_IMPORT_TEXT_CHARS = 2_000_000
 
 const selectMode = ref(false)
 const selectedIds = ref<string[]>([])
@@ -233,58 +232,52 @@ async function importPaths(paths: string[]) {
   error.value = null
   notice.value = null
   let imported = 0
+  let importedChapters = 0
   let warnings = 0
   const failures: string[] = []
 
   try {
     for (const path of paths) {
-      const title = baseName(path)
-      const lower = path.toLowerCase()
+      const label = baseName(path)
 
       try {
-        let contentJson: Record<string, unknown>
+        const preview = await prepareWriterImport(path)
+        warnings += preview.warnings.length
 
-        if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
-          const file = await readMarkdownFile(path)
-          const parsed = parseMarkdownToDocument(file.text)
-          contentJson = parsed.contentJson
-          warnings += parsed.warnings.length
-        } else {
-          const file = await readTextFile(path)
-
-          if (file.text.length > MAX_IMPORT_TEXT_CHARS) {
-            throw new Error('文本超过 200 万字符，请先拆分后再导入。')
+        const chapters: WriterImportCommitChapter[] = preview.chapters.map((chapter) => {
+          if (preview.format === 'markdown') {
+            const parsed = parseMarkdownToDocument(chapter.text)
+            warnings += parsed.warnings.length
+            return { title: chapter.title, contentJson: parsed.contentJson }
           }
 
-          contentJson = plainTextToDocument(file.text)
-        }
+          return { title: chapter.title, contentJson: plainTextToDocument(chapter.text) }
+        })
 
-        const work = await createWriterWork({ title })
-
-        try {
-          await createDocument({ workId: work.id, title, contentJson })
-        } catch (cause) {
-          await deleteWriterWork(work.id).catch(() => {})
-          await purgeWriterWork(work.id).catch(() => {})
-          throw cause
-        }
+        const result = await commitWriterImport({
+          title: preview.title,
+          author: preview.author,
+          description: preview.description,
+          chapters,
+        })
 
         if (activeGroupId.value !== 'all') {
-          await moveWriterWorkToGroup(work.id, activeGroupId.value).catch(() => {})
+          await moveWriterWorkToGroup(result.workId, activeGroupId.value).catch(() => {})
         }
 
         imported += 1
+        importedChapters += result.chapters
       } catch (cause) {
-        failures.push(`${title}：${messageOf(cause)}`)
+        failures.push(`${label}：${messageOf(cause)}`)
       }
     }
 
     await load()
 
     if (imported > 0) {
-      notice.value = `已导入 ${imported} 个作品（单章）`
+      notice.value = `已导入 ${imported} 个作品，共 ${importedChapters} 章`
       if (warnings > 0) {
-        notice.value += `；${warnings} 处 Markdown 格式可能丢失`
+        notice.value += `；${warnings} 处格式可能丢失`
       }
     }
 

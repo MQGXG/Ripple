@@ -1,14 +1,18 @@
 use tauri::State;
 
 use crate::app::state::AppState;
+use crate::application::writer_import::{
+    WriterImportCommitChapter, WriterImportCommitInput, WriterImportService,
+};
 use crate::application::writer_work_covers::WriterWorkCoverService;
 use crate::application::writer_works::{
     CreateWriterWorkInput, DeskOrderItem, UpdateWriterWorkInput, WriterWorkService,
 };
 use crate::dto::writer_work::{
-    CreateWriterWorkInputDto, ListWriterWorksInputDto, MoveWriterWorkGroupInputDto,
-    ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto,
-    UpdateWriterWorkInputDto, WriterWorkDto,
+    CommitWriterImportInputDto, CreateWriterWorkInputDto, ListWriterWorksInputDto,
+    MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto, ReorderWriterDeskInputDto,
+    SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto, UpdateWriterWorkInputDto,
+    WriterImportChapterPreviewDto, WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
 };
 
 #[tauri::command]
@@ -151,4 +155,56 @@ pub async fn writer_desk_reorder(
         .collect();
 
     WriterWorkService::new(&state.pool).reorder(items).await
+}
+
+#[tauri::command]
+pub async fn writer_import_prepare(
+    state: State<'_, AppState>,
+    input: PrepareWriterImportInputDto,
+) -> Result<WriterImportPreviewDto, crate::error::AppError> {
+    let preview = WriterImportService::new(&state.pool).prepare_text(&input.path)?;
+
+    Ok(WriterImportPreviewDto {
+        title: preview.title,
+        author: preview.author,
+        description: preview.description,
+        format: preview.format.as_str().to_string(),
+        chapters: preview
+            .chapters
+            .into_iter()
+            .map(|chapter| WriterImportChapterPreviewDto {
+                title: chapter.title,
+                text: chapter.text,
+            })
+            .collect(),
+        warnings: preview.warnings,
+    })
+}
+
+#[tauri::command]
+pub async fn writer_import_commit(
+    state: State<'_, AppState>,
+    input: CommitWriterImportInputDto,
+) -> Result<WriterImportResultDto, crate::error::AppError> {
+    let result = WriterImportService::new(&state.pool)
+        .commit(WriterImportCommitInput {
+            title: input.title,
+            author: input.author,
+            description: input.description,
+            chapters: input
+                .chapters
+                .into_iter()
+                .map(|chapter| WriterImportCommitChapter {
+                    title: chapter.title,
+                    content_json: chapter.content_json,
+                })
+                .collect(),
+        })
+        .await?;
+
+    Ok(WriterImportResultDto {
+        work_id: result.work_id,
+        title: result.title,
+        chapters: result.chapters,
+    })
 }
