@@ -10,6 +10,7 @@ defineProps<{
     | 'tidy'
     | 'more'
     | 'trash'
+    | 'folder-move'
 }>()
 </script>
 
@@ -68,6 +69,12 @@ defineProps<{
 
     <template v-else-if="name === 'more'">
       <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6" />
+    </template>
+
+    <template v-else-if="name === 'folder-move'">
+      <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2h7.3a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" />
+      <path d="M11 12h4" />
+      <path d="m13 10 2 2-2 2" />
     </template>
 
     <template v-else>

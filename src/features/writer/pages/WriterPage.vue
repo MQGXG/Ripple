@@ -10,6 +10,7 @@ import ChapterMergeExportDialog from '@/features/writer/components/ChapterMergeE
 import FindReplacePanel from '@/features/writer/components/FindReplacePanel.vue'
 import WorkSearchPanel from '@/features/writer/components/WorkSearchPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
+import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
@@ -115,6 +116,7 @@ const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const typewriterMode = ref(false)
+const folderPickerOpen = ref(false)
 const settingsOpen = ref(false)
 const settingsTab = ref<WriterSettingsTab>('font')
 const typography = useWriterTypography()
@@ -166,6 +168,12 @@ async function forceSnapshot(targetId: string | null = documentId.value) {
 }
 
 const documentId = computed(() => workspace.activeDocument.value?.id ?? null)
+const activeFolderName = computed(() => {
+  const folderId = workspace.activeDocument.value?.folderId
+  if (!folderId) return '未分组'
+
+  return workspace.folders.value.find((folder) => folder.id === folderId)?.name ?? '未分组'
+})
 const historyCurrentText = computed(() => {
   const target = historyDocument.value
   if (!target) return ''
@@ -897,14 +905,13 @@ function copyConflictToNewDocument() {
   void copyCurrentContentToNewDocument('冲突副本')
 }
 
-async function onMoveChange(event: Event) {
+async function onPickFolder(folderId: string | null) {
   const document = workspace.activeDocument.value
   if (!document) return
 
-  const value = (event.target as HTMLSelectElement).value
-  await workspace.moveDocumentToFolder(document.id, value || null)
+  folderPickerOpen.value = false
+  await workspace.moveDocumentToFolder(document.id, folderId)
 }
-
 async function deleteCurrentDocument() {
   const document = workspace.activeDocument.value
   if (!document) return
@@ -1149,17 +1156,12 @@ function sanitizeFilename(value: string): string {
           </template>
 
           <template #end>
-            <select
-              class="h-8 rounded border border-line bg-canvas px-1.5 text-[11px] text-ink/65 outline-none"
-              :value="workspace.activeDocument.value.folderId ?? ''"
-              title="移动文档"
-              @change="onMoveChange"
-            >
-              <option value="">未分组</option>
-              <option v-for="folder in workspace.folders.value" :key="folder.id" :value="folder.id">
-                {{ folder.name }}
-              </option>
-            </select>
+            <WriterNavButton
+              icon="folder-move"
+              :label="`移到${activeFolderName}`"
+              :title="`移动到分组（当前：${activeFolderName}）`"
+              @click="folderPickerOpen = true"
+            />
 
             <span class="mx-1 h-5 w-px bg-line" />
 
@@ -1386,6 +1388,14 @@ function sanitizeFilename(value: string): string {
       :error="mergeExportError"
       @close="closeMergeExport"
       @submit="submitMergeExport"
+    />
+
+    <WriterFolderPicker
+      :open="folderPickerOpen && !focusMode"
+      :folders="workspace.folders.value"
+      :current-folder-id="workspace.activeDocument.value?.folderId ?? null"
+      @close="folderPickerOpen = false"
+      @pick="onPickFolder"
     />
   </section>
 </template>

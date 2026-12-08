@@ -60,7 +60,7 @@
 
 2026-12-08 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索）：
 
-- 前端：86 个测试文件，443 个用例通过。
+- 前端：87 个测试文件，446 个用例通过。
 - Rust：229 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
@@ -97,6 +97,8 @@
 2026-12-08 版心宽度定向验证：行宽上限从 1600px 提到 4000px，设置大于窗口宽度时由 `--writer-gutter` 自动铺满并保留 24px 最小边距；排版面板滑杆与归一化共用 `WRITER_CONTENT_WIDTH_RANGE`，`writer-typography` 补上界收敛断言。
 
 2026-12-08 底部状态栏定向验证：移除与顶部设置重复的「排版」入口，保留「打字机」「专注」；新增 `writer-status-bar` 前端测试（2 个用例），覆盖入口集合与切换事件。
+
+2026-12-09 章节分组定向验证：顶部原生下拉改为「移到…」按钮 + `WriterFolderPicker` 层级弹层，分卷 / 文件夹分级展示并标注「当前」，与侧栏「全部 / 未分组 / 分卷」筛选在命名和职责上分开；新增 `writer-folder-picker` 前端测试（3 个用例）。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 

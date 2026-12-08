@@ -3,7 +3,7 @@ import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 
 withDefaults(
   defineProps<{
-    icon: 'back' | 'toc' | 'search' | 'find' | 'history' | 'font' | 'tidy' | 'more' | 'trash'
+    icon: 'back' | 'toc' | 'search' | 'find' | 'history' | 'font' | 'tidy' | 'more' | 'trash' | 'folder-move'
     label: string
     title?: string
     active?: boolean
@@ -38,6 +38,6 @@ defineEmits<{
     @click="$emit('click')"
   >
     <WriterNavIcon :name="icon" />
-    <span class="text-[10px] leading-none">{{ label }}</span>
+    <span class="max-w-20 truncate text-[10px] leading-none">{{ label }}</span>
   </button>
 </template>
