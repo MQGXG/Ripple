@@ -20,6 +20,7 @@ pub struct SearchResult {
     pub id: String,
     pub title: String,
     pub snippet: String,
+    pub match_count: Option<i64>,
     pub book_id: Option<String>,
     pub work_id: Option<String>,
     pub document_id: Option<String>,
@@ -198,7 +199,7 @@ impl<'a> SearchService<'a> {
         if query.chars().count() >= 3 {
             let fts_query = format!("\"{}\"", query.replace('"', "\"\""));
             let results = self
-                .fts_documents_in_work(work_id, &fts_query, limit)
+                .fts_documents_in_work(work_id, query, &fts_query, limit)
                 .await?;
 
             if !results.is_empty() {
@@ -214,21 +215,25 @@ impl<'a> SearchService<'a> {
     async fn fts_documents_in_work(
         &self,
         work_id: &str,
+        term: &str,
         query: &str,
         limit: i64,
     ) -> Result<Vec<SearchResult>, AppError> {
         let rows = sqlx::query(
             "SELECT d.id AS id, d.title AS title,
                     COALESCE(NULLIF(snippet(search_documents, 3, '', '', '…', 16), ''), substr(d.content_text, 1, 180)) AS snippet,
+                    (length(lower(d.content_text)) - length(replace(lower(d.content_text), lower(?), ''))) / length(?) AS match_count,
                     NULL AS book_id, d.work_id AS work_id, d.id AS document_id
              FROM search_documents
              JOIN documents d ON d.id = search_documents.entity_id
              JOIN writer_works w ON w.id = d.work_id
              WHERE search_documents MATCH ? AND d.deleted_at IS NULL
                AND d.work_id = ? AND w.deleted_at IS NULL
-             ORDER BY rank
+             ORDER BY d.sort_order ASC, d.created_at ASC
              LIMIT ?",
         )
+        .bind(term)
+        .bind(term)
         .bind(query)
         .bind(work_id)
         .bind(limit)
@@ -254,14 +259,17 @@ impl<'a> SearchService<'a> {
                         THEN substr(d.content_text, instr(lower(d.content_text), lower(?)) - 40, 180)
                       ELSE substr(d.content_text, 1, 180)
                     END AS snippet,
+                    (length(lower(d.content_text)) - length(replace(lower(d.content_text), lower(?), ''))) / length(?) AS match_count,
                     NULL AS book_id, d.work_id AS work_id, d.id AS document_id
              FROM documents d
              JOIN writer_works w ON w.id = d.work_id
              WHERE d.deleted_at IS NULL AND d.work_id = ? AND w.deleted_at IS NULL
                AND (d.title LIKE ? ESCAPE '\\' OR d.content_text LIKE ? ESCAPE '\\')
-             ORDER BY d.updated_at DESC
+             ORDER BY d.sort_order ASC, d.created_at ASC
              LIMIT ?",
         )
+        .bind(query)
+        .bind(query)
         .bind(query)
         .bind(query)
         .bind(work_id)
@@ -431,6 +439,7 @@ fn row_to_result(row: &sqlx::sqlite::SqliteRow, kind: &str) -> Result<SearchResu
         id: row.try_get("id")?,
         title: row.try_get("title")?,
         snippet: row.try_get("snippet")?,
+        match_count: row.try_get::<Option<i64>, _>("match_count").ok().flatten(),
         book_id: row.try_get("book_id")?,
         work_id: row.try_get("work_id")?,
         document_id: row.try_get("document_id")?,

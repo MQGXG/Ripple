@@ -28,7 +28,9 @@
 
 - 调用 `search_all` 时传 `workId`，只查该作品的活动写作章节；
 - 3 字及以上走 FTS5 trigram，1–2 字回退 LIKE；
-- 结果只返回 `kind = document`，点击打开对应章节；
+- 结果按章节 `sort_order` 排序，`matchCount` 为正文命中次数估算；
+- 结果只返回 `kind = document`，前端高亮片段中的命中词；
+- 点击结果打开对应章节并定位首个匹配；
 - 全局搜索仍使用不带 `workId` 的 `search_all`。
 
 ## 2. 结果结构

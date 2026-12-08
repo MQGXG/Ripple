@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  openDocument: [documentId: string]
+  openDocument: [documentId: string, query: string]
 }>()
 
 const query = ref('')
@@ -67,7 +67,7 @@ async function run() {
   error.value = null
 
   try {
-    const next = await searchAll(text, 50, props.workId)
+    const next = await searchAll(text, 200, props.workId)
     if (current === requestId) results.value = next
   } catch (cause) {
     if (current === requestId) {
@@ -79,8 +79,40 @@ async function run() {
   }
 }
 
+interface SnippetPart {
+  text: string
+  match: boolean
+}
+
+function highlightParts(text: string): SnippetPart[] {
+  const term = query.value.trim()
+  if (!term) return [{ text, match: false }]
+
+  const lowerText = text.toLowerCase()
+  const lowerTerm = term.toLowerCase()
+  const parts: SnippetPart[] = []
+  let index = 0
+
+  while (index < text.length) {
+    const found = lowerText.indexOf(lowerTerm, index)
+
+    if (found < 0) {
+      parts.push({ text: text.slice(index), match: false })
+      break
+    }
+
+    if (found > index) parts.push({ text: text.slice(index, found), match: false })
+    parts.push({ text: text.slice(found, found + term.length), match: true })
+    index = found + term.length
+  }
+
+  return parts.length > 0 ? parts : [{ text, match: false }]
+}
+
 function openResult(result: SearchResult) {
-  if (result.documentId) emit('openDocument', result.documentId)
+  if (result.documentId) {
+    emit('openDocument', result.documentId, query.value.trim())
+  }
 }
 </script>
 
@@ -138,15 +170,22 @@ function openResult(result: SearchResult) {
               <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink">
                 {{ result.title }}
               </span>
-              <span
-                v-if="activeDocumentId === result.documentId"
-                class="shrink-0 text-[10px] text-accent"
-              >
-                当前
+              <span class="flex shrink-0 items-center gap-1.5">
+                <span v-if="result.matchCount != null" class="text-[10px] text-ink/35">
+                  {{ result.matchCount }} 处
+                </span>
+                <span v-if="activeDocumentId === result.documentId" class="text-[10px] text-accent">
+                  当前
+                </span>
               </span>
             </div>
             <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-ink/45">
-              {{ result.snippet }}
+              <template v-for="(part, index) in highlightParts(result.snippet)" :key="index">
+                <mark v-if="part.match" class="rounded-sm bg-accent/15 px-0.5 text-accent">{{
+                  part.text
+                }}</mark>
+                <span v-else>{{ part.text }}</span>
+              </template>
             </p>
           </button>
         </li>

@@ -51,6 +51,7 @@
 - 3 个字符及以上走 FTS5 trigram；1–2 个字符回退 LIKE。
 - 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`；`bookId` / `workId` / `documentId` 用于前端跳转。
 - 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录或笔记；用于写作页「全文搜索」。
+- 本书搜索按章节 `sort_order` 排序，`matchCount` 为正文命中次数估算；全局搜索的 `matchCount` 为 `null`。
 - 软删除数据不会返回；错误码：`SEARCH_INVALID_INPUT`。
 
 ### 书籍
@@ -498,6 +499,7 @@ interface SearchResult {
   id: string
   title: string
   snippet: string
+  matchCount?: number | null
   bookId: string | null
   workId: string | null
   documentId: string | null

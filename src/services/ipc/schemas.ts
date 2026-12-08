@@ -150,6 +150,7 @@ export const SearchResultSchema = z.object({
   id: z.string(),
   title: z.string(),
   snippet: z.string(),
+  matchCount: z.number().int().nonnegative().nullable().optional(),
   bookId: z.string().nullable(),
   workId: z.string().nullable(),
   documentId: z.string().nullable(),

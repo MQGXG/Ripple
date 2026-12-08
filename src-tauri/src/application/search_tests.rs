@@ -130,6 +130,9 @@ async fn searches_only_the_requested_work() {
     assert!(!like_results
         .iter()
         .any(|item| item.kind == "book" || item.kind == "excerpt" || item.kind == "note"));
+    assert!(like_results
+        .iter()
+        .any(|item| item.id == "doc-1" && item.match_count == Some(1)));
 
     let fts_results = service
         .search(SearchInput {

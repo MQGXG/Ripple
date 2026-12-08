@@ -29,22 +29,15 @@ import {
   createDocument,
   getDocument,
   getDocumentWordTotal,
-  listDocumentTree,
 } from '@/features/writer/services/documents'
-import { listDocumentFolders } from '@/features/writer/services/documentFolders'
 import { snapshotDocument } from '@/features/writer/services/documentSnapshots'
 import { loadChapterSnapshotPreferences } from '@/features/settings/services/backupPreferences'
+import { useMergeExport } from '@/features/writer/composables/useMergeExport'
 import {
   prepareChapterExport,
   writeChapterExport,
   type ChapterExportFormat,
 } from '@/features/writer/services/chapterExport'
-import {
-  prepareMergeChapterExport,
-  writeMergeChapterExport,
-  type MergeChapterExportFormat,
-} from '@/features/writer/services/chapterMergeExport'
-import { compareChapterOrder } from '@/features/writer/services/workExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
 import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
@@ -61,9 +54,7 @@ import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import type {
   DocumentDetail,
-  DocumentFolder,
   DocumentSummary,
-  DocumentTreeItem,
   DocumentVersionDetail,
   DocumentVersionSummary,
 } from '@/types/app'
@@ -83,6 +74,7 @@ const titleDocumentId = ref<string | null>(null)
 const baseRevision = ref(0)
 const versionOpen = ref(false)
 const workSearchOpen = ref(false)
+const pendingSearchLocate = ref<{ documentId: string; query: string } | null>(null)
 const findOpen = ref(false)
 const historyDocument = ref<DocumentDetail | null>(null)
 const versions = ref<DocumentVersionSummary[]>([])
@@ -98,12 +90,22 @@ const chapterExportOpen = ref(false)
 const chapterExportTarget = ref<DocumentSummary | null>(null)
 const chapterExportSaving = ref(false)
 const chapterExportError = ref<string | null>(null)
-const mergeExportOpen = ref(false)
-const mergeExportChapters = ref<DocumentTreeItem[]>([])
-const mergeExportFolders = ref<DocumentFolder[]>([])
-const mergeExportInitialIds = ref<string[]>([])
-const mergeExportSaving = ref(false)
-const mergeExportError = ref<string | null>(null)
+const {
+  open: mergeExportOpen,
+  chapters: mergeExportChapters,
+  folders: mergeExportFolders,
+  initialSelectedIds: mergeExportInitialIds,
+  saving: mergeExportSaving,
+  error: mergeExportError,
+  openMergeExport,
+  closeMergeExport,
+  submitMergeExport,
+} = useMergeExport({
+  workId: () => workId,
+  activeDocument: () => workspace.activeDocument.value,
+  ensureSaved: () => ensureSavedBeforeChange(),
+  sanitizeFilename: (value) => sanitizeFilename(value),
+})
 const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
 const renameInitialTitle = ref('')
@@ -314,6 +316,11 @@ function syncActiveDocument() {
   const document = workspace.activeDocument.value
   versionRequestId += 1
   clearWordPreviewTimer()
+
+  if (pendingSearchLocate.value && pendingSearchLocate.value.documentId !== document?.id) {
+    pendingSearchLocate.value = null
+  }
+
   autoSave.resetForDocument()
   actionError.value = null
   actionNotice.value = null
@@ -404,6 +411,14 @@ async function onPurgeDocument(id: string) {
 
 function onEditorReady(adapter: EditorAdapter) {
   editor.value = adapter
+
+  const pending = pendingSearchLocate.value
+  if (pending && workspace.activeDocument.value?.id === pending.documentId) {
+    pendingSearchLocate.value = null
+    window.setTimeout(() => {
+      adapter.findText(pending.query)
+    }, 0)
+  }
 }
 
 function onEditorUpdate() {
@@ -656,8 +671,13 @@ function toggleFindReplace() {
   if (findOpen.value) workSearchOpen.value = false
 }
 
-async function openWorkSearchResult(documentId: string) {
-  if (workspace.activeDocument.value?.id === documentId) return
+async function openWorkSearchResult(documentId: string, query: string) {
+  if (workspace.activeDocument.value?.id === documentId) {
+    editor.value?.findText(query)
+    return
+  }
+
+  pendingSearchLocate.value = { documentId, query }
   await workspace.openDocument(documentId)
 }
 
@@ -902,84 +922,6 @@ async function onExportDocument(document: DocumentSummary) {
 async function onExportCurrentChapter() {
   const document = workspace.activeDocument.value
   if (document) await openMergeExport(document)
-}
-
-/** 打开多选章节合并导出；默认选中右键章节或当前章节。 */
-async function openMergeExport(document?: DocumentSummary) {
-  if (!workId) return
-
-  const initial = document ?? workspace.activeDocument.value
-
-  if (initial && workspace.activeDocument.value?.id === initial.id) {
-    if (!(await ensureSavedBeforeChange())) return
-  }
-
-  try {
-    const [tree, folders] = await Promise.all([
-      listDocumentTree(workId),
-      listDocumentFolders(workId),
-    ])
-    const folderOrder = new Map(folders.map((folder) => [folder.id, folder.sortOrder]))
-
-    mergeExportChapters.value = [...tree].sort((a, b) => compareChapterOrder(a, b, folderOrder))
-    mergeExportFolders.value = folders
-    mergeExportInitialIds.value = initial ? [initial.id] : []
-    mergeExportError.value = null
-    mergeExportOpen.value = true
-  } catch (cause) {
-    actionError.value = toIpcError(cause).message
-  }
-}
-
-function closeMergeExport() {
-  if (mergeExportSaving.value) return
-  mergeExportOpen.value = false
-}
-
-async function submitMergeExport(payload: {
-  ids: string[]
-  format: MergeChapterExportFormat
-  filename: string
-}) {
-  if (mergeExportSaving.value) return
-
-  const selected = new Set(payload.ids)
-  const chapters = mergeExportChapters.value.filter((chapter) => selected.has(chapter.id))
-
-  if (chapters.length === 0) {
-    mergeExportError.value = '请至少选择一个章节。'
-    return
-  }
-
-  mergeExportSaving.value = true
-  mergeExportError.value = null
-
-  try {
-    const prepared = await prepareMergeChapterExport(chapters, payload.format)
-
-    if (prepared.warnings.length > 0) {
-      const details = prepared.warnings.slice(0, 10).join('\n')
-      const more = prepared.warnings.length > 10 ? `\n…共 ${prepared.warnings.length} 条提示` : ''
-      if (!window.confirm(`导出前请注意：\n\n${details}${more}\n\n继续导出？`)) return
-    }
-
-    const path = await save({
-      defaultPath: `${sanitizeFilename(payload.filename)}.${payload.format}`,
-      filters:
-        payload.format === 'md'
-          ? [{ name: 'Markdown', extensions: ['md'] }]
-          : [{ name: '文本文件', extensions: ['txt'] }],
-    })
-
-    if (!path) return
-
-    await writeMergeChapterExport(path, payload.format, prepared.content)
-    mergeExportOpen.value = false
-  } catch (cause) {
-    mergeExportError.value = toIpcError(cause).message
-  } finally {
-    mergeExportSaving.value = false
-  }
 }
 
 function closeChapterExport() {

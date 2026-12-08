@@ -27,6 +27,7 @@ describe('WorkSearchPanel', () => {
         id: 'doc-1',
         title: '第一章',
         snippet: '……江湖夜雨……',
+        matchCount: 2,
         bookId: null,
         workId: 'work-1',
         documentId: 'doc-1',
@@ -46,9 +47,11 @@ describe('WorkSearchPanel', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
 
-    expect(searchAll).toHaveBeenCalledWith('江湖', 50, 'work-1')
+    expect(searchAll).toHaveBeenCalledWith('江湖', 200, 'work-1')
     expect(wrapper.text()).toContain('第一章')
     expect(wrapper.text()).toContain('江湖夜雨')
+    expect(wrapper.text()).toContain('2 处')
+    expect(wrapper.get('mark').text()).toBe('江湖')
   })
 
   it('点击结果派发 openDocument', async () => {
@@ -62,7 +65,7 @@ describe('WorkSearchPanel', () => {
     const result = wrapper.findAll('button').find((item) => item.text().includes('第一章'))
     await result!.trigger('click')
 
-    expect(wrapper.emitted('openDocument')?.[0]).toEqual(['doc-1'])
+    expect(wrapper.emitted('openDocument')?.[0]).toEqual(['doc-1', '江湖'])
   })
 
   it('空查询显示提示且不搜索', async () => {

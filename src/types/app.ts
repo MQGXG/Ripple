@@ -439,6 +439,7 @@ export interface SearchResult {
   id: string
   title: string
   snippet: string
+  matchCount?: number | null
   bookId: string | null
   workId: string | null
   documentId: string | null
