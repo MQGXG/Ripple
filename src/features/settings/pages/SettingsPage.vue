@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toIpcError } from '@/services/ipc/invoke'
 import { getAppInfo, getStorageInfo } from '@/features/settings/services/system'
@@ -9,6 +9,11 @@ import {
   prepareRestore,
   restartApp,
 } from '@/features/settings/services/backup'
+import {
+  loadBackupPreferences,
+  saveBackupPreferences,
+  type BackupPreferences,
+} from '@/features/settings/services/backupPreferences'
 import { open, save } from '@/platform/dialog'
 import { listTasks } from '@/features/tasks/services/tasks'
 import { formatBytes } from '@/utils/format'
@@ -40,6 +45,14 @@ const error = ref<string | null>(null)
 const backupBusy = ref(false)
 const backupNotice = ref<string | null>(null)
 const backupError = ref<string | null>(null)
+const backupPreferences = ref<BackupPreferences | null>(null)
+const backupIntervals = [
+  { value: 5, label: '每 5 分钟' },
+  { value: 10, label: '每 10 分钟' },
+  { value: 30, label: '每 30 分钟' },
+  { value: 60, label: '每小时' },
+  { value: 1440, label: '每天' },
+]
 
 function backupTimestamp(): string {
   const date = new Date()
@@ -48,8 +61,51 @@ function backupTimestamp(): string {
 }
 
 function backupPath(filename: string): string {
-  const directory = storage.value?.backupsDir ?? ''
+  const directory =
+    backupPreferences.value?.directory ?? storage.value?.backupsDir ?? ''
   return `${directory.replace(/[\\/]+$/, '')}/${filename}`
+}
+
+function formatBackupTime(value: string | null | undefined): string {
+  if (!value) return '尚未备份'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+function saveBackupSettings() {
+  if (backupPreferences.value) {
+    saveBackupPreferences(backupPreferences.value)
+  }
+}
+
+async function chooseBackupDirectory() {
+  if (!backupPreferences.value) return
+
+  const directory = await open({
+    directory: true,
+    multiple: false,
+    title: '选择自动备份目录',
+  })
+
+  if (!directory || Array.isArray(directory)) return
+
+  backupPreferences.value.directory = directory
+  saveBackupSettings()
+  backupNotice.value = `自动备份目录已改为：${directory}`
+}
+
+function markBackupCreated(at: string) {
+  if (!backupPreferences.value) return
+  backupPreferences.value.lastBackupAt = at
+  saveBackupSettings()
+}
+
+function onBackupUpdated(event: Event) {
+  const detail = (event as CustomEvent<{ lastBackupAt?: string }>).detail
+
+  if (backupPreferences.value && detail?.lastBackupAt) {
+    backupPreferences.value.lastBackupAt = detail.lastBackupAt
+  }
 }
 
 async function createFullBackup() {
@@ -68,6 +124,7 @@ async function createFullBackup() {
 
   try {
     const result = await createBackup(path)
+    markBackupCreated(new Date().toISOString())
     backupNotice.value = `已创建备份：${result.path}（${formatBytes(result.bytes)}，${result.files} 个文件）`
   } catch (cause) {
     backupError.value = toIpcError(cause).message
@@ -120,6 +177,7 @@ async function load() {
 
     appInfo.value = info
     storage.value = storageInfo
+    backupPreferences.value = loadBackupPreferences(storageInfo.backupsDir)
     tasks.value = loadedTasks
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -128,7 +186,14 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  window.addEventListener('ripple:backup-updated', onBackupUpdated)
+  void load()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('ripple:backup-updated', onBackupUpdated)
+})
 </script>
 
 <template>
@@ -262,11 +327,76 @@ onMounted(load)
           </div>
           <div class="flex shrink-0 gap-2">
             <Button :disabled="backupBusy || !storage" @click="createFullBackup">
-              {{ backupBusy ? '处理中…' : '创建完整备份' }}
+              {{ backupBusy ? '处理中…' : '立即备份' }}
             </Button>
             <Button variant="ghost" :disabled="backupBusy" @click="restoreFromBackup">
               从备份恢复
             </Button>
+          </div>
+        </div>
+
+        <div v-if="backupPreferences" class="mt-5 grid gap-4 border-t border-line pt-4 md:grid-cols-2">
+          <div class="space-y-3">
+            <label class="flex items-center gap-2 text-sm text-ink/70">
+              <input
+                v-model="backupPreferences.enabled"
+                type="checkbox"
+                class="accent-[var(--ripple-accent)]"
+                @change="saveBackupSettings"
+              />
+              自动备份
+            </label>
+
+            <label class="block">
+              <span class="text-xs text-ink/45">备份频率</span>
+              <select
+                v-model.number="backupPreferences.intervalMinutes"
+                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                @change="saveBackupSettings"
+              >
+                <option v-for="item in backupIntervals" :key="item.value" :value="item.value">
+                  {{ item.label }}
+                </option>
+              </select>
+            </label>
+
+            <label class="block">
+              <span class="text-xs text-ink/45">保留份数</span>
+              <input
+                v-model.number="backupPreferences.retention"
+                type="number"
+                min="1"
+                max="100"
+                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                @change="saveBackupSettings"
+              />
+            </label>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <p class="text-xs text-ink/45">备份目录</p>
+              <div class="mt-1 flex gap-2">
+                <input
+                  :value="backupPreferences.directory"
+                  type="text"
+                  readonly
+                  class="min-w-0 flex-1 rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink/70 outline-none"
+                />
+                <Button variant="ghost" size="sm" :disabled="backupBusy" @click="chooseBackupDirectory">
+                  修改目录
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-xs text-ink/45">最近备份</p>
+              <p class="mt-1 text-sm text-ink/75">{{ formatBackupTime(backupPreferences.lastBackupAt) }}</p>
+            </div>
+
+            <p class="text-[11px] leading-relaxed text-ink/35">
+              自动备份只在应用打开时运行；关闭期间错过的备份会在下次打开后补跑。
+            </p>
           </div>
         </div>
 

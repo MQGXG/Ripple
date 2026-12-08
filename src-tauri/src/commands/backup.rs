@@ -5,8 +5,8 @@ use tauri::{AppHandle, State};
 use crate::app::state::AppState;
 use crate::application::backup::BackupService;
 use crate::dto::backup::{
-    BackupInspectionDto, BackupPathInputDto, BackupSummaryDto, CreateBackupInputDto,
-    RestorePreparationDto,
+    BackupInspectionDto, BackupPathInputDto, BackupSummaryDto, CreateAutoBackupInputDto,
+    CreateBackupInputDto, RestorePreparationDto,
 };
 use crate::error::AppError;
 
@@ -17,6 +17,18 @@ pub async fn backup_create(
 ) -> Result<BackupSummaryDto, AppError> {
     let summary = BackupService::new(&state.pool, &state.storage)
         .create_backup(&PathBuf::from(input.path))
+        .await?;
+
+    Ok(BackupSummaryDto::from(summary))
+}
+
+#[tauri::command]
+pub async fn backup_create_auto(
+    state: State<'_, AppState>,
+    input: CreateAutoBackupInputDto,
+) -> Result<BackupSummaryDto, AppError> {
+    let summary = BackupService::new(&state.pool, &state.storage)
+        .create_auto_backup(&PathBuf::from(input.directory), input.retention)
         .await?;
 
     Ok(BackupSummaryDto::from(summary))

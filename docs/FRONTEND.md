@@ -90,6 +90,7 @@ AppShell
 - 启动时由 `src/services/settings.ts` 调用 `settings_get_all` 一次性加载 `ui.` 前缀设置，并把旧 `localStorage` 键迁移到数据库；旧键仅在写入成功后删除。
 - 保留在 `localStorage` 的只有 UI 状态：侧栏 `ripple.shell.sidebar`、书库视图/排序/分组、窗口位置、RSVP 面板开关等。
 - 设置页「备份与恢复」支持创建完整 ZIP（SQLite 快照 + `library/` + SHA-256 清单）和从备份恢复；恢复先校验并暂存，重启后应用，当前数据自动保留安全副本。
+- 自动备份可配置开关、目录、频率与保留份数；应用打开时定期检查，成功后轮转 `ripple-auto-*.zip`，手动备份不会被清理。
 - `pnpm check:theme` 阻断裸 hex、Tailwind 默认调色板与旧品牌别名。
 - 新增页面必须同时适配浅色、深色和至少一套皮肤；阅读器新表面要单独处理 iframe/canvas 主题。
 

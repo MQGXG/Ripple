@@ -21,6 +21,7 @@
 备份与恢复约定：
 
 - `backup_create`：`{ input: { path } }` → `{ path, bytes, files, createdAt }`；`path` 必须是绝对 `.zip`，不能位于 `library/`、`database/` 或 `cache/`。
+- `backup_create_auto`：`{ input: { directory, retention } }` → `{ path, bytes, files, createdAt }`；生成 `ripple-auto-*.zip` 并按保留份数轮转，只清理自动备份。
 - `backup_inspect`：`{ input: { path } }` → `{ appVersion, schemaVersion, createdAt, files, bytes, formatVersion }`；只读取清单，不修改当前数据。
 - `backup_prepare_restore`：`{ input: { path } }` → `{ requiresRestart, files, bytes, createdAt }`；校验并解压到 `cache/restore-*`，写入 `pending-restore.json`。
 - `app_restart`：无入参 → `void`；由前端在恢复准备完成后调用。
@@ -35,7 +36,7 @@
 
 - `settings_get_all`：无入参 → `{ values: Record<string, string> }`，只返回 `ui.` 前缀的键；值统一为 JSON 文本。
 - `settings_set`：`{ key: string, valueJson: string }` → `void`；键必须在白名单内，值必须为合法 JSON 且不超过 64 KB。
-- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`。
+- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.backup`。
 - 前端在 `main.ts` 启动时调用一次 `settings_get_all`，之后写入按 250ms 合并；读取失败时不允许回写，避免默认值覆盖用户数据。
 - 错误码：`SETTINGS_INVALID_INPUT`。
 

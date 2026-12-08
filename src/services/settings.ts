@@ -15,6 +15,7 @@ export const SettingsKeys = {
   writerTypography: 'ui.writer.typography',
   writerSidebarFolds: 'ui.writer.sidebarFolds',
   writerView: 'ui.writer.view',
+  backup: 'ui.backup',
 } as const
 
 /** 旧 localStorage 键到新设置键的映射，迁移完成后旧键会被删除。 */

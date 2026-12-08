@@ -6,6 +6,7 @@ vi.mock('@/services/ipc/invoke', () => ({ invokeCommand }))
 
 import { Commands } from '@/services/ipc/commands'
 import {
+  createAutoBackup,
   createBackup,
   inspectBackup,
   prepareRestore,
@@ -68,5 +69,21 @@ describe('备份与恢复 service', () => {
     await restartApp()
 
     expect(invokeCommand).toHaveBeenCalledWith(Commands.appRestart)
+  })
+
+  it('自动备份调用 backup_create_auto', async () => {
+    invokeCommand.mockResolvedValue({
+      path: 'C:/backups/ripple-auto-1.zip',
+      bytes: 1024,
+      files: 3,
+      createdAt: '2026-12-08T00:00:00Z',
+    })
+
+    const result = await createAutoBackup('C:/backups', 10)
+
+    expect(invokeCommand).toHaveBeenCalledWith(Commands.backupCreateAuto, {
+      input: { directory: 'C:/backups', retention: 10 },
+    })
+    expect(result.files).toBe(3)
   })
 })

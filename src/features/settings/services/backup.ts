@@ -18,6 +18,16 @@ export async function createBackup(path: string): Promise<BackupSummary> {
   return BackupSummarySchema.parse(raw)
 }
 
+export async function createAutoBackup(
+  directory: string,
+  retention: number,
+): Promise<BackupSummary> {
+  const raw = await invokeCommand<unknown>(Commands.backupCreateAuto, {
+    input: { directory, retention },
+  })
+  return BackupSummarySchema.parse(raw)
+}
+
 export async function inspectBackup(path: string): Promise<BackupInspection> {
   const raw = await invokeCommand<unknown>(Commands.backupInspect, {
     input: { path },

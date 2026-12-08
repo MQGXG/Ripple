@@ -118,6 +118,24 @@ impl<'a> BackupService<'a> {
         result
     }
 
+    /// 生成自动备份到指定目录，并按保留份数轮转 `ripple-auto-*.zip`。
+    pub async fn create_auto_backup(
+        &self,
+        directory: &Path,
+        retention: u32,
+    ) -> Result<BackupSummary, AppError> {
+        validate_backup_directory(directory, self.storage)?;
+
+        let target = directory.join(format!(
+            "ripple-auto-{}-{}.zip",
+            Utc::now().format("%Y%m%d-%H%M%S-%3f"),
+            &Uuid::new_v4().to_string()[..8]
+        ));
+        let summary = self.create_backup(&target).await?;
+        prune_auto_backups(directory, retention)?;
+        Ok(summary)
+    }
+
     async fn build_backup(
         &self,
         target: &Path,
@@ -376,6 +394,48 @@ pub fn apply_pending_restore(storage: &StorageLayout) -> Result<Option<RestoreAp
     }
 
     result.map(Some)
+}
+
+fn validate_backup_directory(directory: &Path, storage: &StorageLayout) -> Result<(), AppError> {
+    if !directory.is_absolute() || !directory.is_dir() {
+        return Err(backup_error("备份目录不存在"));
+    }
+
+    if directory.starts_with(&storage.library_dir)
+        || directory.starts_with(&storage.database_dir)
+        || directory.starts_with(&storage.cache_dir)
+    {
+        return Err(backup_error("备份目录不能位于资料库或缓存目录内"));
+    }
+
+    Ok(())
+}
+
+fn prune_auto_backups(directory: &Path, retention: u32) -> Result<(), AppError> {
+    let retention = retention.clamp(1, 100) as usize;
+    let mut files = Vec::new();
+
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_string();
+
+        if entry.file_type()?.is_file()
+            && name.starts_with("ripple-auto-")
+            && name.ends_with(".zip")
+        {
+            files.push((name, entry.path()));
+        }
+    }
+
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let remove_count = files.len().saturating_sub(retention);
+
+    for (_, path) in files.into_iter().take(remove_count) {
+        fs::remove_file(path)?;
+    }
+
+    Ok(())
 }
 
 fn validate_target(target: &Path, storage: &StorageLayout) -> Result<(), AppError> {

@@ -6,6 +6,7 @@ import logoUrl from '@/assets/logo.svg'
 import { useAppearance } from '@/theme/useAppearance'
 import { useCompanionWindow } from '@/app/composables/useCompanionWindow'
 import { useGlobalHotkeys } from '@/app/composables/useGlobalHotkeys'
+import { useAutoBackup } from '@/app/composables/useAutoBackup'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
 const router = useRouter()
@@ -28,6 +29,8 @@ const { registerHotkey, unregisterHotkey } = useGlobalHotkeys({
     void toggleCompanion()
   },
 })
+
+useAutoBackup()
 
 onMounted(async () => {
   await startCompanionWindow()

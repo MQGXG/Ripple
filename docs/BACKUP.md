@@ -72,7 +72,29 @@ library/...
 - 快照是独立 SQLite 文件，不依赖 `-wal` / `-shm`。
 - 快照完成后再复制 `library/` 文件。
 
-## 4. 备份流程
+## 4. 自动备份
+
+设置页可配置：
+
+- 自动备份开关。
+- 备份目录。
+- 备份频率：5 / 10 / 30 / 60 分钟或每天。
+- 保留份数：1–100，默认 10。
+- 最近备份时间。
+
+自动备份由应用内调度器执行：
+
+- 应用打开期间每 60 秒检查一次是否到期。
+- 启动后延迟 60 秒再执行第一次检查，避免与数据库初始化、书库加载抢 I/O。
+- 关闭应用后不运行后台服务；错过的备份在下次打开后补跑。
+- 文件名：`ripple-auto-<时间戳>-<随机短 ID>.zip`。
+- 成功后按文件名排序，只保留最近 N 个 `ripple-auto-*.zip`，手动备份不会被清理。
+- 设置保存在 `app_settings` 的 `ui.backup`。
+- 手动「立即备份」也会更新最近备份时间。
+
+注意：当前自动备份是**完整备份**，会复制 SQLite 快照与整个 `library/`；频率过高会占用磁盘和 I/O。需要更频繁的轻量保护时，应使用后续的章节级快照。
+
+## 5. 备份流程
 
 ```text
 用户选择目标 .zip
@@ -108,7 +130,7 @@ VACUUM INTO 生成数据库快照
 - 不覆盖已有目标文件；
 - 返回 `BACKUP_FAILED`，不写用户文档内容到日志。
 
-## 5. 恢复流程
+## 6. 恢复流程
 
 ### 准备
 
@@ -138,10 +160,11 @@ VACUUM INTO 生成数据库快照
 - 删除 `pending-restore.json`，避免每次都阻塞启动；
 - 保留安全副本供人工检查。
 
-## 6. IPC 命令
+## 7. IPC 命令
 
 ```text
 backup_create           { input: { path } } -> BackupSummary
+backup_create_auto      { input: { directory, retention } } -> BackupSummary
 backup_inspect          { input: { path } } -> BackupInspection
 backup_prepare_restore  { input: { path } } -> RestorePreparation
 app_restart             -> void
@@ -149,25 +172,27 @@ app_restart             -> void
 
 详见 [IPC_API.md](IPC_API.md)。
 
-## 7. 当前限制
+## 8. 当前限制
 
 - 备份不加密。
 - 备份是全量，不做增量。
-- 没有自动定时备份；当前由用户在设置页手动触发。
+- 自动备份只在应用打开时运行；关闭期间不会后台执行，下次打开补跑。
+- 自动备份是完整备份，会复制整个 `library/`；频率过高会占用磁盘与 I/O。
 - 恢复必须重启应用。
 - 恢复前没有逐章预览。
 - 不校验目标应用版本是否低于备份应用版本；用旧版本打开新备份可能失败。
 - 章节级 `.txt + .json` 快照尚未实现。
 - 备份文件体积受资料库文件总量影响。
 
-## 8. 测试
+## 9. 测试
 
 - `cargo test --lib backup`：
   - 创建、检查、准备恢复
   - 应用待恢复包
   - 安全副本
   - 非法目标路径
-- 前端：`settings-backup` service 测试。
+  - 自动备份命名与保留轮转
+- 前端：`settings-backup`、`backup-preferences` service 测试。
 - 手工验证：
   - 创建备份后检查 ZIP 内 `manifest.json`、`database/app.sqlite`、`library/`。
   - 修改正文与图片后恢复，确认数据库与文件都回到备份时状态。

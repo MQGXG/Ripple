@@ -65,6 +65,7 @@ pub fn run() {
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
             commands::backup::backup_create,
+            commands::backup::backup_create_auto,
             commands::backup::backup_inspect,
             commands::backup::backup_prepare_restore,
             commands::backup::app_restart,

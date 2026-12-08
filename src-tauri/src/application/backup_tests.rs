@@ -66,6 +66,43 @@ async fn applies_pending_restore_and_keeps_safety_copy() {
 }
 
 #[tokio::test]
+async fn auto_backups_rotate_to_retention() {
+    let (storage, pool) = test_layout().await;
+    let directory = storage.root.join("auto");
+    std::fs::create_dir_all(&directory).expect("dir");
+
+    let service = BackupService::new(&pool, &storage);
+    service
+        .create_auto_backup(&directory, 2)
+        .await
+        .expect("first");
+    service
+        .create_auto_backup(&directory, 2)
+        .await
+        .expect("second");
+    service
+        .create_auto_backup(&directory, 2)
+        .await
+        .expect("third");
+
+    let files = std::fs::read_dir(&directory)
+        .expect("read")
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().to_string();
+            entry.file_type().is_ok_and(|kind| kind.is_file())
+                && name.starts_with("ripple-auto-")
+                && name.ends_with(".zip")
+        })
+        .count();
+
+    assert_eq!(files, 2);
+
+    pool.close().await;
+    let _ = std::fs::remove_dir_all(&storage.root);
+}
+
+#[tokio::test]
 async fn rejects_backup_target_inside_library() {
     let (storage, pool) = test_layout().await;
     let service = BackupService::new(&pool, &storage);

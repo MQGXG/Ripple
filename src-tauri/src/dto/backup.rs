@@ -14,6 +14,13 @@ pub struct CreateBackupInputDto {
     pub path: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateAutoBackupInputDto {
+    pub directory: String,
+    pub retention: u32,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupSummaryDto {
