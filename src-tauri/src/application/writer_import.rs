@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::database::repositories::document_version_repository::DocumentVersionRepository;
 use crate::infrastructure::database::repositories::writer_work_repository::WriterWorkRepository;
+use crate::infrastructure::parsers::docx::parse_docx;
 use crate::infrastructure::parsers::parse_epub_content;
 use crate::infrastructure::parsers::txt::{is_heading, parse_text};
 
@@ -88,6 +89,10 @@ impl<'a> WriterImportService<'a> {
             return Self::prepare_epub(&target);
         }
 
+        if extension_of(&target) == "docx" {
+            return Self::prepare_docx(&target);
+        }
+
         let parsed = parse_text(&target)?;
         let format = if extension_of(&target) == "md" {
             ImportTextFormat::Markdown
@@ -155,6 +160,36 @@ impl<'a> WriterImportService<'a> {
                 .map(|chapter| WriterImportChapterPreview {
                     title: chapter.title,
                     text: chapter.text,
+                })
+                .collect(),
+            warnings: parsed.warnings,
+        })
+    }
+
+    /// 解析 DOCX；正文转成 Markdown 后由前端转 TipTap。
+    fn prepare_docx(path: &Path) -> Result<WriterImportPreview, AppError> {
+        let parsed = parse_docx(path).map_err(|error| import_error(error.to_string()))?;
+
+        if parsed.chapters.is_empty() {
+            return Err(import_error("DOCX 没有可导入的正文"));
+        }
+
+        Ok(WriterImportPreview {
+            title: parsed.title,
+            author: if parsed.authors.is_empty() {
+                None
+            } else {
+                Some(parsed.authors.join("、"))
+            },
+            description: None,
+            format: ImportTextFormat::Markdown,
+            chapters: parsed
+                .chapters
+                .into_iter()
+                .take(MAX_IMPORT_CHAPTERS)
+                .map(|chapter| WriterImportChapterPreview {
+                    title: chapter.title,
+                    text: chapter.markdown,
                 })
                 .collect(),
             warnings: parsed.warnings,
@@ -258,8 +293,11 @@ fn validate_import_path(path: &str) -> Result<std::path::PathBuf, AppError> {
     let target = Path::new(trimmed);
     let extension = extension_of(target);
 
-    if !matches!(extension.as_str(), "txt" | "md" | "markdown" | "epub") {
-        return Err(import_error("写作导入目前支持 TXT / MD / EPUB"));
+    if !matches!(
+        extension.as_str(),
+        "txt" | "md" | "markdown" | "epub" | "docx"
+    ) {
+        return Err(import_error("写作导入目前支持 TXT / MD / EPUB / DOCX"));
     }
 
     Ok(target.to_path_buf())
@@ -571,6 +609,34 @@ mod tests {
         path
     }
 
+    fn temp_docx() -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("ripple-import-{}.docx", Uuid::new_v4()));
+        let file = std::fs::File::create(&path).expect("docx file");
+        let mut writer = ZipWriter::new(file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>第一章</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文一</w:t></w:r></w:p>
+  </w:body>
+</w:document>"#;
+        let core = r#"<?xml version="1.0" encoding="UTF-8"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+  xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>Word 测试</dc:title>
+  <dc:creator>作者</dc:creator>
+</cp:coreProperties>"#;
+
+        for (name, content) in [("word/document.xml", document), ("docProps/core.xml", core)] {
+            writer.start_file(name, options).expect("zip entry");
+            writer.write_all(content.as_bytes()).expect("write entry");
+        }
+
+        writer.finish().expect("finish zip");
+        path
+    }
+
     #[tokio::test]
     async fn prepares_epub_content() {
         let pool = test_pool().await;
@@ -583,6 +649,25 @@ mod tests {
         assert_eq!(preview.title, "EPUB 测试");
         assert_eq!(preview.author.as_deref(), Some("作者"));
         assert_eq!(preview.format, ImportTextFormat::Plain);
+        assert_eq!(preview.chapters.len(), 1);
+        assert_eq!(preview.chapters[0].title, "第一章");
+        assert_eq!(preview.chapters[0].text, "正文一");
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[tokio::test]
+    async fn prepares_docx_content_as_markdown() {
+        let pool = test_pool().await;
+        let path = temp_docx();
+
+        let preview = WriterImportService::new(&pool)
+            .prepare(&path.to_string_lossy())
+            .expect("prepare docx");
+
+        assert_eq!(preview.title, "Word 测试");
+        assert_eq!(preview.author.as_deref(), Some("作者"));
+        assert_eq!(preview.format, ImportTextFormat::Markdown);
         assert_eq!(preview.chapters.len(), 1);
         assert_eq!(preview.chapters[0].title, "第一章");
         assert_eq!(preview.chapters[0].text, "正文一");

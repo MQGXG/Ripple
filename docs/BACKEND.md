@@ -19,7 +19,7 @@
 | `ExcerptService` | 摘录创建、编辑与来源定位 |
 | `DocumentFolderService` | 文档文件夹创建、重命名、删除；删除时把文档移动到未分组 |
 | `DocumentService` | 文档 CRUD、内容保存、`revision` 乐观锁、章节排序、轻量目录、软删除 / 恢复 / 彻底删除 |
-| `WriterImportService` | TXT / MD / EPUB 整书解析、章节拆分、事务内创建作品与章节 |
+| `WriterImportService` | TXT / MD / EPUB / DOCX 整书解析、章节拆分、事务内创建作品与章节 |
 | `DocumentVersionService` | 初始版本、手动 / 自动快照、版本恢复、保留策略 |
 | `DocumentAssetService` | 文档图片校验、托管、引用计数与 `pending_cleanup` |
 | `DocumentMarkdownService` | Markdown / 纯文本文件读写边界；转换由前端 EditorAdapter 完成 |

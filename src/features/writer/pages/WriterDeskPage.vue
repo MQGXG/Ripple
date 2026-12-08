@@ -61,7 +61,7 @@ const importing = ref(false)
 const dragActive = ref(false)
 let dragUnlisten: UnlistenFn | null = null
 
-const IMPORT_EXTENSIONS = ['.md', '.markdown', '.txt', '.epub']
+const IMPORT_EXTENSIONS = ['.md', '.markdown', '.txt', '.epub', '.docx']
 
 const selectMode = ref(false)
 const selectedIds = ref<string[]>([])
@@ -198,7 +198,7 @@ async function setupDragDrop() {
       if (paths.length > 0) {
         void importPaths(paths)
       } else {
-        error.value = '只支持拖入 .md / .markdown / .txt / .epub 文件。'
+        error.value = '只支持拖入 .md / .markdown / .txt / .epub / .docx 文件。'
       }
     }
   })
@@ -211,14 +211,14 @@ function isImportFile(path: string): boolean {
 
 function baseName(path: string): string {
   const name = path.split(/[\\/]/).pop() ?? path
-  return name.replace(/\.(md|markdown|txt|epub)$/i, '')
+  return name.replace(/\.(md|markdown|txt|epub|docx)$/i, '')
 }
 
 async function chooseImportFiles() {
   moreOpen.value = false
   const paths = await openDialog({
     multiple: true,
-    filters: [{ name: 'Markdown / 文本 / EPUB', extensions: ['md', 'markdown', 'txt', 'epub'] }],
+    filters: [{ name: 'Markdown / 文本 / 电子书 / Word', extensions: ['md', 'markdown', 'txt', 'epub', 'docx'] }],
   })
 
   if (!paths) return

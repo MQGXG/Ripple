@@ -1,3 +1,4 @@
+pub mod docx;
 pub mod epub;
 pub mod epub_content;
 mod epub_url;
