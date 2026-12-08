@@ -46,10 +46,11 @@
 
 约定：
 
-- `search_all`：`{ input: { query, limit? } }` → `SearchResult[]`。
+- `search_all`：`{ input: { query, limit?, workId? } }` → `SearchResult[]`。
 - `query` 修剪后不能为空，≤ 100 字符；`limit` 默认 20、最大 50。
 - 3 个字符及以上走 FTS5 trigram；1–2 个字符回退 LIKE。
 - 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`；`bookId` / `workId` / `documentId` 用于前端跳转。
+- 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录或笔记；用于写作页「全文搜索」。
 - 软删除数据不会返回；错误码：`SEARCH_INVALID_INPUT`。
 
 ### 书籍

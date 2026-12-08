@@ -28,9 +28,19 @@ describe('search service', () => {
     const results = await searchAll('江湖', 20)
 
     expect(invokeCommand).toHaveBeenCalledWith(Commands.searchAll, {
-      input: { query: '江湖', limit: 20 },
+      input: { query: '江湖', limit: 20, workId: null },
     })
     expect(results[0]?.kind).toBe('document')
     expect(results[0]?.workId).toBe('work-1')
+  })
+
+  it('传入作品 ID 时只搜索该作品', async () => {
+    invokeCommand.mockResolvedValue([])
+
+    await searchAll('江湖', 50, 'work-1')
+
+    expect(invokeCommand).toHaveBeenCalledWith(Commands.searchAll, {
+      input: { query: '江湖', limit: 50, workId: 'work-1' },
+    })
   })
 })

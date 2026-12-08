@@ -14,6 +14,7 @@ pub async fn search_all(
         .search(SearchInput {
             query: input.query,
             limit: input.limit,
+            work_id: input.work_id,
         })
         .await?;
 

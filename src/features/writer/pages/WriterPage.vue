@@ -7,6 +7,8 @@ import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
 import ChapterHistoryDialog from '@/features/writer/components/ChapterHistoryDialog.vue'
 import ChapterMergeExportDialog from '@/features/writer/components/ChapterMergeExportDialog.vue'
+import FindReplacePanel from '@/features/writer/components/FindReplacePanel.vue'
+import WorkSearchPanel from '@/features/writer/components/WorkSearchPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
@@ -80,6 +82,8 @@ const savedTitle = ref('')
 const titleDocumentId = ref<string | null>(null)
 const baseRevision = ref(0)
 const versionOpen = ref(false)
+const workSearchOpen = ref(false)
+const findOpen = ref(false)
 const historyDocument = ref<DocumentDetail | null>(null)
 const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
@@ -627,6 +631,21 @@ async function importChapters() {
 }
 
 // 导出统一走 onExportCurrentChapter → ChapterExportDialog，支持 TXT / Markdown。
+
+function toggleWorkSearch() {
+  workSearchOpen.value = !workSearchOpen.value
+  if (workSearchOpen.value) findOpen.value = false
+}
+
+function toggleFindReplace() {
+  findOpen.value = !findOpen.value
+  if (findOpen.value) workSearchOpen.value = false
+}
+
+async function openWorkSearchResult(documentId: string) {
+  if (workspace.activeDocument.value?.id === documentId) return
+  await workspace.openDocument(documentId)
+}
 
 async function openChapterHistory(document: DocumentSummary) {
   if (workspace.activeDocument.value?.id === document.id) {
@@ -1182,6 +1201,32 @@ function sanitizeFilename(value: string): string {
 
             <button
               type="button"
+              class="h-7 rounded px-2 text-[11px] transition"
+              :class="
+                workSearchOpen
+                  ? 'bg-surface-muted text-ink'
+                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+              "
+              title="全文搜索"
+              @click="toggleWorkSearch"
+            >
+              搜索
+            </button>
+            <button
+              type="button"
+              class="h-7 rounded px-2 text-[11px] transition"
+              :class="
+                findOpen
+                  ? 'bg-surface-muted text-ink'
+                  : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+              "
+              title="查找替换"
+              @click="toggleFindReplace"
+            >
+              查找
+            </button>
+            <button
+              type="button"
               class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
               title="章节历史"
               @click="toggleVersions"
@@ -1287,6 +1332,20 @@ function sanitizeFilename(value: string): string {
             @create="createManualVersion"
             @select="selectVersion"
             @restore="restoreVersion"
+          />
+
+          <WorkSearchPanel
+            :open="workSearchOpen && !focusMode"
+            :work-id="workId"
+            :active-document-id="documentId"
+            @close="workSearchOpen = false"
+            @open-document="openWorkSearchResult"
+          />
+
+          <FindReplacePanel
+            :open="findOpen && !focusMode"
+            :editor="editor"
+            @close="findOpen = false"
           />
 
           <TextPromptDialog

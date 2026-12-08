@@ -3,11 +3,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { Markdown } from '@tiptap/markdown'
 
-import type {
-  EditorAdapter,
-  EditorAdapterOptions,
-  TipTapDoc,
-} from './editorAdapter'
+import type { EditorAdapter, EditorAdapterOptions, TipTapDoc } from './editorAdapter'
 import { DocumentImage } from './extensions/DocumentImage'
 
 export function createTipTapEditorAdapter(options: EditorAdapterOptions): EditorAdapter {
@@ -39,6 +35,25 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
   })
 
+  function collectMatches(query: string): Array<{ from: number; to: number }> {
+    const matches: Array<{ from: number; to: number }> = []
+    if (!query) return matches
+
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText) return
+
+      const text = node.text ?? ''
+      let index = text.indexOf(query)
+
+      while (index >= 0) {
+        matches.push({ from: pos + index, to: pos + index + query.length })
+        index = text.indexOf(query, index + query.length)
+      }
+    })
+
+    return matches
+  }
+
   return {
     destroy() {
       editor.destroy()
@@ -56,6 +71,53 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
     focus() {
       editor.commands.focus()
+    },
+    findText(query, direction = 'next') {
+      const matches = collectMatches(query)
+      if (matches.length === 0) return false
+
+      const selection = editor.state.selection
+      const target =
+        direction === 'prev'
+          ? ([...matches].reverse().find((match) => match.to <= selection.from) ??
+            matches[matches.length - 1])
+          : (matches.find((match) => match.from >= selection.to) ?? matches[0])
+
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from: target.from, to: target.to })
+        .scrollIntoView()
+        .run()
+      return true
+    },
+    replaceText(query, replacement) {
+      const matches = collectMatches(query)
+      if (matches.length === 0) return false
+
+      const selection = editor.state.selection
+      const selected = editor.state.doc.textBetween(selection.from, selection.to, '\n', '\n')
+      const target =
+        selected === query
+          ? { from: selection.from, to: selection.to }
+          : (matches.find((match) => match.from >= selection.from) ?? matches[0])
+
+      editor.view.dispatch(editor.state.tr.insertText(replacement, target.from, target.to))
+      return true
+    },
+    replaceAll(query, replacement) {
+      const matches = collectMatches(query)
+      if (matches.length === 0) return 0
+
+      const tr = editor.state.tr
+      for (const match of [...matches].reverse()) {
+        tr.insertText(replacement, match.from, match.to)
+      }
+      editor.view.dispatch(tr)
+      return matches.length
+    },
+    countMatches(query) {
+      return collectMatches(query).length
     },
     isActive(name: string, attrs?: Record<string, unknown>) {
       return editor.isActive(name, attrs)

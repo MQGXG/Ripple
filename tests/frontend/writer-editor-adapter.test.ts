@@ -52,6 +52,60 @@ describe('tiptap editor adapter', () => {
     expect(image?.attrs?.alt).toBe('示例')
     adapter.destroy()
   })
+
+  it('finds, replaces one and replaces all matches', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: '江湖夜雨 江湖夜雨' }],
+        },
+      ],
+    })
+
+    expect(adapter.countMatches('江湖')).toBe(2)
+    expect(adapter.findText('江湖')).toBe(true)
+    expect(adapter.replaceText('江湖', '山河')).toBe(true)
+    expect(adapter.countMatches('江湖')).toBe(1)
+    expect(adapter.replaceAll('江湖', '山河')).toBe(1)
+    expect(adapter.getText()).not.toContain('江湖')
+    expect(adapter.getText()).toContain('山河夜雨')
+
+    adapter.destroy()
+  })
+
+  it('returns false when no match exists', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: '没有关键词' }],
+          },
+        ],
+      },
+    })
+
+    expect(adapter.findText('缺失')).toBe(false)
+    expect(adapter.replaceText('缺失', 'x')).toBe(false)
+    expect(adapter.replaceAll('缺失', 'x')).toBe(0)
+
+    adapter.destroy()
+  })
 })
 
 function findImage(node: TipTapDoc): TipTapDoc | null {

@@ -8,6 +8,8 @@ pub struct SearchInputDto {
     pub query: String,
     #[serde(default)]
     pub limit: Option<u32>,
+    #[serde(default)]
+    pub work_id: Option<String>,
 }
 
 #[derive(Serialize)]

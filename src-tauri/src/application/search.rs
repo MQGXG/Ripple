@@ -10,6 +10,7 @@ const MAX_LIMIT: i64 = 50;
 pub struct SearchInput {
     pub query: String,
     pub limit: Option<u32>,
+    pub work_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -48,6 +49,15 @@ impl<'a> SearchService<'a> {
         }
 
         let limit = i64::from(input.limit.unwrap_or(DEFAULT_LIMIT as u32)).clamp(1, MAX_LIMIT);
+
+        if let Some(work_id) = input
+            .work_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            return self.search_work(work_id, &query, limit).await;
+        }
 
         if query.chars().count() >= 3 {
             let results = self.search_fts(&query, limit).await?;
@@ -176,6 +186,94 @@ impl<'a> SearchService<'a> {
         .await?;
 
         rows.iter().map(|row| row_to_result(row, "note")).collect()
+    }
+
+    /// 本书搜索：只查当前作品的写作章节，不返回书籍、摘录或笔记。
+    async fn search_work(
+        &self,
+        work_id: &str,
+        query: &str,
+        limit: i64,
+    ) -> Result<Vec<SearchResult>, AppError> {
+        if query.chars().count() >= 3 {
+            let fts_query = format!("\"{}\"", query.replace('"', "\"\""));
+            let results = self
+                .fts_documents_in_work(work_id, &fts_query, limit)
+                .await?;
+
+            if !results.is_empty() {
+                return Ok(results);
+            }
+        }
+
+        let pattern = like_pattern(query);
+        self.like_documents_in_work(work_id, &pattern, query, limit)
+            .await
+    }
+
+    async fn fts_documents_in_work(
+        &self,
+        work_id: &str,
+        query: &str,
+        limit: i64,
+    ) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT d.id AS id, d.title AS title,
+                    COALESCE(NULLIF(snippet(search_documents, 3, '', '', '…', 16), ''), substr(d.content_text, 1, 180)) AS snippet,
+                    NULL AS book_id, d.work_id AS work_id, d.id AS document_id
+             FROM search_documents
+             JOIN documents d ON d.id = search_documents.entity_id
+             JOIN writer_works w ON w.id = d.work_id
+             WHERE search_documents MATCH ? AND d.deleted_at IS NULL
+               AND d.work_id = ? AND w.deleted_at IS NULL
+             ORDER BY rank
+             LIMIT ?",
+        )
+        .bind(query)
+        .bind(work_id)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter()
+            .map(|row| row_to_result(row, "document"))
+            .collect()
+    }
+
+    async fn like_documents_in_work(
+        &self,
+        work_id: &str,
+        pattern: &str,
+        query: &str,
+        limit: i64,
+    ) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT d.id AS id, d.title AS title,
+                    CASE
+                      WHEN instr(lower(d.content_text), lower(?)) > 40
+                        THEN substr(d.content_text, instr(lower(d.content_text), lower(?)) - 40, 180)
+                      ELSE substr(d.content_text, 1, 180)
+                    END AS snippet,
+                    NULL AS book_id, d.work_id AS work_id, d.id AS document_id
+             FROM documents d
+             JOIN writer_works w ON w.id = d.work_id
+             WHERE d.deleted_at IS NULL AND d.work_id = ? AND w.deleted_at IS NULL
+               AND (d.title LIKE ? ESCAPE '\\' OR d.content_text LIKE ? ESCAPE '\\')
+             ORDER BY d.updated_at DESC
+             LIMIT ?",
+        )
+        .bind(query)
+        .bind(query)
+        .bind(work_id)
+        .bind(pattern)
+        .bind(pattern)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter()
+            .map(|row| row_to_result(row, "document"))
+            .collect()
     }
 
     async fn search_like(&self, query: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {

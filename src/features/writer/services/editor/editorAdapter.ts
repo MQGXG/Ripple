@@ -20,6 +20,15 @@ export interface EditorAdapter {
   setContent(content: TipTapDoc): void
   focus(): void
 
+  /** 查找文本并选中；返回是否找到。 */
+  findText(query: string, direction?: 'next' | 'prev'): boolean
+  /** 替换当前匹配或下一个匹配；返回是否替换。 */
+  replaceText(query: string, replacement: string): boolean
+  /** 替换全部匹配；返回替换数量。 */
+  replaceAll(query: string, replacement: string): number
+  /** 统计匹配数量。 */
+  countMatches(query: string): number
+
   isActive(name: string, attrs?: Record<string, unknown>): boolean
   canUndo(): boolean
   canRedo(): boolean

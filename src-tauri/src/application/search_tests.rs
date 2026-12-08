@@ -75,6 +75,7 @@ async fn searches_chinese_by_substring_and_trigram() {
 
     let two_chars = service
         .search(SearchInput {
+            work_id: None,
             query: "江湖".to_string(),
             limit: Some(20),
         })
@@ -98,6 +99,7 @@ async fn searches_chinese_by_substring_and_trigram() {
 
     let three_chars = service
         .search(SearchInput {
+            work_id: None,
             query: "江湖夜".to_string(),
             limit: Some(20),
         })
@@ -106,6 +108,50 @@ async fn searches_chinese_by_substring_and_trigram() {
     assert!(three_chars
         .iter()
         .any(|item| item.kind == "document" && item.id == "doc-1"));
+}
+
+#[tokio::test]
+async fn searches_only_the_requested_work() {
+    let pool = test_pool().await;
+    seed(&pool).await;
+    let service = SearchService::new(&pool);
+
+    let like_results = service
+        .search(SearchInput {
+            work_id: Some("work-1".to_string()),
+            query: "江湖".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("work search 2 chars");
+
+    assert!(like_results.iter().all(|item| item.kind == "document"));
+    assert!(like_results.iter().any(|item| item.id == "doc-1"));
+    assert!(!like_results
+        .iter()
+        .any(|item| item.kind == "book" || item.kind == "excerpt" || item.kind == "note"));
+
+    let fts_results = service
+        .search(SearchInput {
+            work_id: Some("work-1".to_string()),
+            query: "江湖夜".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("work search 3 chars");
+
+    assert!(fts_results.iter().any(|item| item.id == "doc-1"));
+
+    let other_work = service
+        .search(SearchInput {
+            work_id: Some("work-other".to_string()),
+            query: "江湖".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("other work");
+
+    assert!(other_work.is_empty());
 }
 
 #[tokio::test]
@@ -121,6 +167,7 @@ async fn reflects_updates_and_filters_soft_deleted_books() {
 
     let updated = service
         .search(SearchInput {
+            work_id: None,
             query: "归途".to_string(),
             limit: Some(20),
         })
@@ -137,6 +184,7 @@ async fn reflects_updates_and_filters_soft_deleted_books() {
 
     let deleted = service
         .search(SearchInput {
+            work_id: None,
             query: "江湖".to_string(),
             limit: Some(20),
         })
@@ -156,6 +204,7 @@ async fn rejects_overlong_query() {
     let service = SearchService::new(&pool);
     let error = service
         .search(SearchInput {
+            work_id: None,
             query: "长".repeat(101),
             limit: Some(20),
         })
