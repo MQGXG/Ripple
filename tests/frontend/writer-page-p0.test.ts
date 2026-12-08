@@ -157,6 +157,12 @@ const editorAdapter = {
   getJSON: () => ({ type: 'doc', content: [] }),
   getText: () => '内容',
   setImage: vi.fn(),
+  findText: vi.fn(() => true),
+  replaceText: vi.fn(() => true),
+  replaceAll: vi.fn(() => 0),
+  countMatches: vi.fn(() => 0),
+  highlightMatches: vi.fn(() => 0),
+  clearMatchHighlights: vi.fn(),
 }
 
 const WriterSidebarStub = defineComponent({

@@ -10,6 +10,8 @@ function makeEditor() {
     replaceText: vi.fn(() => true),
     replaceAll: vi.fn(() => 3),
     countMatches: vi.fn(() => 2),
+    highlightMatches: vi.fn(() => 2),
+    clearMatchHighlights: vi.fn(),
   } as unknown as EditorAdapter
 }
 
@@ -31,6 +33,7 @@ describe('FindReplacePanel', () => {
     await wrapper.findAll('input')[0]!.setValue('江湖')
 
     expect(editor.countMatches).toHaveBeenCalledWith('江湖')
+    expect(editor.highlightMatches).toHaveBeenCalledWith('江湖')
     expect(wrapper.text()).toContain('共 2 处匹配')
   })
 
@@ -78,5 +81,15 @@ describe('FindReplacePanel', () => {
     await wrapper.get('button[title="关闭"]').trigger('click')
 
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('关闭面板时清除全部匹配高亮', async () => {
+    const editor = makeEditor()
+    const wrapper = mountPanel(editor)
+    await wrapper.findAll('input')[0]!.setValue('江湖')
+
+    await wrapper.setProps({ open: false })
+
+    expect(editor.clearMatchHighlights).toHaveBeenCalled()
   })
 })

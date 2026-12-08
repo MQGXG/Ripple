@@ -3,6 +3,8 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { Markdown } from '@tiptap/markdown'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 import type { EditorAdapter, EditorAdapterOptions, TipTapDoc } from './editorAdapter'
 import { DocumentImage } from './extensions/DocumentImage'
@@ -35,6 +37,49 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
       options.onSelectionChange?.()
     },
   })
+
+  const findHighlightKey = new PluginKey<DecorationSet>('findHighlight')
+  const findHighlightPlugin = new Plugin<DecorationSet>({
+    key: findHighlightKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply(transaction, decorations) {
+        const meta = transaction.getMeta(findHighlightKey) as DecorationSet | undefined
+
+        return meta === undefined ? decorations.map(transaction.mapping, transaction.doc) : meta
+      },
+    },
+    props: {
+      decorations(state) {
+        return findHighlightKey.getState(state)
+      },
+    },
+  })
+  editor.registerPlugin(findHighlightPlugin)
+
+  function buildFindDecorations(query: string): DecorationSet {
+    if (!query) return DecorationSet.empty
+
+    const decorations: Decoration[] = []
+
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText) return
+
+      const text = node.text ?? ''
+      let index = text.indexOf(query)
+
+      while (index >= 0) {
+        decorations.push(
+          Decoration.inline(pos + index, pos + index + query.length, {
+            class: 'find-match',
+          }),
+        )
+        index = text.indexOf(query, index + query.length)
+      }
+    })
+
+    return DecorationSet.create(editor.state.doc, decorations)
+  }
 
   function collectMatches(query: string): Array<{ from: number; to: number }> {
     const matches: Array<{ from: number; to: number }> = []
@@ -131,6 +176,14 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
     countMatches(query) {
       return collectMatches(query).length
+    },
+    highlightMatches(query) {
+      const decorations = buildFindDecorations(query)
+      editor.view.dispatch(editor.state.tr.setMeta(findHighlightKey, decorations))
+      return decorations.find().length
+    },
+    clearMatchHighlights() {
+      editor.view.dispatch(editor.state.tr.setMeta(findHighlightKey, DecorationSet.empty))
     },
     tidyParagraphs() {
       const doc = editor.state.doc

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 
@@ -23,12 +23,25 @@ watch(
   () => {
     updateCount()
 
-    if (props.open) {
-      void nextTick(() => queryInput.value?.focus())
+    if (!props.open) {
+      props.editor?.clearMatchHighlights()
+      return
     }
+
+    if (query.value) {
+      props.editor?.highlightMatches(query.value)
+    } else {
+      props.editor?.clearMatchHighlights()
+    }
+
+    void nextTick(() => queryInput.value?.focus())
   },
   { immediate: true },
 )
+
+onBeforeUnmount(() => {
+  props.editor?.clearMatchHighlights()
+})
 
 watch(query, () => {
   message.value = ''
@@ -51,6 +64,7 @@ function replaceCurrent() {
 
   const replaced = props.editor.replaceText(query.value, replacement.value)
   message.value = replaced ? '已替换 1 处' : '未找到匹配'
+  props.editor.highlightMatches(query.value)
   updateCount()
 }
 
@@ -59,6 +73,7 @@ function replaceAll() {
 
   const count = props.editor.replaceAll(query.value, replacement.value)
   message.value = count > 0 ? `已替换 ${count} 处` : '未找到匹配'
+  props.editor.highlightMatches(query.value)
   updateCount()
 }
 </script>

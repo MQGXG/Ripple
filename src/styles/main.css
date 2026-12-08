@@ -203,6 +203,12 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 查找替换：全部匹配高亮，仅影响显示，不写入正文。 */
+.find-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ripple-accent) 18%, transparent);
+}
+
 /* 稿纸横线铺满编辑区，每个行框底部一条；靠近文字底部时整体上移。 */
 .writer-ruled .writer-prose::before {
   content: '';

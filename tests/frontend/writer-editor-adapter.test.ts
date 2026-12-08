@@ -159,6 +159,34 @@ describe('tiptap editor adapter', () => {
 
     adapter.destroy()
   })
+
+  it('highlights and clears all matches', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: '江湖夜雨 江湖夜雨' }],
+        },
+      ],
+    })
+
+    expect(adapter.highlightMatches('江湖')).toBe(2)
+    expect(host.querySelectorAll('.find-match')).toHaveLength(2)
+
+    adapter.clearMatchHighlights()
+    expect(host.querySelectorAll('.find-match')).toHaveLength(0)
+
+    adapter.destroy()
+  })
 })
 
 function findImage(node: TipTapDoc): TipTapDoc | null {
