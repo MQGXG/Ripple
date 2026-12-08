@@ -6,6 +6,7 @@ import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
 import ChapterHistoryDialog from '@/features/writer/components/ChapterHistoryDialog.vue'
+import ChapterMergeExportDialog from '@/features/writer/components/ChapterMergeExportDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
@@ -22,7 +23,13 @@ import {
   type FolderScope,
 } from '@/features/writer/composables/useWriterWorkspace'
 import { uploadDocumentAsset } from '@/features/writer/services/documentAssets'
-import { createDocument, getDocumentWordTotal } from '@/features/writer/services/documents'
+import {
+  createDocument,
+  getDocument,
+  getDocumentWordTotal,
+  listDocumentTree,
+} from '@/features/writer/services/documents'
+import { listDocumentFolders } from '@/features/writer/services/documentFolders'
 import { snapshotDocument } from '@/features/writer/services/documentSnapshots'
 import { loadChapterSnapshotPreferences } from '@/features/settings/services/backupPreferences'
 import {
@@ -30,8 +37,13 @@ import {
   writeChapterExport,
   type ChapterExportFormat,
 } from '@/features/writer/services/chapterExport'
+import {
+  prepareMergeChapterExport,
+  writeMergeChapterExport,
+  type MergeChapterExportFormat,
+} from '@/features/writer/services/chapterMergeExport'
+import { compareChapterOrder } from '@/features/writer/services/workExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
-import { exportMarkdownFile } from '@/features/writer/services/documentMarkdown'
 import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
 import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
 import {
@@ -41,14 +53,15 @@ import {
   restoreDocumentVersion,
 } from '@/features/writer/services/documentVersions'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
-import { serializeDocumentToMarkdown } from '@/features/writer/services/editor/markdownConversion'
 import { countWords } from '@/features/writer/services/wordCount'
 import { open, save } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import type {
   DocumentDetail,
+  DocumentFolder,
   DocumentSummary,
+  DocumentTreeItem,
   DocumentVersionDetail,
   DocumentVersionSummary,
 } from '@/types/app'
@@ -67,6 +80,7 @@ const savedTitle = ref('')
 const titleDocumentId = ref<string | null>(null)
 const baseRevision = ref(0)
 const versionOpen = ref(false)
+const historyDocument = ref<DocumentDetail | null>(null)
 const versions = ref<DocumentVersionSummary[]>([])
 const versionsLoading = ref(false)
 const selectedVersion = ref<DocumentVersionSummary | null>(null)
@@ -80,6 +94,12 @@ const chapterExportOpen = ref(false)
 const chapterExportTarget = ref<DocumentSummary | null>(null)
 const chapterExportSaving = ref(false)
 const chapterExportError = ref<string | null>(null)
+const mergeExportOpen = ref(false)
+const mergeExportChapters = ref<DocumentTreeItem[]>([])
+const mergeExportFolders = ref<DocumentFolder[]>([])
+const mergeExportInitialIds = ref<string[]>([])
+const mergeExportSaving = ref(false)
+const mergeExportError = ref<string | null>(null)
 const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
 const renameInitialTitle = ref('')
@@ -121,15 +141,14 @@ function maybeSnapshot(document: DocumentDetail) {
   })
 }
 
-async function forceSnapshotCurrent() {
-  const id = documentId.value
-  if (!id) return
+async function forceSnapshot(targetId: string | null = documentId.value) {
+  if (!targetId) return
 
   const preferences = loadChapterSnapshotPreferences()
   if (!preferences.enabled) return
 
   try {
-    await snapshotDocument(id, {
+    await snapshotDocument(targetId, {
       force: true,
       retention: preferences.retention,
     })
@@ -139,9 +158,16 @@ async function forceSnapshotCurrent() {
 }
 
 const documentId = computed(() => workspace.activeDocument.value?.id ?? null)
-const historyCurrentText = computed(
-  () => editor.value?.getText() ?? workspace.activeDocument.value?.contentText ?? '',
-)
+const historyCurrentText = computed(() => {
+  const target = historyDocument.value
+  if (!target) return ''
+
+  if (workspace.activeDocument.value?.id === target.id) {
+    return editor.value?.getText() ?? target.contentText ?? ''
+  }
+
+  return target.contentText ?? ''
+})
 
 const typedWords = computed(() => Math.max(0, liveWordCount.value - chapterBaseWords.value))
 const elapsedSeconds = computed(() =>
@@ -241,7 +267,7 @@ onMounted(async () => {
       event.preventDefault()
       await commitTitle()
       await autoSave.flush()
-      await forceSnapshotCurrent()
+      await forceSnapshot()
 
       const titleStillPending = title.value.trim() !== savedTitle.value
       if (!autoSave.isDirty.value && !titleStillPending) {
@@ -274,7 +300,7 @@ onBeforeUnmount(() => {
 onBeforeRouteLeave(async () => {
   await commitTitle()
   await autoSave.flush()
-  await forceSnapshotCurrent()
+  await forceSnapshot()
   if (!autoSave.isDirty.value && title.value.trim() === savedTitle.value) return true
   return window.confirm('文档尚未保存，仍要离开吗？')
 })
@@ -600,59 +626,41 @@ async function importChapters() {
   }
 }
 
-async function exportMarkdown() {
-  const document = workspace.activeDocument.value
-  if (!document) return
+// 导出统一走 onExportCurrentChapter → ChapterExportDialog，支持 TXT / Markdown。
 
-  await autoSave.flush()
-
-  if (autoSave.isDirty.value) {
-    actionError.value = '当前内容尚未保存成功，已取消导出。'
-    return
+async function openChapterHistory(document: DocumentSummary) {
+  if (workspace.activeDocument.value?.id === document.id) {
+    if (!(await commitTitle())) return
+    await autoSave.flush()
+    historyDocument.value = workspace.activeDocument.value
+  } else {
+    try {
+      historyDocument.value = await getDocument(document.id)
+    } catch (cause) {
+      actionError.value = toIpcError(cause).message
+      return
+    }
   }
 
-  const content =
-    (editor.value?.getJSON() as unknown as Record<string, unknown> | undefined) ??
-    document.contentJson
-  const serialized = serializeDocumentToMarkdown(content)
-
-  if (serialized.warnings.length > 0) {
-    const confirmed = window.confirm(
-      `导出前请注意：\n\n${serialized.warnings.join('\n')}\n\n继续导出？`,
-    )
-    if (!confirmed) return
-  }
-
-  const path = await save({
-    defaultPath: `${sanitizeFilename(title.value || document.title)}.md`,
-    filters: [{ name: 'Markdown', extensions: ['md'] }],
-  })
-
-  if (!path) return
-
-  try {
-    await exportMarkdownFile(path, serialized.markdown)
-  } catch (cause) {
-    actionError.value = toIpcError(cause).message
-  }
+  versionOpen.value = true
+  versionError.value = null
+  selectedVersion.value = null
+  versionDetail.value = null
+  await loadVersions()
 }
 
 async function toggleVersions() {
-  if (!versionOpen.value) {
-    await commitTitle()
-    await autoSave.flush()
-  }
-
-  versionOpen.value = !versionOpen.value
-
   if (versionOpen.value) {
-    versionError.value = null
-    await loadVersions()
+    versionOpen.value = false
+    return
   }
+
+  const document = workspace.activeDocument.value
+  if (document) await openChapterHistory(document)
 }
 
 async function loadVersions() {
-  const document = workspace.activeDocument.value
+  const document = historyDocument.value
   if (!document) return
 
   versionsLoading.value = true
@@ -678,7 +686,7 @@ async function selectVersion(version: DocumentVersionSummary | null) {
 
   if (!version) return
 
-  const document = workspace.activeDocument.value
+  const document = historyDocument.value
   if (!document) return
 
   const current = ++versionRequestId
@@ -698,20 +706,24 @@ async function selectVersion(version: DocumentVersionSummary | null) {
 }
 
 async function createManualVersion() {
-  const document = workspace.activeDocument.value
+  const document = historyDocument.value
   if (!document) return
 
-  await autoSave.flush()
+  const isCurrent = workspace.activeDocument.value?.id === document.id
 
-  if (autoSave.isDirty.value) {
-    versionError.value = '当前内容尚未保存成功，已取消创建快照。'
-    return
+  if (isCurrent) {
+    await autoSave.flush()
+
+    if (autoSave.isDirty.value) {
+      versionError.value = '当前内容尚未保存成功，已取消创建快照。'
+      return
+    }
   }
 
   try {
     await createDocumentVersion({
       id: document.id,
-      baseRevision: baseRevision.value,
+      baseRevision: isCurrent ? baseRevision.value : document.revision,
     })
     selectedVersion.value = null
     await loadVersions()
@@ -721,48 +733,58 @@ async function createManualVersion() {
 }
 
 async function restoreVersion(version: DocumentVersionSummary) {
-  const document = workspace.activeDocument.value
+  const document = historyDocument.value
   if (!document) return
 
+  const isCurrent = workspace.activeDocument.value?.id === document.id
   const label = version.isAuto ? '自动快照' : (version.changeSummary ?? '手动快照')
   if (
     !window.confirm(
-      `恢复到版本 v${version.versionNumber}（${label}）？\n\n将替换当前标题与正文。\n恢复前会保存当前正文的章节快照，并生成一个新的恢复版本。`,
+      `恢复到版本 v${version.versionNumber}（${label}）？\n\n将替换${isCurrent ? '当前' : '该'}章节的标题与正文。\n恢复前会保存章节快照，并生成一个新的恢复版本。`,
     )
   ) {
     return
   }
 
-  await autoSave.flush()
+  if (isCurrent) {
+    await autoSave.flush()
 
-  if (autoSave.isDirty.value) {
-    versionError.value = '当前内容尚未保存成功，已取消恢复版本。'
-    return
+    if (autoSave.isDirty.value) {
+      versionError.value = '当前内容尚未保存成功，已取消恢复版本。'
+      return
+    }
   }
 
   versionRestoring.value = true
   versionError.value = null
 
   try {
-    await forceSnapshotCurrent()
+    await forceSnapshot(document.id)
     const restored = await restoreDocumentVersion({
       id: document.id,
       versionId: version.id,
-      baseRevision: baseRevision.value,
+      baseRevision: isCurrent ? baseRevision.value : document.revision,
     })
 
-    const previousWordCount = workspace.activeDocument.value?.wordCount ?? restored.wordCount
-    workspace.applySavedDocument(restored)
-    baseRevision.value = restored.revision
-    title.value = restored.title
-    savedTitle.value = restored.title
-    liveWordCount.value = restored.wordCount
-    chapterBaseWords.value = restored.wordCount
-    if (totalWordCount.value !== null) {
-      totalWordCount.value += restored.wordCount - previousWordCount
+    if (isCurrent) {
+      const previousWordCount = workspace.activeDocument.value?.wordCount ?? restored.wordCount
+      workspace.applySavedDocument(restored)
+      baseRevision.value = restored.revision
+      title.value = restored.title
+      savedTitle.value = restored.title
+      liveWordCount.value = restored.wordCount
+      chapterBaseWords.value = restored.wordCount
+      if (totalWordCount.value !== null) {
+        totalWordCount.value += restored.wordCount - previousWordCount
+      }
+      editorKey.value += 1
+      autoSave.resetForDocument()
+    } else {
+      await workspace.loadDocuments()
+      await refreshTotalWords()
     }
-    editorKey.value += 1
-    autoSave.resetForDocument()
+
+    historyDocument.value = restored
     selectedVersion.value = null
     await loadVersions()
   } catch (cause) {
@@ -827,7 +849,7 @@ async function deleteCurrentDocument() {
     if (!confirmed) return
   }
 
-  await forceSnapshotCurrent()
+  await forceSnapshot()
   await workspace.deleteActiveDocument()
   await refreshTotalWords()
 }
@@ -841,6 +863,90 @@ async function onExportDocument(document: DocumentSummary) {
   chapterExportTarget.value = document
   chapterExportError.value = null
   chapterExportOpen.value = true
+}
+
+/** 顶部导出：打开多选章节合并导出，默认选中当前章节。 */
+async function onExportCurrentChapter() {
+  const document = workspace.activeDocument.value
+  if (document) await openMergeExport(document)
+}
+
+/** 打开多选章节合并导出；默认选中右键章节或当前章节。 */
+async function openMergeExport(document?: DocumentSummary) {
+  if (!workId) return
+
+  const initial = document ?? workspace.activeDocument.value
+
+  if (initial && workspace.activeDocument.value?.id === initial.id) {
+    if (!(await ensureSavedBeforeChange())) return
+  }
+
+  try {
+    const [tree, folders] = await Promise.all([
+      listDocumentTree(workId),
+      listDocumentFolders(workId),
+    ])
+    const folderOrder = new Map(folders.map((folder) => [folder.id, folder.sortOrder]))
+
+    mergeExportChapters.value = [...tree].sort((a, b) => compareChapterOrder(a, b, folderOrder))
+    mergeExportFolders.value = folders
+    mergeExportInitialIds.value = initial ? [initial.id] : []
+    mergeExportError.value = null
+    mergeExportOpen.value = true
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  }
+}
+
+function closeMergeExport() {
+  if (mergeExportSaving.value) return
+  mergeExportOpen.value = false
+}
+
+async function submitMergeExport(payload: {
+  ids: string[]
+  format: MergeChapterExportFormat
+  filename: string
+}) {
+  if (mergeExportSaving.value) return
+
+  const selected = new Set(payload.ids)
+  const chapters = mergeExportChapters.value.filter((chapter) => selected.has(chapter.id))
+
+  if (chapters.length === 0) {
+    mergeExportError.value = '请至少选择一个章节。'
+    return
+  }
+
+  mergeExportSaving.value = true
+  mergeExportError.value = null
+
+  try {
+    const prepared = await prepareMergeChapterExport(chapters, payload.format)
+
+    if (prepared.warnings.length > 0) {
+      const details = prepared.warnings.slice(0, 10).join('\n')
+      const more = prepared.warnings.length > 10 ? `\n…共 ${prepared.warnings.length} 条提示` : ''
+      if (!window.confirm(`导出前请注意：\n\n${details}${more}\n\n继续导出？`)) return
+    }
+
+    const path = await save({
+      defaultPath: `${sanitizeFilename(payload.filename)}.${payload.format}`,
+      filters:
+        payload.format === 'md'
+          ? [{ name: 'Markdown', extensions: ['md'] }]
+          : [{ name: '文本文件', extensions: ['txt'] }],
+    })
+
+    if (!path) return
+
+    await writeMergeChapterExport(path, payload.format, prepared.content)
+    mergeExportOpen.value = false
+  } catch (cause) {
+    mergeExportError.value = toIpcError(cause).message
+  } finally {
+    mergeExportSaving.value = false
+  }
 }
 
 function closeChapterExport() {
@@ -979,6 +1085,8 @@ function sanitizeFilename(value: string): string {
       @reorder-documents="workspace.reorderDocumentList"
       @export-document="onExportDocument"
       @rename-document="onRenameDocument"
+      @merge-export-document="openMergeExport"
+      @history-document="openChapterHistory"
       @delete-document="onDeleteDocument"
       @set-trash="onSetTrash"
     />
@@ -1073,10 +1181,10 @@ function sanitizeFilename(value: string): string {
             <button
               type="button"
               class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              title="版本历史"
+              title="章节历史"
               @click="toggleVersions"
             >
-              版本
+              章节历史
             </button>
             <button
               type="button"
@@ -1088,7 +1196,7 @@ function sanitizeFilename(value: string): string {
             <button
               type="button"
               class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              @click="exportMarkdown"
+              @click="onExportCurrentChapter"
             >
               导出
             </button>
@@ -1177,7 +1285,7 @@ function sanitizeFilename(value: string): string {
 
           <ChapterHistoryDialog
             :open="versionOpen && !focusMode"
-            :document-id="documentId"
+            :document-id="historyDocument?.id ?? null"
             :versions="versions"
             :loading="versionsLoading"
             :selected-version="selectedVersion"
@@ -1282,6 +1390,18 @@ function sanitizeFilename(value: string): string {
       :error="chapterExportError"
       @close="closeChapterExport"
       @submit="confirmChapterExport"
+    />
+
+    <ChapterMergeExportDialog
+      :open="mergeExportOpen"
+      :work-title="workTitle || '作品'"
+      :chapters="mergeExportChapters"
+      :folders="mergeExportFolders"
+      :initial-selected-ids="mergeExportInitialIds"
+      :saving="mergeExportSaving"
+      :error="mergeExportError"
+      @close="closeMergeExport"
+      @submit="submitMergeExport"
     />
   </section>
 </template>

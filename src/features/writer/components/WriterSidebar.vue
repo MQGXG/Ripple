@@ -33,6 +33,8 @@ const emit = defineEmits<{
   reorderDocuments: [orderedIds: string[]]
   exportDocument: [document: DocumentSummary]
   renameDocument: [document: DocumentSummary]
+  mergeExportDocument: [document: DocumentSummary]
+  historyDocument: [document: DocumentSummary]
   deleteDocument: [document: DocumentSummary]
   'update:searchQuery': [value: string]
 }>()
@@ -73,6 +75,8 @@ const chapterMenuItems: ContextMenuItem[] = [
   { id: 'open', label: '打开' },
   { id: 'export', label: '导出章节' },
   { id: 'rename', label: '重命名' },
+  { id: 'mergeExport', label: '合并导出章节' },
+  { id: 'history', label: '章节历史' },
   { id: 'delete', label: '删除章节', danger: true },
 ]
 
@@ -283,6 +287,8 @@ function onChapterMenuSelect(id: string) {
   if (id === 'open') emit('openDocument', target.id)
   if (id === 'export') emit('exportDocument', target)
   if (id === 'rename') emit('renameDocument', target)
+  if (id === 'mergeExport') emit('mergeExportDocument', target)
+  if (id === 'history') emit('historyDocument', target)
   if (id === 'delete') emit('deleteDocument', target)
 }
 </script>

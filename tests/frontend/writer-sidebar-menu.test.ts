@@ -74,6 +74,8 @@ describe('WriterSidebar 章节右键菜单', () => {
     expect(menuItem('打开')).toBeDefined()
     expect(menuItem('导出章节')).toBeDefined()
     expect(menuItem('重命名')).toBeDefined()
+    expect(menuItem('合并导出章节')).toBeDefined()
+    expect(menuItem('章节历史')).toBeDefined()
     expect(menuItem('删除章节')).toBeDefined()
 
     menuItem('导出章节')?.click()
@@ -96,6 +98,32 @@ describe('WriterSidebar 章节右键菜单', () => {
 
     expect(wrapper.emitted('renameDocument')?.[0]).toEqual([documents[1]])
     expect(wrapper.emitted('deleteDocument')?.[0]).toEqual([documents[0]])
+    wrapper.unmount()
+  })
+
+  it('右键章节历史派发 historyDocument', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.findAll('[data-document-id]')[1]!.trigger('contextmenu', {
+      clientX: 20,
+      clientY: 20,
+    })
+
+    menuItem('章节历史')?.click()
+
+    expect(wrapper.emitted('historyDocument')?.[0]).toEqual([documents[1]])
+    wrapper.unmount()
+  })
+
+  it('右键合并导出章节派发 mergeExportDocument', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.findAll('[data-document-id]')[1]!.trigger('contextmenu', {
+      clientX: 20,
+      clientY: 20,
+    })
+
+    menuItem('合并导出章节')?.click()
+
+    expect(wrapper.emitted('mergeExportDocument')?.[0]).toEqual([documents[1]])
     wrapper.unmount()
   })
 

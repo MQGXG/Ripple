@@ -9,6 +9,7 @@ const {
   listDocuments,
   listDocumentTree,
   listDocumentFolders,
+  listDocumentVersions,
   getDocument,
   getDocumentWordTotal,
   renameDocument,
@@ -21,6 +22,7 @@ const {
   listDocuments: vi.fn(),
   listDocumentTree: vi.fn(),
   listDocumentFolders: vi.fn(),
+  listDocumentVersions: vi.fn(),
   getDocument: vi.fn(),
   getDocumentWordTotal: vi.fn(),
   renameDocument: vi.fn(),
@@ -67,7 +69,7 @@ vi.mock('@/features/writer/services/documentFolders', () => ({
 vi.mock('@/features/writer/services/documentVersions', () => ({
   createDocumentVersion: vi.fn(),
   getDocumentVersion: vi.fn(),
-  listDocumentVersions: vi.fn().mockResolvedValue([]),
+  listDocumentVersions,
   restoreDocumentVersion: vi.fn(),
 }))
 
@@ -162,7 +164,7 @@ const WriterSidebarStub = defineComponent({
   props: {
     documents: { type: Array, default: () => [] },
   },
-  emits: ['open-document', 'select-folder', 'set-trash'],
+  emits: ['open-document', 'select-folder', 'set-trash', 'history-document'],
   template: '<div />',
 })
 
@@ -211,6 +213,8 @@ describe('WriterPage P0 行为', () => {
     listDocuments.mockResolvedValue([chapter])
     listDocumentTree.mockResolvedValue([chapter])
     listDocumentFolders.mockResolvedValue([])
+    listDocumentVersions.mockReset()
+    listDocumentVersions.mockResolvedValue([])
     getDocument.mockResolvedValue(detail)
     getDocumentWordTotal.mockResolvedValue(2)
     renameDocument.mockResolvedValue({ ...chapter, title: '新标题' })
@@ -269,5 +273,21 @@ describe('WriterPage P0 行为', () => {
       title: string
     }>
     expect(documents.find((item) => item.id === 'doc-1')?.title).toBe('即时标题')
+  })
+
+  it('右键章节历史直接加载目标章节版本', async () => {
+    wrapper = await mountPage()
+    await openChapter(wrapper)
+
+    getDocument.mockResolvedValue({ ...detail, id: 'doc-2', title: '第二章' })
+    wrapper.findComponent(WriterSidebarStub).vm.$emit('history-document', {
+      ...chapter,
+      id: 'doc-2',
+      title: '第二章',
+    })
+    await flushPromises()
+
+    expect(getDocument).toHaveBeenCalledWith('doc-2')
+    expect(listDocumentVersions).toHaveBeenCalledWith('doc-2', 100)
   })
 })
