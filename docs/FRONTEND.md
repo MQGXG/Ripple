@@ -66,7 +66,7 @@ AppShell
 - 目录面板可折叠，顶部工具栏提供「目录」开关；回收站有独立的返回入口。
 - 中间：一行可横向滚动的格式工具栏（左侧返回码字台 / 目录 / 作品名；文档移动、版本、导入、导出、删除放在右端）、TipTap 正文与底部状态栏；章节标题嵌在正文版心上方。
 - 没有选中章节时，显示淡化的文档图标和「请新建或选择目录中的章节进行编辑」，不显示大块空状态卡片。
-- 右侧：排版与视图抽屉（字体、字号、行高、行宽、段间距、首行缩进、打字机 / 专注开关）、「更多」抽屉（系统时间、底部信息栏、码字速度、目录自动定位、稿纸线条）或版本历史抽屉，按需显示。
+- 右侧：统一的「写作设置」抽屉（字体 / 光标 / 排版 / 稿纸 / 显示分页）或版本历史抽屉，按需显示；排版页签包含字号、行高、行宽、段间距、首行缩进、稿纸线条，显示页签包含系统时间、底部信息栏、码字速度、目录自动定位、打字机 / 专注。
 - 行宽默认 1400px，接近参考软件的宽版面；旧 760px 默认值会自动升级。
 
 页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
@@ -95,7 +95,7 @@ AppShell
 - `useAppStore`：应用初始化、全局状态。
 - `useLibraryStore`：书库列表、筛选与选择状态。
 - `useReaderStore`：当前书籍、阅读进度、阅读偏好。
-- `useWriterStore`：当前文档、保存状态、编辑器状态。
+- `useWriterStore`：当前文档、保存状态、编辑器状态（规划，M4 未实现；当前由 `WriterPage` + feature composable 承担）。
 - `useKnowledgeStore`：摘录、笔记、标签。
 - `useSearchStore`：搜索条件、结果和历史。
 - `useSettingsStore`：设置数据。
@@ -202,10 +202,11 @@ features/writer/
 │  ├─ WriterToolbar.vue
 │  ├─ WriterEditor.vue
 │  ├─ WriterStatusBar.vue
-│  ├─ WriterTypographyPanel.vue
-│  ├─ WriterMorePanel.vue
+│  ├─ WriterSettingsPanel.vue
+│  ├─ WriterColorPicker.vue
 │  ├─ WriterWorkCard.vue
 │  ├─ WriterWorkDialog.vue
+│  ├─ WriterWorkExportDialog.vue
 │  ├─ WriterWorkGroupCard.vue
 │  ├─ WriterWorkGroupDialog.vue
 │  ├─ WriterWorkGroupPicker.vue
@@ -216,11 +217,13 @@ features/writer/
 │  ├─ useWriterWorkspace.ts
 │  ├─ useWriterAutoSave.ts
 │  ├─ useWriterTypography.ts
+│  ├─ useWriterFonts.ts
 │  ├─ useWriterViewSettings.ts
 │  └─ useWriterSidebarFolds.ts
 └─ services/
    ├─ writerWorks.ts
    ├─ writerWorkGroups.ts
+   ├─ writerFonts.ts
    ├─ workExport.ts
    ├─ plainText.ts
    ├─ documents.ts
@@ -239,7 +242,7 @@ features/writer/
 约束：
 
 - 页面与业务层不直接 import TipTap；只依赖 `EditorAdapter`。
-- 写作页从路由读取 `workId`；文档列表、文件夹、字数统计都按作品隔离。
+- 写作页从路由读取 `workId`；文档列表、文件夹、字数统计都按作品隔离。当前在 setup 时读取一次参数，同一路由记录内直接切换作品不会重新初始化；现有 UI 只经码字台进入，深链接与前进 / 后退场景待补。
 - `WriterEditor` 通过 `header` 插槽承载章节标题，正文与标题共用 `.writer-page` 版心；排版变量由页面注入，横线样式只消费语义 token。
 - 图片节点只存 `attachments/` 相对路径，渲染时用 `libraryAssetUrl` 转换。
 - Markdown 转换在 feature service / adapter 内完成，页面不拼 IPC。

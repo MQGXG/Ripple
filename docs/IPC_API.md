@@ -343,6 +343,7 @@
 约定：
 
 - `documents_list` 的 `workId` 用于限定作品；`folderId` 省略表示作品内全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。
+- `documents_list` 当前按 `updated_at DESC` 返回，不提供章节手动排序；`limit` 默认 200、上限 500，前端目录固定请求 200 条且没有分页。
 - `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 的文档，用于状态栏的“全书字数”；不随当前文件夹过滤。
 - `documents_create` 的 `workId` 决定章节归属；若传 `folderId`，文件夹必须属于同一作品。
 - `documents_move` 会校验目标文件夹属于文档当前作品。
@@ -369,6 +370,7 @@
 - 自动快照：保存成功后，距最近自动快照 ≥ 10 分钟且内容与最近版本不同时写入；自动版本保留最近 20 个，非自动版本合计保留最近 50 个。
 - `documents_restore_version` 在同一事务内更新文档并插入新版本，`changeSummary` 为 `恢复自版本 N`；不覆盖历史。
 - 手动快照 / 恢复都要求 `baseRevision` 匹配。
+- 当前只提供版本摘要列表，不提供版本全文读取或行级 diff 命令；恢复前无法预览版本正文，属 W2。
 - 错误码：`DOCUMENT_NOT_FOUND`、`DOCUMENT_VERSION_NOT_FOUND`、`DOCUMENT_REVISION_CONFLICT`、`DOCUMENT_INVALID_INPUT`。
 
 #### Markdown 与资源

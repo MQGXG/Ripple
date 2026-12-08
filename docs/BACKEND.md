@@ -162,10 +162,10 @@
 
 ### 4.4 已落地的写作实现
 
-- `infrastructure/database/repositories/document_*_repository.rs`：文件夹、文档、版本、资源、`pending_cleanup`。
-- `application/document_folders.rs`、`documents.rs`、`document_versions.rs`、`document_assets.rs`、`documents_markdown.rs`：校验、事务、版本、资源与 Markdown 文件边界。
-- `dto/document.rs` + `commands/document_folders.rs` / `commands/documents.rs`：IPC 契约与命令注册。
-- 已覆盖 repository、application 与 DTO contract 测试；S0-1 / S0-2 正式样本与手动冒烟仍待补。
+- `infrastructure/database/repositories/document_*_repository.rs`、`writer_work_repository.rs`、`writer_work_group_repository.rs`、`writer_font_repository.rs`：文件夹、文档、版本、资源、`pending_cleanup`、作品、作品分组与字体。
+- `application/document_folders.rs`、`documents.rs`、`document_versions.rs`、`document_assets.rs`、`documents_markdown.rs`、`writer_works.rs`、`writer_work_groups.rs`、`writer_fonts.rs`：校验、事务、版本、资源、Markdown 文件边界、作品聚合与字体导入。
+- `dto/document.rs`、`dto/writer_work.rs`、`dto/writer_font.rs` + `commands/document_folders.rs` / `commands/documents.rs` / `commands/writer_works.rs` / `commands/writer_work_groups.rs` / `commands/writer_fonts.rs`：IPC 契约与命令注册。
+- 已覆盖 repository、application 与 DTO contract 测试；S0-1 / S0-2 正式样本与手动冒烟仍待补。写作台页面级组件测试与 E2E 仍为空。
 
 ## 5. 事务边界
 

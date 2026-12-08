@@ -114,6 +114,8 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 文档软删除只写 `deleted_at`；恢复清除 `deleted_at`；彻底删除要求文档已在回收站，并在同一事务内删除版本 / 资源行与文档行。重命名与移动只更新元数据，不递增 `revision`。
 
+`documents` 当前没有独立的章节排序字段，`documents_list` 按 `updated_at DESC` 返回；因此最近编辑的章节会排到最前，不保证「第 1 章、第 2 章」的稳定顺序，作品导出则按 `created_at` 升序，两者可能不一致。章节手动排序需要后续 migration 增加 `sort_order`，属已知缺口。
+
 ### `document_versions`
 
 `id`、`document_id`、`version_number`、`content_json`、`content_text`、`created_at`、`change_summary`

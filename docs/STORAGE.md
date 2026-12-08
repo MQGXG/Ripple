@@ -56,8 +56,9 @@ AppData/
 |---|---|---|---|
 | `library/books/` | 是 | 是 | 书籍原文件 |
 | `library/attachments/` | 是 | 是 | 文档图片与通用附件；文档图片按 SHA-256 命名 |
-| `library/covers/` | 是 | 是 | 持久化封面 |
+| `library/covers/` | 是 | 是 | 持久化封面；作品封面位于 `covers/works/` |
 | `library/backgrounds/` | 是 | 是 | 阅读器背景图 |
+| `library/fonts/` | 是 | 否 | 写作导入字体；属本机 UI 偏好，不进入备份业务数据 |
 | `library/exports/` | 是 | 否 | 用户导出的中间产物 |
 | `cache/` | 否 | 否 | 可重建 |
 | `backups/` | 是 | — | 备份目标 |

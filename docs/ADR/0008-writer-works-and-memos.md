@@ -25,7 +25,7 @@ M4 首版把写作内容建模为「文档 + 文件夹」：`documents` 是章�
 
 - 作品是顶级容器；`document_folders` 表示作品内的卷/分组，最多 3 层。
 - `documents` 同时携带 `work_id` 与可选 `folder_id`；两者必须属于同一作品。
-- 作品软删除后，其章节和卷保留，可恢复；本轮不做作品彻底删除。
+- 作品软删除后，其章节和卷保留，可恢复；作品彻底删除已实现（仅限回收站中的作品），后续补充说明见本文「附：实现更新」。
 
 ### 作品分组与隐藏
 
@@ -52,7 +52,7 @@ M4 首版把写作内容建模为「文档 + 文件夹」：`documents` 是章�
 
 - 需要新增 migration，并修改 document / folder repository、application、DTO、command 与前端服务。
 - 旧数据需要一次迁移；默认作品标题固定为「我的作品」，用户可重命名。
-- 作品彻底删除、封面清理与备份恢复需要在后续补齐；本轮只实现软删除与恢复。
+- 作品彻底删除与封面清理已实现；作品级备份恢复仍需后续补齐。
 - 码字台的封面图片仍需走受控复制，不能由前端直接读任意路径。
 
 ## 影响
@@ -61,3 +61,13 @@ M4 首版把写作内容建模为「文档 + 文件夹」：`documents` 是章�
 - 码字台是 `/writer` 默认页；章节写作位于 `/writer/works/:workId`。
 - 现有 `documents_word_total` 改为按作品统计。
 - 备忘录使用 `/writer/memos`，后续 migration 增加 `memos` 表。
+
+## 附：实现更新（2026-12-08）
+
+本节记录决策落地后的实际状态，不改变上面的原始决策：
+
+- 已新增 `0010_writer_works.sql`、`0011_writer_work_groups.sql`、`0012_word_count_characters.sql`、`0013_writer_fonts.sql` 等 migration；作品、分组、字数口径与字体均已落地。
+- 作品彻底删除（`writer_works_purge`）已实现：只允许回收站中的作品，清理章节、版本、资源与卷，并按引用计数删除章节图片、删除作品封面。
+- 备忘录（`memos` 表与 `/writer/memos`）仍未实现，属 W1-D。
+- 作品级备份恢复仍未实现。
+- 章节顺序：`documents` 当前没有 `sort_order`，目录按 `updated_at DESC` 排列；该遗留问题未在本次决策中解决，已登记到 `CURRENT_STATE.md` 与 `WRITER.md` §9.5。
