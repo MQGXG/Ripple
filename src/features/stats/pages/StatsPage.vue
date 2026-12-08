@@ -433,7 +433,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="mx-auto max-w-6xl px-6 py-8">
+  <section class="px-10 py-8">
     <PageHeader
       eyebrow="统计"
       title="数据统计"
@@ -510,49 +510,54 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
-          <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
-            <p class="text-[11px] text-ink/40">本期阅读</p>
-            <p class="mt-1 text-xl font-semibold tabular-nums">{{ formatReadingDuration(periodTotal) }}</p>
+        <div class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] xl:items-end">
+          <div class="grid gap-3 sm:grid-cols-3 xl:order-2 xl:grid-cols-1">
+            <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
+              <p class="text-[11px] text-ink/40">本期阅读</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">{{ formatReadingDuration(periodTotal) }}</p>
+            </div>
+            <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
+              <p class="text-[11px] text-ink/40">日均</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">{{ formatReadingDuration(periodAverage) }}</p>
+            </div>
+            <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
+              <p class="text-[11px] text-ink/40">单日最多</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">
+                {{ formatReadingDuration(periodBest?.seconds ?? 0) }}
+              </p>
+              <p class="mt-0.5 text-[11px] text-ink/30">
+                {{ periodBest && periodBest.seconds > 0 ? formatShortDate(periodBest.date) : '暂无记录' }}
+              </p>
+            </div>
           </div>
-          <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
-            <p class="text-[11px] text-ink/40">日均</p>
-            <p class="mt-1 text-xl font-semibold tabular-nums">{{ formatReadingDuration(periodAverage) }}</p>
-          </div>
-          <div class="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
-            <p class="text-[11px] text-ink/40">单日最多</p>
-            <p class="mt-1 text-xl font-semibold tabular-nums">
-              {{ formatReadingDuration(periodBest?.seconds ?? 0) }}
-            </p>
-            <p class="mt-0.5 text-[11px] text-ink/30">
-              {{ periodBest && periodBest.seconds > 0 ? formatShortDate(periodBest.date) : '暂无记录' }}
-            </p>
-          </div>
-        </div>
 
-        <div class="mt-5 flex h-48 items-end gap-1.5">
-          <div
-            v-for="bucket in chartBuckets"
-            :key="bucket.key"
-            class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-          >
-            <span v-if="bucket.seconds > 0" class="text-[9px] tabular-nums text-ink/40">
-              {{ period === 'year' ? formatReadingDuration(bucket.seconds) : '' }}
-            </span>
-            <div
-              class="w-full max-w-10 rounded-t bg-accent/70 transition-[height]"
-              :style="{
-                height: `${Math.max(bucket.seconds > 0 ? 6 : 2, (bucket.seconds / chartMax) * 128)}px`,
-              }"
-              :title="`${bucket.key} ${formatReadingDuration(bucket.seconds)}`"
-            ></div>
-            <span
-              v-if="bucket.showLabel !== false"
-              class="max-w-full truncate text-[9px] text-ink/45"
-            >
-              {{ bucket.label }}
-            </span>
-            <span v-if="bucket.sublabel" class="text-[9px] text-ink/30">{{ bucket.sublabel }}</span>
+          <div class="min-w-0 xl:order-1">
+            <div class="flex h-48 items-end gap-1.5">
+              <div
+                v-for="bucket in chartBuckets"
+                :key="bucket.key"
+                class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              >
+                <span v-if="bucket.seconds > 0" class="text-[9px] tabular-nums text-ink/40">
+                  {{ period === 'year' ? formatReadingDuration(bucket.seconds) : '' }}
+                </span>
+                <div
+                  class="w-full rounded-t bg-accent/70 transition-[height]"
+                  :class="period === 'year' ? 'max-w-24' : ''"
+                  :style="{
+                    height: `${Math.max(bucket.seconds > 0 ? 6 : 2, (bucket.seconds / chartMax) * 128)}px`,
+                  }"
+                  :title="`${bucket.key} ${formatReadingDuration(bucket.seconds)}`"
+                ></div>
+                <span
+                  v-if="bucket.showLabel !== false"
+                  class="max-w-full truncate text-[9px] text-ink/45"
+                >
+                  {{ bucket.label }}
+                </span>
+                <span v-if="bucket.sublabel" class="text-[9px] text-ink/30">{{ bucket.sublabel }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -664,7 +669,7 @@ onMounted(() => {
         </div>
 
         <div class="mt-4 overflow-x-auto pb-1">
-          <div class="min-w-[760px]">
+          <div class="mx-auto w-fit min-w-[760px]">
             <div
               class="mb-1 grid gap-[2px] text-[9px] text-ink/35"
               :style="{ gridTemplateColumns: `repeat(${heatmap.length}, 10px)` }"
@@ -733,10 +738,10 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] text-ink/35">
+          <div class="mx-auto mt-3 grid w-full max-w-2xl grid-cols-7 gap-1 text-center text-[10px] text-ink/35">
             <span v-for="day in ['一', '二', '三', '四', '五', '六', '日']" :key="day">{{ day }}</span>
           </div>
-          <div class="mt-1 grid grid-cols-7 gap-1">
+          <div class="mx-auto mt-1 grid w-full max-w-2xl grid-cols-7 gap-1">
             <div
               v-for="(cell, index) in calendarDays"
               :key="cell?.date ?? `blank-${index}`"

@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
 
     <form
       v-if="draft.open"
-      class="space-y-3 rounded-lg border border-accent/30 bg-surface/70 p-4"
+      class="max-w-4xl space-y-3 rounded-lg border border-accent/30 bg-surface/70 p-4"
       @submit.prevent="saveDraft"
       @keydown="onEditorKeydown"
     >
@@ -560,7 +560,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <ul v-else class="space-y-3">
+    <ul v-else class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
       <li
         v-for="note in notes"
         :key="note.id"

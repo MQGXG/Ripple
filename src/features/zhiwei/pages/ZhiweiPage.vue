@@ -23,7 +23,7 @@ watch(tab, (value) => {
 </script>
 
 <template>
-  <section class="mx-auto flex h-full max-w-3xl flex-col gap-5 overflow-y-auto px-6 py-8">
+  <section class="flex h-full w-full flex-col gap-5 overflow-y-auto px-10 py-8">
     <header class="space-y-4">
       <div>
         <p class="text-xs uppercase tracking-widest text-ink/35">知微</p>

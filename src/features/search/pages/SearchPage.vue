@@ -35,6 +35,10 @@ const groupLabels: Record<SearchResultKind, string> = {
   note: '笔记',
 }
 
+const PREVIEW_LIMIT = 6
+
+const expandedGroups = ref<Set<SearchResultKind>>(new Set())
+
 const groups = computed(() =>
   groupOrder
     .map((kind) => ({
@@ -45,6 +49,19 @@ const groups = computed(() =>
     .filter((group) => group.items.length > 0),
 )
 
+function visibleItems(group: { kind: SearchResultKind; items: SearchResult[] }): SearchResult[] {
+  return expandedGroups.value.has(group.kind) ? group.items : group.items.slice(0, PREVIEW_LIMIT)
+}
+
+function toggleGroup(kind: SearchResultKind) {
+  const next = new Set(expandedGroups.value)
+
+  if (next.has(kind)) next.delete(kind)
+  else next.add(kind)
+
+  expandedGroups.value = next
+}
+
 watch(query, () => {
   if (timer !== null) window.clearTimeout(timer)
 
@@ -53,6 +70,7 @@ watch(query, () => {
     results.value = []
     loading.value = false
     error.value = null
+    expandedGroups.value = new Set()
     return
   }
 
@@ -82,6 +100,7 @@ async function runSearch() {
     const next = await searchAll(text, 20)
     if (current !== requestId) return
     results.value = next
+    expandedGroups.value = new Set()
   } catch (cause) {
     if (current !== requestId) return
     error.value = toIpcError(cause).message
@@ -173,25 +192,41 @@ function clearQuery() {
       description="试试更短的关键词，或换一个书名、章节名。"
     />
 
-    <div v-else class="space-y-4">
-      <section v-for="group in groups" :key="group.kind">
+    <div v-else class="gap-5 md:columns-2 xl:columns-3">
+      <section v-for="group in groups" :key="group.kind" class="mb-5 break-inside-avoid">
         <div class="mb-2 flex items-center gap-2 px-1">
           <h2 class="text-sm font-medium text-ink/75">{{ group.label }}</h2>
-          <span class="text-[11px] text-ink/35">{{ group.items.length }}</span>
+          <span class="text-[11px] text-ink/35">{{ group.items.length }} 条</span>
         </div>
 
-        <Card class="overflow-hidden p-0">
+        <Card :padded="false" class="overflow-hidden">
+          <div class="max-h-[26rem] overflow-y-auto overscroll-contain">
+            <button
+              v-for="item in visibleItems(group)"
+              :key="`${item.kind}:${item.id}`"
+              type="button"
+              class="block w-full border-b border-line px-4 py-3 text-left transition last:border-b-0 hover:bg-surface-muted"
+              @click="openResult(item)"
+            >
+              <p class="truncate text-sm font-medium text-ink">{{ item.title }}</p>
+              <p v-if="item.snippet" class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink/45">
+                {{ item.snippet }}
+              </p>
+            </button>
+          </div>
+
           <button
-            v-for="item in group.items"
-            :key="`${item.kind}:${item.id}`"
+            v-if="group.items.length > PREVIEW_LIMIT"
             type="button"
-            class="block w-full border-b border-line px-4 py-3 text-left transition last:border-b-0 hover:bg-surface-muted"
-            @click="openResult(item)"
+            class="-mt-px block w-full border-t border-line px-4 py-2.5 text-center text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            :aria-expanded="expandedGroups.has(group.kind)"
+            @click="toggleGroup(group.kind)"
           >
-            <p class="truncate text-sm font-medium text-ink">{{ item.title }}</p>
-            <p v-if="item.snippet" class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink/45">
-              {{ item.snippet }}
-            </p>
+            {{
+              expandedGroups.has(group.kind)
+                ? '收起'
+                : `展开其余 ${group.items.length - PREVIEW_LIMIT} 条`
+            }}
           </button>
         </Card>
       </section>

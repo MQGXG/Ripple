@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <ul v-else class="space-y-3">
+    <ul v-else class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
       <li
         v-for="excerpt in excerpts"
         :key="excerpt.id"

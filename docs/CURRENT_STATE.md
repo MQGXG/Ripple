@@ -61,7 +61,7 @@
 
 2026-12-09 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索）：
 
-- 前端：89 个测试文件，454 个用例通过。
+- 前端：90 个测试文件，456 个用例通过。
 - Rust：231 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
@@ -104,6 +104,8 @@
 2026-12-09 自绘标题栏定向验证：主窗口改为 `decorations: false`，新增 `WindowTitleBar` / `WindowControlIcon`，标题栏颜色跟随语义 token；拖动与双击最大化使用 `data-tauri-drag-region="deep"`，最小化 / 最大化 / 关闭走 Tauri 窗口 API，并补充 `default` capability 的窗口控制权限；新增 `window-title-bar` 前端测试（4 个用例）。浏览器开发模式与独立阅读窗不渲染自绘标题栏。
 
 2026-12-09 码字统计定向验证：新增 `writing_sessions` 表、`WritingStatsService` / repository / command 与统计页「码字统计」视图；写作页 `useWriterSessionStats` 按实际输入累计时长与新增字数，每 60 秒或离开写作页写入，隐藏窗口与超过 2 分钟的空档不计时。新增 `writer-session-stats` 前端测试（4 个用例）与 `writing_stats` Rust 测试（2 个用例）。
+
+2026-12-09 宽屏布局定向验证：统计页与知微页取消固定窄栏，改为与主内容同宽；统计页周期图表与概览在宽屏并排，热力图 / 日历居中，作品排行 2–3 列；知微摘录 / 笔记 2–3 列，笔记编辑区限制可读宽度；搜索页分组改为 2–3 列流式排列，长分组默认预览 6 条并可展开，展开后结果区域固定最大高度并内部滚动。新增 `search-page-layout` 前端测试（2 个用例），覆盖预览、展开 / 收起与换词重置。
 
 每次修改后以实际命令输出为准，不沿用本文件的旧结果。
 
