@@ -2,6 +2,7 @@ import { Editor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { Markdown } from '@tiptap/markdown'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 import type { EditorAdapter, EditorAdapterOptions, TipTapDoc } from './editorAdapter'
 import { DocumentImage } from './extensions/DocumentImage'
@@ -52,6 +53,18 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     })
 
     return matches
+  }
+
+  function isEmptyParagraph(node: ProseMirrorNode): boolean {
+    if (node.type.name !== 'paragraph') return false
+    if (node.textContent.trim() !== '') return false
+
+    let hasNonText = false
+    node.descendants((child) => {
+      if (!child.isText) hasNonText = true
+    })
+
+    return !hasNonText
   }
 
   return {
@@ -118,6 +131,51 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
     countMatches(query) {
       return collectMatches(query).length
+    },
+    tidyParagraphs() {
+      const doc = editor.state.doc
+      let totalEmpty = 0
+
+      doc.forEach((node) => {
+        if (isEmptyParagraph(node)) totalEmpty += 1
+      })
+
+      const keepFirstEmpty = doc.childCount > 0 && totalEmpty === doc.childCount
+      const ranges: Array<{ from: number; to: number }> = []
+      let previousEmpty = false
+      let sawFirstEmpty = false
+
+      doc.forEach((node, offset) => {
+        if (!isEmptyParagraph(node)) {
+          previousEmpty = false
+          return
+        }
+
+        if (keepFirstEmpty && !sawFirstEmpty) {
+          sawFirstEmpty = true
+          previousEmpty = true
+          return
+        }
+
+        const isLast = offset + node.nodeSize >= doc.content.size
+        const shouldRemove = offset === 0 || previousEmpty || isLast
+
+        if (shouldRemove) {
+          ranges.push({ from: offset, to: offset + node.nodeSize })
+        } else {
+          previousEmpty = true
+        }
+      })
+
+      if (ranges.length === 0) return 0
+
+      const tr = editor.state.tr
+      for (let index = ranges.length - 1; index >= 0; index -= 1) {
+        tr.delete(ranges[index].from, ranges[index].to)
+      }
+
+      editor.view.dispatch(tr)
+      return ranges.length
     },
     isActive(name: string, attrs?: Record<string, unknown>) {
       return editor.isActive(name, attrs)

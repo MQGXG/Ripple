@@ -108,6 +108,7 @@ const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
 const renameInitialTitle = ref('')
 const actionError = ref<string | null>(null)
+const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const typewriterMode = ref(false)
@@ -315,6 +316,7 @@ function syncActiveDocument() {
   clearWordPreviewTimer()
   autoSave.resetForDocument()
   actionError.value = null
+  actionNotice.value = null
 
   if (!document) {
     title.value = ''
@@ -560,6 +562,18 @@ async function commitTitle(): Promise<boolean> {
   savedTitle.value = next
   title.value = next
   return true
+}
+
+/** 一键排版：合并连续空段落并去掉首尾空行。 */
+function tidyParagraphs() {
+  if (!editor.value) return
+
+  if (!window.confirm('将合并连续空段落并去掉首尾空行，可能修改正文排版。继续？')) {
+    return
+  }
+
+  const removed = editor.value.tidyParagraphs()
+  actionNotice.value = removed > 0 ? `已整理 ${removed} 处空段落` : '没有需要整理的空白段落'
 }
 
 async function insertImage() {
@@ -1119,6 +1133,11 @@ function sanitizeFilename(value: string): string {
       <div v-if="actionError" class="px-6 pt-4">
         <ErrorBanner :message="actionError" />
       </div>
+      <div v-if="actionNotice" class="px-6 pt-4">
+        <div class="rounded border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60">
+          {{ actionNotice }}
+        </div>
+      </div>
 
       <div
         v-if="!workspace.activeDocument.value && !focusMode"
@@ -1245,6 +1264,14 @@ function sanitizeFilename(value: string): string {
               @click="openSettings('font')"
             >
               字体
+            </button>
+            <button
+              type="button"
+              class="h-7 rounded px-2 text-[11px] text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+              title="一键排版"
+              @click="tidyParagraphs"
+            >
+              排版
             </button>
             <button
               type="button"

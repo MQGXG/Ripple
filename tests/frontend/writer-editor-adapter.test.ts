@@ -106,6 +106,59 @@ describe('tiptap editor adapter', () => {
 
     adapter.destroy()
   })
+
+  it('tidies consecutive and edge empty paragraphs', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setContent({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [] },
+        { type: 'paragraph', content: [{ type: 'text', text: '第一段' }] },
+        { type: 'paragraph', content: [] },
+        { type: 'paragraph', content: [] },
+        { type: 'paragraph', content: [{ type: 'text', text: '第二段' }] },
+        { type: 'paragraph', content: [] },
+      ],
+    })
+
+    expect(adapter.tidyParagraphs()).toBe(3)
+    const json = adapter.getJSON()
+    expect(json.content ?? []).toHaveLength(3)
+    expect(adapter.getText()).toContain('第一段')
+    expect(adapter.getText()).toContain('第二段')
+
+    adapter.destroy()
+  })
+
+  it('keeps one paragraph when every paragraph is empty', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setContent({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [] },
+        { type: 'paragraph', content: [] },
+      ],
+    })
+
+    expect(adapter.tidyParagraphs()).toBe(1)
+    expect(adapter.getJSON().content ?? []).toHaveLength(1)
+
+    adapter.destroy()
+  })
 })
 
 function findImage(node: TipTapDoc): TipTapDoc | null {

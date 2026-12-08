@@ -28,6 +28,8 @@ export interface EditorAdapter {
   replaceAll(query: string, replacement: string): number
   /** 统计匹配数量。 */
   countMatches(query: string): number
+  /** 基础排版：合并连续空段落、去掉首尾空段落；返回清理数量。 */
+  tidyParagraphs(): number
 
   isActive(name: string, attrs?: Record<string, unknown>): boolean
   canUndo(): boolean
