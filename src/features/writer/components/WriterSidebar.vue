@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
+import { useDragSort } from '@/composables/useDragSort'
 import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
 import type { FolderScope } from '@/features/writer/composables/useWriterWorkspace'
 import type { DocumentFolder, DocumentSummary } from '@/types/app'
@@ -41,8 +42,6 @@ interface FolderRow extends DocumentFolder {
 const folds = useWriterSidebarFolds()
 const menuOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
-const draggingId = ref<string | null>(null)
-const dragOverId = ref<string | null>(null)
 const chapterMenu = useContextMenu()
 const chapterMenuTarget = ref<DocumentSummary | null>(null)
 
@@ -52,6 +51,15 @@ const chapterMenuItems: ContextMenuItem[] = [
   { id: 'rename', label: '重命名' },
   { id: 'delete', label: '删除章节', danger: true },
 ]
+
+const dragSort = useDragSort<DocumentSummary>({
+  items: computed(() => props.documents),
+  getId: (document) => document.id,
+  scope: () =>
+    `documents:work:${props.documents[0]?.workId ?? 'unknown'}:folder:${props.activeFolder}`,
+  canDrag: () => !props.showTrash,
+  onReorder: (orderedIds) => emit('reorderDocuments', orderedIds),
+})
 
 watch(
   () => props.activeDocumentId,
@@ -156,55 +164,6 @@ function onChapterMenuSelect(id: string) {
   if (id === 'export') emit('exportDocument', target)
   if (id === 'rename') emit('renameDocument', target)
   if (id === 'delete') emit('deleteDocument', target)
-}
-
-function resetDrag() {
-  draggingId.value = null
-  dragOverId.value = null
-}
-
-function onDragStart(event: DragEvent, document: DocumentSummary) {
-  if (props.showTrash) return
-
-  draggingId.value = document.id
-  dragOverId.value = null
-
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', document.id)
-  }
-}
-
-function onDragOver(event: DragEvent, document: DocumentSummary) {
-  if (props.showTrash || !draggingId.value || draggingId.value === document.id) return
-
-  event.preventDefault()
-  dragOverId.value = document.id
-
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-}
-
-function onDragLeave(document: DocumentSummary) {
-  if (dragOverId.value === document.id) dragOverId.value = null
-}
-
-function onDrop(event: DragEvent, target: DocumentSummary) {
-  event.preventDefault()
-
-  const sourceId = draggingId.value
-  resetDrag()
-
-  if (!sourceId || sourceId === target.id) return
-
-  const orderedIds = props.documents.map((document) => document.id)
-  const from = orderedIds.indexOf(sourceId)
-  const to = orderedIds.indexOf(target.id)
-
-  if (from < 0 || to < 0) return
-
-  orderedIds.splice(from, 1)
-  orderedIds.splice(to, 0, sourceId)
-  emit('reorderDocuments', orderedIds)
 }
 </script>
 
@@ -391,16 +350,16 @@ function onDrop(event: DragEvent, target: DocumentSummary) {
                 ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
                 : 'text-ink/75 hover:bg-surface-muted',
               showTrash ? '' : 'cursor-grab active:cursor-grabbing',
-              draggingId === document.id ? 'opacity-40' : '',
-              dragOverId === document.id ? 'ring-1 ring-accent/60' : '',
+              dragSort.draggingId.value === document.id ? 'opacity-40' : '',
+              dragSort.overId.value === document.id ? 'ring-1 ring-accent/60' : '',
             ]"
             :draggable="!showTrash"
             @contextmenu.prevent="openChapterMenu($event, document)"
-            @dragstart="onDragStart($event, document)"
-            @dragover="onDragOver($event, document)"
-            @dragleave="onDragLeave(document)"
-            @drop="onDrop($event, document)"
-            @dragend="resetDrag"
+            @dragstart="dragSort.onDragStart($event, document)"
+            @dragover="dragSort.onDragOver($event, document)"
+            @dragleave="dragSort.onDragLeave(document)"
+            @drop="dragSort.onDrop($event, document)"
+            @dragend="dragSort.onDragEnd"
           >
             <span
               v-if="activeDocumentId === document.id && !showTrash"

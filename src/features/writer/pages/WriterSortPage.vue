@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import { useDragSort } from '@/composables/useDragSort'
 import WriterSortCard from '@/features/writer/components/WriterSortCard.vue'
 import { listWriterWorks, reorderWriterDesk } from '@/features/writer/services/writerWorks'
 import { listWriterWorkGroups } from '@/features/writer/services/writerWorkGroups'
@@ -23,10 +24,19 @@ const items = ref<SortItem[]>([])
 const loading = ref(false)
 const saving = ref(false)
 const error = ref<string | null>(null)
-const draggingIndex = ref<number | null>(null)
-const dropIndex = ref<number | null>(null)
 
 const hasItems = computed(() => items.value.length > 0)
+
+function itemKey(item: SortItem): string {
+  return `${item.kind}:${item.id}`
+}
+
+const dragSort = useDragSort<SortItem>({
+  items,
+  getId: itemKey,
+  scope: 'writer-desk:works-and-groups',
+  onReorder: (orderedIds) => applyOrder(orderedIds),
+})
 
 onMounted(load)
 
@@ -74,40 +84,16 @@ async function load() {
   }
 }
 
-function onDragStart(index: number, event: DragEvent) {
-  draggingIndex.value = index
-  dropIndex.value = index
+async function applyOrder(orderedIds: string[]) {
+  const byId = new Map(items.value.map((item) => [itemKey(item), item]))
+  const next = orderedIds
+    .map((id) => byId.get(id))
+    .filter((item): item is SortItem => item !== undefined)
 
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', String(index))
-  }
-}
+  if (next.length !== items.value.length) return
 
-function onDragOver(index: number, event: DragEvent) {
-  event.preventDefault()
-  if (draggingIndex.value === null) return
-  dropIndex.value = index
-}
-
-async function onDrop(event: DragEvent) {
-  event.preventDefault()
-
-  const from = draggingIndex.value
-  const to = dropIndex.value
-  draggingIndex.value = null
-  dropIndex.value = null
-
-  if (from === null || to === null || from === to) return
-
-  const [item] = items.value.splice(from, 1)
-  items.value.splice(to, 0, item)
+  items.value = next
   await persist()
-}
-
-function onDragEnd() {
-  draggingIndex.value = null
-  dropIndex.value = null
 }
 
 async function persist() {
@@ -167,21 +153,22 @@ function goBack() {
         class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
       >
         <div
-          v-for="(item, index) in items"
-          :key="`${item.kind}:${item.id}`"
+          v-for="item in items"
+          :key="itemKey(item)"
           draggable="true"
           class="cursor-grab rounded-md transition active:cursor-grabbing"
           :class="
-            draggingIndex === index
+            dragSort.draggingId.value === itemKey(item)
               ? 'opacity-40'
-              : dropIndex === index && draggingIndex !== null
+              : dragSort.overId.value === itemKey(item) && dragSort.draggingId.value !== null
                 ? 'ring-2 ring-accent/50'
                 : 'hover:-translate-y-0.5 hover:opacity-95'
           "
-          @dragstart="onDragStart(index, $event)"
-          @dragover="onDragOver(index, $event)"
-          @drop="onDrop"
-          @dragend="onDragEnd"
+          @dragstart="dragSort.onDragStart($event, item)"
+          @dragover="dragSort.onDragOver($event, item)"
+          @dragleave="dragSort.onDragLeave(item)"
+          @drop="dragSort.onDrop($event, item)"
+          @dragend="dragSort.onDragEnd"
         >
           <WriterSortCard
             :kind="item.kind"
