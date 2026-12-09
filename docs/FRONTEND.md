@@ -13,11 +13,12 @@ AppShell
 │  ├─ Home（观澜 · 总览）
 │  ├─ Library（阅读 · 无邪）
 │  ├─ Writer（写作 · 游艺）
+│  ├─ Search（搜索，二级入口）
+│  ├─ Stats（统计，二级入口）
 │  ├─ Tasks（任务）
 │  └─ Settings（设置 / 关于）
 ├─ Topbar
 │  ├─ Breadcrumb
-│  ├─ GlobalSearch（后续接入）
 │  └─ WindowControls
 └─ MainView
    ├─ HomePage
@@ -32,7 +33,7 @@ AppShell
    └─ SearchPage（全局搜索）
 ```
 
-当前一级导航收敛为「观澜 / 阅读 / 写作」+「任务 / 设置」。**知微 · 精读**作为阅读器内的标注、摘录工具层，不单独占一级入口；`/zhiwei` 作为最近摘录的二级页面，从左侧栏底部和阅读侧栏进入，支持按书名 / 标签筛选与关键词搜索。运行环境与资料库路径移到设置页，不再占用首页。知微页与主内容同宽，摘录 / 笔记在宽屏下按 2–3 列排列，笔记编辑区限制在可读宽度内。
+当前一级导航收敛为「观澜 / 阅读 / 写作」，「搜索 / 统计 / 任务 / 设置」作为二级入口。**知微 · 精读**作为阅读器内的标注、摘录工具层，不单独占一级入口；`/zhiwei` 作为最近摘录的二级页面，从左侧栏底部和阅读侧栏进入，支持按书名 / 标签筛选与关键词搜索。运行环境与资料库路径移到设置页，不再占用首页。知微页与主内容同宽，摘录 / 笔记在宽屏下按 2–3 列排列，笔记编辑区限制在可读宽度内。
 
 主侧栏支持三种状态：展开（完整文字与图标）、收起（64px 图标栏）、隐藏（内容全宽，左侧浮动按钮恢复）。状态写入 `localStorage` 的 `ripple.shell.sidebar`，刷新后保留；图标使用 `AppNavIcon`，颜色跟随当前主题与皮肤。
 
@@ -112,7 +113,7 @@ AppShell
 - `useAppStore`：应用初始化、全局状态。
 - `useLibraryStore`：书库列表、筛选与选择状态。
 - `useReaderStore`：当前书籍、阅读进度、阅读偏好。
-- `useWriterStore`：当前文档、保存状态、编辑器状态（规划，M4 未实现；当前由 `WriterPage` + feature composable 承担）。
+- `useWriterStore`：当前文档、保存状态、编辑器状态（M4 未引入全局 Store；当前由 `WriterPage` + feature composable 承担）。
 - `useKnowledgeStore`：摘录、笔记、标签。
 - `useSearchStore`：搜索条件、结果和历史。
 - `useSettingsStore`：设置数据。
@@ -141,7 +142,7 @@ export const Commands = {
   // M4 已接入
   documentsCreate: 'documents_create',
   documentsUpdate: 'documents_update',
-  // M5 规划；当前尚未注册
+  // M5 已注册
   searchAll: 'search_all',
 } as const
 ```

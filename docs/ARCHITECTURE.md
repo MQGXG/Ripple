@@ -132,15 +132,15 @@ Ripple/
 │  ├─ app/                  App 入口、路由
 │  ├─ assets/               前端静态资源
 │  ├─ components/ui/        共享 UI 组件（其余 layout / editor / reader / common 为规划）
-│  ├─ features/             业务模块（已实现：library / reader / writer / settings / stats / tasks / zhiwei；规划：search / backup）
+│  ├─ features/             业务模块（已实现：library / reader / search / settings / writer / stats / tasks / zhiwei；备份能力在 settings 内）
 │  ├─ pages/                顶层页面（如 NotFoundPage；HomePage 位于 features/library/pages）
 │  ├─ services/ipc/         IPC 封装（平台能力在 src/platform/）
 │  ├─ styles/               Tailwind 与全局样式
 │  ├─ theme/                主题、皮肤与配色计算
 │  ├─ types/                前端类型
 │  ├─ utils/                纯函数工具
-│  ├─ stores/               根级 Pinia store（规划；当前 store 在 features 内）
-│  └─ composables/          根级组合式函数（规划；当前在 app / features 内）
+│  ├─ stores/               根级 Pinia store（尚未创建；当前 store 在 features 内）
+│  └─ composables/          根级组合式函数（已落地 useDragSort；其余在 app / features 内）
 ├─ src-tauri/               Rust 后端
 │  ├─ capabilities/         Tauri 权限
 │  ├─ migrations/           SQL migration

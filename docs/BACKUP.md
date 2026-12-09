@@ -1,6 +1,6 @@
 # 备份与恢复
 
-> 状态：M5 备份恢复已实现；全局搜索仍未开始
+> 状态：M5 备份恢复已实现；全局搜索已在 M5 实现，见 [SEARCH.md](SEARCH.md)
 > 读者：后端 / 前端开发
 > 上游：[STORAGE.md](STORAGE.md)、[DATABASE.md](DATABASE.md)
 > 下游：[SECURITY.md](SECURITY.md)

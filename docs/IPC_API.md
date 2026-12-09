@@ -634,15 +634,29 @@ interface DocumentAsset {
 
 ### 引用与搜索
 
+已实现：
+
+- `search_all`
+
+规划中：
+
 - `citations_create`
 - `citations_list`
-- `search_all`
 - `search_history_list`
 - `search_history_clear`
 
 ### 备份
 
+已实现：
+
 - `backup_create`
+- `backup_create_auto`
+- `backup_inspect`（校验并读取清单）
+- `backup_prepare_restore`
+- `app_restart`
+
+规划中：
+
 - `backup_list`
 - `backup_verify`
 - `backup_restore`
