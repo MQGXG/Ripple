@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 import { recordWritingSession } from '@/features/stats/services/stats'
 
 const FLUSH_INTERVAL_MS = 60_000
@@ -16,10 +18,16 @@ export function useWriterSessionStats() {
     startedAt: 0,
     lastTick: 0,
     accumulatedMs: 0,
+    focusedMs: 0,
     baseWordCount: 0,
     latestWordCount: 0,
     timer: null as number | null,
   }
+
+  // 供码字记录卡片实时展示：本次码字与专注时长随输入更新。
+  let sessionStartedAt = 0
+  let startWordCount = 0
+  const sessionState = reactive({ words: 0, focusSeconds: 0 })
 
   function flush() {
     if (!session.documentId) return
@@ -55,6 +63,11 @@ export function useWriterSessionStats() {
     flush()
     session.documentId = null
     session.accumulatedMs = 0
+    session.focusedMs = 0
+    sessionStartedAt = 0
+    startWordCount = 0
+    sessionState.words = 0
+    sessionState.focusSeconds = 0
 
     if (session.timer !== null) {
       window.clearInterval(session.timer)
@@ -70,8 +83,13 @@ export function useWriterSessionStats() {
     session.startedAt = now
     session.lastTick = now
     session.accumulatedMs = 0
+    session.focusedMs = 0
     session.baseWordCount = wordCount
     session.latestWordCount = wordCount
+    sessionStartedAt = now
+    startWordCount = wordCount
+    sessionState.words = 0
+    sessionState.focusSeconds = 0
     session.timer = window.setInterval(flush, FLUSH_INTERVAL_MS)
   }
 
@@ -83,10 +101,26 @@ export function useWriterSessionStats() {
 
     if (document.visibilityState === 'visible' && gap >= 0 && gap <= IDLE_GAP_MS) {
       session.accumulatedMs += gap
+      session.focusedMs += gap
     }
 
     session.lastTick = now
     session.latestWordCount = wordCount
+    sessionState.words = Math.max(0, wordCount - startWordCount)
+    sessionState.focusSeconds = Math.floor(session.focusedMs / 1000)
+  }
+
+  /** 打开码字记录时读取一次快照；空闲时间 = 会话挂钟时长 - 有效专注时长。 */
+  function snapshot() {
+    const elapsedSeconds = session.documentId
+      ? Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000))
+      : 0
+
+    return {
+      words: sessionState.words,
+      focusSeconds: sessionState.focusSeconds,
+      idleSeconds: Math.max(0, elapsedSeconds - sessionState.focusSeconds),
+    }
   }
 
   function onVisibilityChange() {
@@ -97,5 +131,5 @@ export function useWriterSessionStats() {
     }
   }
 
-  return { begin, stop, flush, setWordCount, onVisibilityChange }
+  return { begin, stop, flush, setWordCount, onVisibilityChange, snapshot }
 }

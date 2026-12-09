@@ -36,7 +36,7 @@
 
 - `settings_get_all`：无入参 → `{ values: Record<string, string> }`，只返回 `ui.` 前缀的键；值统一为 JSON 文本。
 - `settings_set`：`{ key: string, valueJson: string }` → `void`；键必须在白名单内，值必须为合法 JSON 且不超过 64 KB。
-- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.backup`、`ui.history`。
+- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.writer.dailyGoal`、`ui.backup`、`ui.history`。
 - 前端在 `main.ts` 启动时调用一次 `settings_get_all`，之后写入按 250ms 合并；读取失败时不允许回写，避免默认值覆盖用户数据。
 - 错误码：`SETTINGS_INVALID_INPUT`。
 

@@ -10,7 +10,7 @@ use crate::infrastructure::database::repositories::app_settings_repository::AppS
 pub const SETTINGS_PREFIX: &str = "ui.";
 
 /// 允许前端写入的设置键白名单，避免任意键污染数据库。
-pub const ALLOWED_KEYS: [&str; 11] = [
+pub const ALLOWED_KEYS: [&str; 12] = [
     "ui.appearance",
     "ui.reader.preferences",
     "ui.reader.chapterRules",
@@ -20,6 +20,7 @@ pub const ALLOWED_KEYS: [&str; 11] = [
     "ui.writer.typography",
     "ui.writer.sidebarFolds",
     "ui.writer.view",
+    "ui.writer.dailyGoal",
     "ui.backup",
     "ui.history",
 ];
@@ -166,6 +167,10 @@ mod tests {
             .set("ui.writer.view", r#"{"showSystemTime":true}"#)
             .await
             .expect("save writer view");
+        service
+            .set("ui.writer.dailyGoal", "4000")
+            .await
+            .expect("save writer daily goal");
 
         let values = service.get_all().await.expect("load");
         assert_eq!(
@@ -181,6 +186,10 @@ mod tests {
         assert_eq!(
             values.get("ui.writer.view").map(String::as_str),
             Some(r#"{"showSystemTime":true}"#)
+        );
+        assert_eq!(
+            values.get("ui.writer.dailyGoal").map(String::as_str),
+            Some("4000")
         );
     }
 }

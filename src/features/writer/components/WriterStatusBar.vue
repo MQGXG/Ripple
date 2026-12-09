@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { SaveStatus as SaveState } from '@/features/writer/composables/useWriterAutoSave'
 import SaveStatus from '@/features/writer/components/SaveStatus.vue'
 
-defineProps<{
+const props = defineProps<{
   wordCount: number
   totalWordCount: number | null
   saveStatus: SaveState
@@ -17,6 +19,8 @@ defineProps<{
   typedWords?: number
   speed?: number
   elapsed?: string
+  todayWords?: number
+  dailyGoal?: number
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +29,14 @@ const emit = defineEmits<{
   copy: []
   toggleFocus: []
   toggleTypewriter: []
+  openDailyGoal: []
 }>()
+
+const dailyGoalPercent = computed(() => {
+  const goal = props.dailyGoal ?? 0
+  if (goal <= 0) return 0
+  return Math.min(100, Math.round(((props.todayWords ?? 0) / goal) * 100))
+})
 
 function toggleClass(active: boolean): string {
   return active
@@ -86,6 +97,29 @@ function formatCount(value: number): string {
     </div>
 
     <div class="flex shrink-0 items-center gap-3">
+      <button
+        v-if="dailyGoal && dailyGoal > 0"
+        type="button"
+        class="flex items-center gap-1.5 rounded px-1.5 py-0.5 transition hover:bg-surface-muted"
+        data-daily-goal-trigger
+        :title="`查看今日码字记录（每日计划 ${formatCount(dailyGoal)} 字）`"
+        aria-label="查看今日码字记录"
+        @click="emit('openDailyGoal')"
+      >
+        <span class="relative h-1 w-8 overflow-hidden rounded-full bg-line" aria-hidden="true">
+          <span
+            class="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-500"
+            :style="{ width: `${dailyGoalPercent}%` }"
+          />
+        </span>
+        <span class="whitespace-nowrap">
+          今日
+          <strong class="font-medium text-ink/70">{{ formatCount(todayWords ?? 0) }}</strong>
+          <span class="mx-0.5 text-ink/25">/</span>
+          {{ formatCount(dailyGoal) }}
+        </span>
+      </button>
+
       <span v-if="showTime" class="hidden text-ink/40 sm:inline">{{ currentTime }}</span>
       <button
         type="button"

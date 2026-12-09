@@ -10,6 +10,8 @@ import ChapterHistoryDialog from '@/features/writer/components/ChapterHistoryDia
 import ChapterMergeExportDialog from '@/features/writer/components/ChapterMergeExportDialog.vue'
 import FindReplacePanel from '@/features/writer/components/FindReplacePanel.vue'
 import WorkSearchPanel from '@/features/writer/components/WorkSearchPanel.vue'
+import WriterDailyGoalCard from '@/features/writer/components/WriterDailyGoalCard.vue'
+import WriterDailyGoalDialog from '@/features/writer/components/WriterDailyGoalDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
@@ -20,6 +22,7 @@ import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
+import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
@@ -136,6 +139,7 @@ const typography = useWriterTypography()
 const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
 const writerSessionStats = useWriterSessionStats()
+const dailyGoalPanel = useWriterDailyGoalPanel(writerSessionStats)
 const now = ref(new Date())
 const sessionStart = Date.now()
 const chapterBaseWords = ref(0)
@@ -1331,11 +1335,14 @@ function sanitizeFilename(value: string): string {
             :typed-words="typedWords"
             :speed="wordSpeed"
             :elapsed="elapsedLabel"
+            :today-words="dailyGoalPanel.todayWords.value"
+            :daily-goal="dailyGoalPanel.goal.value"
             @retry="autoSave.retry"
             @reload="reloadFromServer"
             @copy="copyConflictToNewDocument"
             @toggle-focus="toggleFocusMode"
             @toggle-typewriter="toggleTypewriterMode"
+            @open-daily-goal="dailyGoalPanel.openCard"
           />
         </template>
 
@@ -1413,6 +1420,26 @@ function sanitizeFilename(value: string): string {
       :current-folder-id="workspace.activeDocument.value?.folderId ?? null"
       @close="folderPickerOpen = false"
       @pick="onPickFolder"
+    />
+
+    <WriterDailyGoalCard
+      :open="dailyGoalPanel.cardOpen.value"
+      :today-words="dailyGoalPanel.todayWords.value"
+      :goal="dailyGoalPanel.goal.value"
+      :session-words="dailyGoalPanel.sessionSnapshot.value.words"
+      :session-focus-seconds="dailyGoalPanel.sessionSnapshot.value.focusSeconds"
+      :session-idle-seconds="dailyGoalPanel.sessionSnapshot.value.idleSeconds"
+      :streak-days="dailyGoalPanel.streakDays.value"
+      :loading="dailyGoalPanel.loading.value"
+      @close="dailyGoalPanel.closeCard"
+      @edit-goal="dailyGoalPanel.dialogOpen.value = true"
+    />
+
+    <WriterDailyGoalDialog
+      :open="dailyGoalPanel.dialogOpen.value"
+      :initial-goal="dailyGoalPanel.goal.value"
+      @save="dailyGoalPanel.saveGoal"
+      @close="dailyGoalPanel.dialogOpen.value = false"
     />
   </section>
 </template>
