@@ -18,6 +18,7 @@ const props = defineProps<{
   loading: boolean
   autoLocate?: boolean
   searchQuery: string
+  tab: 'chapters' | 'characters'
 }>()
 
 const emit = defineEmits<{
@@ -39,7 +40,17 @@ const emit = defineEmits<{
   historyDocument: [document: DocumentSummary]
   deleteDocument: [document: DocumentSummary]
   'update:searchQuery': [value: string]
+  'update:tab': [value: 'chapters' | 'characters']
 }>()
+
+const effectiveTab = computed(() => (props.showTrash ? 'chapters' : props.tab))
+
+function tabClass(tab: 'chapters' | 'characters' | 'foreshadows'): string {
+  if (tab === 'foreshadows') return 'cursor-not-allowed border-transparent text-ink/25'
+  return effectiveTab.value === tab
+    ? 'border-accent text-ink'
+    : 'border-transparent text-ink/55 hover:text-ink'
+}
 
 interface FolderRow extends DocumentFolder {
   depth: number
@@ -311,23 +322,41 @@ function onChapterMenuSelect(id: string) {
       <div v-if="!showTrash" class="flex items-end gap-0.5 px-2 pt-1.5">
         <button
           type="button"
-          class="border-b-2 border-accent px-2 py-2 text-xs font-medium text-ink"
-          @click="emit('setTrash', false)"
+          class="border-b-2 px-2 py-2 text-xs font-medium"
+          :class="tabClass('chapters')"
+          @click="emit('update:tab', 'chapters'); emit('setTrash', false)"
         >
           章节
         </button>
         <button
-          v-for="tab in ['大纲', '角色', '伏笔']"
-          :key="tab"
           type="button"
           class="cursor-not-allowed border-b-2 border-transparent px-2 py-2 text-xs text-ink/25"
           disabled
-          :title="`${tab}功能后续接入`"
+          title="大纲功能后续接入"
         >
-          {{ tab }}
+          大纲
+        </button>
+        <button
+          type="button"
+          class="border-b-2 px-2 py-2 text-xs font-medium"
+          :class="tabClass('characters')"
+          @click="emit('update:tab', 'characters')"
+        >
+          角色
+        </button>
+        <button
+          type="button"
+          class="cursor-not-allowed border-b-2 border-transparent px-2 py-2 text-xs text-ink/25"
+          disabled
+          title="伏笔功能后续接入"
+        >
+          伏笔
         </button>
 
-        <div class="ml-auto flex items-center gap-0.5 pb-0.5">
+        <div
+          v-if="effectiveTab === 'chapters'"
+          class="ml-auto flex items-center gap-0.5 pb-0.5"
+        >
           <button
             type="button"
             class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
@@ -410,7 +439,7 @@ function onChapterMenuSelect(id: string) {
       </div>
     </div>
 
-    <div class="shrink-0 px-2 pt-2">
+    <div v-if="effectiveTab === 'chapters'" class="shrink-0 px-2 pt-2">
       <template v-if="!showTrash">
         <div class="max-h-72 space-y-0.5 overflow-y-auto">
           <button
@@ -499,6 +528,7 @@ function onChapterMenuSelect(id: string) {
     </div>
 
     <div
+      v-if="effectiveTab === 'chapters'"
       ref="listViewport"
       class="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
       @scroll="onListScroll"
@@ -572,6 +602,10 @@ function onChapterMenuSelect(id: string) {
           </div>
         </li>
       </ul>
+    </div>
+
+    <div v-else class="min-h-0 flex-1">
+      <slot name="characters" />
     </div>
 
     <ContextMenu

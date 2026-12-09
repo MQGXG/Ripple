@@ -44,6 +44,7 @@ function mountSidebar(searchQuery = '') {
       activeDocumentId: null,
       loading: false,
       searchQuery,
+      tab: 'chapters',
     },
   })
 }

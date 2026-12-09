@@ -167,6 +167,8 @@ const editorAdapter = {
   clearMatchHighlights: vi.fn(),
   setSensitiveHighlights: vi.fn(() => 0),
   clearSensitiveHighlights: vi.fn(),
+  setCharacterHighlights: vi.fn(() => 0),
+  clearCharacterHighlights: vi.fn(),
 }
 
 const WriterSidebarStub = defineComponent({

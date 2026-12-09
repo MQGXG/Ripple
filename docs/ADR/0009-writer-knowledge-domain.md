@@ -1,6 +1,6 @@
 # ADR 0009：写作知识域的数据结构与分层
 
-- 状态：部分实施（备忘录切片已落地；角色 / 伏笔 / 大纲仍为提议）
+- 状态：部分实施（备忘录与角色切片已落地；伏笔 / 大纲仍为提议）
 - 日期：2026-12-09
 - 相关：[WRITER.md](../WRITER.md)、[DATABASE.md](../DATABASE.md)、[ARCHITECTURE.md](../ARCHITECTURE.md)、[ADR 0008](0008-writer-works-and-memos.md)
 
@@ -27,15 +27,15 @@
 | 实体 | 独立表 | 关键字段 | 说明 |
 |---|---|---|---|
 | 备忘录 | `memos` | `title`、`content_json`、`content_text`、`revision`、`deleted_at` | 已实现；V1 不分组、不排序，字段按实际需求落地，短文本独立回收，不参与作品字数 |
-| 角色 | `writer_characters` | `work_id`、`name`、`intro`、`group_id`、`sort_order`、`deleted_at`、`revision` | 名称、别名、标签、简介 |
+| 角色 | `writer_characters` + `writer_character_groups` + `character_appearances` + `character_relations` | `work_id`、`name`、`tagline`、`aliases_json`、`attributes_json`、`profile_document_id`、`color`、`intro_json`、`group_id`、`sort_order`、`deleted_at`、`revision` | 已实现；分组独立表，名称不区分大小写唯一，解散分组不删除角色；出场统计与关系各自独立表 |
 | 伏笔 | `writer_foreshadows` | `work_id`、`title`、`type`、`description`、`status`、`planted_locator_json`、`recovered_locator_json`、`sort_order`、`deleted_at` | 状态流转 + 两个位置锚点 |
 | 大纲节点 | `writer_outline_nodes` | `work_id`、`parent_id`、`kind`、`title`、`content_json`、`content_text`、`chapter_id?`、`sort_order`、`deleted_at` | 树形，`parent_id` 自引用 |
-| 脑图 | 不建表 | 由大纲树、角色与 `relations` 派生 | 只是视图，不单独存数据 |
+| 脑图 | 不建表 | 由大纲树、角色与角色关系派生 | 只是视图，不单独存数据 |
 
 **共享的仅限既有横切表**，且不复用 `notes` / `knowledge_cards` 存放写作实体，避免知微与写作领域互相污染：
 
 - `tags` + `entity_tags`：`entity_type` 区分 memo/character/foreshadow/outline。
-- `relations`：角色↔章节、伏笔↔章节等关系。
+- `relations`：角色↔章节、伏笔↔章节等横切引用；角色之间的关系不写入该表，使用独立的 `character_relations`。
 - `citations`：引用与来源。
 - `attachments`：附件。
 
@@ -104,7 +104,7 @@ src/features/writer/
 
 1. 本 ADR + 实体 / 字段 / 命令清单（纯设计）。
 2. ✅ 备忘录完整纵向切片（表 → repository → application → command → DTO → 前端 service → composable → 页面 → 测试），作为样板。
-3. 角色、伏笔照同一模板复制，此时再抽共享列表 / 标签 / locator / revision helper。
+3. ✅ 角色完整纵向切片（表 → repository → application → command → DTO → 前端 service / composable / 侧栏面板与弹窗 → 测试）；伏笔照同一模板复制，此时再抽共享列表 / 标签 / locator / revision helper。
 4. 大纲：按 [ADR 0010](0010-script-mode-and-structure-view.md) 确认结构后再 migration（树形）。
 5. 脑图：最后作为大纲视图实现，不新增数据模型。
 
@@ -112,5 +112,6 @@ src/features/writer/
 
 - 备忘录切片已落地：`0017_memos.sql`、`MemoService` / `MemoRepository`、`memos_*` commands、前端 `/writer/memos` 瀑布流卡片墙（页码分页）与编辑弹窗、`useWriterMemos` / `useAutoSave`，并抽出了文档与备忘录共用的自动保存核心。弹窗复用不含图片的 `WriterToolbar`，并支持单条 Markdown / TXT 导出与单文件导入新建。
 - 备忘录已按第 4 条接入全局搜索：`0018_memos_fts.sql` 新增 `search_memos`、触发器与存量回填，搜索结果可经 `?memo=<id>` 回到编辑弹窗。
-- 角色、伏笔、大纲仍未新增表或命令；落地前不把它们写入 `DATABASE.md` 的已建表清单，避免文档声称已实现。
+- 角色切片已落地：`0019_writer_characters.sql` 新增分组与角色表，`0020_writer_characters_fts.sql` 接入全局搜索；`0021_character_profile.sql` 增加一句话简介、别名识别开关、自定义属性、设定章节绑定与正文高亮色，`0022_character_appearances.sql` 记录角色 × 章节出场统计，`0023_character_relations.sql` 新增按角色对去重的无向关系表。后端 `CharacterService` / `CharacterAppearanceService` / `CharacterRelationService` 与对应 repository 分层；前端使用 `WriterCharacterPanel` + `WriterCharacterDialog` + `WriterCharacterAppearancesDialog` + `WriterCharacterRelationsDialog`，写作编辑器通过 `useWriterCharacterHighlights` 标注正文，搜索可经 `?character=<id>` 打开编辑弹窗。
+- 伏笔、大纲仍未新增表或命令；落地前不把它们写入 `DATABASE.md` 的已建表清单，避免文档声称已实现。
 - 本决策不改变 [ADR 0008](0008-writer-works-and-memos.md) 的“备忘录独立表”结论，反而统一强化“实体独立”的方向。

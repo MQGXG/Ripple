@@ -12,6 +12,14 @@ export interface SensitiveHighlightWord {
   label: string
 }
 
+/** 正文角色高亮：同一角色的名称与已识别别名共用一种颜色。 */
+export interface CharacterHighlightEntry {
+  characterId: string
+  name: string
+  words: string[]
+  color: string
+}
+
 export interface EditorAdapterOptions extends EditorAdapterCallbacks {
   element: HTMLElement
   content: TipTapDoc
@@ -42,6 +50,9 @@ export interface EditorAdapter {
   /** 标记敏感词；返回命中数量。 */
   setSensitiveHighlights(words: SensitiveHighlightWord[], highlightColor: string): number
   clearSensitiveHighlights(): void
+  /** 标记正文中的角色名与已识别别名；返回命中数量。 */
+  setCharacterHighlights(entries: CharacterHighlightEntry[]): number
+  clearCharacterHighlights(): void
 
   isActive(name: string, attrs?: Record<string, unknown>): boolean
   canUndo(): boolean

@@ -1,6 +1,9 @@
 pub mod annotation;
 pub mod book;
 pub mod bookmark;
+pub mod character;
+pub mod character_appearance;
+pub mod character_relation;
 pub mod citation;
 pub mod cleanup;
 pub mod document;

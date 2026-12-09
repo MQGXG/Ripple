@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { useAppTitle } from '@/app/composables/useAppTitle'
@@ -12,6 +12,7 @@ import FindReplacePanel from '@/features/writer/components/FindReplacePanel.vue'
 import WorkSearchPanel from '@/features/writer/components/WorkSearchPanel.vue'
 import WriterDailyGoalCard from '@/features/writer/components/WriterDailyGoalCard.vue'
 import WriterDailyGoalDialog from '@/features/writer/components/WriterDailyGoalDialog.vue'
+import WriterCharacterPanel from '@/features/writer/components/WriterCharacterPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
@@ -23,6 +24,7 @@ import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
+import { useWriterCharacterHighlights } from '@/features/writer/composables/useWriterCharacterHighlights'
 import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriterSensitiveCheck'
@@ -133,6 +135,8 @@ const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
+const sidebarTab = ref<'chapters' | 'characters'>('chapters')
+const characterPanel = ref<{ openCharacter: (id: string) => Promise<void> } | null>(null)
 const typewriterMode = ref(false)
 const folderPickerOpen = ref(false)
 const settingsOpen = ref(false)
@@ -143,6 +147,7 @@ const viewSettings = useWriterViewSettings()
 const writerSessionStats = useWriterSessionStats()
 const dailyGoalPanel = useWriterDailyGoalPanel(writerSessionStats)
 const sensitive = useWriterSensitiveCheck(editor)
+const characterHighlights = useWriterCharacterHighlights(editor, () => workId)
 const now = ref(new Date())
 const sessionStart = Date.now()
 const chapterBaseWords = ref(0)
@@ -289,10 +294,20 @@ onMounted(async () => {
 
   await workspace.refresh()
   await refreshTotalWords()
+  void characterHighlights.load()
 
   const requestedDocument = route.query.document
   if (typeof requestedDocument === 'string' && requestedDocument) {
     await workspace.openDocumentInWork(requestedDocument, workId)
+  }
+
+  // 全局搜索通过 ?character=<id> 直接打开角色编辑弹窗。
+  const requestedCharacter = route.query.character
+  if (typeof requestedCharacter === 'string' && requestedCharacter) {
+    sidebarTab.value = 'characters'
+    sidebarOpen.value = true
+    await nextTick()
+    await characterPanel.value?.openCharacter(requestedCharacter)
   }
 
   try {
@@ -452,6 +467,7 @@ async function onPurgeDocument(id: string) {
 function onEditorReady(adapter: EditorAdapter) {
   editor.value = adapter
   sensitive.schedule(0)
+  characterHighlights.schedule(0)
 
   const pending = pendingSearchLocate.value
   if (pending && workspace.activeDocument.value?.id === pending.documentId) {
@@ -467,6 +483,7 @@ function onEditorUpdate() {
   liveWordCount.value = countWords(documentTextFromJson(editor.value?.getJSON()))
   writerSessionStats.setWordCount(liveWordCount.value)
   sensitive.schedule()
+  characterHighlights.schedule()
 
   // 列表字数按 300ms 节流预览，避免每次按键都过滤整份目录。
   if (wordPreviewTimer === null) {
@@ -1202,7 +1219,9 @@ function sanitizeFilename(value: string): string {
         :loading="workspace.loading.value"
         :auto-locate="viewSettings.settings.value.autoLocateDocument"
         :search-query="workspace.query.value"
+        :tab="sidebarTab"
         @update:search-query="workspace.query.value = $event"
+        @update:tab="sidebarTab = $event"
         @select-folder="onSelectFolder"
         @open-document="onOpenDocument"
         @create-document="onCreateDocument"
@@ -1220,7 +1239,15 @@ function sanitizeFilename(value: string): string {
         @history-document="openChapterHistory"
         @delete-document="onDeleteDocument"
         @set-trash="onSetTrash"
-      />
+      >
+        <template #characters>
+          <WriterCharacterPanel
+            ref="characterPanel"
+            :work-id="workId"
+            @changed="characterHighlights.load"
+          />
+        </template>
+      </WriterSidebar>
 
       <main class="flex min-w-0 flex-1 flex-col bg-canvas">
         <div v-if="workspace.error.value" class="px-6 pt-4">

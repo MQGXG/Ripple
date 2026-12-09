@@ -44,6 +44,7 @@ function mountSidebar(showTrash = false) {
       activeDocumentId: null,
       loading: false,
       searchQuery: '',
+      tab: 'chapters',
     },
   })
 }
@@ -190,6 +191,40 @@ describe('WriterSidebar 章节右键菜单', () => {
     exportItem!.click()
     expect(wrapper.emitted('exportChapters')).toHaveLength(1)
 
+    wrapper.unmount()
+  })
+
+  it('切换到角色标签时派发 update:tab', async () => {
+    const wrapper = mountSidebar()
+    const tab = wrapper
+      .findAll('button')
+      .find((item) => item.text().trim() === '角色')
+
+    await tab!.trigger('click')
+
+    expect(wrapper.emitted('update:tab')?.[0]).toEqual(['characters'])
+    wrapper.unmount()
+  })
+
+  it('角色标签用插槽替换章节列表并隐藏章节搜索', () => {
+    const wrapper = mount(WriterSidebar, {
+      attachTo: document.body,
+      props: {
+        folders: [],
+        documents,
+        activeFolder: 'all',
+        showTrash: false,
+        activeDocumentId: null,
+        loading: false,
+        searchQuery: '',
+        tab: 'characters',
+      },
+      slots: { characters: '<div data-character-slot />' },
+    })
+
+    expect(wrapper.find('[data-character-slot]').exists()).toBe(true)
+    expect(wrapper.find('[data-document-id]').exists()).toBe(false)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

@@ -37,6 +37,10 @@
 | 写作 | `documents` | 写作文档 |
 | 写作 | `writing_sessions` | 码字时长与新增字数会话 |
 | 写作 | `memos` | 独立备忘录 |
+| 写作 | `writer_character_groups` | 作品内角色分组 |
+| 写作 | `writer_characters` | 作品内角色（名称、简介、属性、标签） |
+| 写作 | `character_appearances` | 角色 × 章节出场统计（扫描结果） |
+| 写作 | `character_relations` | 角色关系（无向，按角色对去重） |
 | 写作 | `document_versions` | 文档版本历史 |
 | 写作 | `document_assets` | 文档引用的图片等资源 |
 | 知识 | `excerpts` | 从书籍或资料中摘录的内容 |
@@ -129,6 +133,43 @@ TipTap 内容使用合法的空文档结构作为默认值：
 `id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`created_at`、`updated_at`、`deleted_at`
 
 独立于作品与章节的短文本记录，不参与作品字数、章节目录与全书统计。`content_json`、`content_text`、`word_count` 的派生规则与 `documents` 一致；`revision` 用于自动保存的乐观锁，重命名与软删除不递增 `revision`。列表按 `updated_at DESC` 分页返回并附总数，`query` 同时匹配标题与正文。软删除只写 `deleted_at`；彻底删除要求记录已在回收站。V1 备忘录不分组；已接入全局 FTS（`search_memos`），页面内列表过滤仍由应用层 `LIKE` 完成。
+
+### `writer_character_groups`
+
+`id`、`work_id`、`name`、`sort_order`、`created_at`、`updated_at`
+
+- 作品内独立分组表，`(work_id, name COLLATE NOCASE)` 唯一。
+- 删除分组是「解散」语义：同一事务内先把组内角色 `group_id` 置空，再删除分组，不级联删除角色。
+- 分组排序通过 `character_groups_reorder` 整体提交，必须与当前分组集合一致。
+
+### `writer_characters`
+
+`id`、`work_id`、`group_id`、`name`、`tagline`、`aliases_json`、`aliases_text`、`intro_json`、`intro_text`、`attributes_json`、`profile_document_id`、`color`、`sort_order`、`revision`、`created_at`、`updated_at`、`deleted_at`
+
+- `group_id` 为 `NULL` 表示未分组；`ON DELETE SET NULL` 是兜底，正常解散分组走应用层事务。
+- `tagline` 为 200 字符以内的一句话简介，独立于富文本简介。
+- 别名存 JSON 数组 `[{ name, recognize }]`，`recognize` 控制是否参与正文高亮与出场扫描；`aliases_text` 是空格连接的派生检索文本。`0021_character_profile.sql` 会把旧的字符串数组转换为对象数组，存量别名默认参与识别。
+- 简介存 TipTap JSON（`intro_json`）与派生的 `intro_text`，规则与 `documents` 一致；`intro_text` 前 120 个字符用于列表预览。
+- `attributes_json` 为有序自定义属性数组 `[{ key, value }]`；`profile_document_id` 绑定同作品章节作为角色设定大纲，章节删除时置空；`color` 为正文高亮色 `#RRGGBB`，空串表示使用主题默认色。
+- `revision` 用于编辑乐观锁；排序、软删除与恢复不递增 `revision`。恢复时追加到当前分组末尾。
+- 标签通过 `entity_tags`（`entity_type = 'character'`）关联，彻底删除时同一事务内清理关联。
+- 已接入全局 FTS（`search_characters`：名称、别名、简介）。
+
+### `character_appearances`
+
+`character_id`、`document_id`、`work_id`、`occurrence_count`、`first_offset`、`updated_at`
+
+- 主键 `(character_id, document_id)`；重新扫描整部作品时先按 `work_id` 清空再写入，避免章节删除后残留。
+- `occurrence_count` 为名称与「参与识别」别名在该章节正文中的非重叠命中次数；`first_offset` 为首个命中的字符偏移。
+- `work_id` 冗余存储用于整作品覆盖与统计；角色、章节、作品删除时级联清理。
+
+### `character_relations`
+
+`id`、`work_id`、`from_character_id`、`to_character_id`、`label`、`description`、`sort_order`、`created_at`、`updated_at`
+
+- 无向关系：写入前按角色 ID 规范排序（`from < to`），唯一索引 `(work_id, from_character_id, to_character_id)` 保证同一对角色只有一条关系。
+- 不复用通用 `relations` 表，避免关系图布局与描述字段污染横切关联表；角色、作品删除时级联清理。
+- `CHECK (from_character_id <> to_character_id)` 禁止自反关系；应用层另外校验角色归属同一作品。
 
 ### `document_versions`
 
@@ -252,7 +293,7 @@ V1 规则：
 
 ## 6. 全文搜索与中文分词
 
-已落地 `0015_search_fts.sql` 与 `0018_memos_fts.sql`：
+已落地 `0015_search_fts.sql`、`0018_memos_fts.sql` 与 `0020_writer_characters_fts.sql`：
 
 - FTS5 `trigram` tokenizer，支持中文子串检索（3 个字符及以上）。
 - 按实体拆表：
@@ -260,15 +301,16 @@ V1 规则：
   - `search_chapters`：书库章节标题
   - `search_documents`：写作章节标题、`content_text`
   - `search_memos`：备忘录标题、`content_text`
+  - `search_characters`：角色名称、别名、简介
   - `search_excerpts`：摘录内容、备注
   - `search_notes`：笔记标题、正文
 - 1–2 个字符的查询由应用层回退到 `LIKE`，避免 trigram 无法命中。
-- 搜索结果会回表连接原表，过滤 `deleted_at`，并返回可导航的 `bookId` / `workId` / `documentId`；备忘录通过 `?memo=<id>` 打开。
+- 搜索结果会回表连接原表，过滤 `deleted_at`，并返回可导航的 `bookId` / `workId` / `documentId`；备忘录通过 `?memo=<id>` 打开，角色通过 `?character=<id>` 打开。
 - 当前不索引标签、知识卡片与阅读标注；中文切词/二元索引仍是后续优化项。
 
 ## 7. FTS 索引一致性
 
-- 触发器在 `books`、`book_chapters`、`documents`、`memos`、`excerpts`、`notes` 插入时写入 FTS。
+- 触发器在 `books`、`book_chapters`、`documents`、`memos`、`writer_characters`、`excerpts`、`notes` 插入时写入 FTS。
 - 更新时先按旧 `rowid` 删除，再写入新内容。
 - 软删除不删除 FTS 行，查询时回表过滤 `deleted_at`；恢复后无需重建索引。
 - 硬删除由触发器移除 FTS 行。
@@ -281,7 +323,7 @@ V1 规则：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数；`0017_memos.sql` 新增独立备忘录表；`0018_memos_fts.sql` 把备忘录接入 FTS5 并回填存量数据。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数；`0017_memos.sql` 新增独立备忘录表；`0018_memos_fts.sql` 把备忘录接入 FTS5 并回填存量数据；`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 把角色接入 FTS5 并回填存量数据，`0021_character_profile.sql` 为角色增加一句话简介、属性、设定文档绑定与高亮色并升级别名结构，`0022_character_appearances.sql` 新增角色出场统计表，`0023_character_relations.sql` 新增角色关系表。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -291,9 +333,9 @@ V1 规则：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`writing_sessions`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations` 与 `attachments` 仍为**预留表**：仅建表，当前无读写代码。`search_history` 与 `backup_records` 同样未接入写库：全局搜索（`search_all`）与备份恢复已实现，但不记录搜索历史或备份记录。
-- `0002`–`0018` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表，`0017_memos.sql` 新增独立备忘录表，`0018_memos_fts.sql` 新增备忘录 FTS 索引与触发器。
+- `0002`–`0023` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表，`0017_memos.sql` 新增独立备忘录表，`0018_memos_fts.sql` 新增备忘录 FTS 索引与触发器，`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 新增角色 FTS 索引与触发器，`0021_character_profile.sql` 扩展角色档案字段并升级别名结构，`0022_character_appearances.sql` 新增出场统计表，`0023_character_relations.sql` 新增角色关系表。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
-- 未建：AI 会话表（V1 不实现）；FTS5 索引表已由 `0015_search_fts.sql` 与 `0018_memos_fts.sql` 建立。
+- 未建：AI 会话表（V1 不实现）；FTS5 索引表已由 `0015_search_fts.sql`、`0018_memos_fts.sql` 与 `0020_writer_characters_fts.sql` 建立。
 
 ## 10. SQLx 查询模式（S1-4 结论）
 

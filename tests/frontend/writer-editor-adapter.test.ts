@@ -378,6 +378,43 @@ describe('tiptap editor adapter', () => {
 
     adapter.destroy()
   })
+
+  it('highlights character names and recognized aliases with one color', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: '林砚看着小砚，没有叫老林。' }],
+        },
+      ],
+    })
+
+    const count = adapter.setCharacterHighlights([
+      {
+        characterId: 'c1',
+        name: '林砚',
+        color: '#5b8ff9',
+        words: ['林砚', '小砚'],
+      },
+    ])
+
+    expect(count).toBe(2)
+    expect(host.querySelectorAll('.character-match')).toHaveLength(2)
+
+    adapter.clearCharacterHighlights()
+    expect(host.querySelectorAll('.character-match')).toHaveLength(0)
+
+    adapter.destroy()
+  })
 })
 
 function findImage(node: TipTapDoc): TipTapDoc | null {

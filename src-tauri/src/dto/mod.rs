@@ -3,6 +3,9 @@ pub mod app;
 pub mod backup;
 pub mod book;
 pub mod bookmark;
+pub mod character;
+pub mod character_appearance;
+pub mod character_relation;
 pub mod citation;
 #[cfg(test)]
 mod contract;

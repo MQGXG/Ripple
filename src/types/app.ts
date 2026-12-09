@@ -484,6 +484,7 @@ export type SearchResultKind =
   | 'excerpt'
   | 'note'
   | 'memo'
+  | 'character'
 
 export interface SearchResult {
   kind: SearchResultKind
@@ -592,6 +593,76 @@ export interface MemoDetail extends MemoSummary {
 export interface MemoListPage {
   items: MemoSummary[]
   total: number
+}
+
+export interface CharacterGroup {
+  id: string
+  workId: string
+  name: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CharacterAlias {
+  name: string
+  recognize: boolean
+}
+
+export interface CharacterAttribute {
+  key: string
+  value: string
+}
+
+export interface CharacterSummary {
+  id: string
+  workId: string
+  groupId: string | null
+  name: string
+  tagline: string
+  aliases: CharacterAlias[]
+  introPreview: string
+  profileDocumentId: string | null
+  color: string
+  sortOrder: number
+  revision: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  tags: Tag[]
+}
+
+export interface CharacterDetail extends CharacterSummary {
+  introJson: Record<string, unknown>
+  introText: string
+  attributes: CharacterAttribute[]
+}
+
+export interface CharacterAppearanceOverview {
+  characterId: string
+  documentCount: number
+  totalCount: number
+}
+
+export interface CharacterAppearance {
+  documentId: string
+  documentTitle: string
+  occurrenceCount: number
+  firstOffset: number | null
+}
+
+export interface CharacterRelation {
+  id: string
+  workId: string
+  fromCharacterId: string
+  toCharacterId: string
+  fromName: string
+  toName: string
+  label: string
+  description: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface DocumentVersionSummary {

@@ -74,6 +74,15 @@ async fn seed(pool: &SqlitePool) {
     .execute(pool)
     .await
     .expect("memo");
+
+    sqlx::query(
+        "INSERT INTO writer_characters
+         (id, work_id, name, aliases_json, aliases_text, intro_json, intro_text, sort_order, revision, created_at, updated_at)
+         VALUES ('character-1', 'work-1', '江湖客', '[\"刀客\"]', '刀客', '{\"type\":\"doc\",\"content\":[]}', '行走江湖的刀客', 0, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .execute(pool)
+    .await
+    .expect("character");
 }
 
 #[tokio::test]
@@ -108,6 +117,9 @@ async fn searches_chinese_by_substring_and_trigram() {
     assert!(two_chars
         .iter()
         .any(|item| item.kind == "memo" && item.id == "memo-1"));
+    assert!(two_chars
+        .iter()
+        .any(|item| item.kind == "character" && item.id == "character-1"));
 
     let three_chars = service
         .search(SearchInput {
@@ -176,6 +188,64 @@ async fn indexes_memos_and_filters_soft_deleted() {
     assert!(!deleted
         .iter()
         .any(|item| item.kind == "memo" && item.id == "memo-1"));
+}
+
+#[tokio::test]
+async fn indexes_characters_and_filters_soft_deleted() {
+    let pool = test_pool().await;
+    seed(&pool).await;
+    let service = SearchService::new(&pool);
+
+    let results = service
+        .search(SearchInput {
+            work_id: None,
+            query: "江湖客".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("character search");
+    assert!(results.iter().any(|item| {
+        item.kind == "character"
+            && item.id == "character-1"
+            && item.work_id.as_deref() == Some("work-1")
+            && !item.snippet.is_empty()
+    }));
+
+    sqlx::query("UPDATE writer_characters SET name = '归途客' WHERE id = 'character-1'")
+        .execute(&pool)
+        .await
+        .expect("update character");
+
+    let updated = service
+        .search(SearchInput {
+            work_id: None,
+            query: "归途客".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("search updated character");
+    assert!(updated
+        .iter()
+        .any(|item| item.kind == "character" && item.id == "character-1"));
+
+    sqlx::query(
+        "UPDATE writer_characters SET deleted_at = '2026-01-02T00:00:00Z' WHERE id = 'character-1'",
+    )
+    .execute(&pool)
+    .await
+    .expect("soft delete character");
+
+    let deleted = service
+        .search(SearchInput {
+            work_id: None,
+            query: "归途客".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("search deleted character");
+    assert!(!deleted
+        .iter()
+        .any(|item| item.kind == "character" && item.id == "character-1"));
 }
 
 #[tokio::test]

@@ -49,8 +49,8 @@
 - `search_all`：`{ input: { query, limit?, workId? } }` → `SearchResult[]`。
 - `query` 修剪后不能为空，≤ 100 字符；`limit` 默认 20、最大 50。
 - 3 个字符及以上走 FTS5 trigram；1–2 个字符回退 LIKE。
-- 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`、`memo`；`bookId` / `workId` / `documentId` 用于前端跳转，备忘录通过 `?memo=<id>` 打开对应弹窗。
-- 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录、笔记或备忘录；用于写作页「全文搜索」。
+- 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`、`memo`、`character`；`bookId` / `workId` / `documentId` 用于前端跳转，备忘录通过 `?memo=<id>` 打开对应弹窗，角色通过 `?character=<id>` 打开对应弹窗。
+- 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录、笔记、备忘录或角色；用于写作页「全文搜索」。
 - 本书搜索按章节 `sort_order` 排序，`matchCount` 为正文命中次数估算；全局搜索的 `matchCount` 为 `null`。
 - 软删除数据不会返回；错误码：`SEARCH_INVALID_INPUT`。
 
@@ -280,8 +280,59 @@
 - `memos_purge`：`{ id }` → `void`，要求已在回收站，彻底删除。
 - 返回字段：摘要为 `id`、`title`、`preview`、`wordCount`、`revision`、`createdAt`、`updatedAt`、`deletedAt`；详情另含 `contentJson`、`contentText`。
 - 标题 1–200 字符；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 100、最大 500，`offset` 默认 0；`total` 为当前过滤条件下的总数。
-- 备忘录独立于作品与章节，不进入作品字数、章节目录或全书统计；V1 不分组、不接入 FTS。
+- 备忘录独立于作品与章节，不进入作品字数、章节目录或全书统计；V1 不分组；已接入 FTS（`search_memos`）。
 - 错误码：`MEMO_NOT_FOUND`、`MEMO_INVALID_INPUT`、`MEMO_REVISION_CONFLICT`。
+
+### 角色（W2 已实现）
+
+- `character_groups_list`
+- `character_groups_create`
+- `character_groups_rename`
+- `character_groups_delete`
+- `character_groups_reorder`
+- `characters_list`
+- `characters_get`
+- `characters_create`
+- `characters_update`
+- `characters_delete`
+- `characters_restore`
+- `characters_purge`
+- `characters_reorder`
+- `characters_scan_appearances`
+- `characters_appearances_overview`
+- `characters_appearances`
+- `character_relations_list`
+- `character_relations_create`
+- `character_relations_update`
+- `character_relations_delete`
+
+角色命令约定：
+
+- `character_groups_list`：`{ work_id }` → `CharacterGroup[]`，按 `sortOrder` 升序。
+- `character_groups_create`：`{ input: { workId, name } }` → `CharacterGroup`；同作品内名称不区分大小写唯一。
+- `character_groups_rename`：`{ input: { id, name } }` → `CharacterGroup`。
+- `character_groups_delete`：`{ id }` → `void`；解散分组，组内角色移到未分组，不删除角色。
+- `character_groups_reorder`：`{ input: { workId, orderedIds } }` → `void`；顺序必须与当前分组集合一致。
+- `characters_list`：`{ input: { workId, status?: 'active' | 'deleted' } }` → `CharacterSummary[]`；活动角色按 `sortOrder` 升序，回收站按修改时间倒序。
+- `characters_get`：`{ id }` → `CharacterDetail`。
+- `characters_create`：`{ input: { workId, groupId?, name, tagline?, aliases?, introJson?, attributes?, profileDocumentId?, color?, tags? } }` → `CharacterDetail`；新建角色追加到目标分组末尾。`aliases` 为 `[{ name, recognize }]`，`attributes` 为 `[{ key, value }]`，`profileDocumentId` 必须属于当前作品。
+- `characters_update`：`{ input: { id, baseRevision, groupId?, name, tagline?, aliases?, introJson?, attributes?, profileDocumentId?, color?, tags? } }` → `CharacterDetail`；成功后 `revision + 1`，旧 revision 返回 `CHARACTER_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
+- `characters_delete`：`{ id }` → `void`，软删除。
+- `characters_restore`：`{ id }` → `CharacterDetail`，恢复后追加到当前分组末尾。
+- `characters_purge`：`{ id }` → `void`，要求已在回收站，彻底删除并清理标签关联。
+- `characters_reorder`：`{ input: { workId, groupId?, orderedIds } }` → `void`；只能重排指定分组（`groupId = null` 表示未分组）的完整角色集合。
+- `characters_scan_appearances`：`{ workId }` → `CharacterAppearanceOverview[]`；按名称与「参与识别」别名扫描整部作品，先清空该作品旧记录再写入。
+- `characters_appearances_overview`：`{ workId }` → `CharacterAppearanceOverview[]`；只读取已有扫描结果。
+- `characters_appearances`：`{ id }` → `CharacterAppearance[]`；返回角色在各章节的命中次数与首次偏移。
+- `character_relations_list`：`{ workId }` → `CharacterRelation[]`。
+- `character_relations_create`：`{ input: { workId, fromCharacterId, toCharacterId, label, description? } }` → `CharacterRelation`；无向去重，同一对角色已存在时返回 `CHARACTER_RELATION_EXISTS`。
+- `character_relations_update`：`{ input: { id, label, description? } }` → `CharacterRelation`。
+- `character_relations_delete`：`{ id }` → `void`。
+- 返回字段：摘要为 `id`、`workId`、`groupId`、`name`、`tagline`、`aliases`、`introPreview`、`profileDocumentId`、`color`、`sortOrder`、`revision`、`createdAt`、`updatedAt`、`deletedAt`、`tags`；详情另含 `introJson`、`introText`、`attributes`。
+- 名称 1–80 字符；一句话简介 ≤ 200 字符；分组名 1–40 字符；别名最多 20 个、单个 ≤ 40 字符；自定义属性最多 30 个、属性名 ≤ 40 字符、属性值 ≤ 500 字符且属性名不可重复；简介 `introJson` ≤ 10 MB、派生文本 ≤ 200,000 字符；`color` 为空串或 `#RRGGBB`；标签沿用通用限制（最多 8 个、单个 ≤ 24 字符）。
+- 分组、设定文档与关系角色都必须属于当前作品；`groupId` / `profileDocumentId` 为 `null` 表示未绑定。
+- 出场记录：`occurrenceCount` 为名称与识别别名的非重叠命中次数；`firstOffset` 为首个命中的字符偏移（无命中为 `null`）。
+- 错误码：`CHARACTER_NOT_FOUND`、`CHARACTER_INVALID_INPUT`、`CHARACTER_REVISION_CONFLICT`、`CHARACTER_GROUP_NOT_FOUND`、`CHARACTER_GROUP_NAME_CONFLICT`、`CHARACTER_RELATION_NOT_FOUND`、`CHARACTER_RELATION_EXISTS`。
 
 ### 内容上色
 
@@ -511,6 +562,35 @@ interface WriterWorkGroup {
   updatedAt: string
 }
 
+interface CharacterGroup {
+  id: string
+  workId: string
+  name: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+interface CharacterSummary {
+  id: string
+  workId: string
+  groupId: string | null
+  name: string
+  aliases: string[]
+  introPreview: string
+  sortOrder: number
+  revision: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  tags: Tag[]
+}
+
+interface CharacterDetail extends CharacterSummary {
+  introJson: Record<string, unknown>
+  introText: string
+}
+
 type WriterImportTextFormat = 'plain' | 'markdown'
 
 interface WriterImportPreview {
@@ -535,7 +615,7 @@ interface WriterImportAppendResult {
 }
 
 interface SearchResult {
-  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note' | 'memo'
+  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note' | 'memo' | 'character'
   id: string
   title: string
   snippet: string

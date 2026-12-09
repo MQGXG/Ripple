@@ -6,6 +6,7 @@ use crate::infrastructure::database::repositories::tag_repository::TagRepository
 
 pub const ENTITY_TYPE_EXCERPT: &str = "excerpt";
 pub const ENTITY_TYPE_NOTE: &str = "note";
+pub const ENTITY_TYPE_CHARACTER: &str = "character";
 
 pub const MAX_TAGS: usize = 8;
 pub const MAX_TAG_CHARS: usize = 24;
@@ -74,9 +75,10 @@ pub fn normalize_entity_type(entity_type: Option<String>) -> Result<&'static str
     match entity_type {
         ENTITY_TYPE_EXCERPT => Ok(ENTITY_TYPE_EXCERPT),
         ENTITY_TYPE_NOTE => Ok(ENTITY_TYPE_NOTE),
+        ENTITY_TYPE_CHARACTER => Ok(ENTITY_TYPE_CHARACTER),
         _ => Err(AppError::business(
             "TAG_INVALID_ENTITY_TYPE",
-            "标签实体类型只支持 excerpt 或 note",
+            "标签实体类型只支持 excerpt、note 或 character",
         )),
     }
 }

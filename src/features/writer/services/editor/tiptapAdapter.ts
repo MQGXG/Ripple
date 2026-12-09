@@ -9,11 +9,13 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 import { createSensitiveMatcher } from '@/features/writer/services/sensitiveMatcher'
 import {
+  defaultWriterCharacterColor,
   defaultWriterSensitiveColor,
   normalizeWriterColor,
   writerRgba,
 } from '@/theme/writerColors'
 import type {
+  CharacterHighlightEntry,
   EditorAdapter,
   EditorAdapterOptions,
   SensitiveHighlightWord,
@@ -91,9 +93,34 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
   })
   editor.registerPlugin(sensitiveHighlightPlugin)
 
+  const characterHighlightKey = new PluginKey<DecorationSet>('characterHighlight')
+  const characterHighlightPlugin = new Plugin<DecorationSet>({
+    key: characterHighlightKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply(transaction, decorations) {
+        const meta = transaction.getMeta(characterHighlightKey) as DecorationSet | undefined
+
+        return meta === undefined ? decorations.map(transaction.mapping, transaction.doc) : meta
+      },
+    },
+    props: {
+      decorations(state) {
+        return characterHighlightKey.getState(state)
+      },
+    },
+  })
+  editor.registerPlugin(characterHighlightPlugin)
+
   let sensitiveMatcherCache: {
     key: string
     matcher: ReturnType<typeof createSensitiveMatcher>
+  } | null = null
+
+  let characterMatcherCache: {
+    key: string
+    matcher: ReturnType<typeof createSensitiveMatcher>
+    colors: Map<string, { color: string; name: string }>
   } | null = null
 
   function buildFindDecorations(query: string): DecorationSet {
@@ -261,6 +288,72 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
     clearSensitiveHighlights() {
       editor.view.dispatch(editor.state.tr.setMeta(sensitiveHighlightKey, DecorationSet.empty))
+    },
+    setCharacterHighlights(entries: CharacterHighlightEntry[]) {
+      const matcherEntries: Array<{ word: string; label: string }> = []
+      const colors = new Map<string, { color: string; name: string }>()
+
+      for (const entry of entries) {
+        const color = normalizeWriterColor(entry.color, defaultWriterCharacterColor)
+        colors.set(entry.characterId, {
+          color: writerRgba(color, 0.24),
+          name: entry.name,
+        })
+
+        for (const word of entry.words) {
+          const trimmed = word.trim()
+          if (trimmed.length > 0) {
+            matcherEntries.push({ word: trimmed, label: entry.characterId })
+          }
+        }
+      }
+
+      if (matcherEntries.length === 0) {
+        editor.view.dispatch(
+          editor.state.tr.setMeta(characterHighlightKey, DecorationSet.empty),
+        )
+        return 0
+      }
+
+      const cacheKey = entries
+        .map((entry) => `${entry.characterId}\u0002${entry.color}\u0002${entry.words.join('\u0001')}`)
+        .join('\u0003')
+
+      if (!characterMatcherCache || characterMatcherCache.key !== cacheKey) {
+        characterMatcherCache = {
+          key: cacheKey,
+          matcher: createSensitiveMatcher(matcherEntries),
+          colors,
+        }
+      }
+
+      const matcher = characterMatcherCache.matcher
+      const decorations: Decoration[] = []
+
+      editor.state.doc.descendants((node, pos) => {
+        if (!node.isText) return
+
+        for (const match of matcher.find(node.text ?? '')) {
+          const meta = characterMatcherCache?.colors.get(match.label)
+          if (!meta) continue
+
+          decorations.push(
+            Decoration.inline(pos + match.from, pos + match.to, {
+              class: 'character-match',
+              style: `--character-highlight: ${meta.color}`,
+              title: `角色：${meta.name}`,
+            }),
+          )
+        }
+      })
+
+      const set = DecorationSet.create(editor.state.doc, decorations)
+      editor.view.dispatch(editor.state.tr.setMeta(characterHighlightKey, set))
+      return decorations.length
+    },
+    clearCharacterHighlights() {
+      characterMatcherCache = null
+      editor.view.dispatch(editor.state.tr.setMeta(characterHighlightKey, DecorationSet.empty))
     },
     tidyParagraphs() {
       const doc = editor.state.doc

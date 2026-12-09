@@ -78,6 +78,7 @@ impl<'a> SearchService<'a> {
         results.extend(self.fts_books(&fts_query, limit).await?);
         results.extend(self.fts_documents(&fts_query, limit).await?);
         results.extend(self.fts_memos(&fts_query, limit).await?);
+        results.extend(self.fts_characters(&fts_query, limit).await?);
         results.extend(self.fts_chapters(&fts_query, limit).await?);
         results.extend(self.fts_excerpts(&fts_query, limit).await?);
         results.extend(self.fts_notes(&fts_query, limit).await?);
@@ -165,6 +166,28 @@ impl<'a> SearchService<'a> {
         .await?;
 
         rows.iter().map(|row| row_to_result(row, "memo")).collect()
+    }
+
+    async fn fts_characters(&self, query: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT c.id AS id, c.name AS title,
+                    COALESCE(NULLIF(snippet(search_characters, 3, '', '', '…', 16), ''), NULLIF(c.aliases_text, ''), substr(c.intro_text, 1, 180), c.name) AS snippet,
+                    NULL AS book_id, c.work_id AS work_id, NULL AS document_id
+             FROM search_characters
+             JOIN writer_characters c ON c.id = search_characters.entity_id
+             JOIN writer_works w ON w.id = c.work_id
+             WHERE search_characters MATCH ? AND c.deleted_at IS NULL AND w.deleted_at IS NULL
+             ORDER BY rank
+             LIMIT ?",
+        )
+        .bind(query)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter()
+            .map(|row| row_to_result(row, "character"))
+            .collect()
     }
 
     async fn fts_excerpts(&self, query: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {
@@ -311,6 +334,7 @@ impl<'a> SearchService<'a> {
         results.extend(self.like_books(&pattern, query, limit).await?);
         results.extend(self.like_documents(&pattern, query, limit).await?);
         results.extend(self.like_memos(&pattern, limit).await?);
+        results.extend(self.like_characters(&pattern, limit).await?);
         results.extend(self.like_chapters(&pattern, limit).await?);
         results.extend(self.like_excerpts(&pattern, limit).await?);
         results.extend(self.like_notes(&pattern, limit).await?);
@@ -422,6 +446,36 @@ impl<'a> SearchService<'a> {
         .await?;
 
         rows.iter().map(|row| row_to_result(row, "memo")).collect()
+    }
+
+    async fn like_characters(
+        &self,
+        pattern: &str,
+        limit: i64,
+    ) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT c.id AS id, c.name AS title,
+                    COALESCE(NULLIF(c.intro_text, ''), NULLIF(c.aliases_text, ''), c.name) AS snippet,
+                    NULL AS book_id, c.work_id AS work_id, NULL AS document_id
+             FROM writer_characters c
+             JOIN writer_works w ON w.id = c.work_id
+             WHERE c.deleted_at IS NULL AND w.deleted_at IS NULL
+               AND (c.name LIKE ? ESCAPE '\\'
+                    OR c.aliases_text LIKE ? ESCAPE '\\'
+                    OR c.intro_text LIKE ? ESCAPE '\\')
+             ORDER BY c.updated_at DESC
+             LIMIT ?",
+        )
+        .bind(pattern)
+        .bind(pattern)
+        .bind(pattern)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter()
+            .map(|row| row_to_result(row, "character"))
+            .collect()
     }
 
     async fn like_excerpts(

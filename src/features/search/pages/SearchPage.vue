@@ -22,6 +22,7 @@ let requestId = 0
 const groupOrder: SearchResultKind[] = [
   'document',
   'memo',
+  'character',
   'book',
   'chapter',
   'excerpt',
@@ -31,6 +32,7 @@ const groupOrder: SearchResultKind[] = [
 const groupLabels: Record<SearchResultKind, string> = {
   document: '写作章节',
   memo: '备忘录',
+  character: '角色',
   book: '书籍',
   chapter: '书库章节',
   excerpt: '摘录',
@@ -132,6 +134,15 @@ function openResult(result: SearchResult) {
     return
   }
 
+  if (result.kind === 'character' && result.workId) {
+    void router.push({
+      name: 'writer-work',
+      params: { workId: result.workId },
+      query: { character: result.id },
+    })
+    return
+  }
+
   if (result.kind === 'excerpt' || result.kind === 'note') {
     void router.push({ name: 'zhiwei' })
   }
@@ -148,7 +159,7 @@ function clearQuery() {
     <PageHeader
       eyebrow="SEARCH"
       title="搜索"
-      description="在书库、写作章节、备忘录、摘录与笔记中查找内容。"
+      description="在书库、写作章节、备忘录、角色、摘录与笔记中查找内容。"
     />
 
     <Card class="mb-6">

@@ -34,9 +34,21 @@ export const writerSensitivePalette = [
   '#8a9099',
 ] as const
 
+export const writerCharacterPalette = [
+  '#5b8ff9',
+  '#5fa777',
+  '#d16ba5',
+  '#e08a4f',
+  '#8e7cc3',
+  '#7d9fc0',
+  '#b3a15f',
+  '#9c7a8c',
+] as const
+
 export const defaultWriterRuleColor = writerRulePalette[0]
 export const defaultWriterCaretColor = writerCaretPalette[0]
 export const defaultWriterSensitiveColor = writerSensitivePalette[0]
+export const defaultWriterCharacterColor = writerCharacterPalette[0]
 
 export function normalizeWriterColor(value: unknown, fallback: string): string {
   return normalizeHexColor(value, fallback)

@@ -3,6 +3,8 @@ pub mod backup;
 pub mod book_groups;
 pub mod bookmarks;
 pub mod books;
+pub mod character_relations;
+pub mod characters;
 pub mod document_folders;
 pub mod documents;
 pub mod excerpts;

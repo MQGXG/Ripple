@@ -564,6 +564,11 @@ body {
   background-color: var(--sensitive-highlight, var(--ripple-danger-soft));
 }
 
+.writer-prose .character-match {
+  border-radius: 2px;
+  background-color: var(--character-highlight, transparent);
+}
+
 .writer-prose hr {
   margin-block: 2em;
   border: 0;

@@ -43,6 +43,7 @@ function mountSidebar(showTrash = false) {
       activeDocumentId: null,
       loading: false,
       searchQuery: '',
+      tab: 'chapters',
     },
   })
 }

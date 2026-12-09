@@ -15,6 +15,7 @@
 - 摘录内容与备注。
 - 笔记标题与正文。
 - 备忘录标题与正文。
+- 角色名称、别名与简介。
 
 尚未索引：
 
@@ -38,7 +39,7 @@
 
 ```ts
 export interface SearchResult {
-  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note' | 'memo'
+  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note' | 'memo' | 'character'
   id: string
   title: string
   snippet: string
@@ -52,13 +53,14 @@ export interface SearchResult {
 - `bookId` 用于打开书库详情。
 - `workId` + `documentId` 用于打开写作页对应章节。
 - 备忘录跳转到 `/writer/memos?memo=<id>` 并打开对应编辑弹窗。
+- 角色跳转到 `/writer/works/<workId>?character=<id>`，切到侧栏角色标签并打开编辑弹窗。
 - 摘录与笔记跳转到知微页。
 
 ## 3. 搜索体验
 
 - 侧栏「搜索」进入 `/search`。
 - 输入 250ms 防抖。
-- 结果按写作章节、备忘录、书籍、书库章节、摘录、笔记分组。
+- 结果按写作章节、备忘录、角色、书籍、书库章节、摘录、笔记分组。
 - 每组默认最多 20 条。
 - 1–2 个字符与 3 个字符以上都能搜索。
 - 空结果和错误状态有独立提示。
@@ -80,6 +82,7 @@ export interface SearchResult {
 - `search_chapters`
 - `search_documents`
 - `search_memos`
+- `search_characters`
 - `search_excerpts`
 - `search_notes`
 
@@ -87,10 +90,10 @@ export interface SearchResult {
 
 ## 6. 一致性
 
-- `books`、`book_chapters`、`documents`、`memos`、`excerpts`、`notes` 使用触发器同步 FTS。
+- `books`、`book_chapters`、`documents`、`memos`、`writer_characters`、`excerpts`、`notes` 使用触发器同步 FTS。
 - 插入写入，更新按旧 `rowid` 删除后重写，硬删除移除。
 - 软删除不删除 FTS 行，查询时回表过滤 `deleted_at`。
-- `0015_search_fts.sql` 与 `0018_memos_fts.sql` 回填已有数据。
+- `0015_search_fts.sql`、`0018_memos_fts.sql` 与 `0020_writer_characters_fts.sql` 回填已有数据。
 - 后续如索引漂移，可新增重建 migration 或维护命令。
 
 ## 7. 摘要

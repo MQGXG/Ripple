@@ -167,7 +167,7 @@ export const RestorePreparationSchema = z.object({
 })
 
 export const SearchResultSchema = z.object({
-  kind: z.enum(['book', 'chapter', 'document', 'excerpt', 'note', 'memo']),
+  kind: z.enum(['book', 'chapter', 'document', 'excerpt', 'note', 'memo', 'character']),
   id: z.string(),
   title: z.string(),
   snippet: z.string(),
@@ -565,6 +565,86 @@ export const TagUsageSchema = TagSchema.extend({
 })
 
 export const TagUsageListSchema = z.array(TagUsageSchema)
+
+export const CharacterGroupSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const CharacterGroupListSchema = z.array(CharacterGroupSchema)
+
+export const CharacterAliasSchema = z.object({
+  name: z.string(),
+  recognize: z.boolean(),
+})
+
+export const CharacterAttributeSchema = z.object({
+  key: z.string(),
+  value: z.string(),
+})
+
+export const CharacterSummarySchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  groupId: z.string().nullable(),
+  name: z.string(),
+  tagline: z.string(),
+  aliases: z.array(CharacterAliasSchema),
+  introPreview: z.string(),
+  profileDocumentId: z.string().nullable(),
+  color: z.string(),
+  sortOrder: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+  tags: z.array(TagSchema),
+})
+
+export const CharacterSummaryListSchema = z.array(CharacterSummarySchema)
+
+export const CharacterDetailSchema = CharacterSummarySchema.extend({
+  introJson: z.record(z.string(), z.unknown()),
+  introText: z.string(),
+  attributes: z.array(CharacterAttributeSchema),
+})
+
+export const CharacterAppearanceOverviewSchema = z.object({
+  characterId: z.string(),
+  documentCount: z.number().int().nonnegative(),
+  totalCount: z.number().int().nonnegative(),
+})
+
+export const CharacterAppearanceOverviewListSchema = z.array(CharacterAppearanceOverviewSchema)
+
+export const CharacterAppearanceSchema = z.object({
+  documentId: z.string(),
+  documentTitle: z.string(),
+  occurrenceCount: z.number().int().nonnegative(),
+  firstOffset: z.number().int().nullable(),
+})
+
+export const CharacterAppearanceListSchema = z.array(CharacterAppearanceSchema)
+
+export const CharacterRelationSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  fromCharacterId: z.string(),
+  toCharacterId: z.string(),
+  fromName: z.string(),
+  toName: z.string(),
+  label: z.string(),
+  description: z.string(),
+  sortOrder: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const CharacterRelationListSchema = z.array(CharacterRelationSchema)
 
 export const CitedNoteSchema = z.object({
   id: z.string(),

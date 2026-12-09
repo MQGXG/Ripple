@@ -67,7 +67,7 @@ AppShell
 
 **WriterPage** 位于 `/writer/works/:workId`，是隐藏全局导航的全屏写作台：
 
-- 左侧：目录面板顶部为「章节 / 大纲 / 角色 / 伏笔」标签；后三个后续接入，以禁用态和提示明确标注。`＋` 新建章节，`⋯` 提供新建文件夹与回收站入口。章节目录按 `sortOrder` 稳定排序，可拖拽调整顺序；拖拽先乐观更新，后端失败时恢复原顺序并提示。
+- 左侧：目录面板顶部为「章节 / 大纲 / 角色 / 伏笔」标签；章节与角色已接入，大纲、伏笔保持禁用态并提示后续接入。角色页签用独立 `WriterCharacterPanel` 替换章节列表：按分组成员展示、未分组置顶、名称 / 一句话简介 / 别名 / 简介本地搜索、组内拖拽排序、分组增删改与回收站；点击角色或 `＋` 打开 `WriterCharacterDialog`，维护名称、分组、一句话简介、别名识别开关、标签、自定义属性、设定大纲绑定、高亮色与富文本简介。角色卡片悬停提供「出场」「关系」入口：`WriterCharacterAppearancesDialog` 展示出场次数 / 章节明细并支持重新扫描；`WriterCharacterRelationsDialog` 以 SVG 2D 画布展示关系图，支持拖拽、缩放、聚焦、搜索、未连接角色、分批浏览与关系增删改。写作编辑器通过 `useWriterCharacterHighlights` 按角色名称与识别别名标注正文。`＋` 新建章节，`⋯` 提供新建文件夹与回收站入口。章节目录按 `sortOrder` 稳定排序，可拖拽调整顺序；拖拽先乐观更新，后端失败时恢复原顺序并提示。
 - 通过作品 ID 进入时同时加载隐藏作品，避免从码字台「显示隐藏」进入后被退回。
 - 章节目录行支持右键菜单：打开、导出章节、重命名、删除章节；单章导出支持 TXT / MD，当前章节会先提交标题并落盘正文再导出。
 - 工具栏「导入」支持把 TXT / MD / EPUB / DOCX 解析后追加到当前作品末尾，排序从当前末尾继续；失败整体回滚。
@@ -86,7 +86,7 @@ AppShell
 
 页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
 
-**SearchPage** 位于 `/search`，侧栏「搜索」入口：输入 250ms 防抖调用 `search_all`，结果按写作章节、备忘录、书籍、书库章节、摘录与笔记分组；写作结果通过 `?document=` 打开当前作品内的对应章节，备忘录结果通过 `?memo=` 打开编辑弹窗。分组在宽屏下按 2–3 列流式排列，单个分组默认只预览前 6 条，可展开其余结果；每组结果区域固定最大高度并在卡片内部滚动，长列表不会把其他板块挤出视野。
+**SearchPage** 位于 `/search`，侧栏「搜索」入口：输入 250ms 防抖调用 `search_all`，结果按写作章节、备忘录、角色、书籍、书库章节、摘录与笔记分组；写作结果通过 `?document=` 打开当前作品内的对应章节，备忘录结果通过 `?memo=` 打开编辑弹窗，角色结果通过 `?character=` 打开当前作品的角色标签与编辑弹窗。分组在宽屏下按 2–3 列流式排列，单个分组默认只预览前 6 条，可展开其余结果；每组结果区域固定最大高度并在卡片内部滚动，长列表不会把其他板块挤出视野。
 
 ### 1.1 设计 Token 与基础组件
 
@@ -220,6 +220,10 @@ features/writer/
 │  └─ WriterPage.vue
 ├─ components/
 │  ├─ WriterSidebar.vue
+│  ├─ WriterCharacterPanel.vue
+│  ├─ WriterCharacterDialog.vue
+│  ├─ WriterCharacterAppearancesDialog.vue
+│  ├─ WriterCharacterRelationsDialog.vue
 │  ├─ WriterDeskTabs.vue
 │  ├─ WriterToolbar.vue
 │  ├─ WriterEditor.vue
@@ -241,6 +245,8 @@ features/writer/
 │  ├─ useWriterAutoSave.ts
 │  ├─ useMemoAutoSave.ts
 │  ├─ useWriterMemos.ts
+│  ├─ useWriterCharacters.ts
+│  ├─ useWriterCharacterHighlights.ts
 │  ├─ useWriterTypography.ts
 │  ├─ useWriterFonts.ts
 │  ├─ useWriterViewSettings.ts
@@ -255,6 +261,7 @@ features/writer/
    ├─ documents.ts
    ├─ memos.ts
    ├─ memoFiles.ts
+   ├─ characters.ts
    ├─ documentFolders.ts
    ├─ documentVersions.ts
    ├─ documentAssets.ts
