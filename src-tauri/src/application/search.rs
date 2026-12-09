@@ -77,6 +77,7 @@ impl<'a> SearchService<'a> {
 
         results.extend(self.fts_books(&fts_query, limit).await?);
         results.extend(self.fts_documents(&fts_query, limit).await?);
+        results.extend(self.fts_memos(&fts_query, limit).await?);
         results.extend(self.fts_chapters(&fts_query, limit).await?);
         results.extend(self.fts_excerpts(&fts_query, limit).await?);
         results.extend(self.fts_notes(&fts_query, limit).await?);
@@ -145,6 +146,25 @@ impl<'a> SearchService<'a> {
         rows.iter()
             .map(|row| row_to_result(row, "document"))
             .collect()
+    }
+
+    async fn fts_memos(&self, query: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT m.id AS id, m.title AS title,
+                    COALESCE(NULLIF(snippet(search_memos, 2, '', '', '…', 16), ''), substr(m.content_text, 1, 180)) AS snippet,
+                    NULL AS book_id, NULL AS work_id, NULL AS document_id
+             FROM search_memos
+             JOIN memos m ON m.id = search_memos.entity_id
+             WHERE search_memos MATCH ? AND m.deleted_at IS NULL
+             ORDER BY rank
+             LIMIT ?",
+        )
+        .bind(query)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter().map(|row| row_to_result(row, "memo")).collect()
     }
 
     async fn fts_excerpts(&self, query: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {
@@ -290,6 +310,7 @@ impl<'a> SearchService<'a> {
 
         results.extend(self.like_books(&pattern, query, limit).await?);
         results.extend(self.like_documents(&pattern, query, limit).await?);
+        results.extend(self.like_memos(&pattern, limit).await?);
         results.extend(self.like_chapters(&pattern, limit).await?);
         results.extend(self.like_excerpts(&pattern, limit).await?);
         results.extend(self.like_notes(&pattern, limit).await?);
@@ -382,6 +403,25 @@ impl<'a> SearchService<'a> {
         rows.iter()
             .map(|row| row_to_result(row, "document"))
             .collect()
+    }
+
+    async fn like_memos(&self, pattern: &str, limit: i64) -> Result<Vec<SearchResult>, AppError> {
+        let rows = sqlx::query(
+            "SELECT m.id AS id, m.title AS title, substr(m.content_text, 1, 180) AS snippet,
+                    NULL AS book_id, NULL AS work_id, NULL AS document_id
+             FROM memos m
+             WHERE m.deleted_at IS NULL
+               AND (m.title LIKE ? ESCAPE '\\' OR m.content_text LIKE ? ESCAPE '\\')
+             ORDER BY m.updated_at DESC
+             LIMIT ?",
+        )
+        .bind(pattern)
+        .bind(pattern)
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        rows.iter().map(|row| row_to_result(row, "memo")).collect()
     }
 
     async fn like_excerpts(

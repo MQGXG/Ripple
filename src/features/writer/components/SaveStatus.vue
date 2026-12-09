@@ -6,6 +6,8 @@ defineProps<{
   label: string
   errorMessage?: string | null
   conflictRevision?: number | null
+  /** 冲突时“复制为新文档 / 备忘录”的按钮文案。 */
+  copyLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -63,7 +65,7 @@ const emit = defineEmits<{
         class="rounded px-2 py-0.5 text-accent hover:bg-surface-muted"
         @click="emit('copy')"
       >
-        复制为新文档
+        {{ copyLabel ?? '复制为新文档' }}
       </button>
     </template>
 

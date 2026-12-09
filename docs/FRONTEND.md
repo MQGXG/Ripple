@@ -55,7 +55,7 @@ AppShell
 
 **码字台**是 `/writer` 默认页，按作品展示卡片墙：
 
-- 顶部「码字台 / 备忘录」标签；备忘录下一轮接入，当前以禁用态明确标注。
+- 顶部「码字台 / 备忘录」标签共用 `WriterDeskTabs`；备忘录为独立路由 `/writer/memos`，以瀑布流卡片墙浏览、每页 20 条页码分页，点击卡片打开大尺寸编辑弹窗，弹窗内提供不含图片的富文本工具栏、单条 Markdown / TXT 导出与回收站；列表顶部「导入」可从单个 Markdown / TXT 文件新建备忘录。
 - 卡片显示封面（无封面时竖排书名占位）、作品名、作者、卷数 / 章数 / 总字数。
 - 「＋」卡片打开新建作品弹窗；作品卡片菜单支持修改信息、隐藏、移动到分组、导出作品、移入作品回收站。
 - 分组卡片支持进入筛选、隐藏、改名、解散；作品与分组都支持隐藏，更多菜单「显示隐藏」控制是否展示。
@@ -86,7 +86,7 @@ AppShell
 
 页面只做布局与组合；作品 / 文档 / 文件夹 / 版本 / 资源调用 feature service，编辑器统一走 `EditorAdapter`。文件夹重命名/删除等仍使用原生确认框，后续可替换为共享弹窗组件。
 
-**SearchPage** 位于 `/search`，侧栏「搜索」入口：输入 250ms 防抖调用 `search_all`，结果按写作章节、书籍、书库章节、摘录与笔记分组；写作结果通过 `?document=` 打开当前作品内的对应章节。分组在宽屏下按 2–3 列流式排列，单个分组默认只预览前 6 条，可展开其余结果；每组结果区域固定最大高度并在卡片内部滚动，长列表不会把其他板块挤出视野。
+**SearchPage** 位于 `/search`，侧栏「搜索」入口：输入 250ms 防抖调用 `search_all`，结果按写作章节、备忘录、书籍、书库章节、摘录与笔记分组；写作结果通过 `?document=` 打开当前作品内的对应章节，备忘录结果通过 `?memo=` 打开编辑弹窗。分组在宽屏下按 2–3 列流式排列，单个分组默认只预览前 6 条，可展开其余结果；每组结果区域固定最大高度并在卡片内部滚动，长列表不会把其他板块挤出视野。
 
 ### 1.1 设计 Token 与基础组件
 
@@ -215,10 +215,12 @@ export interface DocumentVersionSummary {
 features/writer/
 ├─ pages/
 │  ├─ WriterDeskPage.vue
+│  ├─ WriterMemosPage.vue
 │  ├─ WriterSortPage.vue
 │  └─ WriterPage.vue
 ├─ components/
 │  ├─ WriterSidebar.vue
+│  ├─ WriterDeskTabs.vue
 │  ├─ WriterToolbar.vue
 │  ├─ WriterEditor.vue
 │  ├─ WriterStatusBar.vue
@@ -235,7 +237,10 @@ features/writer/
 │  └─ VersionHistoryPanel.vue
 ├─ composables/
 │  ├─ useWriterWorkspace.ts
+│  ├─ useAutoSave.ts
 │  ├─ useWriterAutoSave.ts
+│  ├─ useMemoAutoSave.ts
+│  ├─ useWriterMemos.ts
 │  ├─ useWriterTypography.ts
 │  ├─ useWriterFonts.ts
 │  ├─ useWriterViewSettings.ts
@@ -248,6 +253,8 @@ features/writer/
    ├─ workExport.ts
    ├─ plainText.ts
    ├─ documents.ts
+   ├─ memos.ts
+   ├─ memoFiles.ts
    ├─ documentFolders.ts
    ├─ documentVersions.ts
    ├─ documentAssets.ts

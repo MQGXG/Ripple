@@ -77,6 +77,20 @@ describe('WriterFormatBar', () => {
     expect(editor.clearFormat).toHaveBeenCalledOnce()
   })
 
+  it('hides image controls when images are disabled', () => {
+    const editor = createEditor({
+      isActive: vi.fn((name: string) => name === 'image'),
+    })
+    const wrapper = mount(WriterFormatBar, {
+      props: { editor, tick: 0, enableImages: false },
+    })
+
+    expect(wrapper.find('[aria-label="粗体"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="插入图片"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="图片宽度 50%"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="图片居中"]').exists()).toBe(false)
+  })
+
   it('emits insertImage without touching the editor', async () => {
     const editor = createEditor()
     const wrapper = mount(WriterFormatBar, { props: { editor, tick: 0 } })

@@ -21,6 +21,7 @@ let requestId = 0
 
 const groupOrder: SearchResultKind[] = [
   'document',
+  'memo',
   'book',
   'chapter',
   'excerpt',
@@ -29,6 +30,7 @@ const groupOrder: SearchResultKind[] = [
 
 const groupLabels: Record<SearchResultKind, string> = {
   document: '写作章节',
+  memo: '备忘录',
   book: '书籍',
   chapter: '书库章节',
   excerpt: '摘录',
@@ -125,6 +127,11 @@ function openResult(result: SearchResult) {
     return
   }
 
+  if (result.kind === 'memo') {
+    void router.push({ name: 'writer-memos', query: { memo: result.id } })
+    return
+  }
+
   if (result.kind === 'excerpt' || result.kind === 'note') {
     void router.push({ name: 'zhiwei' })
   }
@@ -141,7 +148,7 @@ function clearQuery() {
     <PageHeader
       eyebrow="SEARCH"
       title="搜索"
-      description="在书库、写作章节、摘录与笔记中查找内容。"
+      description="在书库、写作章节、备忘录、摘录与笔记中查找内容。"
     />
 
     <Card class="mb-6">
@@ -172,7 +179,7 @@ function clearQuery() {
         </span>
       </label>
       <p class="mt-2 text-[11px] text-ink/35">
-        支持中文子串；结果会按写作章节、书籍、书库章节、摘录与笔记分组。
+        支持中文子串；结果会按写作章节、备忘录、书籍、书库章节、摘录与笔记分组。
       </p>
     </Card>
 
@@ -183,7 +190,7 @@ function clearQuery() {
     <EmptyState
       v-else-if="!query.trim()"
       title="输入关键词开始搜索"
-      description="可以搜索书名、章节标题、写作正文、摘录与笔记。"
+      description="可以搜索书名、章节标题、写作正文、备忘录、摘录与笔记。"
     />
 
     <EmptyState

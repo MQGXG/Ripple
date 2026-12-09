@@ -8,6 +8,7 @@ pub mod citation;
 mod contract;
 pub mod document;
 pub mod excerpt;
+pub mod memo;
 pub mod note;
 pub mod reader;
 pub mod reader_background;

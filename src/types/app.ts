@@ -477,7 +477,13 @@ export interface RestorePreparation {
   createdAt: string
 }
 
-export type SearchResultKind = 'book' | 'chapter' | 'document' | 'excerpt' | 'note'
+export type SearchResultKind =
+  | 'book'
+  | 'chapter'
+  | 'document'
+  | 'excerpt'
+  | 'note'
+  | 'memo'
 
 export interface SearchResult {
   kind: SearchResultKind
@@ -565,6 +571,27 @@ export interface WriterFont {
 export interface DocumentDetail extends DocumentSummary {
   contentJson: Record<string, unknown>
   contentText: string
+}
+
+export interface MemoSummary {
+  id: string
+  title: string
+  preview: string
+  wordCount: number
+  revision: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface MemoDetail extends MemoSummary {
+  contentJson: Record<string, unknown>
+  contentText: string
+}
+
+export interface MemoListPage {
+  items: MemoSummary[]
+  total: number
 }
 
 export interface DocumentVersionSummary {

@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
+import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
 import WriterWorkDialog, {
   type WriterWorkFormValue,
 } from '@/features/writer/components/WriterWorkDialog.vue'
@@ -718,22 +719,7 @@ function messageOf(cause: unknown): string {
   <section class="flex h-full flex-col bg-canvas">
     <header class="flex flex-wrap items-center gap-x-6 gap-y-3 px-8 pb-4 pt-6">
       <div class="flex items-baseline gap-6">
-        <button
-          type="button"
-          class="text-xl font-semibold transition"
-          :class="view === 'desk' ? 'text-ink' : 'text-ink/40 hover:text-ink'"
-          @click="showDesk"
-        >
-          码字台
-        </button>
-        <button
-          type="button"
-          class="cursor-not-allowed text-xl text-ink/25"
-          disabled
-          title="备忘录下一轮接入"
-        >
-          备忘录
-        </button>
+        <WriterDeskTabs active="desk" />
       </div>
 
       <div class="ml-auto flex items-center gap-3">

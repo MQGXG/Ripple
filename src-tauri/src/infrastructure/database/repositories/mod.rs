@@ -13,6 +13,7 @@ pub mod document_repository;
 pub mod document_version_repository;
 pub mod excerpt_repository;
 pub mod highlight_repository;
+pub mod memo_repository;
 pub mod note_repository;
 pub mod pending_cleanup_repository;
 pub mod reader_note_repository;

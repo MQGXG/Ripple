@@ -49,8 +49,8 @@
 - `search_all`：`{ input: { query, limit?, workId? } }` → `SearchResult[]`。
 - `query` 修剪后不能为空，≤ 100 字符；`limit` 默认 20、最大 50。
 - 3 个字符及以上走 FTS5 trigram；1–2 个字符回退 LIKE。
-- 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`；`bookId` / `workId` / `documentId` 用于前端跳转。
-- 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录或笔记；用于写作页「全文搜索」。
+- 结果按 `kind` 分组：`book`、`chapter`、`document`、`excerpt`、`note`、`memo`；`bookId` / `workId` / `documentId` 用于前端跳转，备忘录通过 `?memo=<id>` 打开对应弹窗。
+- 传 `workId` 时只搜索该作品的写作章节（`kind = document`），不返回书籍、书库章节、摘录、笔记或备忘录；用于写作页「全文搜索」。
 - 本书搜索按章节 `sort_order` 排序，`matchCount` 为正文命中次数估算；全局搜索的 `matchCount` 为 `null`。
 - 软删除数据不会返回；错误码：`SEARCH_INVALID_INPUT`。
 
@@ -256,6 +256,32 @@
 - `title` 可空，≤ 200 字符；`content` 1–100,000 字符；每个笔记最多 8 个标签，标签名 ≤ 24 字符；最多引用 50 条摘录。
 - `query` ≤ 100 字符；`limit` 默认 100，最大 200。
 - 错误码：`NOTE_NOT_FOUND`、`NOTE_INVALID_INPUT`、`CITATION_EXCERPT_NOT_FOUND`、`CITATION_INVALID_INPUT`。
+
+### 备忘录（W1-D 已实现）
+
+- `memos_list`
+- `memos_get`
+- `memos_create`
+- `memos_update`
+- `memos_rename`
+- `memos_delete`
+- `memos_restore`
+- `memos_purge`
+
+备忘录命令约定：
+
+- `memos_list`：`{ input: { status?: 'active' | 'deleted', query?, limit?, offset? } }` → `{ items: MemoSummary[], total }`；按更新时间倒序分页，`query` 同时匹配标题与正文。
+- `memos_get`：`{ id }` → `MemoDetail`。
+- `memos_create`：`{ input: { title?, contentJson? } }` → `MemoDetail`；标题为空时使用 `无标题备忘录`，内容省略时写入合法空 TipTap 文档。
+- `memos_update`：`{ input: { id, baseRevision, contentJson } }` → `MemoDetail`；成功后 `revision + 1`，旧 revision 返回 `MEMO_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
+- `memos_rename`：`{ input: { id, title } }` → `MemoDetail`；只改标题，不递增 `revision`。
+- `memos_delete`：`{ id }` → `void`，软删除。
+- `memos_restore`：`{ id }` → `MemoDetail`，从回收站恢复。
+- `memos_purge`：`{ id }` → `void`，要求已在回收站，彻底删除。
+- 返回字段：摘要为 `id`、`title`、`preview`、`wordCount`、`revision`、`createdAt`、`updatedAt`、`deletedAt`；详情另含 `contentJson`、`contentText`。
+- 标题 1–200 字符；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 100、最大 500，`offset` 默认 0；`total` 为当前过滤条件下的总数。
+- 备忘录独立于作品与章节，不进入作品字数、章节目录或全书统计；V1 不分组、不接入 FTS。
+- 错误码：`MEMO_NOT_FOUND`、`MEMO_INVALID_INPUT`、`MEMO_REVISION_CONFLICT`。
 
 ### 内容上色
 
@@ -509,7 +535,7 @@ interface WriterImportAppendResult {
 }
 
 interface SearchResult {
-  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note'
+  kind: 'book' | 'chapter' | 'document' | 'excerpt' | 'note' | 'memo'
   id: string
   title: string
   snippet: string

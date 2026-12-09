@@ -16,6 +16,7 @@ pub mod excerpts;
 pub mod image_upload;
 pub mod import;
 pub mod import_task;
+pub mod memos;
 pub mod notes;
 pub mod reader;
 pub mod reader_background;

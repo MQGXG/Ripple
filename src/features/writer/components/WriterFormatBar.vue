@@ -7,10 +7,15 @@ import WriterTablePicker from '@/features/writer/components/WriterTablePicker.vu
 import WriterToolbarIcon from '@/features/writer/components/WriterToolbarIcon.vue'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 
-const props = defineProps<{
-  editor: EditorAdapter | null
-  tick: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    editor: EditorAdapter | null
+    tick: number
+    /** 备忘录等没有附件归属的实体不提供图片插入，避免产生无主文件。 */
+    enableImages?: boolean
+  }>(),
+  { enableImages: true },
+)
 
 const emit = defineEmits<{
   insertImage: []
@@ -273,6 +278,7 @@ function insertTable(rows: number, cols: number) {
       <WriterToolbarIcon name="unlink" />
     </button>
     <button
+      v-if="enableImages"
       type="button"
       title="插入图片"
       aria-label="插入图片"
@@ -295,7 +301,7 @@ function insertTable(rows: number, cols: number) {
       <WriterToolbarIcon name="table" />
     </button>
 
-    <template v-if="active.image">
+    <template v-if="enableImages && active.image">
       <span class="mx-1 h-6 w-px shrink-0 bg-line" />
       <button
         type="button"

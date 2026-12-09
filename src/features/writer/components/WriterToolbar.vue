@@ -7,12 +7,17 @@ import WriterToolbarIcon from '@/features/writer/components/WriterToolbarIcon.vu
 import { formatButtonClass } from '@/features/writer/components/writerToolbarClasses'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 
-const props = defineProps<{
-  editor: EditorAdapter | null
-  tick: number
-  /** 其他浮层（设置、查找、历史等）打开时收起格式条，避免叠层。 */
-  suppressFormatBar?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    editor: EditorAdapter | null
+    tick: number
+    /** 其他浮层（设置、查找、历史等）打开时收起格式条，避免叠层。 */
+    suppressFormatBar?: boolean
+    /** 备忘录等没有附件归属的实体关闭图片入口。 */
+    enableImages?: boolean
+  }>(),
+  { enableImages: true },
+)
 
 const emit = defineEmits<{
   insertImage: []
@@ -48,6 +53,8 @@ function onKeydown(event: KeyboardEvent) {
   if (document.querySelector('[data-writer-link-dialog]')) return
   if (document.querySelector('[data-writer-table-picker]')) return
 
+  // 先收起格式条；外层弹窗（如备忘录编辑）据 defaultPrevented 跳过同一次 Esc。
+  event.preventDefault()
   closeFormat()
 }
 
@@ -121,6 +128,7 @@ onBeforeUnmount(() => {
       v-if="formatOpen"
       :editor="editor"
       :tick="tick"
+      :enable-images="enableImages"
       @insert-image="emit('insertImage')"
     />
   </div>

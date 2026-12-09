@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "memo-1",
+      "title": "灵感",
+      "preview": "记录一个场景",
+      "wordCount": 6,
+      "revision": 0,
+      "createdAt": "2026-12-09T00:00:00Z",
+      "updatedAt": "2026-12-09T00:00:00Z",
+      "deletedAt": null
+    }
+  ],
+  "total": 1
+}

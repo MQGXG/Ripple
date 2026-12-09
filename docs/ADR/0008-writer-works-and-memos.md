@@ -60,7 +60,7 @@ M4 首版把写作内容建模为「文档 + 文件夹」：`documents` 是章�
 - 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`。
 - 码字台是 `/writer` 默认页；章节写作位于 `/writer/works/:workId`。
 - 现有 `documents_word_total` 改为按作品统计。
-- 备忘录使用 `/writer/memos`，后续 migration 增加 `memos` 表。
+- 备忘录使用 `/writer/memos`，由 `0017_memos.sql` 增加独立 `memos` 表。
 
 ## 附：实现更新（2026-12-08）
 
@@ -68,6 +68,6 @@ M4 首版把写作内容建模为「文档 + 文件夹」：`documents` 是章�
 
 - 已新增 `0010_writer_works.sql`、`0011_writer_work_groups.sql`、`0012_word_count_characters.sql`、`0013_writer_fonts.sql` 等 migration；作品、分组、字数口径与字体均已落地。
 - 作品彻底删除（`writer_works_purge`）已实现：只允许回收站中的作品，清理章节、版本、资源与卷，并按引用计数删除章节图片、删除作品封面。
-- 备忘录（`memos` 表与 `/writer/memos`）仍未实现，属 W1-D。
+- 备忘录（`memos` 表与 `/writer/memos`）已由 `0017_memos.sql` 及对应切片实现（W1-D），待真机冒烟。
 - 作品级备份恢复仍未实现。
-- 章节顺序：`documents` 当前没有 `sort_order`，目录按 `updated_at DESC` 排列；该遗留问题未在本次决策中解决，已登记到 `CURRENT_STATE.md` 与 `WRITER.md` §9.5。
+- 章节顺序：`0014_document_sort_order.sql` 已增加 `documents.sort_order` 并回填，目录按该字段稳定排序，支持侧栏拖拽重排。

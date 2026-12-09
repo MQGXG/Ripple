@@ -83,6 +83,27 @@ export const DocumentSummarySchema = z.object({
 
 export const DocumentSummaryListSchema = z.array(DocumentSummarySchema)
 
+export const MemoSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  preview: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+})
+
+export const MemoListSchema = z.object({
+  items: z.array(MemoSummarySchema),
+  total: z.number().int().nonnegative(),
+})
+
+export const MemoDetailSchema = MemoSummarySchema.extend({
+  contentJson: z.record(z.string(), z.unknown()),
+  contentText: z.string(),
+})
+
 export const DocumentTreeItemSchema = z.object({
   id: z.string(),
   workId: z.string(),
@@ -146,7 +167,7 @@ export const RestorePreparationSchema = z.object({
 })
 
 export const SearchResultSchema = z.object({
-  kind: z.enum(['book', 'chapter', 'document', 'excerpt', 'note']),
+  kind: z.enum(['book', 'chapter', 'document', 'excerpt', 'note', 'memo']),
   id: z.string(),
   title: z.string(),
   snippet: z.string(),

@@ -6,6 +6,7 @@ pub mod cleanup;
 pub mod document;
 pub mod excerpt;
 pub mod highlight;
+pub mod memo;
 pub mod note;
 pub mod reader_background;
 pub mod reader_note;

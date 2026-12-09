@@ -6,6 +6,7 @@ pub mod books;
 pub mod document_folders;
 pub mod documents;
 pub mod excerpts;
+pub mod memos;
 pub mod notes;
 pub mod reader;
 pub mod reader_background;

@@ -36,6 +36,7 @@
 | 写作 | `document_folders` | 文档文件夹 |
 | 写作 | `documents` | 写作文档 |
 | 写作 | `writing_sessions` | 码字时长与新增字数会话 |
+| 写作 | `memos` | 独立备忘录 |
 | 写作 | `document_versions` | 文档版本历史 |
 | 写作 | `document_assets` | 文档引用的图片等资源 |
 | 知识 | `excerpts` | 从书籍或资料中摘录的内容 |
@@ -122,6 +123,12 @@ TipTap 内容使用合法的空文档结构作为默认值：
 文档软删除只写 `deleted_at`；恢复清除 `deleted_at`；彻底删除要求文档已在回收站，并在同一事务内删除版本 / 资源行与文档行。重命名与移动只更新元数据，不递增 `revision`。
 
 `sort_order` 是作品内章节稳定排序：`documents_list` 在 `status = active` 时按 `sort_order ASC, created_at ASC, id ASC` 返回，不再按 `updated_at` 排序；回收站仍按 `deleted_at DESC`。新章节创建时追加到当前作品末尾（`MAX(sort_order) + 1`），不依赖客户端传顺序。`documents_reorder` 只重排传入章节：这些章节占用它们原有的排序槽位，未传入的章节（例如其他文件夹或已删除章节）相对位置不变；传入空列表、重复 ID 或不属于当前作品的 ID 会被拒绝。`documents_tree` 使用同一排序，但只读取轻量字段，不读取 `content_text`，用于长作品目录与整本导出。`0014_document_sort_order.sql` 增加该字段并按 `created_at` 回填旧数据；作品导出使用同一 `sort_order` 顺序。
+
+### `memos`
+
+`id`、`title`、`content_json`、`content_text`、`word_count`、`revision`、`created_at`、`updated_at`、`deleted_at`
+
+独立于作品与章节的短文本记录，不参与作品字数、章节目录与全书统计。`content_json`、`content_text`、`word_count` 的派生规则与 `documents` 一致；`revision` 用于自动保存的乐观锁，重命名与软删除不递增 `revision`。列表按 `updated_at DESC` 分页返回并附总数，`query` 同时匹配标题与正文。软删除只写 `deleted_at`；彻底删除要求记录已在回收站。V1 备忘录不分组；已接入全局 FTS（`search_memos`），页面内列表过滤仍由应用层 `LIKE` 完成。
 
 ### `document_versions`
 
@@ -245,22 +252,23 @@ V1 规则：
 
 ## 6. 全文搜索与中文分词
 
-已落地 `0015_search_fts.sql`：
+已落地 `0015_search_fts.sql` 与 `0018_memos_fts.sql`：
 
 - FTS5 `trigram` tokenizer，支持中文子串检索（3 个字符及以上）。
 - 按实体拆表：
   - `search_books`：书名、作者 JSON、简介
   - `search_chapters`：书库章节标题
   - `search_documents`：写作章节标题、`content_text`
+  - `search_memos`：备忘录标题、`content_text`
   - `search_excerpts`：摘录内容、备注
   - `search_notes`：笔记标题、正文
 - 1–2 个字符的查询由应用层回退到 `LIKE`，避免 trigram 无法命中。
-- 搜索结果会回表连接原表，过滤 `deleted_at`，并返回可导航的 `bookId` / `workId` / `documentId`。
+- 搜索结果会回表连接原表，过滤 `deleted_at`，并返回可导航的 `bookId` / `workId` / `documentId`；备忘录通过 `?memo=<id>` 打开。
 - 当前不索引标签、知识卡片与阅读标注；中文切词/二元索引仍是后续优化项。
 
 ## 7. FTS 索引一致性
 
-- 触发器在 `books`、`book_chapters`、`documents`、`excerpts`、`notes` 插入时写入 FTS。
+- 触发器在 `books`、`book_chapters`、`documents`、`memos`、`excerpts`、`notes` 插入时写入 FTS。
 - 更新时先按旧 `rowid` 删除，再写入新内容。
 - 软删除不删除 FTS 行，查询时回表过滤 `deleted_at`；恢复后无需重建索引。
 - 硬删除由触发器移除 FTS 行。
@@ -273,7 +281,7 @@ V1 规则：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数；`0017_memos.sql` 新增独立备忘录表；`0018_memos_fts.sql` 把备忘录接入 FTS5 并回填存量数据。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -283,9 +291,9 @@ V1 规则：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`writing_sessions`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations` 与 `attachments` 仍为**预留表**：仅建表，当前无读写代码。`search_history` 与 `backup_records` 同样未接入写库：全局搜索（`search_all`）与备份恢复已实现，但不记录搜索历史或备份记录。
-- `0002`–`0016` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表。
+- `0002`–`0018` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表，`0017_memos.sql` 新增独立备忘录表，`0018_memos_fts.sql` 新增备忘录 FTS 索引与触发器。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
-- 未建：AI 会话表（V1 不实现）；FTS5 索引表已由 `0015_search_fts.sql` 建立。
+- 未建：AI 会话表（V1 不实现）；FTS5 索引表已由 `0015_search_fts.sql` 与 `0018_memos_fts.sql` 建立。
 
 ## 10. SQLx 查询模式（S1-4 结论）
 

@@ -65,6 +65,15 @@ async fn seed(pool: &SqlitePool) {
     .execute(pool)
     .await
     .expect("note");
+
+    sqlx::query(
+        "INSERT INTO memos
+         (id, title, content_json, content_text, word_count, revision, created_at, updated_at)
+         VALUES ('memo-1', '灵感笔记', '{\"type\":\"doc\",\"content\":[]}', '江湖夜雨边的灵感', 8, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .execute(pool)
+    .await
+    .expect("memo");
 }
 
 #[tokio::test]
@@ -96,6 +105,9 @@ async fn searches_chinese_by_substring_and_trigram() {
     assert!(two_chars
         .iter()
         .any(|item| item.kind == "note" && item.id == "note-1"));
+    assert!(two_chars
+        .iter()
+        .any(|item| item.kind == "memo" && item.id == "memo-1"));
 
     let three_chars = service
         .search(SearchInput {
@@ -108,6 +120,62 @@ async fn searches_chinese_by_substring_and_trigram() {
     assert!(three_chars
         .iter()
         .any(|item| item.kind == "document" && item.id == "doc-1"));
+    assert!(three_chars
+        .iter()
+        .any(|item| item.kind == "memo" && item.id == "memo-1"));
+}
+
+#[tokio::test]
+async fn indexes_memos_and_filters_soft_deleted() {
+    let pool = test_pool().await;
+    seed(&pool).await;
+    let service = SearchService::new(&pool);
+
+    let like_results = service
+        .search(SearchInput {
+            work_id: None,
+            query: "灵感".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("like search");
+    assert!(like_results
+        .iter()
+        .any(|item| item.kind == "memo" && item.id == "memo-1"));
+
+    sqlx::query("UPDATE memos SET content_text = '新的备忘录正文' WHERE id = 'memo-1'")
+        .execute(&pool)
+        .await
+        .expect("update memo");
+
+    let updated = service
+        .search(SearchInput {
+            work_id: None,
+            query: "备忘录正".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("search updated memo");
+    assert!(updated
+        .iter()
+        .any(|item| item.kind == "memo" && item.id == "memo-1"));
+
+    sqlx::query("UPDATE memos SET deleted_at = '2026-01-02T00:00:00Z' WHERE id = 'memo-1'")
+        .execute(&pool)
+        .await
+        .expect("soft delete memo");
+
+    let deleted = service
+        .search(SearchInput {
+            work_id: None,
+            query: "备忘录正".to_string(),
+            limit: Some(20),
+        })
+        .await
+        .expect("search deleted memo");
+    assert!(!deleted
+        .iter()
+        .any(|item| item.kind == "memo" && item.id == "memo-1"));
 }
 
 #[tokio::test]

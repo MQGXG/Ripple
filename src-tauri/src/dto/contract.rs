@@ -9,6 +9,7 @@ use crate::dto::document::{
     DocumentSummaryDto, DocumentVersionSummaryDto, MarkdownExportResultDto, MarkdownFileDto,
 };
 use crate::dto::excerpt::ExcerptDto;
+use crate::dto::memo::{MemoDetailDto, MemoListDto};
 use crate::dto::note::NoteDto;
 use crate::dto::reader_note::ReaderNoteDto;
 use crate::dto::settings::SettingsValuesDto;
@@ -150,6 +151,18 @@ fn document_detail_fixture_matches_dto() {
     let _: DocumentDetailDto = parse(include_str!(
         "../../../tests/fixtures/ipc/document_detail.json"
     ));
+}
+
+#[test]
+fn memo_summary_fixture_matches_dto() {
+    let _: MemoListDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/memo_summary_list.json"
+    ));
+}
+
+#[test]
+fn memo_detail_fixture_matches_dto() {
+    let _: MemoDetailDto = parse(include_str!("../../../tests/fixtures/ipc/memo_detail.json"));
 }
 
 #[test]
