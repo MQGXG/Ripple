@@ -83,7 +83,7 @@ src/features/writer/
 ### 4. 迁移、检索与备份
 
 - 一个实体一个 migration，不改旧 migration。
-- 大纲树形模型与关系属于独立设计决策，落地前需单独 ADR。
+- 大纲树形模型与关系属于独立设计决策，落地前以 [ADR 0010](0010-script-mode-and-structure-view.md) 为准（提议中）。
 - 新实体必须接入 FTS 触发器与全局搜索，否则不可搜。
 - 全量备份包含数据库快照，新表自动纳入。
 
@@ -105,7 +105,7 @@ src/features/writer/
 1. 本 ADR + 实体 / 字段 / 命令清单（纯设计）。
 2. ✅ 备忘录完整纵向切片（表 → repository → application → command → DTO → 前端 service → composable → 页面 → 测试），作为样板。
 3. 角色、伏笔照同一模板复制，此时再抽共享列表 / 标签 / locator / revision helper。
-4. 大纲：单独 ADR + migration（树形）。
+4. 大纲：按 [ADR 0010](0010-script-mode-and-structure-view.md) 确认结构后再 migration（树形）。
 5. 脑图：最后作为大纲视图实现，不新增数据模型。
 
 ## 影响

@@ -97,8 +97,8 @@
 | W1-C | 码字台：作品卡片墙、作品 CRUD、封面、卷 / 章 / 字数统计、作品分组、隐藏、排序页拖拽、批量、单文件 / 分章导出、作品彻底删除、TXT / MD / EPUB / DOCX 整书导入（按章节拆分）、追加到现有作品 | 已实现并提交（`fe667c1`），待手动冒烟 |
 | W1-D | 备忘录：独立 `memos` 表、条目列表、富文本编辑器、备忘录回收 | 已实现，待真机冒烟；设计见 [ADR 0009](ADR/0009-writer-knowledge-domain.md) |
 | W2 | 版本全文预览 + 行级 diff + 安全恢复；历史设置、占用统计与自动清理；帧回放 | 部分完成：W2a / W2b / W2c-1 已实现；W2c-2 / W2c-3 逐字回放未开始 |
-| W3 | Beat / 大纲模式；新增 ADR 与 migration | 未开始；实体边界见 [ADR 0009](ADR/0009-writer-knowledge-domain.md)，大纲树需另补专项 ADR |
-| W4 | 剧本模式：`project_type` + slugline + decoration，仍存普通段落 | 未开始 |
+| W3 | Beat / 大纲模式；新增 ADR 与 migration | 未开始；实体边界见 [ADR 0009](ADR/0009-writer-knowledge-domain.md)，大纲树与剧本结构见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议） |
+| W4 | 剧本模式：`project_type` + slugline + decoration，仍存普通段落 | 未开始；适用电影 / 电视 / 竖屏短剧 / 连续剧，边界与数据模型见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议） |
 | W5 | 增强包：写作氛围、AI 创作、内容组织与统计、手机预览、i18n | 未开始 |
 
 W5 的语言清单固定为 `zh-CN`、`en`、`zh-Hant`、`ja`、`ko`、`ru` 六种一起上；V1 只显示 `zh-CN`，但 W1 先埋轻量 `t()`，避免之后整体重构。AI 能力必须可选、默认关闭，离线写作与保存不依赖 AI；手机预览只是预览面板，不代表移动端支持。

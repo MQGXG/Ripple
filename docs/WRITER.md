@@ -294,6 +294,14 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - V1 未做：分组、跨实体引用。备忘录已接入全局 FTS（`search_memos`），可在 `/search` 按标题或正文检索并跳回编辑弹窗；备忘录不写入 `writing_sessions`，码字统计只统计章节新增字数。
 - 错误码：`MEMO_NOT_FOUND`、`MEMO_INVALID_INPUT`、`MEMO_REVISION_CONFLICT`。
 
+### 9.7 剧本模式与结构视图（规划）
+
+- 剧本模式是作品类型与编辑 / 排版能力，不是独立产品模式，也不是另一套角色库；角色、伏笔、标签等写作知识实体按 `work_id` 共用。
+- 适用电影、电视、竖屏短剧与连续剧；正文沿用 TipTap 段落 + 剧本语义（slugline / 动作 / 角色 / 对白 / 转场），不把场次拆成独立内容表；场次元数据是否进入 V1 待确认。
+- 大纲需同时支持小说与剧本：幕 / 集 / 场 / 节拍等节点由 `writer_outline_nodes` 表达，剧本结构不另建一套大纲。
+- 脑图是视图，数据来自大纲树、角色与关系；先做 2D，3D 作为可选渲染层，不绑定存储格式。
+- 未实现；落地前以 [ADR 0010](ADR/0010-script-mode-and-structure-view.md) 为准。
+
 ## 10. M4 实施拆分与验收
 
 ### M4.1 基础闭环
