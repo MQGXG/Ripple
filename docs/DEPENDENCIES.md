@@ -51,6 +51,7 @@
 | `@tiptap/starter-kit` | ^3.35 | 基础节点，已含 Link / Underline / UndoRedo | MIT | ✅ | 已安装 3.35.2 |
 | `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | ✅ | 已安装 3.35.2 |
 | `@tiptap/extension-image` | ^3.35 | 图片 | MIT | ✅ | 已安装 3.35.2 |
+| `@tiptap/extension-table` | ^3.35 | 基础表格（含行列 / 表头与 GFM Markdown 支持） | MIT | ✅ | 已安装 3.35.2 |
 | `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | ✅ | 已安装 3.35.2 |
 | `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | ✅ | 已安装 3.35.2；Beta，S0-2 正式样本验证待做 |
 | `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议加载、M2.2 阅读器接入，包 `ReaderAdapter` |

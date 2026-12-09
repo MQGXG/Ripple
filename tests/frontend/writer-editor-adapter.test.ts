@@ -53,6 +53,169 @@ describe('tiptap editor adapter', () => {
     adapter.destroy()
   })
 
+  it('stores image width and alignment', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setImage('attachments/abc.png', '', 50)
+    expect(findImage(adapter.getJSON() as TipTapDoc)?.attrs?.width).toBe(50)
+    expect(adapter.getImageWidth()).toBe(50)
+    expect(adapter.getImageAlign()).toBe('center')
+
+    const imageNode = host.querySelector('.writer-image-node') as HTMLElement | null
+    expect(imageNode).not.toBeNull()
+    expect(imageNode?.dataset.align).toBe('center')
+    expect(host.querySelector('.writer-image-drag')?.getAttribute('aria-label')).toBe(
+      '拖动移动图片',
+    )
+    expect((host.querySelector('.writer-image-frame') as HTMLElement).style.width).toBe('50%')
+
+    adapter.setImageWidth(75)
+    expect(findImage(adapter.getJSON() as TipTapDoc)?.attrs?.width).toBe(75)
+    expect(adapter.getImageWidth()).toBe(75)
+    expect((host.querySelector('.writer-image-frame') as HTMLElement).style.width).toBe('75%')
+
+    adapter.setImageAlign('right')
+    expect(findImage(adapter.getJSON() as TipTapDoc)?.attrs?.align).toBe('right')
+    expect(adapter.getImageAlign()).toBe('right')
+    expect(imageNode?.dataset.align).toBe('right')
+    expect(host.querySelector('.writer-image-resize')?.classList.contains('is-left')).toBe(true)
+
+    adapter.setImageWidth(null)
+    expect(findImage(adapter.getJSON() as TipTapDoc)?.attrs?.width).toBeNull()
+
+    adapter.destroy()
+  })
+
+  it('resizes an image through the node view handle', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setImage('attachments/abc.png', '', 50)
+
+    const wrapper = host.querySelector('.writer-image-node') as HTMLElement
+    const frame = host.querySelector('.writer-image-frame') as HTMLElement
+    const handle = host.querySelector('.writer-image-resize') as HTMLElement
+
+    frame.getBoundingClientRect = () =>
+      ({ x: 0, y: 0, top: 0, left: 0, right: 300, bottom: 0, width: 300, height: 0 }) as DOMRect
+    wrapper.getBoundingClientRect = () =>
+      ({ x: 0, y: 0, top: 0, left: 0, right: 600, bottom: 0, width: 600, height: 0 }) as DOMRect
+
+    handle.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 300, clientY: 100, bubbles: true }),
+    )
+    // 居中时左右同时扩展，位移 60px 对应宽度 +120px（50% -> 70%）。
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 360, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('pointerup'))
+
+    expect(findImage(adapter.getJSON() as TipTapDoc)?.attrs?.width).toBe(70)
+    expect(frame.style.width).toBe('70%')
+
+    adapter.destroy()
+  })
+
+  it('starts and cancels an image move drag without changing the document', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setImage('attachments/abc.png', '', 50)
+
+    const before = adapter.getJSON()
+    const handle = host.querySelector('.writer-image-drag') as HTMLElement
+
+    handle.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 100, clientY: 100, bubbles: true }),
+    )
+    expect(host.querySelector('.writer-image-node')?.classList.contains('is-moving')).toBe(true)
+
+    window.dispatchEvent(new MouseEvent('pointerup'))
+
+    expect(adapter.getJSON()).toEqual(before)
+    expect(host.querySelector('.writer-image-node')?.classList.contains('is-moving')).toBe(false)
+    expect(document.querySelector('.writer-image-drop-line')).toBeNull()
+
+    adapter.destroy()
+  })
+
+  it('inserts a linked URL when the selection is empty', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.setLink('https://example.com')
+
+    const json = adapter.getJSON() as TipTapDoc
+    const textNode = json.content?.[0]?.content?.[0]
+    expect(textNode?.text).toBe('https://example.com')
+    expect(textNode?.marks?.[0]).toEqual(
+      expect.objectContaining({
+        type: 'link',
+        attrs: expect.objectContaining({ href: 'https://example.com' }),
+      }),
+    )
+    expect(adapter.getLinkHref()).toBe('https://example.com')
+
+    adapter.destroy()
+  })
+
+  it('inserts and edits a basic table', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+    })
+
+    adapter.insertTable(2, 3)
+
+    const findTable = () =>
+      (adapter.getJSON() as TipTapDoc).content?.find((node) => node.type === 'table')
+    const rowCount = () => findTable()?.content?.length ?? 0
+    const cellCount = () => findTable()?.content?.[0]?.content?.length ?? 0
+
+    expect(rowCount()).toBe(2)
+    expect(cellCount()).toBe(3)
+    expect(findTable()?.content?.[0]?.content?.[0]?.type).toBe('tableHeader')
+
+    adapter.addTableRow()
+    expect(rowCount()).toBe(3)
+
+    adapter.addTableColumn()
+    expect(cellCount()).toBe(4)
+
+    adapter.deleteTableRow()
+    expect(rowCount()).toBe(2)
+
+    adapter.deleteTableColumn()
+    expect(cellCount()).toBe(3)
+
+    adapter.deleteTable()
+    expect(findTable()).toBeUndefined()
+
+    adapter.destroy()
+  })
+
   it('finds, replaces one and replaces all matches', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

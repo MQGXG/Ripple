@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/vue-3'
 import type { JSONContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
+import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 
 import { DocumentImage } from './extensions/DocumentImage'
@@ -18,6 +19,10 @@ const SUPPORTED_NODES = new Set([
   'horizontalRule',
   'hardBreak',
   'image',
+  'table',
+  'tableRow',
+  'tableHeader',
+  'tableCell',
 ])
 
 const SUPPORTED_MARKS = new Set(['bold', 'italic', 'strike', 'code', 'link'])
@@ -34,7 +39,12 @@ export interface MarkdownSerializeResult {
 
 export function parseMarkdownToDocument(text: string): MarkdownParseResult {
   const editor = new Editor({
-    extensions: [StarterKit.configure({ link: { openOnClick: false } }), DocumentImage, Markdown],
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false } }),
+      TableKit.configure({ table: { resizable: false } }),
+      DocumentImage,
+      Markdown,
+    ],
     content: text,
     contentType: 'markdown',
   })
@@ -53,7 +63,12 @@ export function serializeDocumentToMarkdown(
   contentJson: Record<string, unknown>,
 ): MarkdownSerializeResult {
   const editor = new Editor({
-    extensions: [StarterKit.configure({ link: { openOnClick: false } }), DocumentImage, Markdown],
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false } }),
+      TableKit.configure({ table: { resizable: false } }),
+      DocumentImage,
+      Markdown,
+    ],
     content: contentJson as unknown as JSONContent,
   })
 
@@ -69,10 +84,6 @@ export function serializeDocumentToMarkdown(
 
 export function detectMarkdownWarnings(text: string): string[] {
   const warnings = new Set<string>()
-
-  if (/^\s*\|.*\|\s*$/m.test(text)) {
-    warnings.add('Markdown 表格暂不支持导入，表格内容可能丢失。')
-  }
 
   if (/^\s*[-*+]\s+\[[ xX]\]/m.test(text)) {
     warnings.add('任务列表暂不支持导入，复选框会按普通列表处理。')

@@ -388,9 +388,175 @@ body {
 }
 
 .writer-prose img {
+  display: block;
   max-width: 100%;
   height: auto;
+  margin: 1.25em auto;
   border-radius: 0.5rem;
+}
+
+.writer-prose img[data-align='left'] {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.writer-prose img[data-align='right'] {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.writer-image-node {
+  position: relative;
+  display: flex;
+  margin: 1.25em 0;
+}
+
+.writer-image-node[data-align='left'] {
+  justify-content: flex-start;
+}
+
+.writer-image-node[data-align='center'] {
+  justify-content: center;
+}
+
+.writer-image-node[data-align='right'] {
+  justify-content: flex-end;
+}
+
+.writer-image-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.writer-image-frame img {
+  width: 100%;
+  margin: 0;
+}
+
+.writer-image-node.is-selected .writer-image-frame img,
+.writer-image-node.is-resizing .writer-image-frame img {
+  outline: 2px solid var(--ripple-accent);
+  outline-offset: 2px;
+}
+
+.writer-image-resize {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ripple-surface);
+  border-radius: 9999px;
+  background: var(--ripple-accent);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.writer-image-drag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--ripple-accent);
+  color: var(--ripple-on-accent);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  cursor: grab;
+  touch-action: none;
+}
+
+.writer-image-drag:active {
+  cursor: grabbing;
+}
+
+.writer-image-resize.is-left {
+  left: -6px;
+  right: auto;
+  cursor: nesw-resize;
+}
+
+.writer-image-node:hover .writer-image-resize,
+.writer-image-node.is-selected .writer-image-resize,
+.writer-image-node.is-resizing .writer-image-resize,
+.writer-image-node:hover .writer-image-drag,
+.writer-image-node.is-selected .writer-image-drag {
+  opacity: 1;
+}
+
+.writer-image-node.is-moving {
+  opacity: 0.45;
+}
+
+.writer-image-drop-line {
+  position: fixed;
+  z-index: 80;
+  display: none;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ripple-accent);
+  box-shadow: 0 0 0 1px var(--ripple-canvas);
+  pointer-events: none;
+}
+
+.writer-image-ghost {
+  position: fixed;
+  z-index: 85;
+  width: 96px;
+  max-height: 96px;
+  border-radius: 6px;
+  object-fit: cover;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.writer-prose .tableWrapper {
+  margin: 1.25em 0;
+  overflow-x: auto;
+}
+
+.writer-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.writer-prose th,
+.writer-prose td {
+  position: relative;
+  min-width: 3em;
+  border: 1px solid var(--ripple-border);
+  padding: 0.45em 0.7em;
+  vertical-align: top;
+}
+
+.writer-prose th {
+  background: var(--ripple-muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.writer-prose th p,
+.writer-prose td p {
+  margin: 0;
+}
+
+.writer-prose .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--ripple-accent);
+  opacity: 0.12;
+  pointer-events: none;
 }
 
 .writer-prose hr {

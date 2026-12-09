@@ -10,14 +10,29 @@ function createEditor(overrides: Record<string, unknown> = {}): EditorAdapter {
     isActive: vi.fn(() => false),
     toggleBold: vi.fn(),
     toggleItalic: vi.fn(),
+    toggleUnderline: vi.fn(),
     toggleStrike: vi.fn(),
+    toggleCode: vi.fn(),
     setHeading: vi.fn(),
+    setParagraph: vi.fn(),
+    clearFormat: vi.fn(),
     toggleBulletList: vi.fn(),
     toggleOrderedList: vi.fn(),
     toggleBlockquote: vi.fn(),
     toggleCodeBlock: vi.fn(),
+    insertTable: vi.fn(),
+    addTableRow: vi.fn(),
+    deleteTableRow: vi.fn(),
+    addTableColumn: vi.fn(),
+    deleteTableColumn: vi.fn(),
+    deleteTable: vi.fn(),
+    getLinkHref: vi.fn(() => null),
     setLink: vi.fn(),
     unsetLink: vi.fn(),
+    getImageWidth: vi.fn(() => null),
+    setImageWidth: vi.fn(),
+    getImageAlign: vi.fn(() => 'center'),
+    setImageAlign: vi.fn(),
     setHorizontalRule: vi.fn(),
     canUndo: vi.fn(() => false),
     canRedo: vi.fn(() => false),
@@ -116,5 +131,49 @@ describe('WriterToolbar', () => {
     await wrapper.setProps({ suppressFormatBar: true })
 
     expect(wrapper.findComponent(WriterFormatBar).exists()).toBe(false)
+  })
+
+  it('keeps the format bar open while the link dialog is in use', async () => {
+    const wrapper = mount(WriterToolbar, {
+      props: { editor: createEditor(), tick: 0 },
+      attachTo: document.body,
+    })
+
+    await wrapper.get(formatButton).trigger('click')
+
+    const dialog = document.createElement('div')
+    dialog.setAttribute('data-writer-link-dialog', '')
+    document.body.appendChild(dialog)
+
+    dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(WriterFormatBar).exists()).toBe(true)
+
+    dialog.remove()
+    wrapper.unmount()
+  })
+
+  it('keeps the format bar open while the table picker is in use', async () => {
+    const wrapper = mount(WriterToolbar, {
+      props: { editor: createEditor(), tick: 0 },
+      attachTo: document.body,
+    })
+
+    await wrapper.get(formatButton).trigger('click')
+
+    const picker = document.createElement('div')
+    picker.setAttribute('data-writer-table-picker', '')
+    document.body.appendChild(picker)
+
+    picker.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(WriterFormatBar).exists()).toBe(true)
+
+    picker.remove()
+    wrapper.unmount()
   })
 })

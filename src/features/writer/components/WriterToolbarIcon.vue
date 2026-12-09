@@ -11,6 +11,11 @@ defineProps<{
     | 'divider'
     | 'undo'
     | 'redo'
+    | 'clear-format'
+    | 'align-left'
+    | 'align-center'
+    | 'align-right'
+    | 'table'
 }>()
 </script>
 
@@ -67,6 +72,30 @@ defineProps<{
 
     <template v-else-if="name === 'divider'">
       <path d="M4 12h16" stroke-width="2.2" />
+    </template>
+
+    <template v-else-if="name === 'clear-format'">
+      <path d="M5 6h10" />
+      <path d="M10 6v12" />
+      <path d="m15.5 13.5 5 5" />
+      <path d="m20.5 13.5-5 5" />
+    </template>
+
+    <template v-else-if="name === 'table'">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15M15 4.5v15" />
+    </template>
+
+    <template v-else-if="name === 'align-left'">
+      <path d="M4 6h16M4 10h10M4 14h16M4 18h7" />
+    </template>
+
+    <template v-else-if="name === 'align-center'">
+      <path d="M4 6h16M7 10h10M4 14h16M8.5 18h7" />
+    </template>
+
+    <template v-else-if="name === 'align-right'">
+      <path d="M4 6h16M10 10h10M4 14h16M13 18h7" />
     </template>
 
     <template v-else-if="name === 'undo'">

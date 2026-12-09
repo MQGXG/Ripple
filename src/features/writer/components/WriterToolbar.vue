@@ -35,12 +35,20 @@ function onPointerDown(event: PointerEvent) {
 
   const target = event.target as Node | null
   if (target && root.value?.contains(target)) return
+  // 链接弹窗 / 表格选择器被 Teleport 到 body，点它们不应收起格式条。
+  if (target instanceof Element && target.closest('[data-writer-link-dialog]')) return
+  if (target instanceof Element && target.closest('[data-writer-table-picker]')) return
 
   closeFormat()
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeFormat()
+  if (event.key !== 'Escape' || !formatOpen.value) return
+  // 弹窗或表格选择器打开时由它们自己处理 Esc，避免两层一起关闭。
+  if (document.querySelector('[data-writer-link-dialog]')) return
+  if (document.querySelector('[data-writer-table-picker]')) return
+
+  closeFormat()
 }
 
 watch(

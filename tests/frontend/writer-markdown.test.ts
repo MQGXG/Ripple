@@ -25,14 +25,31 @@ describe('writer markdown conversion', () => {
 
   it('warns about unsupported markdown constructs', () => {
     const warnings = detectMarkdownWarnings(
-      '| a | b |\n|---|---|\n| 1 | 2 |\n\n- [ ] 任务\n\n[^1]: 脚注\n\n<div>html</div>\n\n![图](https://example.com/a.png)',
+      '- [ ] 任务\n\n[^1]: 脚注\n\n<div>html</div>\n\n![图](https://example.com/a.png)',
     )
 
-    expect(warnings.join('\n')).toContain('表格')
     expect(warnings.join('\n')).toContain('任务列表')
     expect(warnings.join('\n')).toContain('脚注')
     expect(warnings.join('\n')).toContain('HTML')
     expect(warnings.join('\n')).toContain('远程图片')
+  })
+
+  it('parses and serializes basic markdown tables', () => {
+    const parsed = parseMarkdownToDocument(
+      '| 姓名 | 年龄 |\n| --- | --- |\n| 甲 | 20 |\n| 乙 | 30 |',
+    )
+
+    const table = (parsed.contentJson.content as Array<Record<string, unknown>>).find(
+      (node) => node.type === 'table',
+    )
+    expect(table).toBeTruthy()
+    expect(parsed.warnings).toEqual([])
+
+    const serialized = serializeDocumentToMarkdown(parsed.contentJson)
+    expect(serialized.warnings).toEqual([])
+    expect(serialized.markdown).toContain('姓名')
+    expect(serialized.markdown).toContain('|')
+    expect(serialized.markdown).toContain('甲')
   })
 
   it('warns when document JSON contains unsupported nodes or remote images', () => {
@@ -55,7 +72,7 @@ describe('writer markdown conversion', () => {
       ],
     })
 
-    expect(warnings.join('\n')).toContain('table')
+    expect(warnings.join('\n')).not.toContain('table')
     expect(warnings.join('\n')).toContain('非资料库图片')
     expect(warnings.join('\n')).toContain('highlight')
   })

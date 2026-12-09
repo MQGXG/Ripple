@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
+import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -18,7 +19,10 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
       StarterKit.configure({
         link: { openOnClick: false },
       }),
-      DocumentImage,
+      TableKit.configure({
+        table: { resizable: false },
+      }),
+      DocumentImage.configure({ resizable: true }),
       Placeholder.configure({
         placeholder: options.placeholder ?? '开始写作…',
       }),
@@ -251,11 +255,23 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     toggleItalic() {
       editor.chain().focus().toggleItalic().run()
     },
+    toggleUnderline() {
+      editor.chain().focus().toggleUnderline().run()
+    },
     toggleStrike() {
       editor.chain().focus().toggleStrike().run()
     },
+    toggleCode() {
+      editor.chain().focus().toggleCode().run()
+    },
     setHeading(level: 1 | 2 | 3) {
       editor.chain().focus().toggleHeading({ level }).run()
+    },
+    setParagraph() {
+      editor.chain().focus().setParagraph().run()
+    },
+    clearFormat() {
+      editor.chain().focus().unsetAllMarks().clearNodes().run()
     },
     toggleBulletList() {
       editor.chain().focus().toggleBulletList().run()
@@ -269,18 +285,71 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     toggleCodeBlock() {
       editor.chain().focus().toggleCodeBlock().run()
     },
+    insertTable(rows: number, cols: number) {
+      editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
+    },
+    addTableRow() {
+      editor.chain().focus().addRowAfter().run()
+    },
+    deleteTableRow() {
+      editor.chain().focus().deleteRow().run()
+    },
+    addTableColumn() {
+      editor.chain().focus().addColumnAfter().run()
+    },
+    deleteTableColumn() {
+      editor.chain().focus().deleteColumn().run()
+    },
+    deleteTable() {
+      editor.chain().focus().deleteTable().run()
+    },
+    getLinkHref() {
+      const href = editor.getAttributes('link').href as unknown
+      return typeof href === 'string' && href.length > 0 ? href : null
+    },
     setLink(url: string) {
+      const { empty } = editor.state.selection
+
+      // 空选区且不在链接内时直接插入带链接的地址文本，否则只改选区或当前链接。
+      if (empty && !editor.isActive('link')) {
+        editor
+          .chain()
+          .focus()
+          .insertContent({
+            type: 'text',
+            text: url,
+            marks: [{ type: 'link', attrs: { href: url } }],
+          })
+          .run()
+        return
+      }
+
       editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
     },
     unsetLink() {
       editor.chain().focus().extendMarkRange('link').unsetLink().run()
     },
-    setImage(relativePath: string, alt?: string) {
+    setImage(relativePath: string, alt?: string, width?: number) {
       editor
         .chain()
         .focus()
         .setImage({ src: relativePath, alt: alt ?? '' })
+        .updateAttributes('image', { width: width ?? null })
         .run()
+    },
+    getImageWidth() {
+      const width = editor.getAttributes('image').width as unknown
+      return typeof width === 'number' ? width : null
+    },
+    setImageWidth(width: number | null) {
+      editor.chain().focus().updateAttributes('image', { width }).run()
+    },
+    getImageAlign() {
+      const align = editor.getAttributes('image').align as unknown
+      return align === 'left' || align === 'right' || align === 'center' ? align : 'center'
+    },
+    setImageAlign(align: 'left' | 'center' | 'right') {
+      editor.chain().focus().updateAttributes('image', { align }).run()
     },
     setHorizontalRule() {
       editor.chain().focus().setHorizontalRule().run()

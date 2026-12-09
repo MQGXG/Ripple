@@ -645,7 +645,8 @@ async function insertImage() {
       documentId: document.id,
       sourcePath: path,
     })
-    editor.value.setImage(asset.relativePath, '')
+    // 默认按正文宽度的 50% 插入，避免大图铺满版心；选中图片后可在格式条调整。
+    editor.value.setImage(asset.relativePath, '', 50)
     autoSave.markDirty()
   } catch (cause) {
     actionError.value = toIpcError(cause).message

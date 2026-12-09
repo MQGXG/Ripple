@@ -43,15 +43,37 @@ export interface EditorAdapter {
 
   toggleBold(): void
   toggleItalic(): void
+  toggleUnderline(): void
   toggleStrike(): void
+  /** 行内代码；代码块走 toggleCodeBlock。 */
+  toggleCode(): void
   setHeading(level: 1 | 2 | 3): void
+  /** 转回普通正文段落。 */
+  setParagraph(): void
+  /** 清除选区内的行内标记与块级格式。 */
+  clearFormat(): void
   toggleBulletList(): void
   toggleOrderedList(): void
   toggleBlockquote(): void
   toggleCodeBlock(): void
+  /** 插入带表头的基础表格。 */
+  insertTable(rows: number, cols: number): void
+  addTableRow(): void
+  deleteTableRow(): void
+  addTableColumn(): void
+  deleteTableColumn(): void
+  deleteTable(): void
+  /** 当前选区的链接地址；不在链接内时返回 null。 */
+  getLinkHref(): string | null
   setLink(url: string): void
   unsetLink(): void
-  setImage(relativePath: string, alt?: string): void
+  setImage(relativePath: string, alt?: string, width?: number): void
+  /** 当前选中图片的显示宽度（百分比）；无宽度设置时返回 null。 */
+  getImageWidth(): number | null
+  setImageWidth(width: number | null): void
+  /** 当前选中图片的块级对齐方式。 */
+  getImageAlign(): 'left' | 'center' | 'right'
+  setImageAlign(align: 'left' | 'center' | 'right'): void
   setHorizontalRule(): void
   /** 打字机模式：把光标所在行滚动到可视区域中部。 */
   centerCursor(): void
