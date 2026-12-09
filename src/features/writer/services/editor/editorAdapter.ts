@@ -7,6 +7,11 @@ export interface EditorAdapterCallbacks {
   onSelectionChange?: () => void
 }
 
+export interface SensitiveHighlightWord {
+  word: string
+  label: string
+}
+
 export interface EditorAdapterOptions extends EditorAdapterCallbacks {
   element: HTMLElement
   content: TipTapDoc
@@ -34,6 +39,9 @@ export interface EditorAdapter {
   highlightMatches(query: string): number
   /** 清除匹配高亮。 */
   clearMatchHighlights(): void
+  /** 标记敏感词；返回命中数量。 */
+  setSensitiveHighlights(words: SensitiveHighlightWord[], highlightColor: string): number
+  clearSensitiveHighlights(): void
 
   isActive(name: string, attrs?: Record<string, unknown>): boolean
   canUndo(): boolean

@@ -178,8 +178,36 @@ describe('tiptap editor adapter', () => {
     adapter.destroy()
   })
 
-  it('inserts and edits a basic table', () => {
+  it('highlights sensitive words and clears the decorations', () => {
     const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: '这里有赌博和网络赌博' }] }],
+      },
+    })
+
+    const count = adapter.setSensitiveHighlights(
+      [
+        { word: '赌博', label: '赌博违禁' },
+        { word: '网络赌博', label: '赌博违禁' },
+      ],
+      '#e6b84a',
+    )
+
+    expect(count).toBe(2)
+    expect(host.querySelectorAll('.sensitive-match')).toHaveLength(2)
+
+    adapter.clearSensitiveHighlights()
+
+    expect(host.querySelectorAll('.sensitive-match')).toHaveLength(0)
+    adapter.destroy()
+  })
+
+  it('inserts and edits a basic table', () => {    const host = document.createElement('div')
     document.body.appendChild(host)
     hosts.push(host)
     const adapter = createTipTapEditorAdapter({

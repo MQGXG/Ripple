@@ -111,6 +111,7 @@ vi.mock('@/services/settings', () => ({
     writerTypography: 'ui.writer.typography',
     writerSidebarFolds: 'ui.writer.sidebarFolds',
     writerView: 'ui.writer.view',
+    writerSensitiveWords: 'ui.writer.sensitiveWords',
   },
 }))
 
@@ -164,6 +165,8 @@ const editorAdapter = {
   countMatches: vi.fn(() => 0),
   highlightMatches: vi.fn(() => 0),
   clearMatchHighlights: vi.fn(),
+  setSensitiveHighlights: vi.fn(() => 0),
+  clearSensitiveHighlights: vi.fn(),
 }
 
 const WriterSidebarStub = defineComponent({

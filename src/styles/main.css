@@ -559,6 +559,11 @@ body {
   pointer-events: none;
 }
 
+.writer-prose .sensitive-match {
+  border-radius: 2px;
+  background-color: var(--sensitive-highlight, var(--ripple-danger-soft));
+}
+
 .writer-prose hr {
   margin-block: 2em;
   border: 0;

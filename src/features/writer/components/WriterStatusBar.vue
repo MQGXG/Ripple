@@ -21,6 +21,8 @@ const props = defineProps<{
   elapsed?: string
   todayWords?: number
   dailyGoal?: number
+  sensitiveEnabled?: boolean
+  sensitiveCount?: number
 }>()
 
 const emit = defineEmits<{
@@ -30,6 +32,7 @@ const emit = defineEmits<{
   toggleFocus: []
   toggleTypewriter: []
   openDailyGoal: []
+  openSensitiveWords: []
 }>()
 
 const dailyGoalPercent = computed(() => {
@@ -97,6 +100,33 @@ function formatCount(value: number): string {
     </div>
 
     <div class="flex shrink-0 items-center gap-3">
+      <button
+        type="button"
+        class="flex items-center gap-1 rounded px-1.5 py-0.5 transition hover:bg-surface-muted"
+        :title="
+          sensitiveEnabled
+            ? `敏感词检测：命中 ${formatCount(sensitiveCount ?? 0)} 处，点击管理词库`
+            : '敏感词检测已关闭，点击管理词库'
+        "
+        aria-label="敏感词库"
+        @click="emit('openSensitiveWords')"
+      >
+        敏感词
+        <strong
+          class="font-medium"
+          :class="
+            !sensitiveEnabled
+              ? 'text-ink/35'
+              : (sensitiveCount ?? 0) > 0
+                ? 'text-danger'
+                : 'text-ink/70'
+          "
+        >
+          {{ sensitiveEnabled ? formatCount(sensitiveCount ?? 0) : '关' }}
+        </strong>
+        <span v-if="sensitiveEnabled">个</span>
+      </button>
+
       <button
         v-if="dailyGoal && dailyGoal > 0"
         type="button"

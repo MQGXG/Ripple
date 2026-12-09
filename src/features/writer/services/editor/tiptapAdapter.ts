@@ -7,7 +7,18 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
-import type { EditorAdapter, EditorAdapterOptions, TipTapDoc } from './editorAdapter'
+import { createSensitiveMatcher } from '@/features/writer/services/sensitiveMatcher'
+import {
+  defaultWriterSensitiveColor,
+  normalizeWriterColor,
+  writerRgba,
+} from '@/theme/writerColors'
+import type {
+  EditorAdapter,
+  EditorAdapterOptions,
+  SensitiveHighlightWord,
+  TipTapDoc,
+} from './editorAdapter'
 import { DocumentImage } from './extensions/DocumentImage'
 
 export function createTipTapEditorAdapter(options: EditorAdapterOptions): EditorAdapter {
@@ -60,6 +71,30 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
   })
   editor.registerPlugin(findHighlightPlugin)
+
+  const sensitiveHighlightKey = new PluginKey<DecorationSet>('sensitiveHighlight')
+  const sensitiveHighlightPlugin = new Plugin<DecorationSet>({
+    key: sensitiveHighlightKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply(transaction, decorations) {
+        const meta = transaction.getMeta(sensitiveHighlightKey) as DecorationSet | undefined
+
+        return meta === undefined ? decorations.map(transaction.mapping, transaction.doc) : meta
+      },
+    },
+    props: {
+      decorations(state) {
+        return sensitiveHighlightKey.getState(state)
+      },
+    },
+  })
+  editor.registerPlugin(sensitiveHighlightPlugin)
+
+  let sensitiveMatcherCache: {
+    key: string
+    matcher: ReturnType<typeof createSensitiveMatcher>
+  } | null = null
 
   function buildFindDecorations(query: string): DecorationSet {
     if (!query) return DecorationSet.empty
@@ -188,6 +223,44 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     },
     clearMatchHighlights() {
       editor.view.dispatch(editor.state.tr.setMeta(findHighlightKey, DecorationSet.empty))
+    },
+    setSensitiveHighlights(words: SensitiveHighlightWord[], highlightColor: string) {
+      if (words.length === 0) {
+        editor.view.dispatch(editor.state.tr.setMeta(sensitiveHighlightKey, DecorationSet.empty))
+        return 0
+      }
+
+      const color = normalizeWriterColor(highlightColor, defaultWriterSensitiveColor)
+      editor.view.dom.style.setProperty('--sensitive-highlight', writerRgba(color, 0.28))
+
+      const cacheKey = words.map((item) => item.word).join('\u0001')
+
+      if (!sensitiveMatcherCache || sensitiveMatcherCache.key !== cacheKey) {
+        sensitiveMatcherCache = { key: cacheKey, matcher: createSensitiveMatcher(words) }
+      }
+
+      const matcher = sensitiveMatcherCache.matcher
+      const decorations: Decoration[] = []
+
+      editor.state.doc.descendants((node, pos) => {
+        if (!node.isText) return
+
+        for (const match of matcher.find(node.text ?? '')) {
+          decorations.push(
+            Decoration.inline(pos + match.from, pos + match.to, {
+              class: 'sensitive-match',
+              title: `${match.label}：${match.word}`,
+            }),
+          )
+        }
+      })
+
+      const set = DecorationSet.create(editor.state.doc, decorations)
+      editor.view.dispatch(editor.state.tr.setMeta(sensitiveHighlightKey, set))
+      return decorations.length
+    },
+    clearSensitiveHighlights() {
+      editor.view.dispatch(editor.state.tr.setMeta(sensitiveHighlightKey, DecorationSet.empty))
     },
     tidyParagraphs() {
       const doc = editor.state.doc

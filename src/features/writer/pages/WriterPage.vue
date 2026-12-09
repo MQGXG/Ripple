@@ -18,12 +18,14 @@ import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
 } from '@/features/writer/components/WriterSettingsPanel.vue'
+import WriterSensitiveWordsDialog from '@/features/writer/components/WriterSensitiveWordsDialog.vue'
 import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
 import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
+import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriterSensitiveCheck'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
 import { useWriterSessionStats } from '@/features/writer/composables/useWriterSessionStats'
@@ -140,6 +142,7 @@ const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
 const writerSessionStats = useWriterSessionStats()
 const dailyGoalPanel = useWriterDailyGoalPanel(writerSessionStats)
+const sensitive = useWriterSensitiveCheck(editor)
 const now = ref(new Date())
 const sessionStart = Date.now()
 const chapterBaseWords = ref(0)
@@ -448,6 +451,7 @@ async function onPurgeDocument(id: string) {
 
 function onEditorReady(adapter: EditorAdapter) {
   editor.value = adapter
+  sensitive.schedule(0)
 
   const pending = pendingSearchLocate.value
   if (pending && workspace.activeDocument.value?.id === pending.documentId) {
@@ -462,6 +466,7 @@ function onEditorUpdate() {
   autoSave.markDirty()
   liveWordCount.value = countWords(documentTextFromJson(editor.value?.getJSON()))
   writerSessionStats.setWordCount(liveWordCount.value)
+  sensitive.schedule()
 
   // 列表字数按 300ms 节流预览，避免每次按键都过滤整份目录。
   if (wordPreviewTimer === null) {
@@ -1338,12 +1343,15 @@ function sanitizeFilename(value: string): string {
             :elapsed="elapsedLabel"
             :today-words="dailyGoalPanel.todayWords.value"
             :daily-goal="dailyGoalPanel.goal.value"
+            :sensitive-enabled="sensitive.words.settings.value.enabled"
+            :sensitive-count="sensitive.count.value"
             @retry="autoSave.retry"
             @reload="reloadFromServer"
             @copy="copyConflictToNewDocument"
             @toggle-focus="toggleFocusMode"
             @toggle-typewriter="toggleTypewriterMode"
             @open-daily-goal="dailyGoalPanel.openCard"
+            @open-sensitive-words="sensitive.openDialog"
           />
         </template>
 
@@ -1441,6 +1449,12 @@ function sanitizeFilename(value: string): string {
       :initial-goal="dailyGoalPanel.goal.value"
       @save="dailyGoalPanel.saveGoal"
       @close="dailyGoalPanel.dialogOpen.value = false"
+    />
+
+    <WriterSensitiveWordsDialog
+      :open="sensitive.dialogOpen.value"
+      :controller="sensitive.words"
+      @close="sensitive.closeDialog"
     />
   </section>
 </template>
