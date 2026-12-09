@@ -11,6 +11,7 @@ defineProps<{
     | 'more'
     | 'trash'
     | 'folder-move'
+    | 'format'
 }>()
 </script>
 
@@ -75,6 +76,13 @@ defineProps<{
       <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2h7.3a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" />
       <path d="M11 12h4" />
       <path d="m13 10 2 2-2 2" />
+    </template>
+
+    <template v-else-if="name === 'format'">
+      <path d="M4 18 7.8 6l3.8 12" />
+      <path d="M5.4 14h4.8" />
+      <path d="M20 18v-5.2a2.6 2.6 0 0 0-5.2 0" />
+      <path d="M20 13.6h-2.4a2.2 2.2 0 1 0 0 4.4H20" />
     </template>
 
     <template v-else>

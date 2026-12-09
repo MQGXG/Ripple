@@ -114,6 +114,7 @@ vi.mock('@/services/settings', () => ({
   },
 }))
 
+import { useAppTitle } from '@/app/composables/useAppTitle'
 import WriterPage from '@/features/writer/pages/WriterPage.vue'
 
 const hiddenWork = {
@@ -239,7 +240,8 @@ describe('WriterPage P0 行为', () => {
 
     expect(listWriterWorks).toHaveBeenCalledWith(false, true)
     expect(replace).not.toHaveBeenCalledWith({ name: 'writer-desk' })
-    expect(wrapper.text()).toContain('隐藏作品')
+    // 作品名改由自绘标题栏展示，页面内不再重复渲染。
+    expect(useAppTitle().value).toBe('隐藏作品')
   })
 
   it('删除章节前先提交标题并落盘正文', async () => {

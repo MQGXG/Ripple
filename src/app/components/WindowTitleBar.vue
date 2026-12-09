@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import logoUrl from '@/assets/logo.svg'
+import { useAppTitle } from '@/app/composables/useAppTitle'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import { getCurrentWindow } from '@/platform/window'
 import WindowControlIcon from './WindowControlIcon.vue'
@@ -14,6 +15,7 @@ import WindowControlIcon from './WindowControlIcon.vue'
 const runtime = isTauriRuntime()
 const appWindow = runtime ? getCurrentWindow() : null
 const maximized = ref(false)
+const appTitle = useAppTitle()
 
 let unlistenResized: (() => void) | null = null
 
@@ -66,6 +68,13 @@ function close(): void {
   >
     <img :src="logoUrl" alt="" class="h-4 w-4 shrink-0 rounded-sm" draggable="false" />
     <span class="truncate text-[11px] font-medium tracking-wide text-ink/60">Ripple 观澜</span>
+
+    <!-- 当前页面标题（如写作页作品名）居中显示，空值时只保留左侧品牌。 -->
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span class="max-w-[40%] truncate text-[12px] font-medium tracking-wide text-ink/70">
+        {{ appTitle }}
+      </span>
+    </div>
 
     <div class="ml-auto flex h-full items-stretch">
       <button

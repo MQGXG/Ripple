@@ -20,9 +20,11 @@ vi.mock('@/features/reader/services/readerWindows', () => ({
 }))
 
 import WindowTitleBar from '@/app/components/WindowTitleBar.vue'
+import { useAppTitle } from '@/app/composables/useAppTitle'
 
 describe('WindowTitleBar', () => {
   beforeEach(() => {
+    useAppTitle().value = ''
     mocks.window.isMaximized.mockReset().mockResolvedValue(false)
     mocks.window.minimize.mockReset().mockResolvedValue(undefined)
     mocks.window.toggleMaximize.mockReset().mockResolvedValue(undefined)
@@ -69,6 +71,18 @@ describe('WindowTitleBar', () => {
     await flushPromises()
 
     expect(wrapper.find('[aria-label="最大化"]').exists()).toBe(true)
+  })
+
+  it('centers the current page title without blocking window drag', async () => {
+    useAppTitle().value = '长夜将明'
+    const wrapper = mount(WindowTitleBar)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('长夜将明')
+
+    const center = wrapper.get('header > div.absolute')
+    expect(center.classes()).toContain('pointer-events-none')
+    expect(center.get('span').classes()).toContain('truncate')
   })
 
   it('unsubscribes from resize events on unmount', async () => {

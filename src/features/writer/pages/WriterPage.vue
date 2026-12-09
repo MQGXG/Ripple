@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
+import { useAppTitle } from '@/app/composables/useAppTitle'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
@@ -68,6 +69,17 @@ const routeWorkId = route.params.workId
 const workId = typeof routeWorkId === 'string' ? routeWorkId : ''
 const workspace = useWriterWorkspace(workId)
 const workTitle = ref('')
+const appTitle = useAppTitle()
+
+// 作品名同时显示在自绘标题栏中央，离开写作页时由下方卸载逻辑清空。
+watch(
+  workTitle,
+  (value) => {
+    appTitle.value = value
+  },
+  { immediate: true },
+)
+
 const editor = ref<EditorAdapter | null>(null)
 const toolbarTick = ref(0)
 const editorKey = ref(0)
@@ -310,6 +322,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  // 仅清空本页写入的标题，避免切页时覆盖下一页已设置的值。
+  if (appTitle.value === workTitle.value) appTitle.value = ''
   window.removeEventListener('keydown', onWriterKeydown)
   document.removeEventListener('visibilitychange', writerSessionStats.onVisibilityChange)
   writerSessionStats.stop()
@@ -1075,177 +1089,278 @@ function sanitizeFilename(value: string): string {
 </script>
 
 <template>
-  <section class="flex h-full min-h-0" :class="{ 'writer-focus-mode': focusMode }">
-    <WriterSidebar
-      v-if="!focusMode && sidebarOpen"
-      :folders="workspace.folders.value"
-      :documents="workspace.documents.value"
-      :active-folder="workspace.activeFolder.value"
-      :show-trash="workspace.showTrash.value"
-      :active-document-id="workspace.activeDocument.value?.id ?? null"
-      :loading="workspace.loading.value"
-      :auto-locate="viewSettings.settings.value.autoLocateDocument"
-      :search-query="workspace.query.value"
-      @update:search-query="workspace.query.value = $event"
-      @select-folder="onSelectFolder"
-      @open-document="onOpenDocument"
-      @create-document="onCreateDocument"
-      @import-chapters="importChapters"
-      @export-chapters="onExportCurrentChapter"
-      @create-folder="workspace.createFolder"
-      @rename-folder="workspace.renameFolder"
-      @delete-folder="workspace.deleteFolder"
-      @restore-document="onRestoreDocument"
-      @purge-document="onPurgeDocument"
-      @reorder-documents="workspace.reorderDocumentList"
-      @export-document="onExportDocument"
-      @rename-document="onRenameDocument"
-      @merge-export-document="openMergeExport"
-      @history-document="openChapterHistory"
-      @delete-document="onDeleteDocument"
-      @set-trash="onSetTrash"
-    />
-
-    <main class="flex min-w-0 flex-1 flex-col bg-canvas">
-      <div v-if="workspace.error.value" class="px-6 pt-4">
-        <ErrorBanner :message="workspace.error.value" />
-      </div>
-      <div v-if="actionError" class="px-6 pt-4">
-        <ErrorBanner :message="actionError" />
-      </div>
-      <div v-if="actionNotice" class="px-6 pt-4">
-        <div class="rounded border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60">
-          {{ actionNotice }}
-        </div>
-      </div>
-
-      <div
-        v-if="!workspace.activeDocument.value && !focusMode"
-        class="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 text-xs"
-      >
-        <WriterNavButton icon="back" label="码字台" title="返回码字台" @click="goToDesk" />
-        <span class="px-1 text-ink/20">/</span>
-        <span class="truncate text-ink/60">{{ workTitle }}</span>
-        <span class="mx-1 h-5 w-px bg-line" />
+  <section class="flex h-full min-h-0 flex-col" :class="{ 'writer-focus-mode': focusMode }">
+    <!-- 顶部工具栏通栏：目录与正文从它下方开始。 -->
+    <WriterToolbar
+      v-if="!focusMode && workspace.activeDocument.value"
+      :editor="editor"
+      :tick="toolbarTick"
+      :suppress-format-bar="settingsOpen || workSearchOpen || findOpen || versionOpen"
+      @insert-image="insertImage"
+    >
+      <template #start>
+        <WriterNavButton
+          class="mr-1"
+          icon="back"
+          label="码字台"
+          title="返回码字台"
+          @click="goToDesk"
+        />
         <WriterNavButton icon="toc" label="目录" title="显示 / 隐藏目录" @click="toggleSidebar" />
+        <span class="mx-1 h-5 w-px shrink-0 bg-line" />
+      </template>
+
+      <template #end>
+        <WriterNavButton
+          icon="folder-move"
+          :label="`移到${activeFolderName}`"
+          :title="`移动到分组（当前：${activeFolderName}）`"
+          @click="folderPickerOpen = true"
+        />
+
+        <span class="mx-1 h-5 w-px bg-line" />
+
+        <WriterNavButton
+          icon="search"
+          label="搜索"
+          title="全文搜索"
+          :active="workSearchOpen"
+          @click="toggleWorkSearch"
+        />
+        <WriterNavButton
+          icon="find"
+          label="查找"
+          title="查找替换"
+          :active="findOpen"
+          @click="toggleFindReplace"
+        />
+        <WriterNavButton
+          icon="history"
+          label="章节历史"
+          title="章节历史"
+          @click="toggleVersions"
+        />
+        <WriterNavButton
+          icon="font"
+          label="字体"
+          title="字体设置"
+          :active="settingsOpen && settingsTab === 'font'"
+          @click="openSettings('font')"
+        />
+        <WriterNavButton icon="tidy" label="排版" title="一键排版" @click="tidyParagraphs" />
         <WriterNavButton
           icon="more"
           label="更多"
           title="更多写作设置"
+          :active="settingsOpen && settingsTab !== 'font'"
           @click="openSettings('display')"
         />
-      </div>
+        <WriterNavButton
+          icon="trash"
+          label="删除"
+          title="删除当前章节"
+          danger
+          @click="deleteCurrentDocument"
+        />
+      </template>
+    </WriterToolbar>
 
-      <template v-if="workspace.activeDocument.value">
-        <WriterToolbar
-          v-if="!focusMode"
-          :editor="editor"
-          :tick="toolbarTick"
-          @insert-image="insertImage"
-        >
-          <template #start>
-            <WriterNavButton
-              class="mr-1"
-              icon="back"
-              label="码字台"
-              title="返回码字台"
-              @click="goToDesk"
-            />
-            <WriterNavButton
-              icon="toc"
-              label="目录"
-              title="显示 / 隐藏目录"
-              @click="toggleSidebar"
-            />
-            <span
-              class="ml-1 max-w-40 truncate text-[11px] font-medium text-ink/70"
-              :title="workTitle"
+    <!-- 没有打开章节时保留同高的简化顶栏，书名显示在窗口标题栏。 -->
+    <div
+      v-else-if="!focusMode"
+      class="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-canvas px-3 text-xs"
+    >
+      <WriterNavButton icon="back" label="码字台" title="返回码字台" @click="goToDesk" />
+      <span class="mx-1 h-5 w-px bg-line" />
+      <WriterNavButton icon="toc" label="目录" title="显示 / 隐藏目录" @click="toggleSidebar" />
+      <WriterNavButton
+        icon="more"
+        label="更多"
+        title="更多写作设置"
+        @click="openSettings('display')"
+      />
+    </div>
+
+    <div class="flex min-h-0 flex-1">
+      <WriterSidebar
+        v-if="!focusMode && sidebarOpen"
+        :folders="workspace.folders.value"
+        :documents="workspace.documents.value"
+        :active-folder="workspace.activeFolder.value"
+        :show-trash="workspace.showTrash.value"
+        :active-document-id="workspace.activeDocument.value?.id ?? null"
+        :loading="workspace.loading.value"
+        :auto-locate="viewSettings.settings.value.autoLocateDocument"
+        :search-query="workspace.query.value"
+        @update:search-query="workspace.query.value = $event"
+        @select-folder="onSelectFolder"
+        @open-document="onOpenDocument"
+        @create-document="onCreateDocument"
+        @import-chapters="importChapters"
+        @export-chapters="onExportCurrentChapter"
+        @create-folder="workspace.createFolder"
+        @rename-folder="workspace.renameFolder"
+        @delete-folder="workspace.deleteFolder"
+        @restore-document="onRestoreDocument"
+        @purge-document="onPurgeDocument"
+        @reorder-documents="workspace.reorderDocumentList"
+        @export-document="onExportDocument"
+        @rename-document="onRenameDocument"
+        @merge-export-document="openMergeExport"
+        @history-document="openChapterHistory"
+        @delete-document="onDeleteDocument"
+        @set-trash="onSetTrash"
+      />
+
+      <main class="flex min-w-0 flex-1 flex-col bg-canvas">
+        <div v-if="workspace.error.value" class="px-6 pt-4">
+          <ErrorBanner :message="workspace.error.value" />
+        </div>
+        <div v-if="actionError" class="px-6 pt-4">
+          <ErrorBanner :message="actionError" />
+        </div>
+        <div v-if="actionNotice" class="px-6 pt-4">
+          <div class="rounded border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60">
+            {{ actionNotice }}
+          </div>
+        </div>
+
+        <template v-if="workspace.activeDocument.value">
+          <div class="relative flex min-h-0 flex-1">
+            <WriterEditor
+              :key="editorKey"
+              :content="workspace.activeDocument.value.contentJson"
+              :typography-style="typography.style.value"
+              :typewriter="typewriterMode"
+              :ruled-lines="typography.typography.value.ruledLines"
+              :rule-style="typography.typography.value.ruleStyle"
+              @ready="onEditorReady"
+              @update="onEditorUpdate"
+              @selection-change="toolbarTick += 1"
+              @blur="onEditorBlur"
             >
-              {{ workTitle }}
-            </span>
-            <span class="mx-1 h-5 w-px shrink-0 bg-line" />
-          </template>
+              <template #header>
+                <input
+                  v-model="title"
+                  type="text"
+                  class="writer-chapter-title"
+                  placeholder="无标题文档"
+                  @input="onTitleInput"
+                  @keydown.enter.prevent="commitTitle"
+                  @blur="commitTitle"
+                />
+              </template>
+            </WriterEditor>
 
-          <template #end>
-            <WriterNavButton
-              icon="folder-move"
-              :label="`移到${activeFolderName}`"
-              :title="`移动到分组（当前：${activeFolderName}）`"
-              @click="folderPickerOpen = true"
+            <WriterSettingsPanel
+              v-if="settingsOpen && !focusMode"
+              :tab="settingsTab"
+              :view="viewSettings.settings.value"
+              :typography="typography.typography.value"
+              :fonts="writerFonts.fonts.value"
+              :fonts-loading="writerFonts.loading.value"
+              :fonts-error="writerFonts.error.value"
+              :typewriter-mode="typewriterMode"
+              :focus-mode="focusMode"
+              @update:tab="settingsTab = $event"
+              @update:view="viewSettings.update"
+              @update:typography="typography.update"
+              @import-font="importFont"
+              @delete-font="deleteFont"
+              @toggle-typewriter="toggleTypewriterMode"
+              @toggle-focus="toggleFocusMode"
+              @reset="typography.reset"
+              @close="settingsOpen = false"
             />
 
-            <span class="mx-1 h-5 w-px bg-line" />
+            <ChapterHistoryDialog
+              :open="versionOpen && !focusMode"
+              :document-id="historyDocument?.id ?? null"
+              :versions="versions"
+              :loading="versionsLoading"
+              :selected-version="selectedVersion"
+              :detail="versionDetail"
+              :detail-loading="versionDetailLoading"
+              :current-text="historyCurrentText"
+              :restoring="versionRestoring"
+              :error="versionError"
+              @close="versionOpen = false"
+              @refresh="loadVersions"
+              @create="createManualVersion"
+              @select="selectVersion"
+              @restore="restoreVersion"
+            />
 
-            <WriterNavButton
-              icon="search"
-              label="搜索"
-              title="全文搜索"
-              :active="workSearchOpen"
-              @click="toggleWorkSearch"
+            <WorkSearchPanel
+              :open="workSearchOpen && !focusMode"
+              :work-id="workId"
+              :active-document-id="documentId"
+              @close="workSearchOpen = false"
+              @open-document="openWorkSearchResult"
             />
-            <WriterNavButton
-              icon="find"
-              label="查找"
-              title="查找替换"
-              :active="findOpen"
-              @click="toggleFindReplace"
-            />
-            <WriterNavButton
-              icon="history"
-              label="章节历史"
-              title="章节历史"
-              @click="toggleVersions"
-            />
-            <WriterNavButton
-              icon="font"
-              label="字体"
-              title="字体设置"
-              :active="settingsOpen && settingsTab === 'font'"
-              @click="openSettings('font')"
-            />
-            <WriterNavButton icon="tidy" label="排版" title="一键排版" @click="tidyParagraphs" />
-            <WriterNavButton
-              icon="more"
-              label="更多"
-              title="更多写作设置"
-              :active="settingsOpen && settingsTab !== 'font'"
-              @click="openSettings('display')"
-            />
-            <WriterNavButton
-              icon="trash"
-              label="删除"
-              title="删除当前章节"
-              danger
-              @click="deleteCurrentDocument"
-            />
-          </template>
-        </WriterToolbar>
 
-        <div class="relative flex min-h-0 flex-1">
-          <WriterEditor
-            :key="editorKey"
-            :content="workspace.activeDocument.value.contentJson"
-            :typography-style="typography.style.value"
-            :typewriter="typewriterMode"
-            :ruled-lines="typography.typography.value.ruledLines"
-            :rule-style="typography.typography.value.ruleStyle"
-            @ready="onEditorReady"
-            @update="onEditorUpdate"
-            @selection-change="toolbarTick += 1"
-            @blur="onEditorBlur"
-          >
-            <template #header>
-              <input
-                v-model="title"
-                type="text"
-                class="writer-chapter-title"
-                placeholder="无标题文档"
-                @input="onTitleInput"
-                @keydown.enter.prevent="commitTitle"
-                @blur="commitTitle"
-              />
-            </template>
-          </WriterEditor>
+            <FindReplacePanel
+              :open="findOpen && !focusMode"
+              :editor="editor"
+              @close="findOpen = false"
+            />
+
+            <TextPromptDialog
+              :open="renameDialogOpen"
+              title="重命名章节"
+              :initial-value="renameInitialTitle"
+              placeholder="章节标题"
+              @confirm="submitRename"
+              @close="closeRenameDialog"
+            />
+          </div>
+
+          <WriterStatusBar
+            v-if="!viewSettings.settings.value.hideStatusBar"
+            :word-count="liveWordCount"
+            :total-word-count="totalWordCount"
+            :save-status="autoSave.status.value"
+            :save-label="autoSave.statusLabel.value"
+            :error-message="autoSave.saveError.value?.message"
+            :conflict-revision="autoSave.conflictRevision.value"
+            :focus-mode="focusMode"
+            :typewriter-mode="typewriterMode"
+            :show-time="viewSettings.settings.value.showSystemTime"
+            :current-time="currentTimeLabel"
+            :show-speed="viewSettings.settings.value.showWordSpeed"
+            :typed-words="typedWords"
+            :speed="wordSpeed"
+            :elapsed="elapsedLabel"
+            @retry="autoSave.retry"
+            @reload="reloadFromServer"
+            @copy="copyConflictToNewDocument"
+            @toggle-focus="toggleFocusMode"
+            @toggle-typewriter="toggleTypewriterMode"
+          />
+        </template>
+
+        <div v-else class="flex min-h-0 flex-1">
+          <div class="flex flex-1 flex-col items-center justify-center px-8 text-center">
+            <svg
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              class="h-16 w-16 text-ink/10"
+              aria-hidden="true"
+            >
+              <rect x="12" y="6" width="24" height="36" rx="2" />
+              <path d="M18 16h12M18 22h12M18 28h8" />
+            </svg>
+            <p class="mt-4 text-sm text-ink/35">请新建或选择目录中的章节进行编辑</p>
+            <button
+              type="button"
+              class="mt-3 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
+              @click="onCreateDocument"
+            >
+              新建章节
+            </button>
+          </div>
 
           <WriterSettingsPanel
             v-if="settingsOpen && !focusMode"
@@ -1267,118 +1382,9 @@ function sanitizeFilename(value: string): string {
             @reset="typography.reset"
             @close="settingsOpen = false"
           />
-
-          <ChapterHistoryDialog
-            :open="versionOpen && !focusMode"
-            :document-id="historyDocument?.id ?? null"
-            :versions="versions"
-            :loading="versionsLoading"
-            :selected-version="selectedVersion"
-            :detail="versionDetail"
-            :detail-loading="versionDetailLoading"
-            :current-text="historyCurrentText"
-            :restoring="versionRestoring"
-            :error="versionError"
-            @close="versionOpen = false"
-            @refresh="loadVersions"
-            @create="createManualVersion"
-            @select="selectVersion"
-            @restore="restoreVersion"
-          />
-
-          <WorkSearchPanel
-            :open="workSearchOpen && !focusMode"
-            :work-id="workId"
-            :active-document-id="documentId"
-            @close="workSearchOpen = false"
-            @open-document="openWorkSearchResult"
-          />
-
-          <FindReplacePanel
-            :open="findOpen && !focusMode"
-            :editor="editor"
-            @close="findOpen = false"
-          />
-
-          <TextPromptDialog
-            :open="renameDialogOpen"
-            title="重命名章节"
-            :initial-value="renameInitialTitle"
-            placeholder="章节标题"
-            @confirm="submitRename"
-            @close="closeRenameDialog"
-          />
         </div>
-
-        <WriterStatusBar
-          v-if="!viewSettings.settings.value.hideStatusBar"
-          :word-count="liveWordCount"
-          :total-word-count="totalWordCount"
-          :save-status="autoSave.status.value"
-          :save-label="autoSave.statusLabel.value"
-          :error-message="autoSave.saveError.value?.message"
-          :conflict-revision="autoSave.conflictRevision.value"
-          :focus-mode="focusMode"
-          :typewriter-mode="typewriterMode"
-          :show-time="viewSettings.settings.value.showSystemTime"
-          :current-time="currentTimeLabel"
-          :show-speed="viewSettings.settings.value.showWordSpeed"
-          :typed-words="typedWords"
-          :speed="wordSpeed"
-          :elapsed="elapsedLabel"
-          @retry="autoSave.retry"
-          @reload="reloadFromServer"
-          @copy="copyConflictToNewDocument"
-          @toggle-focus="toggleFocusMode"
-          @toggle-typewriter="toggleTypewriterMode"
-        />
-      </template>
-
-      <div v-else class="flex min-h-0 flex-1">
-        <div class="flex flex-1 flex-col items-center justify-center px-8 text-center">
-          <svg
-            viewBox="0 0 48 48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.2"
-            class="h-16 w-16 text-ink/10"
-            aria-hidden="true"
-          >
-            <rect x="12" y="6" width="24" height="36" rx="2" />
-            <path d="M18 16h12M18 22h12M18 28h8" />
-          </svg>
-          <p class="mt-4 text-sm text-ink/35">请新建或选择目录中的章节进行编辑</p>
-          <button
-            type="button"
-            class="mt-3 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
-            @click="onCreateDocument"
-          >
-            新建章节
-          </button>
-        </div>
-
-        <WriterSettingsPanel
-          v-if="settingsOpen && !focusMode"
-          :tab="settingsTab"
-          :view="viewSettings.settings.value"
-          :typography="typography.typography.value"
-          :fonts="writerFonts.fonts.value"
-          :fonts-loading="writerFonts.loading.value"
-          :fonts-error="writerFonts.error.value"
-          :typewriter-mode="typewriterMode"
-          :focus-mode="focusMode"
-          @update:tab="settingsTab = $event"
-          @update:view="viewSettings.update"
-          @update:typography="typography.update"
-          @import-font="importFont"
-          @delete-font="deleteFont"
-          @toggle-typewriter="toggleTypewriterMode"
-          @toggle-focus="toggleFocusMode"
-          @reset="typography.reset"
-          @close="settingsOpen = false"
-        />
-      </div>
-    </main>
+      </main>
+    </div>
 
     <ChapterExportDialog
       :open="chapterExportOpen"

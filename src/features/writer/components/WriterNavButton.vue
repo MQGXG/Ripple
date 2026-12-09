@@ -3,7 +3,18 @@ import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 
 withDefaults(
   defineProps<{
-    icon: 'back' | 'toc' | 'search' | 'find' | 'history' | 'font' | 'tidy' | 'more' | 'trash' | 'folder-move'
+    icon:
+      | 'back'
+      | 'toc'
+      | 'search'
+      | 'find'
+      | 'history'
+      | 'font'
+      | 'tidy'
+      | 'more'
+      | 'trash'
+      | 'folder-move'
+      | 'format'
     label: string
     title?: string
     active?: boolean
