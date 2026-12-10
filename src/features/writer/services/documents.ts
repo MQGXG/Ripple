@@ -24,6 +24,8 @@ export interface DocumentListFilter {
   /** 省略表示全部；null 表示未分组；字符串表示指定文件夹。 */
   folderId?: string | null
   status?: DocumentListStatus
+  /** 回收站范围：chapter 只看章节，outline 只看大纲；省略时活动列表为章节、回收站为全部。 */
+  scope?: 'chapter' | 'outline'
   query?: string
   limit?: number
 }
@@ -49,6 +51,7 @@ export async function listDocuments(
   const input: Record<string, unknown> = {
     workId: filter.workId,
     status: filter.status,
+    scope: filter.scope,
     query: filter.query,
     limit: filter.limit,
   }

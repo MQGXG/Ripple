@@ -112,7 +112,7 @@
 
 `work_id` 指向 `writer_works`；章节与卷必须属于同一作品。旧数据在 `0010_writer_works.sql` 中归入默认作品「我的作品」。
 
-`outline_kind` 由 `0025_outline_documents.sql` 增加，取值 `work / volume / chapter / idea / other`，`NULL` 表示普通章节；「角色设定」不写入该列，由 `writer_characters.profile_document_id` 关联，并在大纲列表中优先显示为 `character`。章节视图、章节容量校验、全书字数与作品统计只按 `outline_kind IS NULL` 判断，角色绑定不改变章节归属；回收站仍列出全部文档。
+`outline_kind` 由 `0025_outline_documents.sql` 增加，取值 `work / volume / chapter / idea / other`，`NULL` 表示普通章节；「角色设定」不写入该列，由 `writer_characters.profile_document_id` 关联，并在大纲列表中优先显示为 `character`。章节视图、章节容量校验、全书字数与作品统计只按 `outline_kind IS NULL` 判断，角色绑定不改变章节归属；回收站按 `documents_list.scope` 分区：章节回收站只看 `outline_kind IS NULL`，大纲回收站只看 `outline_kind IS NOT NULL`，省略 `scope` 的旧调用仍返回全部文档。
 
 `revision` 用于自动保存的乐观锁：每次成功保存递增，旧版本写入被拒绝。保存时 `content_json`、`content_text`、`word_count`、`revision`、`updated_at` 必须在同一事务内更新。
 

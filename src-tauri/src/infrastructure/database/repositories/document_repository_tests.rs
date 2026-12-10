@@ -72,6 +72,7 @@ async fn creates_lists_and_filters_documents() {
             DocumentFolderFilter::All,
             DocumentStatus::Active,
             None,
+            None,
             10,
         )
         .await
@@ -83,6 +84,7 @@ async fn creates_lists_and_filters_documents() {
             None,
             DocumentFolderFilter::Ungrouped,
             DocumentStatus::Active,
+            None,
             None,
             10,
         )
@@ -97,6 +99,7 @@ async fn creates_lists_and_filters_documents() {
             DocumentFolderFilter::Folder("folder-1"),
             DocumentStatus::Active,
             None,
+            None,
             10,
         )
         .await
@@ -108,6 +111,7 @@ async fn creates_lists_and_filters_documents() {
             None,
             DocumentFolderFilter::All,
             DocumentStatus::Active,
+            None,
             Some("另一"),
             10,
         )
@@ -191,6 +195,7 @@ async fn renames_moves_soft_deletes_restores_and_hard_deletes() {
             None,
             DocumentFolderFilter::All,
             DocumentStatus::Deleted,
+            None,
             None,
             10,
         )

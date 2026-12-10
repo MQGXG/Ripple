@@ -1,25 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { listDocuments, listDocumentTree, listDocumentFolders, reorderDocuments } = vi.hoisted(
-  () => ({
-    listDocuments: vi.fn(),
-    listDocumentTree: vi.fn(),
-    listDocumentFolders: vi.fn(),
-    reorderDocuments: vi.fn(),
-  }),
-)
+const { listDocumentTree, listDocumentFolders, reorderDocuments } = vi.hoisted(() => ({
+  listDocumentTree: vi.fn(),
+  listDocumentFolders: vi.fn(),
+  reorderDocuments: vi.fn(),
+}))
 
 vi.mock('@/features/writer/services/documents', () => ({
   createDocument: vi.fn(),
   deleteDocument: vi.fn(),
   getDocument: vi.fn(),
-  listDocuments,
   listDocumentTree,
   moveDocument: vi.fn(),
-  purgeDocument: vi.fn(),
   renameDocument: vi.fn(),
   reorderDocuments,
-  restoreDocument: vi.fn(),
 }))
 
 vi.mock('@/features/writer/services/documentFolders', () => ({
@@ -70,7 +64,6 @@ function detail(id: string, title: string): DocumentDetail {
 
 async function setupWorkspace() {
   listDocumentTree.mockResolvedValue([treeItem('a', 0), treeItem('b', 1), treeItem('c', 2)])
-  listDocuments.mockResolvedValue([])
   listDocumentFolders.mockResolvedValue([])
 
   const workspace = useWriterWorkspace('work-1')
@@ -81,7 +74,6 @@ async function setupWorkspace() {
 
 describe('useWriterWorkspace 章节排序', () => {
   beforeEach(() => {
-    listDocuments.mockReset()
     listDocumentTree.mockReset()
     listDocumentFolders.mockReset()
     reorderDocuments.mockReset()
@@ -134,7 +126,6 @@ describe('useWriterWorkspace 章节排序', () => {
 
 describe('useWriterWorkspace 长目录与搜索', () => {
   beforeEach(() => {
-    listDocuments.mockReset()
     listDocumentTree.mockReset()
     listDocumentFolders.mockReset()
     reorderDocuments.mockReset()
@@ -142,7 +133,6 @@ describe('useWriterWorkspace 长目录与搜索', () => {
 
   it('活动章节使用轻量目录，按文件夹过滤', async () => {
     listDocumentTree.mockResolvedValue([treeItem('a', 0, 'folder-1'), treeItem('b', 1, 'folder-2')])
-    listDocuments.mockResolvedValue([])
     listDocumentFolders.mockResolvedValue([])
 
     const workspace = useWriterWorkspace('work-1')
@@ -169,21 +159,5 @@ describe('useWriterWorkspace 长目录与搜索', () => {
     await workspace.reorderDocumentList(['a', 'b', 'c'])
 
     expect(reorderDocuments).not.toHaveBeenCalled()
-  })
-
-  it('回收站仍使用删除列表', async () => {
-    listDocumentTree.mockResolvedValue([])
-    listDocuments.mockResolvedValue([summary('deleted-1', 0)])
-    listDocumentFolders.mockResolvedValue([])
-
-    const workspace = useWriterWorkspace('work-1')
-    await workspace.setTrash(true)
-
-    expect(listDocuments).toHaveBeenCalledWith({
-      workId: 'work-1',
-      status: 'deleted',
-      limit: 500,
-    })
-    expect(workspace.documents.value.map((document) => document.id)).toEqual(['deleted-1'])
   })
 })

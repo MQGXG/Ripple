@@ -26,25 +26,21 @@ const emit = defineEmits<{
   changed: []
   openProfileDocument: [documentId: string]
   openDocument: [documentId: string]
+  openTrash: []
 }>()
 
 const {
   groups,
-  deleted,
   characters,
   query,
-  showTrash,
   loading,
   error,
   sections,
   load,
   loadAppearances,
   appearanceOf,
-  setTrash,
   patch,
   remove,
-  restore,
-  purge,
   createGroup,
   renameGroup,
   removeGroup,
@@ -281,10 +277,9 @@ async function confirmRemove(character: CharacterSummary) {
   emit('changed')
 }
 
-async function confirmPurge(character: CharacterSummary) {
-  if (!window.confirm(`彻底删除「${character.name}」？此操作不可恢复。`)) return
-  await run(() => purge(character.id))
-  emit('changed')
+function openTrash() {
+  menuOpen.value = false
+  emit('openTrash')
 }
 
 function openAppearances(character: CharacterSummary) {
@@ -375,27 +370,12 @@ function promptRenameGroup(group: CharacterGroup) {
   groupDialog.value = { mode: 'rename', group }
 }
 
-async function toggleTrash() {
-  menuOpen.value = false
-  await run(() => setTrash(!showTrash.value))
-}
-
-async function restoreCharacter(character: CharacterSummary) {
-  await run(() => restore(character.id))
-  emit('changed')
-}
-
 async function run(action: () => Promise<unknown>) {
   try {
     await action()
   } catch (cause) {
     error.value = toIpcError(cause)
   }
-}
-
-function groupName(groupId: string | null): string {
-  if (!groupId) return '未分组'
-  return groups.value.find((group) => group.id === groupId)?.name ?? '未分组'
 }
 
 function onDragStart(event: DragEvent, character: CharacterSummary) {
@@ -483,11 +463,10 @@ function onGroupDragEnd() {
 }
 
 async function openCharacter(id: string) {
-  if (showTrash.value) await run(() => setTrash(false))
   await openEdit(id)
 }
 
-defineExpose({ openCharacter })
+defineExpose({ openCharacter, reload: load })
 </script>
 
 <template>
@@ -548,9 +527,9 @@ defineExpose({ openCharacter })
         <button
           type="button"
           class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="toggleTrash"
+          @click="openTrash"
         >
-          {{ showTrash ? '返回角色' : '回收站' }}
+          回收站
         </button>
       </div>
     </div>
@@ -564,38 +543,6 @@ defineExpose({ openCharacter })
 
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       <div v-if="loading" class="px-1 py-4 text-xs text-ink/40">正在加载角色…</div>
-
-      <template v-else-if="showTrash">
-        <div v-if="deleted.length === 0" class="px-1 py-4 text-xs text-ink/40">
-          角色回收站为空。
-        </div>
-        <ul v-else class="space-y-1">
-          <li
-            v-for="character in deleted"
-            :key="character.id"
-            class="rounded-md border border-line bg-surface px-2.5 py-2"
-          >
-            <div class="truncate text-[13px] font-medium text-ink">{{ character.name }}</div>
-            <div class="mt-0.5 text-[10px] text-ink/35">{{ groupName(character.groupId) }}</div>
-            <div class="mt-1.5 flex gap-1">
-              <button
-                type="button"
-                class="rounded px-2 py-0.5 text-xs text-accent transition hover:bg-surface-muted"
-                @click="restoreCharacter(character)"
-              >
-                恢复
-              </button>
-              <button
-                type="button"
-                class="rounded px-2 py-0.5 text-xs text-danger transition hover:bg-danger-soft"
-                @click="confirmPurge(character)"
-              >
-                彻底删除
-              </button>
-            </div>
-          </li>
-        </ul>
-      </template>
 
       <template v-else>
         <div

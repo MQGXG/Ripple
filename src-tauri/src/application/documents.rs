@@ -6,8 +6,8 @@ use uuid::Uuid;
 
 use crate::application::document_versions::DocumentVersionService;
 use crate::domain::document::{
-    count_words, document_text, Document, DocumentStatus, DocumentSummary, DocumentTreeItem,
-    DocumentVersion, OutlineDocument, EMPTY_DOCUMENT_JSON,
+    count_words, document_text, Document, DocumentScope, DocumentStatus, DocumentSummary,
+    DocumentTreeItem, DocumentVersion, OutlineDocument, EMPTY_DOCUMENT_JSON,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
@@ -33,6 +33,8 @@ pub struct ListDocumentsInput {
     pub work_id: Option<String>,
     pub folder_id: Option<Option<String>>,
     pub status: Option<String>,
+    /// `chapter` 只看章节，`outline` 只看大纲；省略时活动列表为章节、回收站为全部。
+    pub scope: Option<String>,
     pub query: Option<String>,
     pub limit: Option<u32>,
 }
@@ -83,6 +85,7 @@ impl<'a> DocumentService<'a> {
         let work_id = normalize_optional_id(input.work_id, "作品 ID")?;
         let folder = normalize_folder_filter(input.folder_id)?;
         let status = parse_status(input.status.as_deref())?;
+        let scope = parse_scope(input.scope.as_deref())?;
         let query_text = normalize_query(input.query)?;
         let limit = clamp_limit(input.limit);
 
@@ -91,6 +94,7 @@ impl<'a> DocumentService<'a> {
                 work_id.as_deref(),
                 folder.as_filter(),
                 status,
+                scope,
                 query_text.as_deref(),
                 limit,
             )
@@ -594,6 +598,15 @@ fn parse_status(status: Option<&str>) -> Result<DocumentStatus, AppError> {
         None | Some("active") => Ok(DocumentStatus::Active),
         Some("deleted") => Ok(DocumentStatus::Deleted),
         Some(_) => Err(invalid("文档状态非法")),
+    }
+}
+
+fn parse_scope(scope: Option<&str>) -> Result<Option<DocumentScope>, AppError> {
+    match scope.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok(None),
+        Some("chapter") => Ok(Some(DocumentScope::Chapter)),
+        Some("outline") => Ok(Some(DocumentScope::Outline)),
+        Some(_) => Err(invalid("文档范围非法")),
     }
 }
 

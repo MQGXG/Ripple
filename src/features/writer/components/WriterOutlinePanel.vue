@@ -19,6 +19,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openDocument: [id: string]
+  /** 打开统一回收站并预选「大纲」类型。 */
+  openTrash: []
   changed: []
   /** 大纲被删除；外层负责清理已打开的同名文档。 */
   deleted: [id: string]
@@ -98,6 +100,11 @@ async function load() {
   }
 }
 
+/** 回收站统一由外层浮层承载，这里只请求打开并预选「大纲」。 */
+function openTrash() {
+  emit('openTrash')
+}
+
 /** 侧栏「＋」入口：打开新建大纲弹窗。 */
 function openCreate() {
   createError.value = null
@@ -154,7 +161,7 @@ function categoryLabel(category: OutlineCategory): string {
 const menu = useContextMenu()
 const menuItem = ref<OutlineDocument | null>(null)
 
-/** 列表右键菜单：目前提供删除，删除后可在章节回收站恢复。 */
+/** 列表右键菜单：目前提供删除，删除后进入大纲回收站。 */
 function openItemMenu(event: MouseEvent, item: OutlineDocument) {
   menuItem.value = item
   menu.openAt(event, [{ id: 'delete', label: '删除大纲', danger: true }])
@@ -166,7 +173,7 @@ async function onMenuSelect(id: string) {
   menuItem.value = null
 
   if (id !== 'delete' || !target) return
-  if (!window.confirm(`删除大纲「${target.title}」？删除后可在回收站恢复。`)) return
+  if (!window.confirm(`删除大纲「${target.title}」？删除后可在「回收站 → 大纲」恢复。`)) return
 
   try {
     await deleteDocument(target.id)
@@ -184,7 +191,7 @@ defineExpose({ openCreate, reload: load })
 <template>
   <div class="flex h-full flex-col">
     <!-- 分类筛选：全部 / 作品 / 分卷 / 章节 / 灵感 / 角色设定 / 其他 -->
-    <div class="flex shrink-0 flex-wrap gap-1 border-b border-line px-2 py-2">
+    <div class="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2 py-2">
       <button
         v-for="option in FILTERS"
         :key="option.value"
@@ -199,6 +206,14 @@ defineExpose({ openCreate, reload: load })
       >
         {{ option.label }}
         <span class="text-ink/30">{{ counts[option.value] }}</span>
+      </button>
+      <button
+        type="button"
+        class="ml-auto rounded px-2 py-0.5 text-[11px] text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+        title="打开大纲回收站"
+        @click="openTrash"
+      >
+        回收站
       </button>
     </div>
 

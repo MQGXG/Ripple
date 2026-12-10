@@ -7,11 +7,9 @@ import {
   listCharacterAppearanceOverview,
   listCharacterGroups,
   listCharacters,
-  purgeCharacter,
   renameCharacterGroup,
   reorderCharacterGroups,
   reorderCharacters,
-  restoreCharacter,
 } from '@/features/writer/services/characters'
 import { toIpcError, type IpcError } from '@/services/ipc/invoke'
 import type {
@@ -27,15 +25,13 @@ export interface CharacterSection {
   characters: CharacterSummary[]
 }
 
-/** 角色面板状态：列表、分组、回收站与本地同步。 */
+/** 角色面板状态：列表、分组与本地同步。 */
 export function useWriterCharacters(workId: string) {
   const groups = ref<CharacterGroup[]>([])
   const characters = ref<CharacterSummary[]>([])
-  const deleted = ref<CharacterSummary[]>([])
   /** 出场统计（按角色 ID 索引）。仅包含已有命中记录的角色，未命中视为 0 次。 */
   const appearances = ref<Record<string, CharacterAppearanceOverview>>({})
   const query = ref('')
-  const showTrash = ref(false)
   const loading = ref(false)
   const error = ref<IpcError | null>(null)
 
@@ -92,19 +88,6 @@ export function useWriterCharacters(workId: string) {
     }
   }
 
-  async function loadTrash(): Promise<void> {
-    loading.value = true
-    error.value = null
-
-    try {
-      deleted.value = await listCharacters(workId, 'deleted')
-    } catch (cause) {
-      error.value = toIpcError(cause)
-    } finally {
-      loading.value = false
-    }
-  }
-
   /**
    * 读取整部作品的出场统计。
    * 统计只是列表辅助信息，失败时降级为空表，不覆盖角色列表错误提示。
@@ -129,20 +112,6 @@ export function useWriterCharacters(workId: string) {
         totalCount: 0,
       }
     )
-  }
-
-  async function setTrash(value: boolean): Promise<void> {
-    showTrash.value = value
-    if (value) {
-      await loadTrash()
-    } else {
-      await load()
-    }
-  }
-
-  async function reload(): Promise<void> {
-    if (showTrash.value) await loadTrash()
-    else await load()
   }
 
   function patch(detail: CharacterDetail): void {
@@ -239,46 +208,17 @@ export function useWriterCharacters(workId: string) {
     }
   }
 
-  async function restore(id: string): Promise<void> {
-    error.value = null
-
-    try {
-      await restoreCharacter(id)
-      await reload()
-    } catch (cause) {
-      error.value = toIpcError(cause)
-      throw cause
-    }
-  }
-
-  async function purge(id: string): Promise<void> {
-    error.value = null
-
-    try {
-      await purgeCharacter(id)
-      await reload()
-    } catch (cause) {
-      error.value = toIpcError(cause)
-      throw cause
-    }
-  }
-
   return {
     groups,
     characters,
-    deleted,
     appearances,
     query,
-    showTrash,
     loading,
     error,
     sections,
     load,
-    loadTrash,
     loadAppearances,
     appearanceOf,
-    setTrash,
-    reload,
     patch,
     removeLocal,
     createGroup,
@@ -287,8 +227,6 @@ export function useWriterCharacters(workId: string) {
     moveGroupOrder,
     moveCharacterOrder,
     remove,
-    restore,
-    purge,
   }
 }
 

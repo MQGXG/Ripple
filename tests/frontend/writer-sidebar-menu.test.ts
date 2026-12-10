@@ -33,14 +33,13 @@ function summary(id: string, title: string): DocumentSummary {
 
 const documents = [summary('doc-1', '第一章'), summary('doc-2', '第二章')]
 
-function mountSidebar(showTrash = false) {
+function mountSidebar() {
   return mount(WriterSidebar, {
     attachTo: document.body,
     props: {
       folders: [],
       documents,
       activeFolder: 'all',
-      showTrash,
       activeDocumentId: null,
       loading: false,
       searchQuery: '',
@@ -128,13 +127,16 @@ describe('WriterSidebar 章节右键菜单', () => {
     wrapper.unmount()
   })
 
-  it('回收站内不打开章节菜单', async () => {
-    const wrapper = mountSidebar(true)
-    await wrapper
-      .findAll('[data-document-id]')[0]!
-      .trigger('contextmenu', { clientX: 20, clientY: 20 })
+  it('更多菜单的回收站入口请求外层打开浮层', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.get('[aria-label="更多"]').trigger('click')
+    const trash = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '回收站',
+    )
+    expect(trash).toBeDefined()
+    trash!.click()
 
-    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    expect(wrapper.emitted('openTrash')).toHaveLength(1)
     wrapper.unmount()
   })
 
@@ -213,7 +215,6 @@ describe('WriterSidebar 章节右键菜单', () => {
         folders: [],
         documents,
         activeFolder: 'all',
-        showTrash: false,
         activeDocumentId: null,
         loading: false,
         searchQuery: '',
@@ -243,7 +244,6 @@ describe('WriterSidebar 章节右键菜单', () => {
         folders: [],
         documents,
         activeFolder: 'all',
-        showTrash: false,
         activeDocumentId: null,
         loading: false,
         searchQuery: '',

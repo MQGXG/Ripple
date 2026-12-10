@@ -13,7 +13,7 @@ export interface PreparedChapterExport {
 
 /**
  * 读取章节并生成导出内容。
- * 文件名与路径由页面负责，便于先提示 Markdown 降级 warning 再选择保存位置。
+ * 文件名与路径由写作页的 `useChapterExport` 负责，便于先提示 Markdown 降级 warning 再选择保存位置。
  */
 export async function prepareChapterExport(
   documentId: string,

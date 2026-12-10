@@ -337,6 +337,9 @@ pub struct ListDocumentsInputDto {
     pub folder_id: Option<Option<String>>,
     #[serde(default)]
     pub status: Option<String>,
+    /// `chapter` 只看章节，`outline` 只看大纲；省略时活动列表为章节、回收站为全部。
+    #[serde(default)]
+    pub scope: Option<String>,
     #[serde(default)]
     pub query: Option<String>,
     #[serde(default)]

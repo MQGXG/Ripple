@@ -2,7 +2,7 @@ use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 
 use crate::domain::document::{
-    Document, DocumentStatus, DocumentSummary, DocumentTreeItem, OutlineDocument,
+    Document, DocumentScope, DocumentStatus, DocumentSummary, DocumentTreeItem, OutlineDocument,
 };
 use crate::error::AppError;
 
@@ -162,6 +162,7 @@ impl<'a> DocumentRepository<'a> {
         work_id: Option<&str>,
         folder: DocumentFolderFilter<'_>,
         status: DocumentStatus,
+        scope: Option<DocumentScope>,
         query_text: Option<&str>,
         limit: i64,
     ) -> Result<Vec<DocumentSummary>, AppError> {
@@ -174,10 +175,25 @@ impl<'a> DocumentRepository<'a> {
 
         match status {
             DocumentStatus::Active => {
-                sql.push_str(" AND deleted_at IS NULL AND");
-                sql.push_str(CHAPTER_ONLY);
+                sql.push_str(" AND deleted_at IS NULL");
+                // 活动列表默认只看章节；显式要求大纲时反过来。
+                match scope {
+                    Some(DocumentScope::Outline) => sql.push_str(" AND outline_kind IS NOT NULL"),
+                    Some(DocumentScope::Chapter) | None => {
+                        sql.push_str(" AND");
+                        sql.push_str(CHAPTER_ONLY);
+                    }
+                }
             }
-            DocumentStatus::Deleted => sql.push_str(" AND deleted_at IS NOT NULL"),
+            DocumentStatus::Deleted => {
+                sql.push_str(" AND deleted_at IS NOT NULL");
+                // 回收站按模块分区；省略 scope 时保留旧行为，返回全部文档。
+                match scope {
+                    Some(DocumentScope::Chapter) => sql.push_str(" AND outline_kind IS NULL"),
+                    Some(DocumentScope::Outline) => sql.push_str(" AND outline_kind IS NOT NULL"),
+                    None => {}
+                }
+            }
         }
 
         match folder {

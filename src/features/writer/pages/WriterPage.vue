@@ -24,11 +24,13 @@ import WriterSensitiveWordsDialog from '@/features/writer/components/WriterSensi
 import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
+import WriterTrashDialog from '@/features/writer/components/WriterTrashDialog.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
 import { useWriterCharacterHighlights } from '@/features/writer/composables/useWriterCharacterHighlights'
 import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriterSensitiveCheck'
+import { useWriterTrash } from '@/features/writer/composables/useWriterTrash'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
 import { useWriterSessionStats } from '@/features/writer/composables/useWriterSessionStats'
@@ -44,12 +46,8 @@ import {
 } from '@/features/writer/services/documents'
 import { snapshotDocument } from '@/features/writer/services/documentSnapshots'
 import { loadChapterSnapshotPreferences } from '@/features/settings/services/backupPreferences'
+import { useChapterExport } from '@/features/writer/composables/useChapterExport'
 import { useMergeExport } from '@/features/writer/composables/useMergeExport'
-import {
-  prepareChapterExport,
-  writeChapterExport,
-  type ChapterExportFormat,
-} from '@/features/writer/services/chapterExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
 import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
@@ -61,7 +59,7 @@ import {
 } from '@/features/writer/services/documentVersions'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 import { countWords, documentTextFromJson } from '@/features/writer/services/wordCount'
-import { open, save } from '@/platform/dialog'
+import { open } from '@/platform/dialog'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import type {
@@ -109,10 +107,6 @@ const versionRestoring = ref(false)
 const versionError = ref<string | null>(null)
 let versionRequestId = 0
 let wordPreviewTimer: ReturnType<typeof setTimeout> | null = null
-const chapterExportOpen = ref(false)
-const chapterExportTarget = ref<DocumentSummary | null>(null)
-const chapterExportSaving = ref(false)
-const chapterExportError = ref<string | null>(null)
 const {
   open: mergeExportOpen,
   chapters: mergeExportChapters,
@@ -137,7 +131,10 @@ const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const sidebarTab = ref<'chapters' | 'outline' | 'characters'>('chapters')
-const characterPanel = ref<{ openCharacter: (id: string) => Promise<void> } | null>(null)
+const characterPanel = ref<{
+  openCharacter: (id: string) => Promise<void>
+  reload: () => Promise<void>
+} | null>(null)
 const outlinePanel = ref<{ openCreate: () => void; reload: () => Promise<void> } | null>(null)
 const typewriterMode = ref(false)
 const folderPickerOpen = ref(false)
@@ -242,6 +239,23 @@ const autoSave = useWriterAutoSave({
       totalWordCount.value += document.wordCount - previousWordCount
     }
   },
+})
+
+const {
+  open: chapterExportOpen,
+  target: chapterExportTarget,
+  saving: chapterExportSaving,
+  error: chapterExportError,
+  openExport,
+  close: closeChapterExport,
+  confirm: confirmChapterExport,
+} = useChapterExport({
+  activeDocument: () => workspace.activeDocument.value,
+  ensureSaved: () => ensureSavedBeforeChange(),
+  commitTitle: () => commitTitle(),
+  flushBody: () => autoSave.flush(),
+  isBodyDirty: () => autoSave.isDirty.value,
+  sanitizeFilename: (value) => sanitizeFilename(value),
 })
 
 watch(
@@ -418,7 +432,7 @@ function syncActiveDocument() {
 }
 
 /**
- * 切换文档/文件夹/回收站/新建前先落盘。
+ * 切换文档/文件夹/新建或打开回收站前先落盘。
  * 保存失败时让用户明确选择：继续会丢失未保存内容，取消则留在当前文档。
  */
 async function ensureSavedBeforeChange(): Promise<boolean> {
@@ -438,11 +452,26 @@ async function onSelectFolder(scope: FolderScope) {
   await workspace.selectFolder(scope)
 }
 
-async function onSetTrash(value: boolean) {
-  if (value === workspace.showTrash.value) return
-  if (!(await ensureSavedBeforeChange())) return
-  await workspace.setTrash(value)
-}
+const {
+  open: trashOpen,
+  scope: trashScope,
+  openTrash,
+  close: closeTrash,
+  onChanged: onTrashChanged,
+} = useWriterTrash({
+  beforeOpen: ensureSavedBeforeChange,
+  onRefresh: (scope) => {
+    if (scope === 'character') {
+      void characterPanel.value?.reload()
+      void characterHighlights.load()
+    } else if (scope === 'outline') {
+      void outlinePanel.value?.reload()
+    } else {
+      void workspace.refresh()
+      void refreshTotalWords()
+    }
+  },
+})
 
 async function onOpenDocument(id: string) {
   if (!(await ensureSavedBeforeChange())) return
@@ -456,18 +485,6 @@ async function onCreateDocument() {
 const onOutlineDeleted = (id: string) => {
   if (workspace.activeDocument.value?.id === id) workspace.activeDocument.value = null
   void outlinePanel.value?.reload()
-}
-
-async function onRestoreDocument(id: string) {
-  if (!(await ensureSavedBeforeChange())) return
-  await workspace.restoreDocumentById(id)
-  await refreshTotalWords()
-}
-
-async function onPurgeDocument(id: string) {
-  if (!(await ensureSavedBeforeChange())) return
-  await workspace.purgeDocumentById(id)
-  await refreshTotalWords()
 }
 
 function onEditorReady(adapter: EditorAdapter) {
@@ -994,74 +1011,13 @@ async function deleteCurrentDocument() {
 
 /** 右键菜单：导出任意章节；当前章节先落盘，避免导出旧内容。 */
 async function onExportDocument(document: DocumentSummary) {
-  if (workspace.activeDocument.value?.id === document.id) {
-    if (!(await ensureSavedBeforeChange())) return
-  }
-
-  chapterExportTarget.value = document
-  chapterExportError.value = null
-  chapterExportOpen.value = true
+  await openExport(document)
 }
 
 /** 顶部导出：打开多选章节合并导出，默认选中当前章节。 */
 async function onExportCurrentChapter() {
   const document = workspace.activeDocument.value
   if (document) await openMergeExport(document)
-}
-
-function closeChapterExport() {
-  if (chapterExportSaving.value) return
-  chapterExportOpen.value = false
-}
-
-async function confirmChapterExport(payload: { filename: string; format: ChapterExportFormat }) {
-  const target = chapterExportTarget.value
-  if (!target || chapterExportSaving.value) return
-
-  chapterExportError.value = null
-  chapterExportSaving.value = true
-
-  try {
-    if (workspace.activeDocument.value?.id === target.id) {
-      if (!(await commitTitle())) {
-        chapterExportError.value = '标题尚未保存成功，已取消导出。'
-        return
-      }
-
-      await autoSave.flush()
-
-      if (autoSave.isDirty.value) {
-        chapterExportError.value = '正文尚未保存成功，已取消导出。'
-        return
-      }
-    }
-
-    const prepared = await prepareChapterExport(target.id, payload.format)
-
-    if (prepared.warnings.length > 0) {
-      const confirmed = window.confirm(
-        `导出前请注意：\n\n${prepared.warnings.join('\n')}\n\n继续导出？`,
-      )
-      if (!confirmed) return
-    }
-
-    const isMarkdown = payload.format === 'md'
-    const path = await save({
-      defaultPath: `${sanitizeFilename(payload.filename)}${isMarkdown ? '.md' : '.txt'}`,
-      filters: isMarkdown
-        ? [{ name: 'Markdown', extensions: ['md'] }]
-        : [{ name: '文本文件', extensions: ['txt'] }],
-    })
-
-    if (!path) return
-
-    await writeChapterExport(path, payload.format, prepared.content)
-    chapterExportOpen.value = false
-  } catch (cause) {
-    chapterExportError.value = toIpcError(cause).message
-  } finally {
-    chapterExportSaving.value = false
-  }
 }
 
 /** 右键菜单：按 ID 重命名，当前章节先提交标题。 */
@@ -1220,7 +1176,6 @@ function sanitizeFilename(value: string): string {
         :folders="workspace.folders.value"
         :documents="workspace.documents.value"
         :active-folder="workspace.activeFolder.value"
-        :show-trash="workspace.showTrash.value"
         :active-document-id="workspace.activeDocument.value?.id ?? null"
         :loading="workspace.loading.value"
         :auto-locate="viewSettings.settings.value.autoLocateDocument"
@@ -1237,18 +1192,16 @@ function sanitizeFilename(value: string): string {
         @create-folder="workspace.createFolder"
         @rename-folder="workspace.renameFolder"
         @delete-folder="workspace.deleteFolder"
-        @restore-document="onRestoreDocument"
-        @purge-document="onPurgeDocument"
+        @open-trash="openTrash('chapter')"
         @reorder-documents="workspace.reorderDocumentList"
         @export-document="onExportDocument"
         @rename-document="onRenameDocument"
         @merge-export-document="openMergeExport"
         @history-document="openChapterHistory"
         @delete-document="onDeleteDocument"
-        @set-trash="onSetTrash"
       >
         <template #outline>
-          <WriterOutlinePanel ref="outlinePanel" :work-id="workId" :active-document-id="workspace.activeDocument.value?.id ?? null" @open-document="onOpenDocument" @deleted="onOutlineDeleted" />
+          <WriterOutlinePanel ref="outlinePanel" :work-id="workId" :active-document-id="workspace.activeDocument.value?.id ?? null" @open-document="onOpenDocument" @open-trash="openTrash('outline')" @deleted="onOutlineDeleted" />
         </template>
         <template #characters>
           <WriterCharacterPanel
@@ -1257,6 +1210,7 @@ function sanitizeFilename(value: string): string {
             @changed="characterHighlights.load(); workspace.loadDocuments()"
             @open-profile-document="onOpenDocument"
             @open-document="onOpenDocument"
+            @open-trash="openTrash('character')"
           />
         </template>
       </WriterSidebar>
@@ -1440,6 +1394,14 @@ function sanitizeFilename(value: string): string {
         </div>
       </main>
     </div>
+
+    <WriterTrashDialog
+      :open="trashOpen"
+      :work-id="workId"
+      :initial-scope="trashScope"
+      @close="closeTrash"
+      @changed="onTrashChanged"
+    />
 
     <ChapterExportDialog
       :open="chapterExportOpen"

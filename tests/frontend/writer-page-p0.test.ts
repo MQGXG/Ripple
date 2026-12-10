@@ -176,7 +176,7 @@ const WriterSidebarStub = defineComponent({
   props: {
     documents: { type: Array, default: () => [] },
   },
-  emits: ['open-document', 'select-folder', 'set-trash', 'history-document'],
+  emits: ['open-document', 'select-folder', 'open-trash', 'history-document'],
   template: '<div />',
 })
 

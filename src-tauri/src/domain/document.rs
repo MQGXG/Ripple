@@ -83,6 +83,13 @@ pub enum DocumentStatus {
     Deleted,
 }
 
+/// 文档在列表中的归属范围：章节（`outline_kind IS NULL`）或大纲（`outline_kind IS NOT NULL`）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocumentScope {
+    Chapter,
+    Outline,
+}
+
 #[derive(Debug, Clone)]
 pub struct DocumentVersion {
     pub id: String,

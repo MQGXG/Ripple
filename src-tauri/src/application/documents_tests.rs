@@ -69,6 +69,7 @@ async fn creates_lists_updates_and_auto_snapshots() {
             work_id: None,
             folder_id: Some(Some(folder.id.clone())),
             status: None,
+            scope: None,
             query: None,
             limit: Some(10),
         })
@@ -82,6 +83,7 @@ async fn creates_lists_updates_and_auto_snapshots() {
             work_id: None,
             folder_id: None,
             status: None,
+            scope: None,
             query: Some("第一".to_string()),
             limit: Some(10),
         })
@@ -196,6 +198,7 @@ async fn moves_renames_deletes_restores_and_purges_document() {
             work_id: None,
             folder_id: None,
             status: None,
+            scope: None,
             query: None,
             limit: Some(10),
         })
@@ -207,6 +210,7 @@ async fn moves_renames_deletes_restores_and_purges_document() {
             work_id: None,
             folder_id: None,
             status: Some("deleted".to_string()),
+            scope: None,
             query: None,
             limit: Some(10),
         })
@@ -282,6 +286,7 @@ async fn appends_and_reorders_documents_within_work() {
             work_id: Some("work-1".to_string()),
             folder_id: None,
             status: None,
+            scope: None,
             query: None,
             limit: Some(10),
         })
@@ -305,6 +310,7 @@ async fn appends_and_reorders_documents_within_work() {
             work_id: Some("work-1".to_string()),
             folder_id: None,
             status: None,
+            scope: None,
             query: None,
             limit: Some(10),
         })
@@ -534,6 +540,7 @@ async fn outline_documents_are_separated_from_chapters() {
             work_id: Some(work_id.clone()),
             folder_id: None,
             status: Some("active".to_string()),
+            scope: None,
             query: None,
             limit: Some(20),
         })
@@ -561,5 +568,106 @@ async fn outline_documents_are_separated_from_chapters() {
         )
         .await
         .expect_err("invalid kind");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+}
+
+#[tokio::test]
+async fn recycle_bin_lists_are_scoped_by_chapter_and_outline() {
+    let pool = test_pool().await;
+    let service = DocumentService::new(&pool);
+
+    let chapter = service
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("第一章".to_string()),
+            folder_id: None,
+            content_json: None,
+        })
+        .await
+        .expect("chapter");
+    let outline = service
+        .create_with_outline_kind(
+            CreateDocumentInput {
+                work_id: None,
+                title: Some("作品大纲".to_string()),
+                folder_id: None,
+                content_json: None,
+            },
+            Some("work".to_string()),
+        )
+        .await
+        .expect("outline");
+
+    service.delete(&chapter.id).await.expect("delete chapter");
+    service.delete(&outline.id).await.expect("delete outline");
+
+    let chapters = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("deleted".to_string()),
+            scope: Some("chapter".to_string()),
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("chapter trash");
+    assert_eq!(chapters.len(), 1);
+    assert_eq!(chapters[0].id, chapter.id);
+
+    let outlines = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("deleted".to_string()),
+            scope: Some("outline".to_string()),
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("outline trash");
+    assert_eq!(outlines.len(), 1);
+    assert_eq!(outlines[0].id, outline.id);
+
+    // 省略 scope 时保留旧行为：回收站返回全部文档。
+    let all = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("deleted".to_string()),
+            scope: None,
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("all trash");
+    assert_eq!(all.len(), 2);
+
+    // 活动列表不会把大纲当成章节。
+    let active = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("active".to_string()),
+            scope: Some("chapter".to_string()),
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("active");
+    assert!(active.is_empty());
+
+    // 非法 scope 直接拒绝。
+    let error = service
+        .list(ListDocumentsInput {
+            work_id: None,
+            folder_id: None,
+            status: Some("deleted".to_string()),
+            scope: Some("all".to_string()),
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect_err("invalid scope");
     assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
 }

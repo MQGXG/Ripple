@@ -33,13 +33,12 @@ function summary(id: string, sortOrder: number): DocumentSummary {
 
 const documents = [summary('a', 0), summary('b', 1), summary('c', 2)]
 
-function mountSidebar(showTrash = false) {
+function mountSidebar() {
   return mount(WriterSidebar, {
     props: {
       folders: [],
       documents,
       activeFolder: 'all',
-      showTrash,
       activeDocumentId: null,
       loading: false,
       searchQuery: '',
@@ -69,16 +68,5 @@ describe('WriterSidebar 拖拽排序', () => {
 
     expect(wrapper.emitted('reorderDocuments')?.[0]).toEqual([['b', 'c', 'a']])
     expect(rows[0].attributes('draggable')).toBe('true')
-  })
-
-  it('回收站内禁用拖拽', async () => {
-    const wrapper = mountSidebar(true)
-    const rows = wrapper.findAll('[data-document-id]')
-
-    await rows[0].trigger('dragstart', { dataTransfer: dataTransfer() })
-    await rows[1].trigger('drop')
-
-    expect(wrapper.emitted('reorderDocuments')).toBeUndefined()
-    expect(rows[0].attributes('draggable')).toBe('false')
   })
 })

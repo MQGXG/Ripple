@@ -40,7 +40,6 @@ function mountSidebar(searchQuery = '') {
       folders: [],
       documents,
       activeFolder: 'all',
-      showTrash: false,
       activeDocumentId: null,
       loading: false,
       searchQuery,

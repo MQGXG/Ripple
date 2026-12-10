@@ -51,14 +51,15 @@
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
 - `ReaderPage.vue` 当前 **1400 行**，低于 1500 行阈值，仍有约 100 行缓冲；`check:structure` 无提示。后续若继续加阅读器功能，建议先抽出 locator 桥接。
 - 写作目录已按 `documents.sort_order` 稳定排序，并支持侧栏拖拽重排（`documents_reorder`）；作品导出复用同一顺序。排序字段由 `0014_document_sort_order.sql` 增加并回填。
-- 活动章节目录已改用 `documents_tree` 轻量接口，侧栏虚拟滚动 + 本地搜索，单作品上限 10000 章；回收站仍使用 `documents_list` 单次 500 条。
+- 活动章节目录已改用 `documents_tree` 轻量接口，侧栏虚拟滚动 + 本地搜索，单作品上限 10000 章；统一回收站浮层通过 `documents_list` 按章节 / 大纲分别请求，每类单次最多 500 条。
 - 版本历史已支持全文预览、与当前正文的行级对比与安全恢复；恢复前会自动保存当前正文快照。仍缺版本全文搜索与容量超限的自动清理。
 - 写作前端测试已补 `WriterPage` P0 组件测试，覆盖隐藏作品进入、删除前提交标题与 flush；`WriterDeskPage`、导入流程与 E2E 仍缺组件 / 集成测试。
 - 备份恢复已实现完整 ZIP + 清单 + SHA-256 + 重启恢复；自动备份只在应用打开时运行且为全量复制，章节级 `.txt + .json` 快照已实现但尚无单章恢复 UI，也未做加密/增量。
 - 全局搜索已实现 FTS5 trigram + 触发器；1–2 个字符回退 LIKE。备忘录已由 `0018_memos_fts.sql` 接入 `search_memos`，标签、知识卡片与阅读标注尚未索引；正文每次保存会触发 FTS 重索引，长章节需关注写入成本。
 - 备忘录（W1-D）已实现独立表、瀑布流页面、弹窗富文本工具栏（不含图片）、单条 Markdown / TXT 导出、单文件导入、全局搜索与页面组件测试；仍缺端到端（E2E）覆盖，回收站与自动保存的组件级断言也仅覆盖主路径。
 - 角色（W1-E）已实现独立表、分组、标签、FTS、侧栏面板、档案增强（一句话简介 / 别名识别开关 / 属性 / 设定章节绑定 / 高亮色）、写作编辑器正文高亮、按章节出场统计与 2D 角色关系图；角色卡片展示高亮色点、标签胶囊（最多两个，其余折叠为 `+N`）与「出场 N 次 · 涉及 N 章」，单击打开只读详情 `WriterCharacterDetailDialog`（头像与出场概况、一句话简介、分组、别名识别、标签、属性、设定大纲、高亮色，以及出场记录 / 角色关系联动），详情内「编辑角色」才进入表单、保存后回到详情，右键菜单与 `＋` 新建仍直接编辑；已支持右键菜单（编辑 / 打开设定大纲 / 出场记录 / 删除），出场记录可点击跳转对应章节，角色档案可在绑定已保存后直接打开设定大纲，绑定选择器支持搜索与状态提示，编辑弹窗的分组改为独立选择弹窗并支持原地新建分组；关系称谓已升级为双向（A 对 B / B 对 A），关系卡片展示双向称谓与描述，图上称谓贴近被称呼的一方。仍缺伏笔联动、角色卡片导出、3D 关系 / 脑图与 E2E，拖拽排序的失败回滚仅有 service / composable 级覆盖。
-- 大纲（W3 第一期）已实现：`documents.outline_kind` 承载作品 / 分卷 / 章节 / 灵感 / 其他分类，「角色设定」由角色绑定的大纲文档自动汇总；侧栏「大纲」标签提供分类筛选、计数、字数与更新时间，新建时选择标题与分类并直接进入编辑；章节与大纲是两个独立集合，章节视图只按 `outline_kind IS NULL` 判断，绑定角色不会改变章节归属，大纲文档不计入全书字数与作品统计，回收站仍保留。树形大纲、脑图与剧本结构尚未实现。
+- 大纲（W3 第一期）已实现：`documents.outline_kind` 承载作品 / 分卷 / 章节 / 灵感 / 其他分类，「角色设定」由角色绑定的大纲文档自动汇总；侧栏「大纲」标签提供分类筛选、计数、字数与更新时间，新建时选择标题与分类并直接进入编辑；大纲删除后进入统一回收站浮层的「大纲」分区，可恢复或彻底删除，章节回收站不再混入大纲；章节与大纲是两个独立集合，章节视图只按 `outline_kind IS NULL` 判断，绑定角色不会改变章节归属，大纲文档不计入全书字数与作品统计。树形大纲、脑图与剧本结构尚未实现。
+- 章节 / 大纲 / 角色回收站已统一为写作页浮层 `WriterTrashDialog`：侧栏「⋯ → 回收站」、大纲面板右上角「回收站」、角色面板「更多 → 回收站」都打开同一浮层并预选类型；浮层按「章节 / 大纲 / 角色」分区显示计数，支持恢复与二次确认彻底删除，恢复后只刷新对应模块。原有的章节侧栏回收站视图、大纲面板内回收站与角色面板内回收站已移除。
 - 剧本模式与大纲树 / 脑图尚未实现；树形与剧本结构方向记录在 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议），第一期分类大纲的实现依据见 [ADR 0011](ADR/0011-outline-documents.md)。角色与伏笔继续按 `work_id` 共用，不建剧本专用副本。
 
 ## 5. 验证基线
@@ -72,7 +73,11 @@
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
 - 构建告警：`ReaderPage`、`documentMarkdown`、`pdf.worker` 产物超过 500 kB，仅告警，不阻塞构建。
 
-2026-12-10 W3 大纲删除入口验证：`WriterOutlinePanel` 增加列表右键菜单，当前提供「删除大纲」，确认后调用 `documents_delete` 软删除并在章节回收站可恢复；删除后刷新列表，若删除的是当前打开文档则由 `WriterPage` 清空编辑器，避免自动保存写回已删除记录。前端新增右键删除用例，大纲面板共 4 个用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 581 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`。
+2026-12-10 W3 统一回收站验证：新增写作页浮层 `WriterTrashDialog`，侧栏「⋯ → 回收站」、大纲面板「回收站」、角色面板「更多 → 回收站」共用同一浮层并按入口预选「章节 / 大纲 / 角色」页签；浮层按分区并行加载并显示计数，恢复 / 彻底删除后只刷新对应模块并通知外层。移除章节侧栏回收站视图、大纲面板内回收站与角色面板内回收站，`useWriterWorkspace` / `useWriterCharacters` 中相关状态与接口一并删除。`WriterPage` 的回收站开关与刷新编排抽到 `useWriterTrash`，单章导出抽到 `useChapterExport`，页面降至 1462 行，`check:structure` 恢复只剩既有的 `application/characters.rs` 提示。新增 `writer-trash-dialog`、`writer-chapter-export-composable` 用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（108 文件 / 591 用例）、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（254 用例）。
+
+2026-12-10 W3 回收站分区验证：`documents_list` 新增 `scope`（`chapter` / `outline`），`DocumentRepository::list` 按范围追加 `outline_kind` 条件；章节回收站固定传 `scope=chapter`，只列章节；大纲面板新增独立「回收站」，通过 `scope=outline` 加载并提供恢复 / 彻底删除。省略 `scope` 的旧调用仍返回全部文档，保持兼容；此前「大纲删除后到章节回收站恢复」的行为已被本条替换。Rust 新增 `recycle_bin_lists_are_scoped_by_chapter_and_outline`；前端大纲面板新增回收站用例（共 5 个），工作区回收站断言补充 `scope`。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 582 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（254 用例）。
+
+2026-12-10 W3 大纲删除入口验证：`WriterOutlinePanel` 增加列表右键菜单，当前提供「删除大纲」，确认后调用 `documents_delete` 软删除，当时从章节回收站恢复（后续改为独立大纲回收站，见上一条）；删除后刷新列表，若删除的是当前打开文档则由 `WriterPage` 清空编辑器，避免自动保存写回已删除记录。前端新增右键删除用例，大纲面板共 4 个用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 581 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`。
 
 2026-12-10 W3 章节与大纲解耦修正：章节视图（目录 / 列表 / 容量 / 全书字数 / 作品统计）改为只按 `outline_kind IS NULL` 判断，角色绑定不再影响章节归属；`documents_outline_list` 只返回 `outline_kind` 非空的文档，绑定只把条目归为 `character`。角色档案的设定大纲选择器改读大纲文档并标注分类，「新建角色设定大纲」创建 `outline_kind = other` 的大纲文档；旧数据中绑定到章节的角色保留绑定，但界面提示该章节已不再是设定文档，需改选或新建大纲文档。Rust 测试调整为验证旧章节绑定不影响章节列表、大纲只收大纲文档；前端新增「新建角色设定大纲会创建大纲文档并绑定」用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 580 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（253 用例）。
 

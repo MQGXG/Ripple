@@ -346,6 +346,7 @@ mod tests {
                 crate::infrastructure::database::repositories::document_repository::DocumentFolderFilter::All,
                 crate::domain::document::DocumentStatus::Active,
                 None,
+                None,
                 10,
             )
             .await

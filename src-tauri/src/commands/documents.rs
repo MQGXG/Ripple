@@ -34,6 +34,7 @@ pub async fn documents_list(
             work_id: input.work_id,
             folder_id: input.folder_id,
             status: input.status,
+            scope: input.scope,
             query: input.query,
             limit: input.limit,
         })

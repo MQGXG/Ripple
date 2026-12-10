@@ -5,12 +5,9 @@ import {
   deleteDocument,
   getDocument,
   listDocumentTree,
-  listDocuments,
   moveDocument,
-  purgeDocument,
   renameDocument,
   reorderDocuments,
-  restoreDocument,
 } from '@/features/writer/services/documents'
 import {
   createDocumentFolder,
@@ -28,7 +25,6 @@ export function useWriterWorkspace(workId: string) {
   const allDocuments = ref<DocumentSummary[]>([])
   const query = ref('')
   const activeFolder = ref<FolderScope>('all')
-  const showTrash = ref(false)
   const activeDocument = ref<DocumentDetail | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -67,27 +63,14 @@ export function useWriterWorkspace(workId: string) {
     }
   }
 
-  /** 回收站仍用分页列表；活动章节使用轻量目录，避免长作品被 200/500 截断。 */
+  /** 活动章节使用轻量目录，避免长作品被 200/500 截断；回收站改由统一浮层加载。 */
   async function loadVisibleDocuments(): Promise<DocumentSummary[]> {
-    if (showTrash.value) {
-      return listDocuments({ workId, status: 'deleted', limit: 500 })
-    }
-
     const tree = await listDocumentTree(workId)
     return filterByFolder(tree.map(treeItemToSummary), activeFolder.value)
   }
 
   async function selectFolder(scope: FolderScope) {
     activeFolder.value = scope
-    showTrash.value = false
-    activeDocument.value = null
-    query.value = ''
-    await loadDocuments()
-  }
-
-  async function setTrash(value: boolean) {
-    if (showTrash.value === value) return
-    showTrash.value = value
     activeDocument.value = null
     query.value = ''
     await loadDocuments()
@@ -184,7 +167,7 @@ export function useWriterWorkspace(workId: string) {
 
   /** 侧栏拖拽后先乐观更新，失败再恢复原顺序。 */
   async function reorderDocumentList(orderedIds: string[]) {
-    if (showTrash.value || query.value.trim()) return
+    if (query.value.trim()) return
 
     const previous = allDocuments.value
     const byId = new Map(previous.map((document) => [document.id, document]))
@@ -219,27 +202,6 @@ export function useWriterWorkspace(workId: string) {
     } catch (cause) {
       error.value = toIpcError(cause).message
       return false
-    }
-  }
-
-  async function restoreDocumentById(id: string) {
-    try {
-      activeDocument.value = await restoreDocument(id)
-      showTrash.value = false
-      query.value = ''
-      await refresh()
-    } catch (cause) {
-      error.value = toIpcError(cause).message
-    }
-  }
-
-  async function purgeDocumentById(id: string) {
-    try {
-      await purgeDocument(id)
-      if (activeDocument.value?.id === id) activeDocument.value = null
-      await loadDocuments()
-    } catch (cause) {
-      error.value = toIpcError(cause).message
     }
   }
 
@@ -289,14 +251,12 @@ export function useWriterWorkspace(workId: string) {
     documents,
     query,
     activeFolder,
-    showTrash,
     activeDocument,
     loading,
     error,
     refresh,
     loadDocuments,
     selectFolder,
-    setTrash,
     openDocument,
     openDocumentInWork,
     createNewDocument,
@@ -307,8 +267,6 @@ export function useWriterWorkspace(workId: string) {
     reorderDocumentList,
     deleteActiveDocument,
     deleteDocumentById,
-    restoreDocumentById,
-    purgeDocumentById,
     createFolder,
     renameFolder,
     deleteFolder,

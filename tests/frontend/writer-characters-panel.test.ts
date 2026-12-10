@@ -9,8 +9,6 @@ const {
   createCharacter,
   updateCharacter,
   deleteCharacter,
-  restoreCharacter,
-  purgeCharacter,
   createCharacterGroup,
   renameCharacterGroup,
   deleteCharacterGroup,
@@ -30,8 +28,6 @@ const {
   createCharacter: vi.fn(),
   updateCharacter: vi.fn(),
   deleteCharacter: vi.fn(),
-  restoreCharacter: vi.fn(),
-  purgeCharacter: vi.fn(),
   createCharacterGroup: vi.fn(),
   renameCharacterGroup: vi.fn(),
   deleteCharacterGroup: vi.fn(),
@@ -58,8 +54,6 @@ vi.mock('@/features/writer/services/characters', () => ({
   createCharacter,
   updateCharacter,
   deleteCharacter,
-  restoreCharacter,
-  purgeCharacter,
   createCharacterGroup,
   renameCharacterGroup,
   deleteCharacterGroup,
@@ -212,8 +206,6 @@ describe('WriterCharacterPanel 角色面板', () => {
     )
     updateCharacter.mockReset()
     deleteCharacter.mockReset().mockResolvedValue(undefined)
-    restoreCharacter.mockReset().mockResolvedValue(detail('c1', '林砚'))
-    purgeCharacter.mockReset().mockResolvedValue(undefined)
     createCharacterGroup.mockReset()
     renameCharacterGroup.mockReset()
     deleteCharacterGroup.mockReset()
@@ -413,22 +405,12 @@ describe('WriterCharacterPanel 角色面板', () => {
     wrapper.unmount()
   })
 
-  it('回收站可以恢复角色', async () => {
-    listCharacters.mockImplementation(async (_workId: string, status: string) =>
-      status === 'deleted' ? [character('c1', '林砚', { deletedAt: '2026-01-02T00:00:00Z' })] : [],
-    )
-
+  it('回收站入口请求外层打开统一浮层', async () => {
     const wrapper = await mountPanel()
     await wrapper.get('[aria-label="更多"]').trigger('click')
     await clickButtonByText(wrapper, '回收站').trigger('click')
-    await flushPromises()
 
-    expect(wrapper.text()).toContain('林砚')
-
-    await clickButtonByText(wrapper, '恢复').trigger('click')
-    await flushPromises()
-
-    expect(restoreCharacter).toHaveBeenCalledWith('c1')
+    expect(wrapper.emitted('openTrash')).toHaveLength(1)
 
     wrapper.unmount()
   })

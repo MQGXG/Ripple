@@ -13,7 +13,6 @@ const props = defineProps<{
   folders: DocumentFolder[]
   documents: DocumentSummary[]
   activeFolder: FolderScope
-  showTrash: boolean
   activeDocumentId: string | null
   loading: boolean
   autoLocate?: boolean
@@ -23,7 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   selectFolder: [scope: FolderScope]
-  setTrash: [value: boolean]
+  openTrash: []
   openDocument: [id: string]
   createDocument: []
   createOutline: []
@@ -32,8 +31,6 @@ const emit = defineEmits<{
   createFolder: [name: string, parentId: string | null]
   renameFolder: [id: string, name: string]
   deleteFolder: [id: string]
-  restoreDocument: [id: string]
-  purgeDocument: [id: string]
   reorderDocuments: [orderedIds: string[]]
   exportDocument: [document: DocumentSummary]
   renameDocument: [document: DocumentSummary]
@@ -44,11 +41,9 @@ const emit = defineEmits<{
   'update:tab': [value: 'chapters' | 'outline' | 'characters']
 }>()
 
-const effectiveTab = computed(() => (props.showTrash ? 'chapters' : props.tab))
-
 function tabClass(tab: 'chapters' | 'outline' | 'characters' | 'foreshadows'): string {
   if (tab === 'foreshadows') return 'cursor-not-allowed border-transparent text-ink/25'
-  return effectiveTab.value === tab
+  return props.tab === tab
     ? 'border-accent text-ink'
     : 'border-transparent text-ink/55 hover:text-ink'
 }
@@ -95,7 +90,6 @@ const chapterMenuItems: ContextMenuItem[] = [
 ]
 
 const DOC_ROW_HEIGHT = 56
-const TRASH_ROW_HEIGHT = 76
 const OVERSCAN = 6
 
 const listViewport = ref<HTMLElement | null>(null)
@@ -108,21 +102,20 @@ const searchText = computed({
   set: (value: string) => emit('update:searchQuery', value),
 })
 const searchActive = computed(() => props.searchQuery.trim().length > 0)
-const rowHeight = computed(() => (props.showTrash ? TRASH_ROW_HEIGHT : DOC_ROW_HEIGHT))
-const totalHeight = computed(() => props.documents.length * rowHeight.value)
+const totalHeight = computed(() => props.documents.length * DOC_ROW_HEIGHT)
 
 /** 只渲染视口附近的章节，长作品不再一次性生成上千个 DOM 节点。 */
 const visibleDocuments = computed(() => {
   const height = viewportHeight.value || 600
-  const start = Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - OVERSCAN)
+  const start = Math.max(0, Math.floor(scrollTop.value / DOC_ROW_HEIGHT) - OVERSCAN)
   const end = Math.min(
     props.documents.length,
-    Math.ceil((scrollTop.value + height) / rowHeight.value) + OVERSCAN,
+    Math.ceil((scrollTop.value + height) / DOC_ROW_HEIGHT) + OVERSCAN,
   )
 
   return props.documents.slice(start, end).map((document, index) => ({
     document,
-    top: (start + index) * rowHeight.value,
+    top: (start + index) * DOC_ROW_HEIGHT,
   }))
 })
 
@@ -131,7 +124,7 @@ const dragSort = useDragSort<DocumentSummary>({
   getId: (document) => document.id,
   scope: () =>
     `documents:work:${props.documents[0]?.workId ?? 'unknown'}:folder:${props.activeFolder}`,
-  canDrag: () => !props.showTrash && !searchActive.value,
+  canDrag: () => !searchActive.value,
   onReorder: (orderedIds) => emit('reorderDocuments', orderedIds),
 })
 
@@ -172,7 +165,7 @@ function onListDragOver(event: DragEvent) {
 }
 
 watch(
-  () => [props.activeFolder, props.searchQuery, props.showTrash],
+  () => [props.activeFolder, props.searchQuery],
   () => {
     scrollTop.value = 0
     if (listViewport.value) listViewport.value.scrollTop = 0
@@ -189,8 +182,8 @@ watch(
     const viewport = listViewport.value
     if (index < 0 || !viewport) return
 
-    const top = index * rowHeight.value
-    const bottom = top + rowHeight.value
+    const top = index * DOC_ROW_HEIGHT
+    const bottom = top + DOC_ROW_HEIGHT
 
     if (top < viewport.scrollTop) {
       viewport.scrollTop = top
@@ -221,7 +214,7 @@ const folderRows = computed<FolderRow[]>(() => {
 })
 
 function folderButtonClass(scope: FolderScope): string {
-  return props.activeFolder === scope && !props.showTrash
+  return props.activeFolder === scope
     ? 'bg-surface-muted text-ink'
     : 'text-ink/65 hover:bg-surface-muted hover:text-ink'
 }
@@ -256,12 +249,6 @@ function confirmDeleteFolder(folder: DocumentFolder) {
   }
 }
 
-function confirmPurge(document: DocumentSummary) {
-  if (window.confirm(`彻底删除「${document.title}」？此操作不可恢复。`)) {
-    emit('purgeDocument', document.id)
-  }
-}
-
 function formatDate(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -290,16 +277,11 @@ function triggerExportChapters() {
 
 function openTrash() {
   menuOpen.value = false
-  emit('setTrash', true)
+  emit('openTrash')
 }
 
-function backToDocuments() {
-  emit('setTrash', false)
-}
-
-/** 章节右键菜单：回收站内不提供编辑动作。 */
+/** 章节右键菜单。 */
 function openChapterMenu(event: MouseEvent, document: DocumentSummary) {
-  if (props.showTrash) return
   chapterMenuTarget.value = document
   chapterMenu.openAt(event, chapterMenuItems)
 }
@@ -320,12 +302,12 @@ function onChapterMenuSelect(id: string) {
 <template>
   <aside ref="root" class="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar">
     <div class="relative border-b border-line">
-      <div v-if="!showTrash" class="flex items-end gap-0.5 px-2 pt-1.5">
+      <div class="flex items-end gap-0.5 px-2 pt-1.5">
         <button
           type="button"
           class="border-b-2 px-2 py-2 text-xs font-medium"
           :class="tabClass('chapters')"
-          @click="emit('update:tab', 'chapters'); emit('setTrash', false)"
+          @click="emit('update:tab', 'chapters')"
         >
           章节
         </button>
@@ -333,7 +315,7 @@ function onChapterMenuSelect(id: string) {
           type="button"
           class="border-b-2 px-2 py-2 text-xs font-medium"
           :class="tabClass('outline')"
-          @click="emit('update:tab', 'outline'); emit('setTrash', false)"
+          @click="emit('update:tab', 'outline')"
         >
           大纲
         </button>
@@ -355,7 +337,7 @@ function onChapterMenuSelect(id: string) {
         </button>
 
         <div
-          v-if="effectiveTab === 'chapters'"
+          v-if="tab === 'chapters'"
           class="ml-auto flex items-center gap-0.5 pb-0.5"
         >
           <button
@@ -378,7 +360,7 @@ function onChapterMenuSelect(id: string) {
           </button>
         </div>
         <div
-          v-else-if="effectiveTab === 'outline'"
+          v-else-if="tab === 'outline'"
           class="ml-auto flex items-center gap-0.5 pb-0.5"
         >
           <button
@@ -393,18 +375,6 @@ function onChapterMenuSelect(id: string) {
         </div>
       </div>
 
-      <div v-else class="flex items-center gap-2 px-3 py-2.5 text-xs">
-        <button
-          type="button"
-          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-          @click="backToDocuments"
-        >
-          ← 章节
-        </button>
-        <span class="text-ink/20">/</span>
-        <span class="font-medium text-ink">回收站</span>
-      </div>
-
       <button
         v-if="menuOpen"
         type="button"
@@ -413,7 +383,7 @@ function onChapterMenuSelect(id: string) {
         @click="menuOpen = false"
       />
       <div
-        v-if="menuOpen && !showTrash"
+        v-if="menuOpen"
         class="absolute right-2 top-10 z-30 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
       >
         <button
@@ -454,83 +424,81 @@ function onChapterMenuSelect(id: string) {
       </div>
     </div>
 
-    <div v-if="effectiveTab === 'chapters'" class="shrink-0 px-2 pt-2">
-      <template v-if="!showTrash">
-        <div class="max-h-72 space-y-0.5 overflow-y-auto">
-          <button
-            type="button"
-            class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
-            :class="folderButtonClass('all')"
-            @click="emit('selectFolder', 'all')"
-          >
-            全部文档
-          </button>
-          <button
-            type="button"
-            class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
-            :class="folderButtonClass('ungrouped')"
-            @click="emit('selectFolder', 'ungrouped')"
-          >
-            未分组
-          </button>
+    <div v-if="tab === 'chapters'" class="shrink-0 px-2 pt-2">
+      <div class="max-h-72 space-y-0.5 overflow-y-auto">
+        <button
+          type="button"
+          class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
+          :class="folderButtonClass('all')"
+          @click="emit('selectFolder', 'all')"
+        >
+          全部文档
+        </button>
+        <button
+          type="button"
+          class="flex w-full items-center rounded px-2 py-1.5 text-left text-[13px] transition"
+          :class="folderButtonClass('ungrouped')"
+          @click="emit('selectFolder', 'ungrouped')"
+        >
+          未分组
+        </button>
 
-          <div
-            v-for="folder in folderRows"
-            :key="folder.id"
-            class="group flex items-center rounded transition"
-            :class="folderButtonClass(folder.id)"
+        <div
+          v-for="folder in folderRows"
+          :key="folder.id"
+          class="group flex items-center rounded transition"
+          :class="folderButtonClass(folder.id)"
+        >
+          <button
+            v-if="folder.hasChildren"
+            type="button"
+            class="ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+            :title="folds.isCollapsed(folder.id) ? '展开' : '折叠'"
+            @click.stop="folds.toggle(folder.id)"
           >
+            {{ folds.isCollapsed(folder.id) ? '▸' : '▾' }}
+          </button>
+          <span v-else class="ml-1 w-5 shrink-0" />
+          <button
+            type="button"
+            class="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-[13px]"
+            :style="{ paddingLeft: `${folder.depth * 14}px` }"
+            :title="folder.name"
+            @click="emit('selectFolder', folder.id)"
+          >
+            {{ folder.name }}
+            <span class="text-[10px] text-ink/35">{{ folder.documentCount }}</span>
+          </button>
+          <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
             <button
-              v-if="folder.hasChildren"
               type="button"
-              class="ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
-              :title="folds.isCollapsed(folder.id) ? '展开' : '折叠'"
-              @click.stop="folds.toggle(folder.id)"
+              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+              title="新建子文件夹"
+              @click.stop="promptCreateFolder(folder.id)"
             >
-              {{ folds.isCollapsed(folder.id) ? '▸' : '▾' }}
+              +
             </button>
-            <span v-else class="ml-1 w-5 shrink-0" />
             <button
               type="button"
-              class="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-[13px]"
-              :style="{ paddingLeft: `${folder.depth * 14}px` }"
-              :title="folder.name"
-              @click="emit('selectFolder', folder.id)"
+              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+              title="重命名"
+              @click.stop="promptRenameFolder(folder)"
             >
-              {{ folder.name }}
-              <span class="text-[10px] text-ink/35">{{ folder.documentCount }}</span>
+              ✎
             </button>
-            <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
-              <button
-                type="button"
-                class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
-                title="新建子文件夹"
-                @click.stop="promptCreateFolder(folder.id)"
-              >
-                +
-              </button>
-              <button
-                type="button"
-                class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
-                title="重命名"
-                @click.stop="promptRenameFolder(folder)"
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
-                :title="folder.parentId ? '删除文件夹' : '删除分卷'"
-                @click.stop="confirmDeleteFolder(folder)"
-              >
-                ×
-              </button>
-            </div>
+            <button
+              type="button"
+              class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
+              :title="folder.parentId ? '删除文件夹' : '删除分卷'"
+              @click.stop="confirmDeleteFolder(folder)"
+            >
+              ×
+            </button>
           </div>
         </div>
+      </div>
 
-        <div class="my-2 border-t border-line" />
-      </template>
+      <div class="my-2 border-t border-line" />
 
       <label class="mb-1 block">
         <input
@@ -543,7 +511,7 @@ function onChapterMenuSelect(id: string) {
     </div>
 
     <div
-      v-if="effectiveTab === 'chapters'"
+      v-if="tab === 'chapters'"
       ref="listViewport"
       class="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
       @scroll="onListScroll"
@@ -551,29 +519,26 @@ function onChapterMenuSelect(id: string) {
     >
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
-        {{
-          showTrash ? '回收站为空。' : searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。'
-        }}
+        {{ searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。' }}
       </div>
       <ul v-else class="relative" :style="{ height: `${totalHeight}px` }">
         <li
           v-for="{ document, top } in visibleDocuments"
           :key="document.id"
           class="absolute inset-x-0"
-          :style="{ top: `${top}px`, height: `${rowHeight}px` }"
+          :style="{ top: `${top}px`, height: `${DOC_ROW_HEIGHT}px` }"
         >
           <div
             :data-document-id="document.id"
-            class="group relative h-full rounded-md transition"
+            class="group relative h-full cursor-grab rounded-md transition active:cursor-grabbing"
             :class="[
-              activeDocumentId === document.id && !showTrash
+              activeDocumentId === document.id
                 ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
                 : 'text-ink/75 hover:bg-surface-muted',
-              showTrash ? '' : 'cursor-grab active:cursor-grabbing',
               dragSort.draggingId.value === document.id ? 'opacity-40' : '',
               dragSort.overId.value === document.id ? 'ring-1 ring-accent/60' : '',
             ]"
-            :draggable="!showTrash"
+            draggable="true"
             @contextmenu.prevent="openChapterMenu($event, document)"
             @dragstart="dragSort.onDragStart($event, document)"
             @dragover="dragSort.onDragOver($event, document)"
@@ -582,13 +547,12 @@ function onChapterMenuSelect(id: string) {
             @dragend="dragSort.onDragEnd"
           >
             <span
-              v-if="activeDocumentId === document.id && !showTrash"
+              v-if="activeDocumentId === document.id"
               class="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-accent"
             />
             <button
               type="button"
-              class="block h-full w-full px-2.5 py-1.5 text-left disabled:cursor-default"
-              :disabled="showTrash"
+              class="block h-full w-full px-2.5 py-1.5 text-left"
               @click="emit('openDocument', document.id)"
             >
               <div class="truncate text-[13px] font-medium">{{ document.title }}</div>
@@ -598,29 +562,13 @@ function onChapterMenuSelect(id: string) {
                 <span>{{ formatDate(document.updatedAt) }}</span>
               </div>
             </button>
-            <div v-if="showTrash" class="flex gap-1 px-2.5 pb-2">
-              <button
-                type="button"
-                class="rounded px-2 py-0.5 text-xs text-accent hover:bg-surface-muted"
-                @click="emit('restoreDocument', document.id)"
-              >
-                恢复
-              </button>
-              <button
-                type="button"
-                class="rounded px-2 py-0.5 text-xs text-danger hover:bg-danger-soft"
-                @click="confirmPurge(document)"
-              >
-                彻底删除
-              </button>
-            </div>
           </div>
         </li>
       </ul>
     </div>
 
     <div v-else class="min-h-0 flex-1">
-      <slot v-if="effectiveTab === 'outline'" name="outline" />
+      <slot v-if="tab === 'outline'" name="outline" />
       <slot v-else name="characters" />
     </div>
 
