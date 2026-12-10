@@ -294,7 +294,7 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - V1 未做：分组、跨实体引用。备忘录已接入全局 FTS（`search_memos`），可在 `/search` 按标题或正文检索并跳回编辑弹窗；备忘录不写入 `writing_sessions`，码字统计只统计章节新增字数。
 - 错误码：`MEMO_NOT_FOUND`、`MEMO_INVALID_INPUT`、`MEMO_REVISION_CONFLICT`。
 
-### 9.7 角色（W2）
+### 9.7 角色（W1-E）
 
 - 入口：作品写作页左侧目录的「角色」标签，与章节共用侧栏宽度；不新增独立路由，角色始终属于当前作品。
 - 数据：`writer_characters` + `writer_character_groups` 两张独立表，不复用 `notes` / `knowledge_cards`；标签走 `entity_tags`（`entity_type = 'character'`），别名以 `[{ name, recognize }]` 存 JSON，`recognize` 控制正文识别。
