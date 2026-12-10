@@ -30,7 +30,10 @@ interface RelationForm {
   id: string | null
   from: string
   to: string
-  label: string
+  /** from 对 to 的称谓。 */
+  fromLabel: string
+  /** to 对 from 的称谓。 */
+  toLabel: string
   description: string
 }
 
@@ -154,18 +157,55 @@ const edgeViews = computed(() =>
       const to = positions.value[relation.toCharacterId]
       if (!from || !to) return null
 
+      const dx = to.x - from.x
+      const dy = to.y - from.y
+      const length = Math.hypot(dx, dy) || 1
+      // 法向量把称谓挪开连线，避免文字压在线上。
+      const nx = (-dy / length) * 14
+      const ny = (dx / length) * 14
+
+      // fromLabel 描述 to，所以靠近 to 端；toLabel 靠近 from 端。
+      const at = (t: number) => ({
+        x: from.x + dx * t + nx,
+        y: from.y + dy * t + ny,
+      })
+
       return {
         relation,
         x1: from.x,
         y1: from.y,
         x2: to.x,
         y2: to.y,
-        cx: (from.x + to.x) / 2,
-        cy: (from.y + to.y) / 2,
+        fromLabelAnchor: at(0.72),
+        toLabelAnchor: at(0.28),
       }
     })
     .filter((edge): edge is NonNullable<typeof edge> => edge !== null),
 )
+
+const formCharacterName = computed(() => ({
+  from: characterName(form.value?.from ?? null),
+  to: characterName(form.value?.to ?? null),
+}))
+
+/** 双向称谓至少填一侧，且两个角色不能相同。 */
+const canSubmitForm = computed(() => {
+  const draft = form.value
+  if (!draft) return false
+  if (!draft.from || !draft.to || draft.from === draft.to) return false
+  return draft.fromLabel.trim().length > 0 || draft.toLabel.trim().length > 0
+})
+
+const hasEnoughCharacters = computed(() => props.characters.length >= 2)
+
+function characterName(id: string | null): string {
+  return props.characters.find((character) => character.id === id)?.name ?? '角色'
+}
+
+/** 称谓宽度按字符数估算，中文与英文统一按 12px 处理，避免文字溢出底色。 */
+function labelWidth(label: string): number {
+  return Math.max(44, Array.from(label).length * 12 + 14)
+}
 
 const transform = computed(() => {
   const offsetX = (WIDTH / 2) * (1 - scale.value)
@@ -354,11 +394,11 @@ function changeRelationPage(delta: number) {
 }
 
 function openCreate(fromId: string | null = null) {
+  // 进入新增时优先预选当前聚焦角色，另一侧补第一个不同角色，避免空白表单。
   const from = fromId ?? selectedId.value ?? pageCharacters.value[0]?.id ?? props.characters[0]?.id ?? ''
-  const to =
-    props.characters.find((character) => character.id !== from)?.id ?? ''
+  const to = props.characters.find((character) => character.id !== from)?.id ?? ''
   formError.value = null
-  form.value = { id: null, from, to, label: '', description: '' }
+  form.value = { id: null, from, to, fromLabel: '', toLabel: '', description: '' }
 }
 
 function openEdit(relation: CharacterRelation) {
@@ -367,7 +407,8 @@ function openEdit(relation: CharacterRelation) {
     id: relation.id,
     from: relation.fromCharacterId,
     to: relation.toCharacterId,
-    label: relation.label,
+    fromLabel: relation.fromLabel,
+    toLabel: relation.toLabel,
     description: relation.description,
   }
 }
@@ -381,8 +422,16 @@ async function submitForm() {
   const draft = form.value
   if (!draft || saving.value) return
 
-  if (!draft.label.trim()) {
-    formError.value = '请填写关系标签'
+  const fromLabel = draft.fromLabel.trim()
+  const toLabel = draft.toLabel.trim()
+
+  if (!fromLabel && !toLabel) {
+    formError.value = '至少填写一个称谓'
+    return
+  }
+
+  if (!draft.id && (!draft.from || !draft.to)) {
+    formError.value = '请选择要建立关系的两个角色'
     return
   }
 
@@ -398,7 +447,8 @@ async function submitForm() {
     if (draft.id) {
       await updateCharacterRelation({
         id: draft.id,
-        label: draft.label.trim(),
+        fromLabel,
+        toLabel,
         description: draft.description.trim(),
       })
     } else {
@@ -406,7 +456,8 @@ async function submitForm() {
         workId: props.workId,
         fromCharacterId: draft.from,
         toCharacterId: draft.to,
-        label: draft.label.trim(),
+        fromLabel,
+        toLabel,
         description: draft.description.trim(),
       })
     }
@@ -421,7 +472,7 @@ async function submitForm() {
 }
 
 async function removeRelation(relation: CharacterRelation) {
-  if (!window.confirm(`删除「${relation.label}」关系？`)) return
+  if (!window.confirm(`删除「${relation.fromName} ↔ ${relation.toName}」的关系？`)) return
 
   try {
     await deleteCharacterRelation(relation.id)
@@ -535,7 +586,9 @@ onBeforeUnmount(() => {
             <button
               v-else
               type="button"
-              class="text-[11px] text-accent transition hover:underline"
+              class="text-[11px] text-accent transition hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+              :disabled="!hasEnoughCharacters"
+              :title="hasEnoughCharacters ? '' : '至少需要两个角色才能建立关系'"
               @click="openCreate()"
             >
               ＋ 新建关系
@@ -579,31 +632,64 @@ onBeforeUnmount(() => {
                     class="cursor-pointer"
                     @click="openEdit(edge.relation)"
                   />
-                  <g
-                    v-for="edge in edgeViews"
-                    :key="`label-${edge.relation.id}`"
-                    :opacity="isEdgeDimmed(edge.relation) ? 0.25 : 1"
-                    class="cursor-pointer"
-                    @click="openEdit(edge.relation)"
-                  >
-                    <rect
-                      :x="edge.cx - Math.max(22, edge.relation.label.length * 6 + 8) / 2"
-                      :y="edge.cy - 9"
-                      :width="Math.max(44, edge.relation.label.length * 6 + 16)"
-                      height="18"
-                      rx="9"
-                      fill="var(--ripple-surface)"
-                      stroke="var(--ripple-border)"
-                    />
-                    <text
-                      :x="edge.cx"
-                      :y="edge.cy + 4"
-                      text-anchor="middle"
-                      font-size="11"
-                      fill="var(--ripple-text-muted)"
+                  <g v-for="edge in edgeViews" :key="`label-${edge.relation.id}`">
+                    <g
+                      v-if="edge.relation.fromLabel"
+                      :opacity="isEdgeDimmed(edge.relation) ? 0.25 : 1"
+                      class="cursor-pointer"
+                      @click="openEdit(edge.relation)"
                     >
-                      {{ edge.relation.label }}
-                    </text>
+                      <title>
+                        {{ edge.relation.fromName }} 称 {{ edge.relation.toName }} 为「{{ edge.relation.fromLabel }}」
+                      </title>
+                      <rect
+                        :x="edge.fromLabelAnchor.x - labelWidth(edge.relation.fromLabel) / 2"
+                        :y="edge.fromLabelAnchor.y - 9"
+                        :width="labelWidth(edge.relation.fromLabel)"
+                        height="18"
+                        rx="9"
+                        fill="var(--ripple-surface)"
+                        stroke="var(--ripple-border)"
+                      />
+                      <text
+                        :x="edge.fromLabelAnchor.x"
+                        :y="edge.fromLabelAnchor.y + 4"
+                        text-anchor="middle"
+                        font-size="11"
+                        fill="var(--ripple-text-muted)"
+                      >
+                        {{ edge.relation.fromLabel }}
+                      </text>
+                    </g>
+
+                    <g
+                      v-if="edge.relation.toLabel"
+                      :opacity="isEdgeDimmed(edge.relation) ? 0.25 : 1"
+                      class="cursor-pointer"
+                      @click="openEdit(edge.relation)"
+                    >
+                      <title>
+                        {{ edge.relation.toName }} 称 {{ edge.relation.fromName }} 为「{{ edge.relation.toLabel }}」
+                      </title>
+                      <rect
+                        :x="edge.toLabelAnchor.x - labelWidth(edge.relation.toLabel) / 2"
+                        :y="edge.toLabelAnchor.y - 9"
+                        :width="labelWidth(edge.relation.toLabel)"
+                        height="18"
+                        rx="9"
+                        fill="var(--ripple-surface)"
+                        stroke="var(--ripple-border)"
+                      />
+                      <text
+                        :x="edge.toLabelAnchor.x"
+                        :y="edge.toLabelAnchor.y + 4"
+                        text-anchor="middle"
+                        font-size="11"
+                        fill="var(--ripple-text-muted)"
+                      >
+                        {{ edge.relation.toLabel }}
+                      </text>
+                    </g>
                   </g>
                 </g>
 
@@ -770,13 +856,17 @@ onBeforeUnmount(() => {
 
             <div v-if="selectedId" class="mt-3 border-t border-line pt-2">
               <div class="mb-1 flex items-center justify-between px-1">
-                <span class="text-[11px] font-medium text-ink/50">关系列表</span>
+                <span class="text-[11px] font-medium text-ink/50">
+                  角色关系（{{ selectedRelations.length }}）
+                </span>
                 <button
                   type="button"
-                  class="text-[11px] text-accent transition hover:underline"
+                  class="text-[11px] text-accent transition hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                  :disabled="!hasEnoughCharacters"
+                  :title="hasEnoughCharacters ? '新建关系' : '至少需要两个角色才能建立关系'"
                   @click="openCreate(selectedId)"
                 >
-                  ＋ 新建
+                  ＋ 新增关系
                 </button>
               </div>
               <div
@@ -793,19 +883,43 @@ onBeforeUnmount(() => {
                 >
                   <button type="button" class="block w-full text-left" @click="openEdit(relation)">
                     <div class="truncate text-[11px] font-medium text-ink">
-                      {{ relation.fromName }} — {{ relation.toName }}
+                      {{ relation.fromName }} ↔ {{ relation.toName }}
                     </div>
-                    <div class="mt-0.5 truncate text-[10px] text-ink/45">
-                      {{ relation.label }}
+                    <div class="mt-1 space-y-0.5 text-[10px] text-ink/50">
+                      <div class="truncate">
+                        {{ relation.fromName }} → {{ relation.toName }}：{{
+                          relation.fromLabel || '未填写称谓'
+                        }}
+                      </div>
+                      <div class="truncate">
+                        {{ relation.toName }} → {{ relation.fromName }}：{{
+                          relation.toLabel || '未填写称谓'
+                        }}
+                      </div>
                     </div>
+                    <p
+                      v-if="relation.description"
+                      class="mt-1 line-clamp-2 text-[10px] text-ink/40"
+                    >
+                      {{ relation.description }}
+                    </p>
                   </button>
-                  <button
-                    type="button"
-                    class="mt-1 text-[10px] text-danger/70 transition hover:text-danger"
-                    @click="removeRelation(relation)"
-                  >
-                    删除
-                  </button>
+                  <div class="mt-1.5 flex items-center gap-2 text-[10px]">
+                    <button
+                      type="button"
+                      class="text-accent/80 transition hover:text-accent"
+                      @click="openEdit(relation)"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      class="text-danger/70 transition hover:text-danger"
+                      @click="removeRelation(relation)"
+                    >
+                      删除
+                    </button>
+                  </div>
                 </li>
               </ul>
               <div v-if="relationPageCount > 1" class="mt-1 flex items-center justify-between px-1 text-[10px] text-ink/40">
@@ -869,17 +983,38 @@ onBeforeUnmount(() => {
             </label>
           </div>
 
-          <label class="mt-2 block">
-            <span class="mb-1 block text-[11px] text-ink/50">关系标签</span>
-            <input
-              v-model="form.label"
-              type="text"
-              maxlength="40"
-              class="w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
-              placeholder="如 师徒 / 对手 / 青梅竹马"
-              @keydown.enter.prevent="submitForm"
-            />
-          </label>
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            <label class="block">
+              <span class="mb-1 block text-[11px] text-ink/50">
+                {{ formCharacterName.from }} 对 {{ formCharacterName.to }} 的称谓
+              </span>
+              <input
+                v-model="form.fromLabel"
+                type="text"
+                maxlength="40"
+                class="w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
+                placeholder="例如：师傅"
+                @keydown.enter.prevent="submitForm"
+              />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-[11px] text-ink/50">
+                {{ formCharacterName.to }} 对 {{ formCharacterName.from }} 的称谓
+              </span>
+              <input
+                v-model="form.toLabel"
+                type="text"
+                maxlength="40"
+                class="w-full rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
+                placeholder="例如：徒弟"
+                @keydown.enter.prevent="submitForm"
+              />
+            </label>
+          </div>
+          <p class="mt-1 text-[10px] text-ink/35">
+            按「谁称呼谁」填写，至少填一侧；例如「{{ formCharacterName.from }} 对
+            {{ formCharacterName.to }}：师傅」。
+          </p>
 
           <label class="mt-2 block">
             <span class="mb-1 block text-[11px] text-ink/50">关系描述</span>
@@ -905,11 +1040,12 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="rounded bg-accent px-4 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:opacity-50"
-              :disabled="saving"
+              class="rounded bg-accent px-4 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="saving || !canSubmitForm"
+              :title="canSubmitForm ? '' : '选择两个不同角色，并至少填写一个称谓'"
               @click="submitForm"
             >
-              {{ saving ? '保存中…' : '保存' }}
+              {{ saving ? '保存中…' : form.id ? '保存' : '保存关系' }}
             </button>
           </div>
         </section>

@@ -4,6 +4,7 @@ import {
   createCharacterGroup,
   deleteCharacter,
   deleteCharacterGroup,
+  listCharacterAppearanceOverview,
   listCharacterGroups,
   listCharacters,
   purgeCharacter,
@@ -13,7 +14,12 @@ import {
   restoreCharacter,
 } from '@/features/writer/services/characters'
 import { toIpcError, type IpcError } from '@/services/ipc/invoke'
-import type { CharacterDetail, CharacterGroup, CharacterSummary } from '@/types/app'
+import type {
+  CharacterAppearanceOverview,
+  CharacterDetail,
+  CharacterGroup,
+  CharacterSummary,
+} from '@/types/app'
 
 export interface CharacterSection {
   id: string | null
@@ -26,6 +32,8 @@ export function useWriterCharacters(workId: string) {
   const groups = ref<CharacterGroup[]>([])
   const characters = ref<CharacterSummary[]>([])
   const deleted = ref<CharacterSummary[]>([])
+  /** 出场统计（按角色 ID 索引）。仅包含已有命中记录的角色，未命中视为 0 次。 */
+  const appearances = ref<Record<string, CharacterAppearanceOverview>>({})
   const query = ref('')
   const showTrash = ref(false)
   const loading = ref(false)
@@ -95,6 +103,32 @@ export function useWriterCharacters(workId: string) {
     } finally {
       loading.value = false
     }
+  }
+
+  /**
+   * 读取整部作品的出场统计。
+   * 统计只是列表辅助信息，失败时降级为空表，不覆盖角色列表错误提示。
+   */
+  async function loadAppearances(): Promise<void> {
+    try {
+      const items = await listCharacterAppearanceOverview(workId)
+      appearances.value = Object.fromEntries(
+        items.map((item) => [item.characterId, item]),
+      )
+    } catch {
+      appearances.value = {}
+    }
+  }
+
+  /** 单角色出场统计；没有扫描记录时按 0 次 / 0 章处理。 */
+  function appearanceOf(characterId: string): CharacterAppearanceOverview {
+    return (
+      appearances.value[characterId] ?? {
+        characterId,
+        documentCount: 0,
+        totalCount: 0,
+      }
+    )
   }
 
   async function setTrash(value: boolean): Promise<void> {
@@ -233,6 +267,7 @@ export function useWriterCharacters(workId: string) {
     groups,
     characters,
     deleted,
+    appearances,
     query,
     showTrash,
     loading,
@@ -240,6 +275,8 @@ export function useWriterCharacters(workId: string) {
     sections,
     load,
     loadTrash,
+    loadAppearances,
+    appearanceOf,
     setTrash,
     reload,
     patch,

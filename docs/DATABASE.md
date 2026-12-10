@@ -165,9 +165,10 @@ TipTap 内容使用合法的空文档结构作为默认值：
 
 ### `character_relations`
 
-`id`、`work_id`、`from_character_id`、`to_character_id`、`label`、`description`、`sort_order`、`created_at`、`updated_at`
+`id`、`work_id`、`from_character_id`、`to_character_id`、`from_label`、`to_label`、`description`、`sort_order`、`created_at`、`updated_at`
 
-- 无向关系：写入前按角色 ID 规范排序（`from < to`），唯一索引 `(work_id, from_character_id, to_character_id)` 保证同一对角色只有一条关系。
+- 无向关系：写入前按角色 ID 规范排序（`from < to`），唯一索引 `(work_id, from_character_id, to_character_id)` 保证同一对角色只有一条关系；排序交换角色时同步交换两个称谓。
+- 称谓带方向：`from_label` 是 from 对 to 的称呼，`to_label` 是 to 对 from 的称呼；两者至少填一个，`to_label` 可为空。
 - 不复用通用 `relations` 表，避免关系图布局与描述字段污染横切关联表；角色、作品删除时级联清理。
 - `CHECK (from_character_id <> to_character_id)` 禁止自反关系；应用层另外校验角色归属同一作品。
 
@@ -323,7 +324,7 @@ V1 规则：
 - 已发布的 migration 不修改，只新增。
 - migration 前自动备份数据库。
 - 每次 migration 提供升级测试与新装测试两条路径。
-- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数；`0017_memos.sql` 新增独立备忘录表；`0018_memos_fts.sql` 把备忘录接入 FTS5 并回填存量数据；`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 把角色接入 FTS5 并回填存量数据，`0021_character_profile.sql` 为角色增加一句话简介、属性、设定文档绑定与高亮色并升级别名结构，`0022_character_appearances.sql` 新增角色出场统计表，`0023_character_relations.sql` 新增角色关系表。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
+- **M4 写作结论**：`document_versions` 与 `document_assets` 字段满足版本 / 图片需求；作品层使用 `0010_writer_works.sql` 新增 `writer_works` 表与 `documents.work_id`、`document_folders.work_id`；`0011_writer_work_groups.sql` 新增 `writer_work_groups` 与 `writer_works.group_id`、`hidden_at`；`0012_word_count_characters.sql` 按非空白字符重算已有文档字数；`0013_writer_fonts.sql` 新增导入字体元数据表，字体文件存于 `library/fonts/`；`0014_document_sort_order.sql` 给 `documents` 增加 `sort_order` 并按创建时间回填，支撑章节稳定排序与手动拖拽；`0016_writing_sessions.sql` 新增码字会话表，为统计页提供写作时长与字数；`0017_memos.sql` 新增独立备忘录表；`0018_memos_fts.sql` 把备忘录接入 FTS5 并回填存量数据；`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 把角色接入 FTS5 并回填存量数据，`0021_character_profile.sql` 为角色增加一句话简介、属性、设定文档绑定与高亮色并升级别名结构，`0022_character_appearances.sql` 新增角色出场统计表，`0023_character_relations.sql` 新增角色关系表，`0024_character_relation_labels.sql` 把单一关系标签升级为双向称谓并回填旧数据。旧数据在 migration 内归入默认作品「我的作品」。不修改旧 migration。
 
 ## 9. 初始 migration（已落地）
 
@@ -333,7 +334,7 @@ V1 规则：
 - 连接级 PRAGMA：`foreign_keys=ON`、`journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5s`。
 - 已建表：`schema_metadata`、`app_settings`、`books`、`book_files`、`book_chapters`、`reading_progress`、`reading_sessions`、`reading_goals`、`bookmarks`、`highlights`、`annotations`、`term_highlights`、`content_color_settings`、`reader_notes`、`document_folders`、`documents`、`writing_sessions`、`document_versions`、`document_assets`、`excerpts`、`notes`、`knowledge_cards`、`tags`、`entity_tags`、`relations`、`citations`、`attachments`、`pending_cleanup`、`search_history`、`backup_records`。
 - `document_folders`、`documents`、`document_versions`、`document_assets` 已接入 M4 写作；`knowledge_cards`、`relations` 与 `attachments` 仍为**预留表**：仅建表，当前无读写代码。`search_history` 与 `backup_records` 同样未接入写库：全局搜索（`search_all`）与备份恢复已实现，但不记录搜索历史或备份记录。
-- `0002`–`0023` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表，`0017_memos.sql` 新增独立备忘录表，`0018_memos_fts.sql` 新增备忘录 FTS 索引与触发器，`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 新增角色 FTS 索引与触发器，`0021_character_profile.sql` 扩展角色档案字段并升级别名结构，`0022_character_appearances.sql` 新增出场统计表，`0023_character_relations.sql` 新增角色关系表。
+- `0002`–`0024` 为增量 migration；`0010_writer_works.sql` 新增作品层，`0011_writer_work_groups.sql` 新增作品分组与隐藏字段，`0012_word_count_characters.sql` 按非空白字符重算已有文档字数，`0013_writer_fonts.sql` 新增字体元数据表，`0014_document_sort_order.sql` 新增章节排序字段，`0015_search_fts.sql` 新增 FTS5 搜索索引与触发器，`0016_writing_sessions.sql` 新增码字会话表，`0017_memos.sql` 新增独立备忘录表，`0018_memos_fts.sql` 新增备忘录 FTS 索引与触发器，`0019_writer_characters.sql` 新增角色分组与角色表，`0020_writer_characters_fts.sql` 新增角色 FTS 索引与触发器，`0021_character_profile.sql` 扩展角色档案字段并升级别名结构，`0022_character_appearances.sql` 新增出场统计表，`0023_character_relations.sql` 新增角色关系表，`0024_character_relation_labels.sql` 升级为双向称谓。
 - 测试：`cargo test` 中的 `migrations_create_core_tables` 在内存库执行迁移并检查 `books` 与 `schema_metadata`。
 - 未建：AI 会话表（V1 不实现）；FTS5 索引表已由 `0015_search_fts.sql`、`0018_memos_fts.sql` 与 `0020_writer_characters_fts.sql` 建立。
 

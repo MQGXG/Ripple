@@ -325,9 +325,10 @@
 - `characters_appearances_overview`：`{ workId }` → `CharacterAppearanceOverview[]`；只读取已有扫描结果。
 - `characters_appearances`：`{ id }` → `CharacterAppearance[]`；返回角色在各章节的命中次数与首次偏移。
 - `character_relations_list`：`{ workId }` → `CharacterRelation[]`。
-- `character_relations_create`：`{ input: { workId, fromCharacterId, toCharacterId, label, description? } }` → `CharacterRelation`；无向去重，同一对角色已存在时返回 `CHARACTER_RELATION_EXISTS`。
-- `character_relations_update`：`{ input: { id, label, description? } }` → `CharacterRelation`。
+- `character_relations_create`：`{ input: { workId, fromCharacterId, toCharacterId, fromLabel?, toLabel?, description? } }` → `CharacterRelation`；`fromLabel` 为 from 对 to 的称谓，`toLabel` 为反向称谓，两者至少填一个；无向去重，同一对角色已存在时返回 `CHARACTER_RELATION_EXISTS`。
+- `character_relations_update`：`{ input: { id, fromLabel, toLabel?, description? } }` → `CharacterRelation`。
 - `character_relations_delete`：`{ id }` → `void`。
+- `CharacterRelation` 返回 `id`、`workId`、`fromCharacterId`、`toCharacterId`、`fromName`、`toName`、`fromLabel`、`toLabel`、`description`、`sortOrder`、`createdAt`、`updatedAt`；存储时按角色 ID 规范排序，交换角色时同步交换称谓。
 - 返回字段：摘要为 `id`、`workId`、`groupId`、`name`、`tagline`、`aliases`、`introPreview`、`profileDocumentId`、`color`、`sortOrder`、`revision`、`createdAt`、`updatedAt`、`deletedAt`、`tags`；详情另含 `introJson`、`introText`、`attributes`。
 - 名称 1–80 字符；一句话简介 ≤ 200 字符；分组名 1–40 字符；别名最多 20 个、单个 ≤ 40 字符；自定义属性最多 30 个、属性名 ≤ 40 字符、属性值 ≤ 500 字符且属性名不可重复；简介 `introJson` ≤ 10 MB、派生文本 ≤ 200,000 字符；`color` 为空串或 `#RRGGBB`；标签沿用通用限制（最多 8 个、单个 ≤ 24 字符）。
 - 分组、设定文档与关系角色都必须属于当前作品；`groupId` / `profileDocumentId` 为 `null` 表示未绑定。

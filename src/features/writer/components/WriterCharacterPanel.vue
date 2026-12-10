@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import ContextMenu from '@/components/ui/ContextMenu.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
+import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import WriterCharacterAppearancesDialog from '@/features/writer/components/WriterCharacterAppearancesDialog.vue'
+import WriterCharacterDetailDialog from '@/features/writer/components/WriterCharacterDetailDialog.vue'
 import WriterCharacterDialog, {
   type CharacterFormValue,
 } from '@/features/writer/components/WriterCharacterDialog.vue'
@@ -21,6 +24,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   changed: []
+  openProfileDocument: [documentId: string]
+  openDocument: [documentId: string]
 }>()
 
 const {
@@ -33,6 +38,8 @@ const {
   error,
   sections,
   load,
+  loadAppearances,
+  appearanceOf,
   setTrash,
   patch,
   remove,
@@ -48,12 +55,21 @@ const {
 const menuOpen = ref(false)
 const dialogOpen = ref(false)
 const editingCharacter = ref<CharacterDetail | null>(null)
+/** 只读详情：单击角色卡片进入，编辑走详情里的「编辑」按钮。 */
+const detailOpen = ref(false)
+const detailCharacter = ref<CharacterDetail | null>(null)
+const detailLoading = ref(false)
+const detailError = ref<string | null>(null)
+/** 从只读详情进入编辑时，保存后回到详情而不是列表。 */
+const returnToDetailAfterSave = ref(false)
 const defaultGroupId = ref<string | null>(null)
 const saving = ref(false)
 const formError = ref<string | null>(null)
 const activeCharacterId = ref<string | null>(null)
 const appearanceCharacter = ref<CharacterSummary | null>(null)
 const relationsTarget = ref<string | null>(null)
+const cardMenu = useContextMenu()
+const menuCharacter = ref<CharacterSummary | null>(null)
 
 interface GroupDialogState {
   mode: 'create' | 'rename'
@@ -74,6 +90,8 @@ const groupDialogInitial = computed(() => groupDialog.value?.group?.name ?? '')
 
 onMounted(() => {
   void load()
+  // 出场统计与角色列表并行加载；统计失败不影响列表展示。
+  void loadAppearances()
 })
 
 async function openCreate(groupId: string | null = null) {
@@ -82,6 +100,7 @@ async function openCreate(groupId: string | null = null) {
   editingCharacter.value = null
   defaultGroupId.value = groupId
   activeCharacterId.value = null
+  returnToDetailAfterSave.value = false
   dialogOpen.value = true
 }
 
@@ -94,6 +113,7 @@ async function deleteEditing() {
   dialogOpen.value = false
   editingCharacter.value = null
   activeCharacterId.value = null
+  returnToDetailAfterSave.value = false
 }
 
 function openAppearancesFromDialog(character: CharacterDetail) {
@@ -107,6 +127,8 @@ function openRelationsFromDialog(characterId: string) {
 async function openEdit(id: string) {
   menuOpen.value = false
   formError.value = null
+  // 右键菜单直接编辑，保存后回到列表。
+  returnToDetailAfterSave.value = false
 
   try {
     const detail = await getCharacter(id)
@@ -124,6 +146,76 @@ function closeDialog() {
   dialogOpen.value = false
   editingCharacter.value = null
   activeCharacterId.value = null
+  returnToDetailAfterSave.value = false
+}
+
+/**
+ * 单击角色卡片只打开只读详情，不直接进入编辑。
+ * 详情加载失败时保留弹窗并显示错误，避免静默无响应。
+ */
+async function openDetail(id: string) {
+  menuOpen.value = false
+  detailOpen.value = true
+  detailLoading.value = true
+  detailError.value = null
+  detailCharacter.value = null
+  activeCharacterId.value = id
+
+  try {
+    detailCharacter.value = await getCharacter(id)
+  } catch (cause) {
+    detailError.value = toIpcError(cause).message
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function closeDetail() {
+  detailOpen.value = false
+  detailCharacter.value = null
+  detailError.value = null
+  activeCharacterId.value = null
+}
+
+/** 详情里的「编辑」：复用已加载的详情，直接切到编辑表单，避免二次请求。 */
+function editFromDetail() {
+  const detail = detailCharacter.value
+  if (!detail) return
+
+  detailOpen.value = false
+  detailCharacter.value = null
+  detailError.value = null
+  formError.value = null
+  returnToDetailAfterSave.value = true
+  editingCharacter.value = detail
+  defaultGroupId.value = detail.groupId
+  activeCharacterId.value = detail.id
+  dialogOpen.value = true
+}
+
+function openProfileDocumentFromDetail(documentId: string) {
+  closeDetail()
+  emit('openProfileDocument', documentId)
+}
+
+function openAppearancesFromDetail() {
+  const detail = detailCharacter.value
+  if (!detail) return
+
+  detailOpen.value = false
+  detailCharacter.value = null
+  detailError.value = null
+  appearanceCharacter.value = detail
+}
+
+function openRelationsFromDetail() {
+  const characterId = detailCharacter.value?.id
+  if (!characterId) return
+
+  detailOpen.value = false
+  detailCharacter.value = null
+  detailError.value = null
+  openRelations(characterId)
 }
 
 function closeGroupDialog() {
@@ -166,6 +258,15 @@ async function submitCharacter(value: CharacterFormValue) {
     dialogOpen.value = false
     editingCharacter.value = null
     activeCharacterId.value = null
+
+    // 从只读详情进入的编辑，保存后回到详情，保持查看上下文。
+    if (returnToDetailAfterSave.value) {
+      returnToDetailAfterSave.value = false
+      detailOpen.value = true
+      detailCharacter.value = detail
+      activeCharacterId.value = detail.id
+    }
+
     emit('changed')
   } catch (cause) {
     formError.value = toIpcError(cause).message
@@ -194,6 +295,58 @@ function openAppearances(character: CharacterSummary) {
 function openRelations(characterId: string | null = null) {
   menuOpen.value = false
   relationsTarget.value = characterId
+}
+
+/** 角色卡片右键菜单：只展示当前可用的角色动作，未绑定设定大纲时不出「打开大纲」。 */
+function openCharacterMenu(event: MouseEvent, character: CharacterSummary) {
+  menuCharacter.value = character
+
+  const items: ContextMenuItem[] = [{ id: 'edit', label: '编辑角色' }]
+
+  if (character.profileDocumentId) {
+    items.push({ id: 'open-profile', label: '打开角色设定大纲' })
+  }
+
+  items.push(
+    { id: 'appearances', label: '出场记录' },
+    { id: 'delete', label: '删除角色', danger: true },
+  )
+
+  cardMenu.openAt(event, items)
+}
+
+async function onCharacterMenuSelect(id: string) {
+  const character = menuCharacter.value
+  if (!character) return
+
+  if (id === 'edit') {
+    await openEdit(character.id)
+    return
+  }
+
+  if (id === 'open-profile') {
+    if (character.profileDocumentId) emit('openProfileDocument', character.profileDocumentId)
+    return
+  }
+
+  if (id === 'appearances') {
+    openAppearances(character)
+    return
+  }
+
+  if (id === 'delete') await confirmRemove(character)
+}
+
+function openProfileDocumentFromDialog(documentId: string) {
+  dialogOpen.value = false
+  editingCharacter.value = null
+  emit('openProfileDocument', documentId)
+}
+
+/** 出场记录里点击章节：先关掉弹窗，再交给页面统一做保存校验后打开。 */
+function openDocumentFromAppearances(documentId: string) {
+  appearanceCharacter.value = null
+  emit('openDocument', documentId)
 }
 
 async function submitGroup(name: string) {
@@ -516,6 +669,7 @@ defineExpose({ openCharacter })
                 draggingId === character.id ? 'opacity-40' : '',
                 overId === character.id ? 'ring-1 ring-accent/60' : '',
               ]"
+              @contextmenu="openCharacterMenu($event, character)"
               @dragstart="onDragStart($event, character)"
               @dragover="onDragOver($event, character)"
               @dragleave="onDragLeave(character)"
@@ -525,7 +679,7 @@ defineExpose({ openCharacter })
               <button
                 type="button"
                 class="block w-full text-left"
-                @click="openEdit(character.id)"
+                @click="openDetail(character.id)"
               >
                 <div class="flex items-center gap-1.5">
                   <span
@@ -537,6 +691,34 @@ defineExpose({ openCharacter })
                   />
                   <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
                     {{ character.name }}
+                  </span>
+                  <!-- 标签胶囊：最多显示两个，其余折叠为 +N，避免长标签挤压角色名 -->
+                  <span
+                    v-if="character.tags.length > 0"
+                    class="flex shrink-0 items-center gap-1"
+                  >
+                    <span
+                      v-for="tag in character.tags.slice(0, 2)"
+                      :key="tag.id"
+                      class="max-w-[72px] truncate rounded bg-surface-muted px-1 text-[9px] leading-4 text-ink/45"
+                      :title="tag.name"
+                    >
+                      {{ tag.name }}
+                    </span>
+                    <span
+                      v-if="character.tags.length > 2"
+                      class="text-[9px] leading-4 text-ink/35"
+                      :title="character.tags.map((tag) => tag.name).join('、')"
+                    >
+                      +{{ character.tags.length - 2 }}
+                    </span>
+                  </span>
+                  <span
+                    v-if="character.profileDocumentId"
+                    class="shrink-0 rounded bg-surface-muted px-1 text-[9px] leading-4 text-ink/45"
+                    title="已绑定角色设定大纲"
+                  >
+                    设定
                   </span>
                 </div>
                 <div
@@ -556,6 +738,11 @@ defineExpose({ openCharacter })
                   class="mt-0.5 truncate text-[10px] text-ink/35"
                 >
                   {{ character.introPreview }}
+                </div>
+                <!-- 出场统计随卡片一起进入详情；出场记录入口保留在右键菜单与详情内 -->
+                <div class="mt-0.5 truncate text-[10px] text-ink/40">
+                  出场 {{ appearanceOf(character.id).totalCount }} 次 · 涉及
+                  {{ appearanceOf(character.id).documentCount }} 章
                 </div>
               </button>
               <div class="absolute right-1 top-1 hidden items-center gap-0.5 rounded bg-surface/90 group-hover/card:flex">
@@ -590,6 +777,21 @@ defineExpose({ openCharacter })
       </template>
     </div>
 
+    <WriterCharacterDetailDialog
+      :open="detailOpen"
+      :work-id="workId"
+      :character="detailCharacter"
+      :groups="groups"
+      :loading="detailLoading"
+      :error="detailError"
+      :appearance="detailCharacter ? appearanceOf(detailCharacter.id) : null"
+      @close="closeDetail"
+      @edit="editFromDetail"
+      @open-profile-document="openProfileDocumentFromDetail"
+      @open-appearances="openAppearancesFromDetail"
+      @open-relations="openRelationsFromDetail"
+    />
+
     <WriterCharacterDialog
       :open="dialogOpen"
       :work-id="workId"
@@ -603,6 +805,7 @@ defineExpose({ openCharacter })
       @delete="deleteEditing"
       @open-appearances="openAppearancesFromDialog"
       @open-relations="openRelationsFromDialog"
+      @open-profile-document="openProfileDocumentFromDialog"
     />
 
     <TextPromptDialog
@@ -618,6 +821,8 @@ defineExpose({ openCharacter })
       :open="appearanceCharacter !== null"
       :character="appearanceCharacter"
       @close="appearanceCharacter = null"
+      @open-document="openDocumentFromAppearances"
+      @refreshed="loadAppearances"
     />
 
     <WriterCharacterRelationsDialog
@@ -626,6 +831,16 @@ defineExpose({ openCharacter })
       :characters="characters"
       :focus-character-id="relationsTarget"
       @close="relationsTarget = null"
+    />
+
+    <ContextMenu
+      :open="cardMenu.open.value"
+      :x="cardMenu.x.value"
+      :y="cardMenu.y.value"
+      :items="cardMenu.items.value"
+      :width="168"
+      @select="onCharacterMenuSelect"
+      @close="cardMenu.close"
     />
   </div>
 </template>

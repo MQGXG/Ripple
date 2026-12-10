@@ -57,15 +57,15 @@
 - 备份恢复已实现完整 ZIP + 清单 + SHA-256 + 重启恢复；自动备份只在应用打开时运行且为全量复制，章节级 `.txt + .json` 快照已实现但尚无单章恢复 UI，也未做加密/增量。
 - 全局搜索已实现 FTS5 trigram + 触发器；1–2 个字符回退 LIKE。备忘录已由 `0018_memos_fts.sql` 接入 `search_memos`，标签、知识卡片与阅读标注尚未索引；正文每次保存会触发 FTS 重索引，长章节需关注写入成本。
 - 备忘录（W1-D）已实现独立表、瀑布流页面、弹窗富文本工具栏（不含图片）、单条 Markdown / TXT 导出、单文件导入、全局搜索与页面组件测试；仍缺端到端（E2E）覆盖，回收站与自动保存的组件级断言也仅覆盖主路径。
-- 角色（W2）已实现独立表、分组、标签、FTS、侧栏面板、档案增强（一句话简介 / 别名识别开关 / 属性 / 设定章节绑定 / 高亮色）、写作编辑器正文高亮、按章节出场统计与 2D 角色关系图；仍缺伏笔联动、角色卡片导出、3D 关系 / 脑图与 E2E，拖拽排序的失败回滚仅有 service / composable 级覆盖。
+- 角色（W2）已实现独立表、分组、标签、FTS、侧栏面板、档案增强（一句话简介 / 别名识别开关 / 属性 / 设定章节绑定 / 高亮色）、写作编辑器正文高亮、按章节出场统计与 2D 角色关系图；角色卡片展示高亮色点、标签胶囊（最多两个，其余折叠为 `+N`）与「出场 N 次 · 涉及 N 章」，单击打开只读详情 `WriterCharacterDetailDialog`（头像与出场概况、一句话简介、分组、别名识别、标签、属性、设定大纲、高亮色，以及出场记录 / 角色关系联动），详情内「编辑角色」才进入表单、保存后回到详情，右键菜单与 `＋` 新建仍直接编辑；已支持右键菜单（编辑 / 打开设定大纲 / 出场记录 / 删除），出场记录可点击跳转对应章节，角色档案可在绑定已保存后直接打开设定大纲，绑定选择器支持搜索与状态提示；关系称谓已升级为双向（A 对 B / B 对 A），关系卡片展示双向称谓与描述，图上称谓贴近被称呼的一方。仍缺伏笔联动、角色卡片导出、3D 关系 / 脑图与 E2E，拖拽排序的失败回滚仅有 service / composable 级覆盖。
 - 剧本模式与大纲 / 脑图尚未实现；方向、边界与开放问题已记录在 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议）。角色与伏笔继续按 `work_id` 共用，不建剧本专用副本。
 
 ## 5. 验证基线
 
 2026-12-10 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索、W1-D 备忘录、W2 角色）：
 
-- 前端：104 个测试文件，563 个用例通过。
-- Rust：250 个测试通过。
+- 前端：105 个测试文件，574 个用例通过。
+- Rust：252 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
@@ -73,6 +73,16 @@
 2026-12-10 W2 角色定向验证：新增 `0019_writer_characters.sql`、`0020_writer_characters_fts.sql`、`CharacterService` / `CharacterRepository` / `CharacterGroupRepository`、`characters_*` / `character_groups_*` commands 与 DTO；前端新增 `characters` service、`useWriterCharacters`、`WriterCharacterPanel` / `WriterCharacterDialog`，写作页侧栏「角色」标签与 `?character=<id>` 深链，全局搜索新增角色分组。Rust 覆盖分组 CRUD / 解散分组 / 角色 CRUD / 乐观锁冲突 / 排序校验 / 回收站 / 彻底删除 / FTS 与软删除过滤；前端覆盖侧栏标签切换与插槽替换、角色面板分组 / 搜索 / 新建 / 删除 / 回收站恢复。
 
 2026-12-10 W2 角色增强验证：新增 `0021_character_profile.sql`（一句话简介 / 别名识别开关 / 自定义属性 / 设定文档绑定 / 高亮色）、`0022_character_appearances.sql`、`0023_character_relations.sql`；后端新增 `CharacterAppearanceService` / `CharacterRelationService`、出场扫描命令与关系 CRUD 命令；前端扩展 `WriterCharacterDialog`（分区表单、设定章节选择器、属性结构复制 / 应用、角色联动入口）、新增 `WriterCharacterAppearancesDialog` / `WriterCharacterRelationsDialog` / `useWriterCharacterHighlights`，写作编辑器按角色名与识别别名高亮正文。Rust 覆盖识别别名扫描 / 重新扫描覆盖 / 关系无向去重 / 自反与跨作品校验；前端覆盖角色高亮适配器与角色面板扩建。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（104 文件 / 563 用例）、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（250 用例）。
+
+2026-12-10 W2 角色交互补全验证：`CharacterDetailDto` 补 `introPreview`（与摘要契约一致，按 120 字符截断）；`WriterCharacterPanel` 增加角色卡片右键菜单（编辑 / 打开角色设定大纲 / 出场记录 / 删除）与「设定」绑定标记，出场记录列表可点击跳转章节；`WriterCharacterDialog` 的设定大纲选择器支持标题搜索、空态与「保存后可打开」提示，绑定已保存时提供「打开」入口，弹窗内也可直接打开大纲；`WriterPage` 复用章节打开流程。前端定向测试 4 个新增用例覆盖菜单项显隐、打开大纲事件、出场记录跳章与未保存绑定不提供打开入口。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（104 文件 / 567 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（252 用例）。
+
+2026-12-10 W2 角色关系双向称谓验证：新增 `0024_character_relation_labels.sql`，把 `character_relations.label` 升级为 `from_label` / `to_label` 并回填旧数据；后端 domain / repository / application / DTO / command 同步收紧校验（两个称谓至少填一个），按角色 ID 规范排序时同步交换称谓，避免方向错位。前端 `WriterCharacterRelationsDialog` 改为双向称谓输入（动态显示「A 对 B」与「B 对 A」）、新增关系预选当前角色与另一角色、未填称谓时禁用保存、关系卡片展示双向称谓 / 描述 / 编辑删除入口，图上称谓按字符宽度绘制并贴近被称呼的一方。测试新增 `writer-character-relations.test.ts`（4 用例）覆盖预选与禁用、双向保存、卡片信息、图上标签朝向；Rust 关系测试覆盖排序交换后的称谓方向与「至少一个称谓」校验。
+
+2026-12-10 W2 角色列表信息补全验证：`useWriterCharacters` 新增 `appearances` / `loadAppearances` / `appearanceOf`，进入面板时并行读取 `characters_appearances_overview`，失败降级为空表且不覆盖角色列表错误；未扫描角色按 0 次 / 0 章展示。`WriterCharacterPanel` 卡片新增标签胶囊（最多两个，其余折叠 `+N`，完整标签在 title）与独立可点的「出场 N 次 · 涉及 N 章」行；`WriterCharacterAppearancesDialog` 扫描成功后 emit `refreshed`，面板据此刷新统计。前端用例新增「卡片展示标签胶囊与出场统计，未扫描时按 0 计」，共 10 个角色面板用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（105 文件 / 572 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（252 用例；其间出现 1 次未能复现的单例失败，随后连续 9 次全量通过）。
+
+2026-12-10 W2 角色只读详情验证：修复「单击角色直接进入编辑」与「单击列表误进出场记录」两处交互。新增 `WriterCharacterDetailDialog`，布局对齐角色详情稿：头像 + 名称 + 出场概况，依次展示一句话简介、角色分组、别名（参与 / 不参与正文识别）、自定义标签、自定义属性、设定大纲（解析标题并可直接打开）、正文高亮色，并把「出场记录」「角色关系」收进底部联动行；列表卡片的出场统计改为随卡片一起进入详情，出场记录只保留右键菜单与详情入口。详情内「编辑角色」复用已加载详情切换 `WriterCharacterDialog` 表单，保存后回到详情；右键菜单与 `＋` 新建仍直接编辑。详情加载失败保留弹窗并显示错误，Esc 可关闭。前端用例新增 2 个（只读优先于编辑且不触发出场记录请求、保存后回到详情），角色面板共 12 个用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（105 文件 / 574 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（252 用例）。
+
+2026-12-10 W2 角色高亮色自定义验证：角色编辑弹窗的「正文高亮颜色」在原有 8 色预设与「默认」之外，复用 `WriterColorPicker`（HSV 取色器 + 十六进制输入 + 同款预设）支持任意 `#RRGGBB` 自定义颜色，选色后即时回显当前色值；后端 `normalize_color` 原本就校验 7 位十六进制，无需改动。前端用例在「保存后回到详情」中断言取色器可写入 `#123456` 并进入 `updateCharacter` 参数。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（105 文件 / 574 用例）、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（252 用例）。
 
 2026-12-09 W1-D 备忘录定向验证：新增 `0017_memos.sql`、`0018_memos_fts.sql`、`MemoService` / `MemoRepository`、`memos_*` commands 与 `/writer/memos` 页面；列表支持 `limit` / `offset` 分页与 `total`，页面为瀑布流卡片墙 + 每页 20 条页码分页 + 大尺寸编辑弹窗。弹窗复用不含图片的 `WriterToolbar` 富文本工具栏，并通过 `memoFiles` 支持单条 Markdown / TXT 导出与单文件导入新建。备忘录同时接入 `search_memos`，全局搜索新增备忘录分组并可经 `?memo=<id>` 回到编辑弹窗。Rust 侧覆盖创建 / 列表过滤 / 分页 / 乐观锁冲突 / 重命名 / 软删除 / 恢复 / 彻底删除 / 非法输入 / FTS 检索与软删除过滤，前端覆盖 service、`useWriterMemos` 分页与回退、`useAutoSave`、备忘录文件导入导出、`WriterMemosPage` 组件交互及 IPC fixture 契约。
 

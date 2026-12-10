@@ -6,7 +6,8 @@ import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 import { createDocument, listDocumentTree } from '@/features/writer/services/documents'
 import { toIpcError } from '@/services/ipc/invoke'
-import { writerCharacterPalette } from '@/theme/writerColors'
+import WriterColorPicker from '@/features/writer/components/WriterColorPicker.vue'
+import { defaultWriterCharacterColor, writerCharacterPalette } from '@/theme/writerColors'
 import type {
   CharacterAlias,
   CharacterAttribute,
@@ -43,6 +44,7 @@ const emit = defineEmits<{
   delete: []
   openAppearances: [character: CharacterDetail]
   openRelations: [characterId: string]
+  openProfileDocument: [documentId: string]
 }>()
 
 const name = ref('')
@@ -71,14 +73,46 @@ const tagInput = ref<HTMLInputElement | null>(null)
 const introJson = ref<Record<string, unknown>>({ type: 'doc', content: [] })
 
 const colors = writerCharacterPalette
+/** 是否选了调色板之外的自定义颜色，用于高亮取色器的选中态。 */
+const customColor = computed(
+  () => color.value !== '' && !(colors as readonly string[]).includes(color.value),
+)
 const title = computed(() => (props.character ? '编辑角色' : '新建角色'))
 const emptyIntro = computed(
   () => !props.character || props.character.introText.trim().length === 0,
 )
-const selectedDocumentTitle = computed(
+const selectedDocumentTitle = computed(() => {
+  if (!profileDocumentId.value) return '未绑定'
+
+  const document = documents.value.find((item) => item.id === profileDocumentId.value)
+
+  if (document) return document.title
+  return documentsLoading.value ? '正在加载…' : '已绑定章节'
+})
+
+const documentQuery = ref('')
+
+const filteredDocuments = computed(() => {
+  const keyword = documentQuery.value.trim().toLowerCase()
+
+  if (!keyword) return documents.value
+
+  return documents.value.filter((document) => document.title.toLowerCase().includes(keyword))
+})
+
+/**
+ * 只有当前选择与已保存的绑定一致时才允许直接打开大纲。
+ * 新建角色或刚改了绑定但未保存时，打开文档会关闭弹窗并丢失表单内容。
+ */
+const canOpenProfileDocument = computed(
   () =>
-    documents.value.find((document) => document.id === profileDocumentId.value)?.title ??
-    '未绑定',
+    Boolean(props.character) &&
+    profileDocumentId.value !== null &&
+    profileDocumentId.value === props.character?.profileDocumentId,
+)
+
+const profileDocumentDirty = computed(
+  () => Boolean(props.character) && profileDocumentId.value !== props.character?.profileDocumentId,
 )
 
 watch(
@@ -281,11 +315,32 @@ async function createProfileDocument() {
     ]
     profileDocumentId.value = created.id
     pickerOpen.value = false
+    documentQuery.value = ''
   } catch (cause) {
     structureNotice.value = toIpcError(cause).message
   } finally {
     creatingDocument.value = false
   }
+}
+
+function openPicker() {
+  documentQuery.value = ''
+  pickerOpen.value = true
+}
+
+function selectDocument(documentId: string | null) {
+  profileDocumentId.value = documentId
+  pickerOpen.value = false
+  documentQuery.value = ''
+}
+
+/**
+ * 打开已保存角色的设定大纲。
+ * 只有选择与已保存绑定一致时才可用，避免打开文档导致表单内容丢失。
+ */
+function openProfileDocument() {
+  if (!canOpenProfileDocument.value || !profileDocumentId.value) return
+  emit('openProfileDocument', profileDocumentId.value)
 }
 
 function submit() {
@@ -591,16 +646,29 @@ function onKeydown(event: KeyboardEvent) {
         <div class="mt-5">
           <div class="text-[11px] font-medium tracking-wide text-ink/40">角色设定大纲</div>
           <p class="mt-1 text-[11px] text-ink/35">可选择绑定；仅作为角色长篇描述或笔记。</p>
-          <button
-            type="button"
-            class="mt-2 flex w-full items-center justify-between rounded-lg border border-line bg-canvas px-3 py-2 text-left text-sm transition hover:border-accent"
-            @click="pickerOpen = true"
-          >
-            <span :class="profileDocumentId ? 'text-ink' : 'text-ink/40'">
-              {{ selectedDocumentTitle }}
-            </span>
-            <span class="text-ink/30">▾</span>
-          </button>
+          <div class="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center justify-between rounded-lg border border-line bg-canvas px-3 py-2 text-left text-sm transition hover:border-accent"
+              @click="openPicker"
+            >
+              <span class="truncate" :class="profileDocumentId ? 'text-ink' : 'text-ink/40'">
+                {{ selectedDocumentTitle }}
+              </span>
+              <span class="shrink-0 pl-2 text-ink/30">▾</span>
+            </button>
+            <button
+              v-if="canOpenProfileDocument"
+              type="button"
+              class="shrink-0 rounded-lg border border-line px-3 py-2 text-xs text-accent transition hover:border-accent hover:bg-surface-muted"
+              @click="openProfileDocument"
+            >
+              打开
+            </button>
+          </div>
+          <p v-if="profileDocumentDirty && profileDocumentId" class="mt-1 text-[11px] text-ink/35">
+            保存后即可从角色档案直接打开这篇大纲。
+          </p>
         </div>
 
         <div class="mt-5 text-[11px] font-medium tracking-wide text-ink/40">正文高亮颜色</div>
@@ -624,7 +692,24 @@ function onKeydown(event: KeyboardEvent) {
             :aria-label="`选择颜色 ${item}`"
             @click="color = item"
           />
+          <!-- 调色板之外的颜色：复用写作设置里的 HSV 取色器，支持任意 #RRGGBB -->
+          <div
+            class="flex items-center gap-1.5 rounded-md border px-2 py-1 transition"
+            :class="customColor ? 'border-accent/60 bg-surface-muted' : 'border-line'"
+          >
+            <span class="text-[10px] text-ink/45">自定义</span>
+            <WriterColorPicker
+              :model-value="color || defaultWriterCharacterColor"
+              :presets="colors"
+              :selected="customColor"
+              label="自定义正文高亮颜色"
+              @update:model-value="color = $event"
+            />
+          </div>
         </div>
+        <p class="mt-1 text-[10px] text-ink/35">
+          当前颜色：<span class="font-mono">{{ color || '默认' }}</span>
+        </p>
 
         <div class="mt-5 text-[11px] font-medium tracking-wide text-ink/40">角色联动</div>
         <div class="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
@@ -742,20 +827,26 @@ function onKeydown(event: KeyboardEvent) {
       </header>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <input
+          v-model="documentQuery"
+          type="search"
+          class="mb-2 w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
+          placeholder="搜索章节"
+        />
         <button
           type="button"
           class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted"
-          @click="profileDocumentId = null; pickerOpen = false"
+          @click="selectDocument(null)"
         >
           <span class="text-ink/60">不绑定</span>
           <span v-if="!profileDocumentId" class="text-accent">✓</span>
         </button>
         <button
-          v-for="document in documents"
+          v-for="document in filteredDocuments"
           :key="document.id"
           type="button"
           class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted"
-          @click="profileDocumentId = document.id; pickerOpen = false"
+          @click="selectDocument(document.id)"
         >
           <span class="min-w-0 flex-1 truncate text-ink/70">{{ document.title }}</span>
           <span v-if="profileDocumentId === document.id" class="shrink-0 text-accent">✓</span>
@@ -769,6 +860,12 @@ function onKeydown(event: KeyboardEvent) {
         >
           当前作品还没有章节。
         </div>
+        <div
+          v-else-if="filteredDocuments.length === 0"
+          class="px-3 py-3 text-center text-[11px] text-ink/35"
+        >
+          没有匹配的章节。
+        </div>
       </div>
 
       <footer class="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5">
@@ -781,13 +878,23 @@ function onKeydown(event: KeyboardEvent) {
           <span class="text-sm">⊕</span>
           {{ creatingDocument ? '新建中…' : '新建角色设定大纲' }}
         </button>
-        <button
-          type="button"
-          class="rounded px-3 py-1.5 text-xs text-ink/55 transition hover:bg-surface-muted"
-          @click="pickerOpen = false"
-        >
-          取消
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            v-if="canOpenProfileDocument"
+            type="button"
+            class="rounded px-3 py-1.5 text-xs text-accent transition hover:bg-surface-muted"
+            @click="openProfileDocument"
+          >
+            打开大纲
+          </button>
+          <button
+            type="button"
+            class="rounded px-3 py-1.5 text-xs text-ink/55 transition hover:bg-surface-muted"
+            @click="pickerOpen = false"
+          >
+            取消
+          </button>
+        </div>
       </footer>
     </section>
   </div>

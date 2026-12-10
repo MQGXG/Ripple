@@ -1245,6 +1245,8 @@ function sanitizeFilename(value: string): string {
             ref="characterPanel"
             :work-id="workId"
             @changed="characterHighlights.load"
+            @open-profile-document="onOpenDocument"
+            @open-document="onOpenDocument"
           />
         </template>
       </WriterSidebar>

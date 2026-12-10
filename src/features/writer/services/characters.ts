@@ -177,13 +177,17 @@ export interface CreateCharacterRelationDraft {
   workId: string
   fromCharacterId: string
   toCharacterId: string
-  label: string
+  /** from 对 to 的称谓；与 toLabel 至少填写一个。 */
+  fromLabel: string
+  /** to 对 from 的称谓；可为空。 */
+  toLabel?: string
   description?: string
 }
 
 export interface UpdateCharacterRelationDraft {
   id: string
-  label: string
+  fromLabel: string
+  toLabel?: string
   description?: string
 }
 
@@ -200,7 +204,8 @@ export async function createCharacterRelation(
       workId: draft.workId,
       fromCharacterId: draft.fromCharacterId,
       toCharacterId: draft.toCharacterId,
-      label: draft.label,
+      fromLabel: draft.fromLabel,
+      toLabel: draft.toLabel ?? '',
       description: draft.description ?? '',
     },
   })
@@ -213,7 +218,8 @@ export async function updateCharacterRelation(
   const raw = await invokeCommand<unknown>(Commands.characterRelationsUpdate, {
     input: {
       id: draft.id,
-      label: draft.label,
+      fromLabel: draft.fromLabel,
+      toLabel: draft.toLabel ?? '',
       description: draft.description ?? '',
     },
   })

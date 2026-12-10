@@ -658,7 +658,10 @@ export interface CharacterRelation {
   toCharacterId: string
   fromName: string
   toName: string
-  label: string
+  /** from 对 to 的称谓。 */
+  fromLabel: string
+  /** to 对 from 的称谓，可为空。 */
+  toLabel: string
   description: string
   sortOrder: number
   createdAt: string

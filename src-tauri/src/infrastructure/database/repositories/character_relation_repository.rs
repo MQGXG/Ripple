@@ -11,7 +11,8 @@ struct CharacterRelationRow {
     to_character_id: String,
     from_name: String,
     to_name: String,
-    label: String,
+    from_label: String,
+    to_label: String,
     description: String,
     sort_order: i64,
     created_at: String,
@@ -27,7 +28,8 @@ impl From<CharacterRelationRow> for CharacterRelation {
             to_character_id: row.to_character_id,
             from_name: row.from_name,
             to_name: row.to_name,
-            label: row.label,
+            from_label: row.from_label,
+            to_label: row.to_label,
             description: row.description,
             sort_order: row.sort_order,
             created_at: row.created_at,
@@ -38,7 +40,7 @@ impl From<CharacterRelationRow> for CharacterRelation {
 
 const SELECT_COLUMNS: &str = "SELECT r.id, r.work_id, r.from_character_id, r.to_character_id,
         f.name AS from_name, t.name AS to_name,
-        r.label, r.description, r.sort_order, r.created_at, r.updated_at
+        r.from_label, r.to_label, r.description, r.sort_order, r.created_at, r.updated_at
  FROM character_relations r
  JOIN writer_characters f ON f.id = r.from_character_id
  JOIN writer_characters t ON t.id = r.to_character_id";
@@ -114,15 +116,16 @@ impl<'a> CharacterRelationRepository<'a> {
     ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO character_relations
-             (id, work_id, from_character_id, to_character_id, label, description, sort_order,
-              created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, work_id, from_character_id, to_character_id, from_label, to_label, description,
+              sort_order, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&relation.id)
         .bind(&relation.work_id)
         .bind(&relation.from_character_id)
         .bind(&relation.to_character_id)
-        .bind(&relation.label)
+        .bind(&relation.from_label)
+        .bind(&relation.to_label)
         .bind(&relation.description)
         .bind(relation.sort_order)
         .bind(&relation.created_at)
@@ -136,16 +139,18 @@ impl<'a> CharacterRelationRepository<'a> {
     pub async fn update_in(
         conn: &mut SqliteConnection,
         id: &str,
-        label: &str,
+        from_label: &str,
+        to_label: &str,
         description: &str,
         updated_at: &str,
     ) -> Result<bool, AppError> {
         let result = sqlx::query(
             "UPDATE character_relations
-             SET label = ?, description = ?, updated_at = ?
+             SET from_label = ?, to_label = ?, description = ?, updated_at = ?
              WHERE id = ?",
         )
-        .bind(label)
+        .bind(from_label)
+        .bind(to_label)
         .bind(description)
         .bind(updated_at)
         .bind(id)

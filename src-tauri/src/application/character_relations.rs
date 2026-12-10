@@ -15,13 +15,17 @@ pub struct CreateCharacterRelationInput {
     pub work_id: String,
     pub from_character_id: String,
     pub to_character_id: String,
-    pub label: String,
+    /// from 对 to 的称谓；与 to_label 至少填写一个。
+    pub from_label: String,
+    /// to 对 from 的称谓；可为空。
+    pub to_label: String,
     pub description: String,
 }
 
 pub struct UpdateCharacterRelationInput {
     pub id: String,
-    pub label: String,
+    pub from_label: String,
+    pub to_label: String,
     pub description: String,
 }
 
@@ -49,8 +53,14 @@ impl<'a> CharacterRelationService<'a> {
         let work_id = normalize_id(&input.work_id, "作品 ID")?;
         let from_id = normalize_id(&input.from_character_id, "角色 ID")?;
         let to_id = normalize_id(&input.to_character_id, "角色 ID")?;
-        let label = normalize_label(&input.label)?;
+        let from_label = normalize_label(&input.from_label)?;
+        let to_label = normalize_label(&input.to_label)?;
         let description = normalize_description(&input.description)?;
+
+        if from_label.is_empty() && to_label.is_empty() {
+            return Err(invalid("至少填写一个称谓"));
+        }
+
         ensure_work_active(self.pool, &work_id).await?;
 
         if from_id == to_id {
@@ -60,11 +70,12 @@ impl<'a> CharacterRelationService<'a> {
         ensure_character_in_work(self.pool, &from_id, &work_id).await?;
         ensure_character_in_work(self.pool, &to_id, &work_id).await?;
 
-        // 无向关系按 ID 规范排序，保证同一对角色只有一条记录。
-        let (from_id, to_id) = if from_id < to_id {
-            (from_id, to_id)
+        // 无向关系按 ID 规范排序，保证同一对角色只有一条记录；
+        // 排序交换角色时同步交换两个称谓，避免称谓方向错位。
+        let (from_id, to_id, from_label, to_label) = if from_id < to_id {
+            (from_id, to_id, from_label, to_label)
         } else {
-            (to_id, from_id)
+            (to_id, from_id, to_label, from_label)
         };
 
         let repository = CharacterRelationRepository::new(self.pool);
@@ -85,7 +96,8 @@ impl<'a> CharacterRelationService<'a> {
             to_character_id: to_id,
             from_name: String::new(),
             to_name: String::new(),
-            label,
+            from_label,
+            to_label,
             description,
             sort_order: CharacterRelationRepository::next_sort_order_in(&mut tx, &work_id).await?,
             created_at: now.clone(),
@@ -106,9 +118,14 @@ impl<'a> CharacterRelationService<'a> {
         input: UpdateCharacterRelationInput,
     ) -> Result<CharacterRelation, AppError> {
         let id = normalize_id(&input.id, "关系 ID")?;
-        let label = normalize_label(&input.label)?;
+        let from_label = normalize_label(&input.from_label)?;
+        let to_label = normalize_label(&input.to_label)?;
         let description = normalize_description(&input.description)?;
         let repository = CharacterRelationRepository::new(self.pool);
+
+        if from_label.is_empty() && to_label.is_empty() {
+            return Err(invalid("至少填写一个称谓"));
+        }
 
         if repository.get(&id).await?.is_none() {
             return Err(relation_not_found());
@@ -116,9 +133,15 @@ impl<'a> CharacterRelationService<'a> {
 
         let now = Utc::now().to_rfc3339();
         let mut tx = self.pool.begin().await?;
-        let updated =
-            CharacterRelationRepository::update_in(&mut tx, &id, &label, &description, &now)
-                .await?;
+        let updated = CharacterRelationRepository::update_in(
+            &mut tx,
+            &id,
+            &from_label,
+            &to_label,
+            &description,
+            &now,
+        )
+        .await?;
 
         if !updated {
             tx.rollback().await?;
@@ -164,17 +187,15 @@ fn normalize_label(label: &str) -> Result<String, AppError> {
     let label = label.trim();
 
     if label.is_empty() {
-        return Err(invalid("关系标签不能为空"));
+        return Ok(String::new());
     }
 
     if label.chars().count() > MAX_LABEL_CHARS {
-        return Err(invalid(format!(
-            "关系标签不能超过 {MAX_LABEL_CHARS} 个字符"
-        )));
+        return Err(invalid(format!("称谓不能超过 {MAX_LABEL_CHARS} 个字符")));
     }
 
     if label.chars().any(char::is_control) {
-        return Err(invalid("关系标签包含控制字符"));
+        return Err(invalid("称谓包含控制字符"));
     }
 
     Ok(label.to_string())

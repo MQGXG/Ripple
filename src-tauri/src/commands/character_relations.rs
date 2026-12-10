@@ -33,7 +33,8 @@ pub async fn character_relations_create(
             work_id: input.work_id,
             from_character_id: input.from_character_id,
             to_character_id: input.to_character_id,
-            label: input.label,
+            from_label: input.from_label,
+            to_label: input.to_label,
             description: input.description,
         })
         .await?;
@@ -49,7 +50,8 @@ pub async fn character_relations_update(
     let relation = CharacterRelationService::new(&state.pool)
         .update(UpdateCharacterRelationInput {
             id: input.id,
-            label: input.label,
+            from_label: input.from_label,
+            to_label: input.to_label,
             description: input.description,
         })
         .await?;

@@ -63,13 +63,23 @@ async fn creates_lists_updates_and_deletes_relations() {
             work_id: work_id.clone(),
             from_character_id: first.clone(),
             to_character_id: second.clone(),
-            label: "师徒".to_string(),
+            from_label: "师傅".to_string(),
+            to_label: "徒弟".to_string(),
             description: "亦师亦友".to_string(),
         })
         .await
         .expect("create");
 
-    assert_eq!(relation.label, "师徒");
+    // 存储时按角色 ID 规范排序，称谓必须跟随角色一起交换，不能错位。
+    let expected = if relation.from_name == "甲" {
+        ("师傅", "徒弟")
+    } else {
+        ("徒弟", "师傅")
+    };
+    assert_eq!(
+        (relation.from_label.as_str(), relation.to_label.as_str()),
+        expected
+    );
     assert!(relation.from_name == "甲" || relation.from_name == "乙");
 
     let reversed = service
@@ -77,7 +87,8 @@ async fn creates_lists_updates_and_deletes_relations() {
             work_id: work_id.clone(),
             from_character_id: second.clone(),
             to_character_id: first.clone(),
-            label: "重复".to_string(),
+            from_label: "徒弟".to_string(),
+            to_label: "师傅".to_string(),
             description: String::new(),
         })
         .await
@@ -91,12 +102,14 @@ async fn creates_lists_updates_and_deletes_relations() {
     let updated = service
         .update(UpdateCharacterRelationInput {
             id: relation.id.clone(),
-            label: "对手".to_string(),
+            from_label: "对手".to_string(),
+            to_label: String::new(),
             description: "分道扬镳".to_string(),
         })
         .await
         .expect("update");
-    assert_eq!(updated.label, "对手");
+    assert_eq!(updated.from_label, "对手");
+    assert_eq!(updated.to_label, "");
     assert_eq!(updated.description, "分道扬镳");
 
     service.delete(&relation.id).await.expect("delete");
@@ -105,7 +118,8 @@ async fn creates_lists_updates_and_deletes_relations() {
     let missing = service
         .update(UpdateCharacterRelationInput {
             id: relation.id,
-            label: "再改".to_string(),
+            from_label: "再改".to_string(),
+            to_label: String::new(),
             description: String::new(),
         })
         .await
@@ -125,7 +139,8 @@ async fn rejects_self_cross_work_and_blank_labels() {
             work_id: work_id.clone(),
             from_character_id: character.clone(),
             to_character_id: character.clone(),
-            label: "自己".to_string(),
+            from_label: "自己".to_string(),
+            to_label: String::new(),
             description: String::new(),
         })
         .await
@@ -139,7 +154,8 @@ async fn rejects_self_cross_work_and_blank_labels() {
             work_id: work_id.clone(),
             from_character_id: character,
             to_character_id: other_character,
-            label: "越界".to_string(),
+            from_label: "越界".to_string(),
+            to_label: String::new(),
             description: String::new(),
         })
         .await
@@ -151,10 +167,11 @@ async fn rejects_self_cross_work_and_blank_labels() {
             work_id,
             from_character_id: "a".to_string(),
             to_character_id: "b".to_string(),
-            label: "   ".to_string(),
+            from_label: "   ".to_string(),
+            to_label: String::new(),
             description: String::new(),
         })
         .await
-        .expect_err("blank label");
+        .expect_err("blank labels");
     assert_eq!(blank.code(), "CHARACTER_INVALID_INPUT");
 }

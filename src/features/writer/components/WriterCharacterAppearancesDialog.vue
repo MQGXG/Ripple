@@ -15,6 +15,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
+  openDocument: [documentId: string]
+  /** 扫描完成后通知外层刷新出场统计。 */
+  refreshed: []
 }>()
 
 const appearances = ref<CharacterAppearance[]>([])
@@ -76,6 +79,8 @@ async function rescan() {
     await scanCharacterAppearances(character.workId)
     appearances.value = await listCharacterAppearances(character.id)
     scanned.value = true
+    // 整部作品重新扫描会改变所有角色的统计，通知面板刷新列表数据。
+    emit('refreshed')
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -142,17 +147,20 @@ async function rescan() {
           <p class="mt-3 text-xs text-ink/35">暂无出场记录，请先扫描出场统计</p>
         </div>
         <ul v-else class="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line">
-          <li
-            v-for="item in appearances"
-            :key="item.documentId"
-            class="flex items-center justify-between gap-2 bg-canvas px-3 py-2"
-          >
-            <span class="min-w-0 flex-1 truncate text-xs text-ink/70">
-              {{ item.documentTitle }}
-            </span>
-            <span class="shrink-0 text-[11px] text-ink/40">
-              {{ item.occurrenceCount }} 次
-            </span>
+          <li v-for="item in appearances" :key="item.documentId">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 bg-canvas px-3 py-2 text-left transition hover:bg-surface-muted"
+              :title="`打开《${item.documentTitle}》`"
+              @click="emit('openDocument', item.documentId)"
+            >
+              <span class="min-w-0 flex-1 truncate text-xs text-ink/70">
+                {{ item.documentTitle }}
+              </span>
+              <span class="shrink-0 text-[11px] text-ink/40">
+                {{ item.occurrenceCount }} 次
+              </span>
+            </button>
           </li>
         </ul>
       </div>

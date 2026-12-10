@@ -11,7 +11,8 @@ pub struct CharacterRelationDto {
     pub to_character_id: String,
     pub from_name: String,
     pub to_name: String,
-    pub label: String,
+    pub from_label: String,
+    pub to_label: String,
     pub description: String,
     pub sort_order: i64,
     pub created_at: String,
@@ -27,7 +28,8 @@ impl From<CharacterRelation> for CharacterRelationDto {
             to_character_id: value.to_character_id,
             from_name: value.from_name,
             to_name: value.to_name,
-            label: value.label,
+            from_label: value.from_label,
+            to_label: value.to_label,
             description: value.description,
             sort_order: value.sort_order,
             created_at: value.created_at,
@@ -42,7 +44,12 @@ pub struct CreateCharacterRelationInputDto {
     pub work_id: String,
     pub from_character_id: String,
     pub to_character_id: String,
-    pub label: String,
+    /// from 对 to 的称谓；与 to_label 至少填写一个。
+    #[serde(default)]
+    pub from_label: String,
+    /// to 对 from 的称谓；可为空。
+    #[serde(default)]
+    pub to_label: String,
     #[serde(default)]
     pub description: String,
 }
@@ -51,7 +58,9 @@ pub struct CreateCharacterRelationInputDto {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateCharacterRelationInputDto {
     pub id: String,
-    pub label: String,
+    pub from_label: String,
+    #[serde(default)]
+    pub to_label: String,
     #[serde(default)]
     pub description: String,
 }
