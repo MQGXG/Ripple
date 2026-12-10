@@ -576,8 +576,11 @@ interface CharacterSummary {
   workId: string
   groupId: string | null
   name: string
-  aliases: string[]
+  tagline: string
+  aliases: { name: string; recognize: boolean }[]
   introPreview: string
+  profileDocumentId: string | null
+  color: string
   sortOrder: number
   revision: number
   createdAt: string
@@ -589,6 +592,7 @@ interface CharacterSummary {
 interface CharacterDetail extends CharacterSummary {
   introJson: Record<string, unknown>
   introText: string
+  attributes: { key: string; value: string }[]
 }
 
 type WriterImportTextFormat = 'plain' | 'markdown'

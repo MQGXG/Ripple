@@ -7,6 +7,10 @@ use crate::domain::character::{
 use crate::dto::tag::TagDto;
 use crate::error::AppError;
 
+/// 详情与列表共用的简介预览长度。
+/// 需与 `character_repository` 中的 `substr(intro_text, 1, 120)` 保持一致。
+const INTRO_PREVIEW_CHARS: usize = 120;
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterAliasDto {
@@ -98,6 +102,7 @@ pub struct CharacterDetailDto {
     pub name: String,
     pub tagline: String,
     pub aliases: Vec<CharacterAliasDto>,
+    pub intro_preview: String,
     pub intro_json: Value,
     pub intro_text: String,
     pub attributes: Vec<CharacterAttributeDto>,
@@ -121,6 +126,12 @@ impl TryFrom<Character> for CharacterDetailDto {
         let attributes = parse_attributes_json(&character.attributes_json).map_err(|_| {
             AppError::business("CHARACTER_INVALID_INPUT", "角色自定义属性已损坏，无法读取")
         })?;
+        // 详情继承摘要结构，前端 CharacterDetailSchema 要求该字段存在。
+        let intro_preview = character
+            .intro_text
+            .chars()
+            .take(INTRO_PREVIEW_CHARS)
+            .collect();
 
         Ok(Self {
             id: character.id,
@@ -129,6 +140,7 @@ impl TryFrom<Character> for CharacterDetailDto {
             name: character.name,
             tagline: character.tagline,
             aliases: parse_aliases(&character.aliases_json)?,
+            intro_preview,
             intro_json,
             intro_text: character.intro_text,
             attributes: attributes
@@ -247,4 +259,49 @@ pub struct ReorderCharactersInputDto {
 pub struct ReorderCharacterGroupsInputDto {
     pub work_id: String,
     pub ordered_ids: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_character(intro_text: &str) -> Character {
+        Character {
+            id: "character-1".into(),
+            work_id: "work-1".into(),
+            group_id: None,
+            name: "旭明".into(),
+            tagline: "主角".into(),
+            aliases_json: "[]".into(),
+            aliases_text: String::new(),
+            intro_json: "{\"type\":\"doc\",\"content\":[]}".into(),
+            intro_text: intro_text.into(),
+            attributes_json: "[]".into(),
+            profile_document_id: None,
+            color: "#8a7f6a".into(),
+            sort_order: 0,
+            revision: 0,
+            created_at: "2026-12-10T00:00:00Z".into(),
+            updated_at: "2026-12-10T00:00:00Z".into(),
+            deleted_at: None,
+            tags: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn detail_dto_serializes_intro_preview() {
+        let dto = CharacterDetailDto::try_from(sample_character("一句话简介")).expect("detail dto");
+        let value = serde_json::to_value(&dto).expect("serialize detail dto");
+
+        assert_eq!(value["introPreview"], "一句话简介");
+    }
+
+    #[test]
+    fn detail_dto_truncates_intro_preview_by_chars() {
+        let intro = "简".repeat(INTRO_PREVIEW_CHARS + 10);
+        let dto = CharacterDetailDto::try_from(sample_character(&intro)).expect("detail dto");
+
+        assert_eq!(dto.intro_preview.chars().count(), INTRO_PREVIEW_CHARS);
+        assert_eq!(dto.intro_preview, "简".repeat(INTRO_PREVIEW_CHARS));
+    }
 }
