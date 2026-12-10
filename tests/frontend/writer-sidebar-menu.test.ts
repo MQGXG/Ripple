@@ -237,6 +237,37 @@ describe('WriterSidebar 章节右键菜单', () => {
     wrapper.unmount()
   })
 
+  it('伏笔标签可切换，并用插槽渲染伏笔面板', async () => {
+    const wrapper = mount(WriterSidebar, {
+      attachTo: document.body,
+      props: {
+        folders: [],
+        documents,
+        activeFolder: 'all',
+        activeDocumentId: null,
+        loading: false,
+        searchQuery: '',
+        tab: 'foreshadows',
+      },
+      slots: { foreshadows: '<div data-foreshadow-slot />' },
+    })
+
+    expect(wrapper.find('[data-foreshadow-slot]').exists()).toBe(true)
+    expect(wrapper.find('[data-document-id]').exists()).toBe(false)
+
+    const create = wrapper.get('[aria-label="新建伏笔"]')
+    await create.trigger('click')
+    expect(wrapper.emitted('createForeshadow')).toHaveLength(1)
+
+    const tabButton = wrapper
+      .findAll('button')
+      .find((item) => item.text().trim() === '伏笔' && !item.attributes('aria-label'))
+    await tabButton!.trigger('click')
+    expect(wrapper.emitted('update:tab')?.[0]).toEqual(['foreshadows'])
+
+    wrapper.unmount()
+  })
+
   it('角色标签用插槽替换章节列表并隐藏章节搜索', () => {
     const wrapper = mount(WriterSidebar, {
       attachTo: document.body,

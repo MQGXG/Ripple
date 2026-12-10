@@ -188,6 +188,32 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
     getText() {
       return editor.getText({ blockSeparator: '\n' })
     },
+    getSelection() {
+      const { from, to, empty } = editor.state.selection
+
+      return {
+        from,
+        to,
+        empty,
+        text: empty ? '' : editor.state.doc.textBetween(from, to, '\n', '\n'),
+      }
+    },
+    deleteSelection() {
+      if (editor.state.selection.empty) return false
+
+      editor.view.dispatch(editor.state.tr.deleteSelection().scrollIntoView())
+      return true
+    },
+    insertText(text) {
+      if (!text) return
+
+      const { from, to } = editor.state.selection
+      editor.view.dispatch(editor.state.tr.insertText(text, from, to).scrollIntoView())
+      editor.commands.focus()
+    },
+    selectAll() {
+      editor.chain().focus().selectAll().run()
+    },
     setContent(content: TipTapDoc) {
       suppressUpdate = true
       editor.commands.setContent(content, { emitUpdate: false })

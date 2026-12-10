@@ -626,6 +626,31 @@ export const CharacterDetailSchema = CharacterSummarySchema.extend({
   attributes: z.array(CharacterAttributeSchema),
 })
 
+export const ForeshadowLocatorSchema = z.object({
+  documentId: z.string(),
+  documentTitle: z.string(),
+  from: z.number().int().nonnegative(),
+  to: z.number().int().nonnegative(),
+  text: z.string(),
+})
+
+export const ForeshadowSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  title: z.string(),
+  description: z.string(),
+  status: z.enum(['unplanted', 'planted', 'recovered']),
+  plantedLocator: ForeshadowLocatorSchema.nullable(),
+  recoveredLocator: ForeshadowLocatorSchema.nullable(),
+  sortOrder: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+})
+
+export const ForeshadowListSchema = z.array(ForeshadowSchema)
+
 export const CharacterAppearanceOverviewSchema = z.object({
   characterId: z.string(),
   documentCount: z.number().int().nonnegative(),

@@ -7,6 +7,14 @@ export interface EditorAdapterCallbacks {
   onSelectionChange?: () => void
 }
 
+export interface EditorSelection {
+  /** ProseMirror 文档位置；用于记录锚点，不保证与纯文本偏移一致。 */
+  from: number
+  to: number
+  empty: boolean
+  text: string
+}
+
 export interface SensitiveHighlightWord {
   word: string
   label: string
@@ -30,6 +38,13 @@ export interface EditorAdapter {
   destroy(): void
   getJSON(): TipTapDoc
   getText(): string
+  /** 当前选区；空选区时 text 为空字符串。 */
+  getSelection(): EditorSelection
+  /** 删除当前选区；空选区返回 false。 */
+  deleteSelection(): boolean
+  /** 在光标处插入纯文本，不做 HTML 解析。 */
+  insertText(text: string): void
+  selectAll(): void
   setContent(content: TipTapDoc): void
   focus(): void
 

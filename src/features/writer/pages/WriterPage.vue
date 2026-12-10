@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { useAppTitle } from '@/app/composables/useAppTitle'
+import ContextMenu from '@/components/ui/ContextMenu.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
@@ -14,6 +15,7 @@ import WriterDailyGoalCard from '@/features/writer/components/WriterDailyGoalCar
 import WriterDailyGoalDialog from '@/features/writer/components/WriterDailyGoalDialog.vue'
 import WriterCharacterPanel from '@/features/writer/components/WriterCharacterPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
+import WriterForeshadowPanel from '@/features/writer/components/WriterForeshadowPanel.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
 import WriterOutlinePanel from '@/features/writer/components/WriterOutlinePanel.vue'
@@ -29,6 +31,7 @@ import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSa
 import { useWriterCharacterHighlights } from '@/features/writer/composables/useWriterCharacterHighlights'
 import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
+import { useWriterForeshadowMenu } from '@/features/writer/composables/useWriterForeshadowMenu'
 import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriterSensitiveCheck'
 import { useWriterTrash } from '@/features/writer/composables/useWriterTrash'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
@@ -67,6 +70,7 @@ import type {
   DocumentSummary,
   DocumentVersionDetail,
   DocumentVersionSummary,
+  ForeshadowLocator,
 } from '@/types/app'
 
 const route = useRoute()
@@ -130,12 +134,16 @@ const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
-const sidebarTab = ref<'chapters' | 'outline' | 'characters'>('chapters')
+const sidebarTab = ref<'chapters' | 'outline' | 'characters' | 'foreshadows'>('chapters')
 const characterPanel = ref<{
   openCharacter: (id: string) => Promise<void>
   reload: () => Promise<void>
 } | null>(null)
 const outlinePanel = ref<{ openCreate: () => void; reload: () => Promise<void> } | null>(null)
+const foreshadowPanel = ref<{
+  openCreate: (locator?: ForeshadowLocator | null) => void
+  reload: () => Promise<void>
+} | null>(null)
 const typewriterMode = ref(false)
 const folderPickerOpen = ref(false)
 const settingsOpen = ref(false)
@@ -466,6 +474,8 @@ const {
       void characterHighlights.load()
     } else if (scope === 'outline') {
       void outlinePanel.value?.reload()
+    } else if (scope === 'foreshadow') {
+      void foreshadowPanel.value?.reload()
     } else {
       void workspace.refresh()
       void refreshTotalWords()
@@ -764,6 +774,25 @@ async function openWorkSearchResult(documentId: string, query: string) {
   pendingSearchLocate.value = { documentId, query }
   await workspace.openDocument(documentId)
 }
+
+/** 正文右键「伏笔」：切到伏笔页签，并用当前选区预填埋下位置。 */
+async function openForeshadowFromEditor(locator: ForeshadowLocator) {
+  sidebarTab.value = 'foreshadows'
+  sidebarOpen.value = true
+  await nextTick()
+  foreshadowPanel.value?.openCreate(locator)
+}
+
+const foreshadowMenu = useWriterForeshadowMenu(editor, {
+  activeDocument: () => workspace.activeDocument.value,
+  currentTitle: () => title.value,
+  onForeshadow: (locator) => void openForeshadowFromEditor(locator),
+  onNotice: (message) => (actionNotice.value = message),
+  onError: (message) => (actionError.value = message),
+})
+
+const onLocateForeshadow = (locator: ForeshadowLocator) =>
+  void openWorkSearchResult(locator.documentId, locator.text)
 
 async function openChapterHistory(document: DocumentSummary) {
   if (workspace.activeDocument.value?.id === document.id) {
@@ -1187,6 +1216,7 @@ function sanitizeFilename(value: string): string {
         @open-document="onOpenDocument"
         @create-document="onCreateDocument"
         @create-outline="outlinePanel?.openCreate()"
+        @create-foreshadow="foreshadowPanel?.openCreate()"
         @import-chapters="importChapters"
         @export-chapters="onExportCurrentChapter"
         @create-folder="workspace.createFolder"
@@ -1211,6 +1241,15 @@ function sanitizeFilename(value: string): string {
             @open-profile-document="onOpenDocument"
             @open-document="onOpenDocument"
             @open-trash="openTrash('character')"
+          />
+        </template>
+        <template #foreshadows>
+          <WriterForeshadowPanel
+            ref="foreshadowPanel"
+            :work-id="workId"
+            :capture-locator="foreshadowMenu.captureLocator"
+            @open-trash="openTrash('foreshadow')"
+            @locate="onLocateForeshadow"
           />
         </template>
       </WriterSidebar>
@@ -1241,6 +1280,7 @@ function sanitizeFilename(value: string): string {
               @update="onEditorUpdate"
               @selection-change="toolbarTick += 1"
               @blur="onEditorBlur"
+              @contextmenu="foreshadowMenu.openAt"
             >
               <template #header>
                 <input
@@ -1456,6 +1496,16 @@ function sanitizeFilename(value: string): string {
       :open="sensitive.dialogOpen.value"
       :controller="sensitive.words"
       @close="sensitive.closeDialog"
+    />
+
+    <ContextMenu
+      :open="foreshadowMenu.menu.open.value"
+      :x="foreshadowMenu.menu.x.value"
+      :y="foreshadowMenu.menu.y.value"
+      :items="foreshadowMenu.menu.items.value"
+      :width="168"
+      @select="foreshadowMenu.select"
+      @close="foreshadowMenu.menu.close"
     />
   </section>
 </template>

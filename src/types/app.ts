@@ -435,6 +435,33 @@ export interface OutlineDocument {
   updatedAt: string
 }
 
+/** 伏笔状态：待埋下 → 待回收 → 已回收。 */
+export type ForeshadowStatus = 'unplanted' | 'planted' | 'recovered'
+
+/** 正文位置锚点；用于从伏笔回到埋下 / 回收原文。 */
+export interface ForeshadowLocator {
+  documentId: string
+  documentTitle: string
+  from: number
+  to: number
+  text: string
+}
+
+export interface Foreshadow {
+  id: string
+  workId: string
+  title: string
+  description: string
+  status: ForeshadowStatus
+  plantedLocator: ForeshadowLocator | null
+  recoveredLocator: ForeshadowLocator | null
+  sortOrder: number
+  revision: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export type WriterImportTextFormat = 'plain' | 'markdown'
 
 export interface WriterImportChapterPreview {

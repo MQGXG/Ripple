@@ -335,6 +335,30 @@
 - 出场记录：`occurrenceCount` 为名称与识别别名的非重叠命中次数；`firstOffset` 为首个命中的字符偏移（无命中为 `null`）。
 - 错误码：`CHARACTER_NOT_FOUND`、`CHARACTER_INVALID_INPUT`、`CHARACTER_REVISION_CONFLICT`、`CHARACTER_GROUP_NOT_FOUND`、`CHARACTER_GROUP_NAME_CONFLICT`、`CHARACTER_RELATION_NOT_FOUND`、`CHARACTER_RELATION_EXISTS`。
 
+### 伏笔（W1-F 已实现）
+
+- `foreshadows_list`
+- `foreshadows_list_deleted`
+- `foreshadows_create`
+- `foreshadows_update`
+- `foreshadows_delete`
+- `foreshadows_restore`
+- `foreshadows_purge`
+
+伏笔命令约定：
+
+- `foreshadows_list`：`{ input: { workId, status?: 'unplanted' | 'planted' | 'recovered' } }` → `Foreshadow[]`；`status` 省略时返回全部活动伏笔，按 `sortOrder` 升序。
+- `foreshadows_list_deleted`：`{ workId }` → `Foreshadow[]`；回收站分区。
+- `foreshadows_create`：`{ input: { workId, title, description?, status?, plantedLocator?, recoveredLocator? } }` → `Foreshadow`；新建追加到作品末尾，`status` 默认 `unplanted`。
+- `foreshadows_update`：`{ input: { id, baseRevision, title, description?, status, plantedLocator?, recoveredLocator? } }` → `Foreshadow`；成功后 `revision + 1`，旧 revision 返回 `FORESHADOW_REVISION_CONFLICT`。
+- `foreshadows_delete`：`{ id }` → `void`，软删除。
+- `foreshadows_restore`：`{ id }` → `Foreshadow`，恢复后追加到末尾。
+- `foreshadows_purge`：`{ id }` → `void`，要求已在回收站，彻底删除。
+- `Foreshadow` 返回 `id`、`workId`、`title`、`description`、`status`、`plantedLocator`、`recoveredLocator`、`sortOrder`、`revision`、`createdAt`、`updatedAt`、`deletedAt`。
+- 位置锚点 `plantedLocator` / `recoveredLocator` 为 `{ documentId, documentTitle, from, to, text }` 或 `null`；写入前校验文档存在且属于当前作品，`text` 为选中的原文片段。
+- 标题 1–200 字符；说明 ≤ 2000 字符；位置原文 ≤ 500 字符；`from` / `to` 为非负 ProseMirror 文档位置。
+- 错误码：`FORESHADOW_NOT_FOUND`、`FORESHADOW_INVALID_INPUT`、`FORESHADOW_REVISION_CONFLICT`。
+
 ### 内容上色
 
 - `term_highlights_list`

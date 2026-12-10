@@ -18,6 +18,7 @@ const emit = defineEmits<{
   update: []
   selectionChange: []
   blur: []
+  contextmenu: [event: MouseEvent]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -90,7 +91,11 @@ onBeforeUnmount(() => {
       <div class="writer-title-row">
         <slot name="header" />
       </div>
-      <div ref="host" class="writer-prose-shell" />
+      <div
+        ref="host"
+        class="writer-prose-shell"
+        @contextmenu.prevent="emit('contextmenu', $event)"
+      />
     </div>
   </div>
 </template>

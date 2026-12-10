@@ -16,6 +16,7 @@ pub mod document_versions;
 pub mod documents;
 pub mod documents_markdown;
 pub mod excerpts;
+pub mod foreshadows;
 pub mod image_upload;
 pub mod import;
 pub mod import_task;

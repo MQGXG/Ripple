@@ -1,6 +1,6 @@
 <script lang="ts">
 /** 统一回收站覆盖的实体类型；页面与浮层共用。 */
-export type TrashScope = 'chapter' | 'outline' | 'character'
+export type TrashScope = 'chapter' | 'outline' | 'character' | 'foreshadow'
 </script>
 
 <script setup lang="ts">
@@ -17,8 +17,19 @@ import {
   purgeDocument,
   restoreDocument,
 } from '@/features/writer/services/documents'
+import {
+  listDeletedForeshadows,
+  purgeForeshadow,
+  restoreForeshadow,
+} from '@/features/writer/services/foreshadows'
 import { toIpcError } from '@/services/ipc/invoke'
-import type { CharacterGroup, CharacterSummary, DocumentSummary } from '@/types/app'
+import type {
+  CharacterGroup,
+  CharacterSummary,
+  DocumentSummary,
+  Foreshadow,
+  ForeshadowStatus,
+} from '@/types/app'
 
 const props = defineProps<{
   open: boolean
@@ -36,12 +47,20 @@ const TABS: Array<{ value: TrashScope; label: string }> = [
   { value: 'chapter', label: '章节' },
   { value: 'outline', label: '大纲' },
   { value: 'character', label: '角色' },
+  { value: 'foreshadow', label: '伏笔' },
 ]
+
+const FORESHADOW_STATUS_LABELS: Record<ForeshadowStatus, string> = {
+  unplanted: '待埋下',
+  planted: '待回收',
+  recovered: '已回收',
+}
 
 const scope = ref<TrashScope>('chapter')
 const chapters = ref<DocumentSummary[]>([])
 const outlines = ref<DocumentSummary[]>([])
 const characters = ref<CharacterSummary[]>([])
+const foreshadows = ref<Foreshadow[]>([])
 const groups = ref<CharacterGroup[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -51,11 +70,13 @@ const counts = computed<Record<TrashScope, number>>(() => ({
   chapter: chapters.value.length,
   outline: outlines.value.length,
   character: characters.value.length,
+  foreshadow: foreshadows.value.length,
 }))
 
-const visibleItems = computed<Array<DocumentSummary | CharacterSummary>>(() => {
+const visibleItems = computed<Array<DocumentSummary | CharacterSummary | Foreshadow>>(() => {
   if (scope.value === 'chapter') return chapters.value
   if (scope.value === 'outline') return outlines.value
+  if (scope.value === 'foreshadow') return foreshadows.value
   return characters.value
 })
 
@@ -103,16 +124,19 @@ async function load() {
   error.value = null
 
   try {
-    const [nextChapters, nextOutlines, nextCharacters, nextGroups] = await Promise.all([
-      listDocuments({ workId: props.workId, status: 'deleted', scope: 'chapter', limit: 500 }),
-      listDocuments({ workId: props.workId, status: 'deleted', scope: 'outline', limit: 500 }),
-      listCharacters(props.workId, 'deleted'),
-      listCharacterGroups(props.workId),
-    ])
+    const [nextChapters, nextOutlines, nextCharacters, nextForeshadows, nextGroups] =
+      await Promise.all([
+        listDocuments({ workId: props.workId, status: 'deleted', scope: 'chapter', limit: 500 }),
+        listDocuments({ workId: props.workId, status: 'deleted', scope: 'outline', limit: 500 }),
+        listCharacters(props.workId, 'deleted'),
+        listDeletedForeshadows(props.workId),
+        listCharacterGroups(props.workId),
+      ])
 
     chapters.value = nextChapters
     outlines.value = nextOutlines
     characters.value = nextCharacters
+    foreshadows.value = nextForeshadows
     groups.value = nextGroups
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -121,7 +145,7 @@ async function load() {
   }
 }
 
-async function onRestore(item: DocumentSummary | CharacterSummary) {
+async function onRestore(item: DocumentSummary | CharacterSummary | Foreshadow) {
   if (busyId.value) return
 
   const targetScope = scope.value
@@ -131,6 +155,8 @@ async function onRestore(item: DocumentSummary | CharacterSummary) {
   try {
     if (targetScope === 'character') {
       await restoreCharacter(item.id)
+    } else if (targetScope === 'foreshadow') {
+      await restoreForeshadow(item.id)
     } else {
       await restoreDocument(item.id)
     }
@@ -143,11 +169,11 @@ async function onRestore(item: DocumentSummary | CharacterSummary) {
   }
 }
 
-async function onPurge(item: DocumentSummary | CharacterSummary) {
+async function onPurge(item: DocumentSummary | CharacterSummary | Foreshadow) {
   if (busyId.value) return
 
   const targetScope = scope.value
-  const label = targetScope === 'chapter' ? '章节' : targetScope === 'outline' ? '大纲' : '角色'
+  const label = TABS.find((tab) => tab.value === targetScope)?.label ?? '内容'
   if (!window.confirm(`彻底删除${label}「${itemName(item)}」？此操作不可恢复。`)) return
 
   busyId.value = item.id
@@ -156,6 +182,8 @@ async function onPurge(item: DocumentSummary | CharacterSummary) {
   try {
     if (targetScope === 'character') {
       await purgeCharacter(item.id)
+    } else if (targetScope === 'foreshadow') {
+      await purgeForeshadow(item.id)
     } else {
       await purgeDocument(item.id)
     }
@@ -168,11 +196,15 @@ async function onPurge(item: DocumentSummary | CharacterSummary) {
   }
 }
 
-function itemName(item: DocumentSummary | CharacterSummary): string {
+function itemName(item: DocumentSummary | CharacterSummary | Foreshadow): string {
   return 'title' in item ? item.title : item.name
 }
 
-function itemMeta(item: DocumentSummary | CharacterSummary): string {
+function itemMeta(item: DocumentSummary | CharacterSummary | Foreshadow): string {
+  if ('status' in item) {
+    return `${FORESHADOW_STATUS_LABELS[item.status]} · ${formatTime(item.deletedAt ?? item.updatedAt)}`
+  }
+
   if ('title' in item) {
     return `${item.wordCount} 字 · ${formatTime(item.deletedAt ?? item.updatedAt)}`
   }
@@ -208,7 +240,7 @@ function formatTime(value: string): string {
       <header class="flex items-start justify-between border-b border-line px-5 py-3.5">
         <div class="min-w-0">
           <h2 id="writer-trash-title" class="text-sm font-medium text-ink">回收站</h2>
-          <p class="mt-0.5 text-[11px] text-ink/40">当前作品的章节、大纲与角色</p>
+          <p class="mt-0.5 text-[11px] text-ink/40">当前作品的章节、大纲、角色与伏笔</p>
         </div>
         <button
           type="button"

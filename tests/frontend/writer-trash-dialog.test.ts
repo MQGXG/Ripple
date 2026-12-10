@@ -9,6 +9,9 @@ const {
   listCharacterGroups,
   purgeCharacter,
   restoreCharacter,
+  listDeletedForeshadows,
+  purgeForeshadow,
+  restoreForeshadow,
 } = vi.hoisted(() => ({
   listDocuments: vi.fn(),
   purgeDocument: vi.fn(),
@@ -17,6 +20,9 @@ const {
   listCharacterGroups: vi.fn(),
   purgeCharacter: vi.fn(),
   restoreCharacter: vi.fn(),
+  listDeletedForeshadows: vi.fn(),
+  purgeForeshadow: vi.fn(),
+  restoreForeshadow: vi.fn(),
 }))
 
 vi.mock('@/features/writer/services/documents', () => ({
@@ -32,8 +38,14 @@ vi.mock('@/features/writer/services/characters', () => ({
   restoreCharacter,
 }))
 
+vi.mock('@/features/writer/services/foreshadows', () => ({
+  listDeletedForeshadows,
+  purgeForeshadow,
+  restoreForeshadow,
+}))
+
 import WriterTrashDialog from '@/features/writer/components/WriterTrashDialog.vue'
-import type { CharacterSummary, DocumentSummary } from '@/types/app'
+import type { CharacterSummary, DocumentSummary, Foreshadow } from '@/types/app'
 
 function documentSummary(id: string, title: string, deletedAt: string): DocumentSummary {
   return {
@@ -71,7 +83,26 @@ function characterSummary(id: string, name: string, groupId: string | null = nul
   }
 }
 
-async function mountDialog(initialScope: 'chapter' | 'outline' | 'character' = 'chapter') {
+function foreshadow(id: string, title: string, status: Foreshadow['status']): Foreshadow {
+  return {
+    id,
+    workId: 'work-1',
+    title,
+    description: '',
+    status,
+    plantedLocator: null,
+    recoveredLocator: null,
+    sortOrder: 0,
+    revision: 0,
+    createdAt: '2026-12-10T10:00:00Z',
+    updatedAt: '2026-12-10T15:00:00Z',
+    deletedAt: '2026-12-10T16:00:00Z',
+  }
+}
+
+async function mountDialog(
+  initialScope: 'chapter' | 'outline' | 'character' | 'foreshadow' = 'chapter',
+) {
   const wrapper = mount(WriterTrashDialog, {
     attachTo: document.body,
     props: { open: true, workId: 'work-1', initialScope },
@@ -112,6 +143,11 @@ describe('WriterTrashDialog 统一回收站', () => {
     restoreDocument.mockReset().mockResolvedValue(undefined)
     purgeCharacter.mockReset().mockResolvedValue(undefined)
     restoreCharacter.mockReset().mockResolvedValue(undefined)
+    listDeletedForeshadows.mockReset().mockResolvedValue([
+      foreshadow('f1', '旧钥匙的来历', 'planted'),
+    ])
+    purgeForeshadow.mockReset().mockResolvedValue(undefined)
+    restoreForeshadow.mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -194,8 +230,27 @@ describe('WriterTrashDialog 统一回收站', () => {
     wrapper.unmount()
   })
 
+  it('伏笔分区显示状态并调用伏笔恢复接口', async () => {
+    const wrapper = await mountDialog('foreshadow')
+
+    expect(listDeletedForeshadows).toHaveBeenCalledWith('work-1')
+    expect(wrapper.text()).toContain('旧钥匙的来历')
+    expect(wrapper.text()).toContain('待回收')
+
+    const restore = wrapper.findAll('button').find((item) => item.text() === '恢复')
+    expect(restore).toBeDefined()
+    await restore!.trigger('click')
+    await flushPromises()
+
+    expect(restoreForeshadow).toHaveBeenCalledWith('f1')
+    expect(wrapper.emitted('changed')).toEqual([['foreshadow']])
+
+    wrapper.unmount()
+  })
+
   it('空分区显示对应空状态文案', async () => {
     listDocuments.mockResolvedValue([])
+    listDeletedForeshadows.mockResolvedValue([])
     const wrapper = await mountDialog('outline')
 
     expect(wrapper.text()).toContain('大纲回收站为空。')

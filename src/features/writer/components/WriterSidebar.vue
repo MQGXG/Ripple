@@ -17,7 +17,7 @@ const props = defineProps<{
   loading: boolean
   autoLocate?: boolean
   searchQuery: string
-  tab: 'chapters' | 'outline' | 'characters'
+  tab: 'chapters' | 'outline' | 'characters' | 'foreshadows'
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +26,7 @@ const emit = defineEmits<{
   openDocument: [id: string]
   createDocument: []
   createOutline: []
+  createForeshadow: []
   importChapters: []
   exportChapters: []
   createFolder: [name: string, parentId: string | null]
@@ -38,11 +39,10 @@ const emit = defineEmits<{
   historyDocument: [document: DocumentSummary]
   deleteDocument: [document: DocumentSummary]
   'update:searchQuery': [value: string]
-  'update:tab': [value: 'chapters' | 'outline' | 'characters']
+  'update:tab': [value: 'chapters' | 'outline' | 'characters' | 'foreshadows']
 }>()
 
 function tabClass(tab: 'chapters' | 'outline' | 'characters' | 'foreshadows'): string {
-  if (tab === 'foreshadows') return 'cursor-not-allowed border-transparent text-ink/25'
   return props.tab === tab
     ? 'border-accent text-ink'
     : 'border-transparent text-ink/55 hover:text-ink'
@@ -329,9 +329,9 @@ function onChapterMenuSelect(id: string) {
         </button>
         <button
           type="button"
-          class="cursor-not-allowed border-b-2 border-transparent px-2 py-2 text-xs text-ink/25"
-          disabled
-          title="伏笔功能后续接入"
+          class="border-b-2 px-2 py-2 text-xs font-medium"
+          :class="tabClass('foreshadows')"
+          @click="emit('update:tab', 'foreshadows')"
         >
           伏笔
         </button>
@@ -369,6 +369,20 @@ function onChapterMenuSelect(id: string) {
             title="新建大纲"
             aria-label="新建大纲"
             @click="emit('createOutline')"
+          >
+            ＋
+          </button>
+        </div>
+        <div
+          v-else-if="tab === 'foreshadows'"
+          class="ml-auto flex items-center gap-0.5 pb-0.5"
+        >
+          <button
+            type="button"
+            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            title="新建伏笔"
+            aria-label="新建伏笔"
+            @click="emit('createForeshadow')"
           >
             ＋
           </button>
@@ -569,7 +583,8 @@ function onChapterMenuSelect(id: string) {
 
     <div v-else class="min-h-0 flex-1">
       <slot v-if="tab === 'outline'" name="outline" />
-      <slot v-else name="characters" />
+      <slot v-else-if="tab === 'characters'" name="characters" />
+      <slot v-else name="foreshadows" />
     </div>
 
     <ContextMenu

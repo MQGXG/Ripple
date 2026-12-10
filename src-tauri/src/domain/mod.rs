@@ -8,6 +8,7 @@ pub mod citation;
 pub mod cleanup;
 pub mod document;
 pub mod excerpt;
+pub mod foreshadow;
 pub mod highlight;
 pub mod memo;
 pub mod note;

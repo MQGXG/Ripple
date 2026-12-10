@@ -8,6 +8,7 @@ pub mod characters;
 pub mod document_folders;
 pub mod documents;
 pub mod excerpts;
+pub mod foreshadows;
 pub mod memos;
 pub mod notes;
 pub mod reader;
