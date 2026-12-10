@@ -35,7 +35,7 @@ export function useWriterEditorMenu(
       { id: 'copy', label: '复制', shortcut: 'Ctrl+C', disabled: current.empty },
       { id: 'paste', label: '粘贴', shortcut: 'Ctrl+V' },
       { id: 'select-all', label: '全选', shortcut: 'Ctrl+A', disabled: !editor.value },
-      { id: 'foreshadow', label: '伏笔', disabled: current.empty },
+      { id: 'foreshadow', label: '伏笔' },
     ])
   }
 

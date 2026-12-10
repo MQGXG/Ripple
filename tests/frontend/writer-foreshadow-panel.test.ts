@@ -134,6 +134,25 @@ describe('WriterForeshadowPanel 伏笔面板', () => {
     wrapper.unmount()
   })
 
+  it('「标记回收」以已回收状态提交更新', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const mark = wrapper.findAll('button').find((item) => item.text() === '标记回收')
+    await mark!.trigger('click')
+    await flushPromises()
+
+    const save = wrapper.findAll('button').find((item) => item.text() === '保存')
+    await save!.trigger('click')
+    await flushPromises()
+
+    expect(updateForeshadow).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'f1', status: 'recovered' }),
+    )
+
+    wrapper.unmount()
+  })
+
   it('删除伏笔前确认并调用删除接口', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountPanel()

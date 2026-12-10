@@ -59,7 +59,7 @@ watch(
     const target = props.foreshadow
     title.value = target?.title ?? ''
     description.value = target?.description ?? ''
-    status.value = target?.status ?? props.presetStatus ?? 'unplanted'
+    status.value = props.presetStatus ?? target?.status ?? 'unplanted'
     plantedLocator.value = target?.plantedLocator ?? props.presetPlantedLocator ?? null
     recoveredLocator.value = target?.recoveredLocator ?? null
     notice.value = null

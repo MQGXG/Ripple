@@ -166,11 +166,7 @@ async fn creates_filters_updates_and_trashes_foreshadows() {
         .expect("trash empty")
         .is_empty());
     assert_eq!(
-        service
-            .restore(&created.id)
-            .await
-            .expect_err("gone")
-            .code(),
+        service.restore(&created.id).await.expect_err("gone").code(),
         "FORESHADOW_NOT_FOUND"
     );
 }

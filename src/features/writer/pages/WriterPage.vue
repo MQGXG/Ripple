@@ -3,7 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { useAppTitle } from '@/app/composables/useAppTitle'
-import ContextMenu from '@/components/ui/ContextMenu.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
@@ -15,6 +14,8 @@ import WriterDailyGoalCard from '@/features/writer/components/WriterDailyGoalCar
 import WriterDailyGoalDialog from '@/features/writer/components/WriterDailyGoalDialog.vue'
 import WriterCharacterPanel from '@/features/writer/components/WriterCharacterPanel.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
+import WriterEditorContextMenu from '@/features/writer/components/WriterEditorContextMenu.vue'
+import WriterEditorEmptyState from '@/features/writer/components/WriterEditorEmptyState.vue'
 import WriterForeshadowPanel from '@/features/writer/components/WriterForeshadowPanel.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
@@ -775,8 +776,8 @@ async function openWorkSearchResult(documentId: string, query: string) {
   await workspace.openDocument(documentId)
 }
 
-/** 正文右键「伏笔」：切到伏笔页签，并用当前选区预填埋下位置。 */
-async function openForeshadowFromEditor(locator: ForeshadowLocator) {
+/** 正文右键「伏笔」：切到伏笔页签；有选区时预填埋下位置。 */
+async function openForeshadowFromEditor(locator: ForeshadowLocator | null) {
   sidebarTab.value = 'foreshadows'
   sidebarOpen.value = true
   await nextTick()
@@ -1389,27 +1390,7 @@ function sanitizeFilename(value: string): string {
         </template>
 
         <div v-else class="flex min-h-0 flex-1">
-          <div class="flex flex-1 flex-col items-center justify-center px-8 text-center">
-            <svg
-              viewBox="0 0 48 48"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.2"
-              class="h-16 w-16 text-ink/10"
-              aria-hidden="true"
-            >
-              <rect x="12" y="6" width="24" height="36" rx="2" />
-              <path d="M18 16h12M18 22h12M18 28h8" />
-            </svg>
-            <p class="mt-4 text-sm text-ink/35">请新建或选择目录中的章节进行编辑</p>
-            <button
-              type="button"
-              class="mt-3 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
-              @click="onCreateDocument"
-            >
-              新建章节
-            </button>
-          </div>
+          <WriterEditorEmptyState @create="onCreateDocument" />
 
           <WriterSettingsPanel
             v-if="settingsOpen && !focusMode"
@@ -1498,14 +1479,6 @@ function sanitizeFilename(value: string): string {
       @close="sensitive.closeDialog"
     />
 
-    <ContextMenu
-      :open="foreshadowMenu.menu.open.value"
-      :x="foreshadowMenu.menu.x.value"
-      :y="foreshadowMenu.menu.y.value"
-      :items="foreshadowMenu.menu.items.value"
-      :width="168"
-      @select="foreshadowMenu.select"
-      @close="foreshadowMenu.menu.close"
-    />
+    <WriterEditorContextMenu :menu="foreshadowMenu.menu" @select="foreshadowMenu.select" />
   </section>
 </template>

@@ -12,7 +12,7 @@ export interface WriterForeshadowMenuOptions {
   activeDocument: () => { id: string; title: string } | null
   /** 编辑器内尚未提交的标题，优先于文档标题。 */
   currentTitle: () => string
-  onForeshadow: (locator: ForeshadowLocator) => void
+  onForeshadow: (locator: ForeshadowLocator | null) => void
   onNotice: (message: string) => void
   onError: (message: string) => void
 }
@@ -27,8 +27,7 @@ export function useWriterForeshadowMenu(
 ) {
   const editorMenu = useWriterEditorMenu(editor, {
     onForeshadow: (selection) => {
-      const locator = locatorFromSelection(selection)
-      if (locator) options.onForeshadow(locator)
+      options.onForeshadow(locatorFromSelection(selection))
     },
     onNotice: options.onNotice,
     onError: options.onError,
