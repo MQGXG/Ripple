@@ -20,7 +20,7 @@ use crate::dto::document::{
     DocumentWordTotalInputDto, ExportMarkdownFolderInputDto, ExportMarkdownInputDto,
     ExportTextInputDto, GetDocumentVersionInputDto, ListDocumentTreeInputDto,
     ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto,
-    MoveDocumentInputDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
+    MoveDocumentInputDto, OutlineDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
     RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
@@ -75,16 +75,33 @@ pub async fn documents_create(
     state: State<'_, AppState>,
     input: CreateDocumentInputDto,
 ) -> Result<DocumentDetailDto, crate::error::AppError> {
+    let outline_kind = input.outline_kind;
     let document = DocumentService::new(&state.pool)
-        .create(CreateDocumentInput {
-            work_id: input.work_id,
-            title: input.title,
-            folder_id: input.folder_id,
-            content_json: input.content_json,
-        })
+        .create_with_outline_kind(
+            CreateDocumentInput {
+                work_id: input.work_id,
+                title: input.title,
+                folder_id: input.folder_id,
+                content_json: input.content_json,
+            },
+            outline_kind,
+        )
         .await?;
 
     DocumentDetailDto::try_from(document)
+}
+
+/// 大纲列表：显式分类文档 + 角色设定绑定文档（category 由后端派生）。
+#[tauri::command]
+pub async fn documents_outline_list(
+    state: State<'_, AppState>,
+    input: DocumentWordTotalInputDto,
+) -> Result<Vec<OutlineDocumentDto>, crate::error::AppError> {
+    let items = DocumentService::new(&state.pool)
+        .outline(&input.work_id)
+        .await?;
+
+    Ok(items.into_iter().map(OutlineDocumentDto::from).collect())
 }
 
 #[tauri::command]

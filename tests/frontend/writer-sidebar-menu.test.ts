@@ -206,6 +206,36 @@ describe('WriterSidebar 章节右键菜单', () => {
     wrapper.unmount()
   })
 
+  it('切换到大纲标签时派发 update:tab 并隐藏章节搜索', async () => {
+    const wrapper = mount(WriterSidebar, {
+      attachTo: document.body,
+      props: {
+        folders: [],
+        documents,
+        activeFolder: 'all',
+        showTrash: false,
+        activeDocumentId: null,
+        loading: false,
+        searchQuery: '',
+        tab: 'outline',
+      },
+      slots: { outline: '<div data-outline-slot />' },
+    })
+
+    expect(wrapper.find('[data-outline-slot]').exists()).toBe(true)
+    expect(wrapper.find('[data-document-id]').exists()).toBe(false)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+
+    // 头部「＋」改为新建大纲，不再新建章节。
+    const create = wrapper.get('[aria-label="新建大纲"]')
+    await create.trigger('click')
+
+    expect(wrapper.emitted('createOutline')).toHaveLength(1)
+    expect(wrapper.emitted('createDocument')).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
   it('角色标签用插槽替换章节列表并隐藏章节搜索', () => {
     const wrapper = mount(WriterSidebar, {
       attachTo: document.body,

@@ -299,7 +299,7 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 入口：作品写作页左侧目录的「角色」标签，与章节共用侧栏宽度；不新增独立路由，角色始终属于当前作品。
 - 数据：`writer_characters` + `writer_character_groups` 两张独立表，不复用 `notes` / `knowledge_cards`；标签走 `entity_tags`（`entity_type = 'character'`），别名以 `[{ name, recognize }]` 存 JSON，`recognize` 控制正文识别。
 - 面板：按分组展示，未分组置顶；顶部可搜索名称 / 一句话简介 / 别名 / 简介，支持新建分组、重命名、解散分组，组内拖拽排序；回收站内可恢复或彻底删除。
-- 编辑：弹窗内维护名称、分组、一句话简介、别名（带识别开关）、标签、自定义属性、设定大纲绑定、高亮色与富文本简介；高亮色提供 8 色预设与「默认」，并复用 `WriterColorPicker` 支持任意 `#RRGGBB` 自定义颜色；简介复用 `WriterToolbar` / `WriterFormatBar`（不含图片），保存使用 `revision` 乐观锁，冲突时提示重新加载。`复制结构` / `应用结构` 通过剪贴板复制或套用属性名模板；角色设定大纲从同作品章节中选择，也可在弹窗内直接新建章节。
+- 编辑：弹窗内维护名称、分组、一句话简介、别名（带识别开关）、标签、自定义属性、设定大纲绑定、高亮色与富文本简介；分组使用独立选择弹窗（未分组 / 已有分组勾选 / 新建分组），新建后自动选中并刷新外层分组列表；高亮色提供 8 色预设与「默认」，并复用 `WriterColorPicker` 支持任意 `#RRGGBB` 自定义颜色；简介复用 `WriterToolbar` / `WriterFormatBar`（不含图片），保存使用 `revision` 乐观锁，冲突时提示重新加载。`复制结构` / `应用结构` 通过剪贴板复制或套用属性名模板；角色设定大纲从同作品章节中选择，也可在弹窗内直接新建章节。
 - 正文高亮：写作编辑器按角色名称与「参与识别」的别名标注正文，同一角色使用其高亮色；颜色为空时使用主题默认色。高亮只作用于写作编辑器，阅读器不启用。
 - 出场统计：角色 × 章节保存扫描结果；弹窗展示出场次数、涉及章节、扫描进度与章节明细，可对整部作品重新扫描。识别范围与正文高亮一致。
 - 角色关系：独立 `character_relations` 表，无向关系按角色对去重；写作页「角色关系图」提供 SVG 2D 画布，支持拖拽节点、缩放、聚焦、搜索、未连接角色列表、分批浏览与关系增删改。
@@ -307,7 +307,16 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - V1 未做：伏笔联动、角色卡片导出、3D 关系 / 脑图；3D 与剧本结构视图见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)。
 - 错误码：`CHARACTER_NOT_FOUND`、`CHARACTER_INVALID_INPUT`、`CHARACTER_REVISION_CONFLICT`、`CHARACTER_GROUP_NOT_FOUND`、`CHARACTER_GROUP_NAME_CONFLICT`、`CHARACTER_RELATION_NOT_FOUND`、`CHARACTER_RELATION_EXISTS`。
 
-### 9.8 剧本模式与结构视图（规划）
+### 9.8 大纲（第一期）
+
+- 数据：复用 `documents`，新增 `outline_kind`（`work / volume / chapter / idea / other`，`NULL` 为普通章节）；不复用树表。「角色设定」不写分类，由 `writer_characters.profile_document_id` 反查并优先归类。
+- 列表：`documents_outline_list` 返回 `{ id, workId, title, category, wordCount, sortOrder, createdAt, updatedAt }`，按 `updatedAt` 倒序；前端按「全部 / 作品 / 分卷 / 章节 / 灵感 / 角色设定 / 其他」筛选并显示计数。
+- 编辑：单击条目按普通文档打开，复用写作编辑器、自动保存、版本、搜索与备份；新建时选择标题与分类（`WriterOutlineDialog`），创建后直接进入编辑；列表右键菜单提供「删除大纲」，确认后软删除，可在回收站恢复。
+- 角色设定：属于大纲文档，角色档案通过 `profile_document_id` 关联；绑定只改变大纲内分类（显示为「角色设定」），不影响章节目录。角色档案内新建设定时创建 `outline_kind = other` 的大纲文档；历史绑定到章节的记录不会自动迁移，章节保持为章节。
+- 边界：章节视图只按 `outline_kind IS NULL` 判断；大纲文档不进入章节目录、不计入全书字数与作品统计，回收站仍保留；树形大纲、脑图与剧本结构延后，见 [ADR 0011](ADR/0011-outline-documents.md) 与 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)。
+- 错误码：`DOCUMENT_INVALID_INPUT`（含非法分类）。
+
+### 9.9 剧本模式与结构视图（规划）
 
 - 剧本模式是作品类型与编辑 / 排版能力，不是独立产品模式，也不是另一套角色库；角色、伏笔、标签等写作知识实体按 `work_id` 共用。
 - 适用电影、电视、竖屏短剧与连续剧；正文沿用 TipTap 段落 + 剧本语义（slugline / 动作 / 角色 / 对白 / 转场），不把场次拆成独立内容表；场次元数据是否进入 V1 待确认。

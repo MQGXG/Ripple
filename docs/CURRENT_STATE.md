@@ -57,18 +57,27 @@
 - 备份恢复已实现完整 ZIP + 清单 + SHA-256 + 重启恢复；自动备份只在应用打开时运行且为全量复制，章节级 `.txt + .json` 快照已实现但尚无单章恢复 UI，也未做加密/增量。
 - 全局搜索已实现 FTS5 trigram + 触发器；1–2 个字符回退 LIKE。备忘录已由 `0018_memos_fts.sql` 接入 `search_memos`，标签、知识卡片与阅读标注尚未索引；正文每次保存会触发 FTS 重索引，长章节需关注写入成本。
 - 备忘录（W1-D）已实现独立表、瀑布流页面、弹窗富文本工具栏（不含图片）、单条 Markdown / TXT 导出、单文件导入、全局搜索与页面组件测试；仍缺端到端（E2E）覆盖，回收站与自动保存的组件级断言也仅覆盖主路径。
-- 角色（W2）已实现独立表、分组、标签、FTS、侧栏面板、档案增强（一句话简介 / 别名识别开关 / 属性 / 设定章节绑定 / 高亮色）、写作编辑器正文高亮、按章节出场统计与 2D 角色关系图；角色卡片展示高亮色点、标签胶囊（最多两个，其余折叠为 `+N`）与「出场 N 次 · 涉及 N 章」，单击打开只读详情 `WriterCharacterDetailDialog`（头像与出场概况、一句话简介、分组、别名识别、标签、属性、设定大纲、高亮色，以及出场记录 / 角色关系联动），详情内「编辑角色」才进入表单、保存后回到详情，右键菜单与 `＋` 新建仍直接编辑；已支持右键菜单（编辑 / 打开设定大纲 / 出场记录 / 删除），出场记录可点击跳转对应章节，角色档案可在绑定已保存后直接打开设定大纲，绑定选择器支持搜索与状态提示；关系称谓已升级为双向（A 对 B / B 对 A），关系卡片展示双向称谓与描述，图上称谓贴近被称呼的一方。仍缺伏笔联动、角色卡片导出、3D 关系 / 脑图与 E2E，拖拽排序的失败回滚仅有 service / composable 级覆盖。
-- 剧本模式与大纲 / 脑图尚未实现；方向、边界与开放问题已记录在 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议）。角色与伏笔继续按 `work_id` 共用，不建剧本专用副本。
+- 角色（W2）已实现独立表、分组、标签、FTS、侧栏面板、档案增强（一句话简介 / 别名识别开关 / 属性 / 设定章节绑定 / 高亮色）、写作编辑器正文高亮、按章节出场统计与 2D 角色关系图；角色卡片展示高亮色点、标签胶囊（最多两个，其余折叠为 `+N`）与「出场 N 次 · 涉及 N 章」，单击打开只读详情 `WriterCharacterDetailDialog`（头像与出场概况、一句话简介、分组、别名识别、标签、属性、设定大纲、高亮色，以及出场记录 / 角色关系联动），详情内「编辑角色」才进入表单、保存后回到详情，右键菜单与 `＋` 新建仍直接编辑；已支持右键菜单（编辑 / 打开设定大纲 / 出场记录 / 删除），出场记录可点击跳转对应章节，角色档案可在绑定已保存后直接打开设定大纲，绑定选择器支持搜索与状态提示，编辑弹窗的分组改为独立选择弹窗并支持原地新建分组；关系称谓已升级为双向（A 对 B / B 对 A），关系卡片展示双向称谓与描述，图上称谓贴近被称呼的一方。仍缺伏笔联动、角色卡片导出、3D 关系 / 脑图与 E2E，拖拽排序的失败回滚仅有 service / composable 级覆盖。
+- 大纲（W3 第一期）已实现：`documents.outline_kind` 承载作品 / 分卷 / 章节 / 灵感 / 其他分类，「角色设定」由角色绑定的大纲文档自动汇总；侧栏「大纲」标签提供分类筛选、计数、字数与更新时间，新建时选择标题与分类并直接进入编辑；章节与大纲是两个独立集合，章节视图只按 `outline_kind IS NULL` 判断，绑定角色不会改变章节归属，大纲文档不计入全书字数与作品统计，回收站仍保留。树形大纲、脑图与剧本结构尚未实现。
+- 剧本模式与大纲树 / 脑图尚未实现；树形与剧本结构方向记录在 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议），第一期分类大纲的实现依据见 [ADR 0011](ADR/0011-outline-documents.md)。角色与伏笔继续按 `work_id` 共用，不建剧本专用副本。
 
 ## 5. 验证基线
 
 2026-12-10 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索、W1-D 备忘录、W2 角色）：
 
-- 前端：105 个测试文件，574 个用例通过。
-- Rust：252 个测试通过。
+- 前端：106 个测试文件，581 个用例通过。
+- Rust：253 个测试通过。
 - `pnpm typecheck`、`pnpm lint`、`pnpm build`：通过。
-- `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，0 个提示。
+- `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，1 个提示（`application/characters.rs` 818 行）。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
+
+2026-12-10 W3 大纲删除入口验证：`WriterOutlinePanel` 增加列表右键菜单，当前提供「删除大纲」，确认后调用 `documents_delete` 软删除并在章节回收站可恢复；删除后刷新列表，若删除的是当前打开文档则由 `WriterPage` 清空编辑器，避免自动保存写回已删除记录。前端新增右键删除用例，大纲面板共 4 个用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 581 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`。
+
+2026-12-10 W3 章节与大纲解耦修正：章节视图（目录 / 列表 / 容量 / 全书字数 / 作品统计）改为只按 `outline_kind IS NULL` 判断，角色绑定不再影响章节归属；`documents_outline_list` 只返回 `outline_kind` 非空的文档，绑定只把条目归为 `character`。角色档案的设定大纲选择器改读大纲文档并标注分类，「新建角色设定大纲」创建 `outline_kind = other` 的大纲文档；旧数据中绑定到章节的角色保留绑定，但界面提示该章节已不再是设定文档，需改选或新建大纲文档。Rust 测试调整为验证旧章节绑定不影响章节列表、大纲只收大纲文档；前端新增「新建角色设定大纲会创建大纲文档并绑定」用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 580 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（253 用例）。
+
+2026-12-10 W2 角色分组与章节刷新验证：`WriterCharacterDialog` 的「角色分组」由原生下拉改为独立选择弹窗（未分组 / 已有分组勾选 / 新建分组），弹窗内可直接创建分组并自动选中，创建后通过 `groupsChanged` 通知面板刷新分组；`WriterPage` 在角色变更后同时执行 `workspace.loadDocuments()`，修复绑定或解绑设定大纲后章节目录仍显示旧列表的问题；绑定弹窗补充「设定大纲复用普通文档，绑定后从章节目录移到角色设定」说明。前端新增「角色分组弹窗可选择与新建分组」用例，角色面板共 13 个用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 579 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`。
+
+2026-12-10 W3 大纲第一期验证：新增 `0025_outline_documents.sql`（`documents.outline_kind` + CHECK + 索引），后端 `documents_create` 支持 `outlineKind` 并新增 `documents_outline_list`；章节视图（目录 / 列表 / 容量校验 / 全书字数 / 作品统计）只按 `outline_kind IS NULL` 判断，角色绑定不影响章节归属，大纲文档不计入字数，回收站保留。前端启用侧栏「大纲」标签，新增 `WriterOutlinePanel`（分类筛选 / 计数 / 字数 / 更新时间 / 单击打开）与 `WriterOutlineDialog`（标题 + 分类，创建后直接编辑），「角色设定」由角色绑定文档自动汇总；列表不显示云同步状态。新增 ADR 0011，并更新 ADR 0009 / 0010 的状态。测试：Rust 新增 `outline_documents_are_separated_from_chapters` 覆盖分类派生、旧章节绑定不影响章节列表、字数排除与非法分类；前端新增 `writer-outline-panel.test.ts`（3 用例）与侧栏大纲标签用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（106 文件 / 578 用例）、`pnpm build`、`check:theme`、`check:structure`（仅 `application/characters.rs` 818 行提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（253 用例；`application::backup::tests::applies_pending_restore_and_keeps_safety_copy` 在 Windows 上偶发 `os error 5` 文件占用失败，属既有备份测试抖动，与本轮改动无关）。
 
 2026-12-10 W2 角色定向验证：新增 `0019_writer_characters.sql`、`0020_writer_characters_fts.sql`、`CharacterService` / `CharacterRepository` / `CharacterGroupRepository`、`characters_*` / `character_groups_*` commands 与 DTO；前端新增 `characters` service、`useWriterCharacters`、`WriterCharacterPanel` / `WriterCharacterDialog`，写作页侧栏「角色」标签与 `?character=<id>` 深链，全局搜索新增角色分组。Rust 覆盖分组 CRUD / 解散分组 / 角色 CRUD / 乐观锁冲突 / 排序校验 / 回收站 / 彻底删除 / FTS 与软删除过滤；前端覆盖侧栏标签切换与插槽替换、角色面板分组 / 搜索 / 新建 / 删除 / 回收站恢复。
 

@@ -416,3 +416,150 @@ async fn rejects_invalid_content_title_and_missing_folder() {
         .expect_err("missing folder");
     assert_eq!(error.code(), "DOCUMENT_FOLDER_NOT_FOUND");
 }
+
+#[tokio::test]
+async fn outline_documents_are_separated_from_chapters() {
+    use crate::application::characters::{CharacterService, CreateCharacterInput};
+    use crate::application::writer_works::{CreateWriterWorkInput, WriterWorkService};
+
+    let pool = test_pool().await;
+    let work_id = WriterWorkService::new(&pool)
+        .create(CreateWriterWorkInput {
+            title: "大纲测试".to_string(),
+            author: None,
+            description: None,
+        })
+        .await
+        .expect("work")
+        .work
+        .id;
+    let service = DocumentService::new(&pool);
+
+    let create = |title: &str, kind: Option<&str>| {
+        let service = DocumentService::new(&pool);
+        let work_id = work_id.clone();
+        let title = title.to_string();
+        let kind = kind.map(str::to_string);
+        async move {
+            service
+                .create_with_outline_kind(
+                    CreateDocumentInput {
+                        work_id: Some(work_id),
+                        title: Some(title),
+                        folder_id: None,
+                        content_json: Some(content("正文内容")),
+                    },
+                    kind,
+                )
+                .await
+                .expect("create")
+        }
+    };
+
+    let chapter = create("第一章", None).await;
+    let legacy_chapter = create("旧绑定章节", None).await;
+    let outline = create("作品大纲", Some("work")).await;
+    // 角色设定本身是大纲文档；内部先用 other 承载，绑定后显示为 character。
+    let profile = create("墨鱼设定", Some("other")).await;
+
+    CharacterService::new(&pool)
+        .create(CreateCharacterInput {
+            work_id: work_id.clone(),
+            group_id: None,
+            name: "墨鱼".to_string(),
+            tagline: String::new(),
+            aliases: Vec::new(),
+            intro_json: None,
+            attributes: Vec::new(),
+            profile_document_id: Some(profile.id.clone()),
+            color: String::new(),
+            tags: Vec::new(),
+        })
+        .await
+        .expect("character");
+
+    // 旧数据：角色绑定到正式章节。章节仍属于章节，不会进入大纲。
+    CharacterService::new(&pool)
+        .create(CreateCharacterInput {
+            work_id: work_id.clone(),
+            group_id: None,
+            name: "旭明".to_string(),
+            tagline: String::new(),
+            aliases: Vec::new(),
+            intro_json: None,
+            attributes: Vec::new(),
+            profile_document_id: Some(legacy_chapter.id.clone()),
+            color: String::new(),
+            tags: Vec::new(),
+        })
+        .await
+        .expect("legacy character");
+
+    // 大纲列表只包含大纲文档；被角色绑定的条目归为 character。
+    let mut items = service.outline(&work_id).await.expect("outline");
+    items.sort_by(|a, b| a.title.cmp(&b.title));
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        items
+            .iter()
+            .find(|item| item.id == outline.id)
+            .expect("outline item")
+            .category,
+        "work"
+    );
+    assert_eq!(
+        items
+            .iter()
+            .find(|item| item.id == profile.id)
+            .expect("profile item")
+            .category,
+        "character"
+    );
+    assert!(items.iter().all(|item| item.id != legacy_chapter.id));
+
+    // 章节目录、章节列表与字数合计都不受角色绑定影响：只排除大纲文档。
+    let tree = service
+        .tree(ListDocumentTreeInput {
+            work_id: work_id.clone(),
+            query: None,
+        })
+        .await
+        .expect("tree");
+    assert_eq!(tree.len(), 2);
+    assert!(tree.iter().any(|item| item.id == chapter.id));
+    assert!(tree.iter().any(|item| item.id == legacy_chapter.id));
+
+    let list = service
+        .list(ListDocumentsInput {
+            work_id: Some(work_id.clone()),
+            folder_id: None,
+            status: Some("active".to_string()),
+            query: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("list");
+    assert_eq!(list.len(), 2);
+    assert!(list.iter().any(|item| item.id == legacy_chapter.id));
+
+    let total = service
+        .total_word_count(Some(&work_id))
+        .await
+        .expect("total");
+    assert_eq!(total, chapter.word_count + legacy_chapter.word_count);
+
+    // 非法分类直接拒绝。
+    let error = service
+        .create_with_outline_kind(
+            CreateDocumentInput {
+                work_id: Some(work_id.clone()),
+                title: Some("坏分类".to_string()),
+                folder_id: None,
+                content_json: None,
+            },
+            Some("character".to_string()),
+        )
+        .await
+        .expect_err("invalid kind");
+    assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
+}

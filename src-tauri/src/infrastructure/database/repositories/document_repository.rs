@@ -1,7 +1,9 @@
 use sqlx::{SqliteConnection, SqlitePool};
 use std::collections::HashMap;
 
-use crate::domain::document::{Document, DocumentStatus, DocumentSummary, DocumentTreeItem};
+use crate::domain::document::{
+    Document, DocumentStatus, DocumentSummary, DocumentTreeItem, OutlineDocument,
+};
 use crate::error::AppError;
 
 #[derive(Debug, Clone, Copy)]
@@ -88,6 +90,10 @@ const SUMMARY_COLUMNS: &str = "SELECT id, work_id, folder_id, title,
         word_count, revision, sort_order, created_at, updated_at, deleted_at
  FROM documents";
 
+/// 章节视图只包含未归入大纲的文档。
+/// 章节与大纲是两套独立内容：角色绑定只影响大纲分类，不改变章节归属。
+const CHAPTER_ONLY: &str = " outline_kind IS NULL";
+
 #[derive(sqlx::FromRow)]
 struct DocumentTreeRow {
     id: String,
@@ -109,6 +115,33 @@ impl From<DocumentTreeRow> for DocumentTreeItem {
             title: row.title,
             sort_order: row.sort_order,
             word_count: row.word_count,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct OutlineDocumentRow {
+    id: String,
+    work_id: String,
+    title: String,
+    category: String,
+    word_count: i64,
+    sort_order: i64,
+    created_at: String,
+    updated_at: String,
+}
+
+impl From<OutlineDocumentRow> for OutlineDocument {
+    fn from(row: OutlineDocumentRow) -> Self {
+        Self {
+            id: row.id,
+            work_id: row.work_id,
+            title: row.title,
+            category: row.category,
+            word_count: row.word_count,
+            sort_order: row.sort_order,
             created_at: row.created_at,
             updated_at: row.updated_at,
         }
@@ -140,7 +173,10 @@ impl<'a> DocumentRepository<'a> {
         }
 
         match status {
-            DocumentStatus::Active => sql.push_str(" AND deleted_at IS NULL"),
+            DocumentStatus::Active => {
+                sql.push_str(" AND deleted_at IS NULL AND");
+                sql.push_str(CHAPTER_ONLY);
+            }
             DocumentStatus::Deleted => sql.push_str(" AND deleted_at IS NOT NULL"),
         }
 
@@ -190,8 +226,9 @@ impl<'a> DocumentRepository<'a> {
         let mut sql = String::from(
             "SELECT id, work_id, folder_id, title, sort_order, word_count, created_at, updated_at
              FROM documents
-             WHERE work_id = ? AND deleted_at IS NULL",
+             WHERE work_id = ? AND deleted_at IS NULL AND",
         );
+        sql.push_str(CHAPTER_ONLY);
 
         if query_text.is_some() {
             sql.push_str(" AND title LIKE ? ESCAPE '\\'");
@@ -212,23 +249,25 @@ impl<'a> DocumentRepository<'a> {
 
     /// 未删除文档的字数合计。传入作品时只统计该作品。
     pub async fn total_word_count(&self, work_id: Option<&str>) -> Result<i64, AppError> {
-        let (total,): (i64,) =
-            match work_id {
-                Some(work_id) => {
-                    sqlx::query_as(
-                        "SELECT COALESCE(SUM(word_count), 0) FROM documents
-                     WHERE deleted_at IS NULL AND work_id = ?",
-                    )
-                    .bind(work_id)
-                    .fetch_one(self.pool)
-                    .await?
-                }
-                None => sqlx::query_as(
-                    "SELECT COALESCE(SUM(word_count), 0) FROM documents WHERE deleted_at IS NULL",
-                )
+        let (total,): (i64,) = match work_id {
+            Some(work_id) => {
+                sqlx::query_as(&format!(
+                    "SELECT COALESCE(SUM(word_count), 0) FROM documents
+                     WHERE deleted_at IS NULL AND work_id = ? AND{CHAPTER_ONLY}"
+                ))
+                .bind(work_id)
                 .fetch_one(self.pool)
-                .await?,
-            };
+                .await?
+            }
+            None => {
+                sqlx::query_as(&format!(
+                    "SELECT COALESCE(SUM(word_count), 0) FROM documents
+                     WHERE deleted_at IS NULL AND{CHAPTER_ONLY}"
+                ))
+                .fetch_one(self.pool)
+                .await?
+            }
+        };
 
         Ok(total)
     }
@@ -274,11 +313,20 @@ impl<'a> DocumentRepository<'a> {
         conn: &mut SqliteConnection,
         document: &Document,
     ) -> Result<(), AppError> {
+        Self::create_with_kind_in(conn, document, None).await
+    }
+
+    /// 创建文档并写入大纲分类；`None` 表示普通章节。
+    pub async fn create_with_kind_in(
+        conn: &mut SqliteConnection,
+        document: &Document,
+        outline_kind: Option<&str>,
+    ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO documents
              (id, work_id, folder_id, title, content_json, content_text, word_count,
-              revision, sort_order, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              revision, sort_order, created_at, updated_at, deleted_at, outline_kind)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&document.id)
         .bind(&document.work_id)
@@ -292,20 +340,41 @@ impl<'a> DocumentRepository<'a> {
         .bind(&document.created_at)
         .bind(&document.updated_at)
         .bind(&document.deleted_at)
+        .bind(outline_kind)
         .execute(&mut *conn)
         .await?;
 
         Ok(())
     }
 
-    /// 当前作品未删除章节数，用于导入容量校验。
+    /// 大纲列表：只包含显式归入大纲的文档；被角色绑定的条目降为 `character` 分类。
+    pub async fn list_outline(&self, work_id: &str) -> Result<Vec<OutlineDocument>, AppError> {
+        let rows: Vec<OutlineDocumentRow> = sqlx::query_as(
+            "SELECT d.id, d.work_id, d.title, d.word_count, d.sort_order,
+                    d.created_at, d.updated_at,
+                    CASE WHEN EXISTS (
+                        SELECT 1 FROM writer_characters c
+                        WHERE c.profile_document_id = d.id AND c.deleted_at IS NULL
+                    ) THEN 'character' ELSE d.outline_kind END AS category
+             FROM documents d
+             WHERE d.work_id = ? AND d.deleted_at IS NULL AND d.outline_kind IS NOT NULL
+             ORDER BY d.updated_at DESC, d.id ASC",
+        )
+        .bind(work_id)
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(OutlineDocument::from).collect())
+    }
+
+    /// 当前作品未删除章节数，用于导入容量校验；大纲与角色设定文档不占章节额度。
     pub async fn count_active_in(
         conn: &mut SqliteConnection,
         work_id: &str,
     ) -> Result<i64, AppError> {
-        let (count,): (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM documents WHERE work_id = ? AND deleted_at IS NULL",
-        )
+        let (count,): (i64,) = sqlx::query_as(&format!(
+            "SELECT COUNT(*) FROM documents WHERE work_id = ? AND deleted_at IS NULL AND{CHAPTER_ONLY}"
+        ))
         .bind(work_id)
         .fetch_one(&mut *conn)
         .await?;

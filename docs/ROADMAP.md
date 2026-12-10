@@ -98,7 +98,7 @@
 | W1-D | 备忘录：独立 `memos` 表、条目列表、富文本编辑器、备忘录回收 | 已实现，待真机冒烟；设计见 [ADR 0009](ADR/0009-writer-knowledge-domain.md) |
 | W1-E | 角色：独立分组 / 角色表、别名识别开关、富文本简介、一句话简介、自定义属性、设定章节绑定、高亮色、标签、组内排序、回收站、全局搜索、写作页侧栏面板、正文高亮、出场统计与 2D 关系图 | 已实现，待真机冒烟；设计见 [ADR 0009](ADR/0009-writer-knowledge-domain.md) |
 | W2 | 版本全文预览 + 行级 diff + 安全恢复；历史设置、占用统计与自动清理；帧回放 | 部分完成：W2a / W2b / W2c-1 已实现；W2c-2 / W2c-3 逐字回放未开始 |
-| W3 | Beat / 大纲模式；新增 ADR 与 migration | 未开始；实体边界见 [ADR 0009](ADR/0009-writer-knowledge-domain.md)，大纲树与剧本结构见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议） |
+| W3 | Beat / 大纲模式；新增 ADR 与 migration | 第一期已落地：`documents.outline_kind` 分类大纲 + 侧栏大纲页签，见 [ADR 0011](ADR/0011-outline-documents.md)；树形大纲与剧本结构见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议） |
 | W4 | 剧本模式：`project_type` + slugline + decoration，仍存普通段落 | 未开始；适用电影 / 电视 / 竖屏短剧 / 连续剧，边界与数据模型见 [ADR 0010](ADR/0010-script-mode-and-structure-view.md)（提议） |
 | W5 | 增强包：写作氛围、AI 创作、内容组织与统计、手机预览、i18n | 未开始 |
 

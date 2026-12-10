@@ -46,8 +46,8 @@ const {
   deleteCharacterRelation: vi.fn(),
 }))
 
-const { listDocumentTree, createDocument } = vi.hoisted(() => ({
-  listDocumentTree: vi.fn<(workId: string) => Promise<unknown[]>>(async () => []),
+const { listOutlineDocuments, createDocument } = vi.hoisted(() => ({
+  listOutlineDocuments: vi.fn<(workId: string) => Promise<unknown[]>>(async () => []),
   createDocument: vi.fn(),
 }))
 
@@ -75,7 +75,7 @@ vi.mock('@/features/writer/services/characters', () => ({
 }))
 
 vi.mock('@/features/writer/services/documents', () => ({
-  listDocumentTree,
+  listOutlineDocuments,
   createDocument,
 }))
 
@@ -159,12 +159,16 @@ function detail(id: string, name: string, groupId: string | null = null) {
   }
 }
 
-function documentSummary(id: string, title: string) {
+function outlineItem(
+  id: string,
+  title: string,
+  category: 'work' | 'volume' | 'chapter' | 'idea' | 'character' | 'other' = 'other',
+) {
   return {
     id,
     workId: 'work-1',
-    folderId: null,
     title,
+    category,
     sortOrder: 0,
     wordCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
@@ -222,7 +226,8 @@ describe('WriterCharacterPanel 角色面板', () => {
     createCharacterRelation.mockReset()
     updateCharacterRelation.mockReset()
     deleteCharacterRelation.mockReset().mockResolvedValue(undefined)
-    listDocumentTree.mockReset().mockResolvedValue([])
+    listOutlineDocuments.mockReset().mockResolvedValue([])
+    createDocument.mockReset()
     createDocument.mockReset()
   })
 
@@ -482,9 +487,9 @@ describe('WriterCharacterPanel 角色面板', () => {
   })
 
   it('角色设定大纲只在绑定已保存时提供打开入口', async () => {
-    listDocumentTree.mockResolvedValue([
-      documentSummary('doc-1', '林砚设定'),
-      documentSummary('doc-2', '第二章'),
+    listOutlineDocuments.mockResolvedValue([
+      outlineItem('doc-1', '林砚设定', 'other'),
+      outlineItem('doc-2', '第二章', 'chapter'),
     ])
 
     const bound = { ...detail('c1', '林砚'), profileDocumentId: 'doc-1' }
@@ -523,6 +528,116 @@ describe('WriterCharacterPanel 角色面板', () => {
 
     expect(wrapper.findAll('button').some((item) => item.text().trim() === '打开')).toBe(false)
     expect(wrapper.text()).toContain('保存后即可从角色档案直接打开这篇大纲。')
+
+    wrapper.unmount()
+  })
+
+  it('角色分组弹窗可选择与新建分组', async () => {
+    createCharacterGroup.mockResolvedValue({
+      ...group('g2', '主角'),
+    })
+
+    const wrapper = mount(WriterCharacterDialog, {
+      attachTo: document.body,
+      props: {
+        open: false,
+        workId: 'work-1',
+        groups: [group('g1', '配角')],
+        character: detail('c1', '墨鱼'),
+        defaultGroupId: null,
+        saving: false,
+        error: null,
+      },
+      global: { stubs: { WriterEditor: WriterEditorStub } },
+    })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    // 打开分组弹窗并选择已有分组。
+    await wrapper.get('[aria-label="选择角色分组"]').trigger('click')
+    await flushPromises()
+    const existing = wrapper.findAll('button').find((item) => item.text().trim() === '配角')
+    expect(existing).toBeDefined()
+    await existing!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[aria-label="选择角色分组"]').text()).toContain('配角')
+
+    // 弹窗内新建分组：创建后自动选中并通知外层刷新。
+    await wrapper.get('[aria-label="选择角色分组"]').trigger('click')
+    const createEntry = wrapper.findAll('button').find((item) => item.text().includes('新建分组'))
+    expect(createEntry).toBeDefined()
+    await createEntry!.trigger('click')
+    await flushPromises()
+
+    const input = document.body.querySelector(
+      'input[placeholder="分组名称"]',
+    ) as HTMLInputElement
+    expect(input).not.toBeNull()
+    input.value = '主角'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const confirm = Array.from(document.body.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === '创建',
+    )
+    expect(confirm).toBeDefined()
+    confirm!.click()
+    await flushPromises()
+
+    expect(createCharacterGroup).toHaveBeenCalledWith('work-1', '主角')
+    expect(wrapper.emitted('groupsChanged')).toHaveLength(1)
+    expect(wrapper.get('[aria-label="选择角色分组"]').text()).toContain('主角')
+
+    await clickButtonByText(wrapper, '保存').trigger('click')
+
+    expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({ groupId: 'g2' })
+
+    wrapper.unmount()
+  })
+
+  it('新建角色设定大纲会创建大纲文档并绑定', async () => {
+    createDocument.mockResolvedValue({
+      ...detail('c1', '墨鱼'),
+      id: 'new-outline',
+      title: '墨鱼设定',
+      contentJson: { type: 'doc', content: [] },
+      contentText: '',
+    })
+
+    const wrapper = mount(WriterCharacterDialog, {
+      attachTo: document.body,
+      props: {
+        open: false,
+        workId: 'work-1',
+        groups: [],
+        character: detail('c1', '墨鱼'),
+        defaultGroupId: null,
+        saving: false,
+        error: null,
+      },
+      global: { stubs: { WriterEditor: WriterEditorStub } },
+    })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    // 打开设定大纲选择器并新建，创建的是大纲文档而不是章节。
+    const profileTrigger = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('未绑定'))
+    expect(profileTrigger).toBeDefined()
+    await profileTrigger!.trigger('click')
+    await flushPromises()
+
+    const create = wrapper.findAll('button').find((item) => item.text().includes('新建角色设定大纲'))
+    expect(create).toBeDefined()
+    await create!.trigger('click')
+    await flushPromises()
+
+    expect(createDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ workId: 'work-1', title: '墨鱼设定', outlineKind: 'other' }),
+    )
+    expect(wrapper.text()).toContain('墨鱼设定')
 
     wrapper.unmount()
   })

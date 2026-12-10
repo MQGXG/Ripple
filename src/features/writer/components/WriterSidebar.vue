@@ -18,7 +18,7 @@ const props = defineProps<{
   loading: boolean
   autoLocate?: boolean
   searchQuery: string
-  tab: 'chapters' | 'characters'
+  tab: 'chapters' | 'outline' | 'characters'
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +26,7 @@ const emit = defineEmits<{
   setTrash: [value: boolean]
   openDocument: [id: string]
   createDocument: []
+  createOutline: []
   importChapters: []
   exportChapters: []
   createFolder: [name: string, parentId: string | null]
@@ -40,12 +41,12 @@ const emit = defineEmits<{
   historyDocument: [document: DocumentSummary]
   deleteDocument: [document: DocumentSummary]
   'update:searchQuery': [value: string]
-  'update:tab': [value: 'chapters' | 'characters']
+  'update:tab': [value: 'chapters' | 'outline' | 'characters']
 }>()
 
 const effectiveTab = computed(() => (props.showTrash ? 'chapters' : props.tab))
 
-function tabClass(tab: 'chapters' | 'characters' | 'foreshadows'): string {
+function tabClass(tab: 'chapters' | 'outline' | 'characters' | 'foreshadows'): string {
   if (tab === 'foreshadows') return 'cursor-not-allowed border-transparent text-ink/25'
   return effectiveTab.value === tab
     ? 'border-accent text-ink'
@@ -330,9 +331,9 @@ function onChapterMenuSelect(id: string) {
         </button>
         <button
           type="button"
-          class="cursor-not-allowed border-b-2 border-transparent px-2 py-2 text-xs text-ink/25"
-          disabled
-          title="大纲功能后续接入"
+          class="border-b-2 px-2 py-2 text-xs font-medium"
+          :class="tabClass('outline')"
+          @click="emit('update:tab', 'outline'); emit('setTrash', false)"
         >
           大纲
         </button>
@@ -374,6 +375,20 @@ function onChapterMenuSelect(id: string) {
             @click="menuOpen = !menuOpen"
           >
             ⋯
+          </button>
+        </div>
+        <div
+          v-else-if="effectiveTab === 'outline'"
+          class="ml-auto flex items-center gap-0.5 pb-0.5"
+        >
+          <button
+            type="button"
+            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            title="新建大纲"
+            aria-label="新建大纲"
+            @click="emit('createOutline')"
+          >
+            ＋
           </button>
         </div>
       </div>
@@ -605,7 +620,8 @@ function onChapterMenuSelect(id: string) {
     </div>
 
     <div v-else class="min-h-0 flex-1">
-      <slot name="characters" />
+      <slot v-if="effectiveTab === 'outline'" name="outline" />
+      <slot v-else name="characters" />
     </div>
 
     <ContextMenu

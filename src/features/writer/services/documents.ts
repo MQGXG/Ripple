@@ -6,8 +6,15 @@ import {
   DocumentSummarySchema,
   DocumentTreeItemListSchema,
   DocumentWordTotalSchema,
+  OutlineDocumentListSchema,
 } from '@/services/ipc/schemas'
-import type { DocumentDetail, DocumentSummary, DocumentTreeItem } from '@/types/app'
+import type {
+  DocumentDetail,
+  DocumentSummary,
+  DocumentTreeItem,
+  OutlineCategory,
+  OutlineDocument,
+} from '@/types/app'
 
 export type DocumentListStatus = 'active' | 'deleted'
 
@@ -26,6 +33,8 @@ export interface CreateDocumentDraft {
   title?: string
   folderId?: string | null
   contentJson?: Record<string, unknown>
+  /** 大纲分类；缺省为普通章节。角色设定由角色绑定派生，不允许直接写入。 */
+  outlineKind?: Exclude<OutlineCategory, 'character'>
 }
 
 export interface UpdateDocumentDraft {
@@ -71,6 +80,14 @@ export async function getDocumentWordTotal(workId: string): Promise<number> {
   return DocumentWordTotalSchema.parse(raw)
 }
 
+/** 大纲列表：显式分类文档 + 角色设定绑定文档。 */
+export async function listOutlineDocuments(workId: string): Promise<OutlineDocument[]> {
+  const raw = await invokeCommand<unknown>(Commands.documentsOutlineList, {
+    input: { workId },
+  })
+  return OutlineDocumentListSchema.parse(raw)
+}
+
 export async function createDocument(draft: CreateDocumentDraft = {}): Promise<DocumentDetail> {
   const raw = await invokeCommand<unknown>(Commands.documentsCreate, {
     input: {
@@ -78,6 +95,7 @@ export async function createDocument(draft: CreateDocumentDraft = {}): Promise<D
       title: draft.title,
       folderId: draft.folderId ?? null,
       contentJson: draft.contentJson,
+      outlineKind: draft.outlineKind,
     },
   })
 

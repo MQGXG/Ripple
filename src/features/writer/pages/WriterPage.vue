@@ -16,6 +16,7 @@ import WriterCharacterPanel from '@/features/writer/components/WriterCharacterPa
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
+import WriterOutlinePanel from '@/features/writer/components/WriterOutlinePanel.vue'
 import WriterSettingsPanel, {
   type WriterSettingsTab,
 } from '@/features/writer/components/WriterSettingsPanel.vue'
@@ -135,8 +136,9 @@ const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
-const sidebarTab = ref<'chapters' | 'characters'>('chapters')
+const sidebarTab = ref<'chapters' | 'outline' | 'characters'>('chapters')
 const characterPanel = ref<{ openCharacter: (id: string) => Promise<void> } | null>(null)
+const outlinePanel = ref<{ openCreate: () => void; reload: () => Promise<void> } | null>(null)
 const typewriterMode = ref(false)
 const folderPickerOpen = ref(false)
 const settingsOpen = ref(false)
@@ -450,6 +452,10 @@ async function onOpenDocument(id: string) {
 async function onCreateDocument() {
   if (!(await ensureSavedBeforeChange())) return
   await workspace.createNewDocument()
+}
+const onOutlineDeleted = (id: string) => {
+  if (workspace.activeDocument.value?.id === id) workspace.activeDocument.value = null
+  void outlinePanel.value?.reload()
 }
 
 async function onRestoreDocument(id: string) {
@@ -1225,6 +1231,7 @@ function sanitizeFilename(value: string): string {
         @select-folder="onSelectFolder"
         @open-document="onOpenDocument"
         @create-document="onCreateDocument"
+        @create-outline="outlinePanel?.openCreate()"
         @import-chapters="importChapters"
         @export-chapters="onExportCurrentChapter"
         @create-folder="workspace.createFolder"
@@ -1240,11 +1247,14 @@ function sanitizeFilename(value: string): string {
         @delete-document="onDeleteDocument"
         @set-trash="onSetTrash"
       >
+        <template #outline>
+          <WriterOutlinePanel ref="outlinePanel" :work-id="workId" :active-document-id="workspace.activeDocument.value?.id ?? null" @open-document="onOpenDocument" @deleted="onOutlineDeleted" />
+        </template>
         <template #characters>
           <WriterCharacterPanel
             ref="characterPanel"
             :work-id="workId"
-            @changed="characterHighlights.load"
+            @changed="characterHighlights.load(); workspace.loadDocuments()"
             @open-profile-document="onOpenDocument"
             @open-document="onOpenDocument"
           />

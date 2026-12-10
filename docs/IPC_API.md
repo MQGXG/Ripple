@@ -458,8 +458,9 @@
 | ---------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ |
 | `documents_list`       | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', query?, limit? } }` | `DocumentSummary[]`      |
 | `documents_tree`       | `{ input: { workId, query? } }`                                                                     | `DocumentTreeItem[]`     |
+| `documents_outline_list` | `{ input: { workId } }`                                                                           | `OutlineDocument[]`      |
 | `documents_word_total` | `{ input: { workId } }`                                                                             | `number`                 |
-| `documents_create`     | `{ input: { workId?, title?, folderId?, contentJson? } }`                                           | `DocumentDetail`         |
+| `documents_create`     | `{ input: { workId?, title?, folderId?, contentJson?, outlineKind? } }`                             | `DocumentDetail`         |
 | `documents_get`        | `{ id }`                                                                                            | `DocumentDetail`         |
 | `documents_update`     | `{ input: { id, baseRevision, contentJson } }`                                                      | `DocumentDetail`         |
 | `documents_snapshot`   | `{ input: { id, force?, minIntervalSeconds?, retention? } }`                                        | `DocumentSnapshotResult` |
@@ -476,10 +477,13 @@
 - `documents_tree` 是活动章节目录的轻量接口：只返回 `id / workId / folderId / title / sortOrder / wordCount / createdAt / updatedAt`，不返回正文预览或内容；按 `sortOrder` 稳定排序，最多 10000 章，超过返回 `DOCUMENT_TREE_TOO_LARGE`。写作页目录与整本导出使用该接口。
 - `documents_list` 仍保留 `limit` 默认 200、上限 500，主要用于回收站与兼容旧调用；活动章节侧栏不再依赖该分页。
 - `documents_reorder` 只重排 `orderedIds` 中的章节，这些章节占用原有排序槽位，未传入章节相对位置不变；`orderedIds` 不能为空、不能重复，且必须属于当前作品。排序不递增 `revision`，也不改 `updatedAt`。
-- `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 的文档，用于状态栏的“全书字数”；不随当前文件夹过滤。
+- `documents_word_total` 只汇总指定作品内 `deleted_at IS NULL` 且属于章节的文档（排除大纲与角色设定），用于状态栏的“全书字数”；不随当前文件夹过滤。
 - `documents_create` 的 `workId` 决定章节归属；若传 `folderId`，文件夹必须属于同一作品。
 - `documents_move` 会校验目标文件夹属于文档当前作品。
 - `documents_create` 的 `contentJson` 用于 Markdown 导入；省略时写入 `{ "type": "doc", "content": [] }`。
+- `documents_create` 的 `outlineKind` 取 `work / volume / chapter / idea / other`，写入后该文档从章节视图移除；`character` 不允许直接写入，由角色绑定派生。
+- `documents_outline_list` 返回大纲文档：`{ id, workId, title, category, wordCount, sortOrder, createdAt, updatedAt }`；只包含 `outlineKind` 非空的文档，`category` 为 `work / volume / chapter / idea / character / other`，被未删除角色绑定的文档优先归为 `character`；按 `updatedAt` 倒序。
+- 章节视图（`documents_tree`、`documents_list` status=active、`documents_word_total` 与作品统计）只按 `outlineKind IS NULL` 判断，角色绑定不影响章节归属；回收站仍列出全部文档。
 - `content_text` 与 `word_count` 由服务端从 `contentJson` 派生，前端不传。
 - `documents_update` 使用 `baseRevision` 做乐观锁；成功后 `revision + 1`。旧 revision 返回 `DOCUMENT_REVISION_CONFLICT`，`details.currentRevision` 给出当前值。
 - `documents_snapshot` 把当前章节写入 `backups/chapters/<workId>/<documentId>/` 的 `.txt` 与 `.json`；`force` 忽略节流，`minIntervalSeconds` 默认 600，`retention` 默认 20，只清理该章旧快照。`skipped=true` 表示未到节流时间。
@@ -667,6 +671,17 @@ interface DocumentTreeItem {
   title: string
   sortOrder: number
   wordCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+interface OutlineDocument {
+  id: string
+  workId: string
+  title: string
+  category: 'work' | 'volume' | 'chapter' | 'idea' | 'character' | 'other'
+  wordCount: number
+  sortOrder: number
   createdAt: string
   updatedAt: string
 }

@@ -1,6 +1,6 @@
 # ADR 0010：剧本模式与结构视图
 
-- 状态：提议（待确认；未拆 migration，未实现）
+- 状态：提议（待确认；大纲第一期已按 [ADR 0011](0011-outline-documents.md) 以文档 + 分类落地，树形 / 剧本结构仍未实现）
 - 日期：2026-12-10
 - 相关：[WRITER.md](../WRITER.md)、[ROADMAP.md](../ROADMAP.md)、[ADR 0009](0009-writer-knowledge-domain.md)、[ADR 0008](0008-writer-works-and-memos.md)
 

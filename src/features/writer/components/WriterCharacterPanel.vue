@@ -806,6 +806,7 @@ defineExpose({ openCharacter })
       @open-appearances="openAppearancesFromDialog"
       @open-relations="openRelationsFromDialog"
       @open-profile-document="openProfileDocumentFromDialog"
+      @groups-changed="load"
     />
 
     <TextPromptDialog

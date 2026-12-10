@@ -54,6 +54,7 @@ export const Commands = {
   writerFontsDelete: 'writer_fonts_delete',
   documentsList: 'documents_list',
   documentsTree: 'documents_tree',
+  documentsOutlineList: 'documents_outline_list',
   documentsWordTotal: 'documents_word_total',
   documentsCreate: 'documents_create',
   documentsGet: 'documents_get',

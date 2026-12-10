@@ -1,6 +1,6 @@
 # ADR 0009：写作知识域的数据结构与分层
 
-- 状态：部分实施（备忘录与角色切片已落地；伏笔 / 大纲仍为提议）
+- 状态：部分实施（备忘录与角色切片已落地；大纲第一期按 [ADR 0011](0011-outline-documents.md) 以文档 + 分类落地，树形结构延后；伏笔仍为提议）
 - 日期：2026-12-09
 - 相关：[WRITER.md](../WRITER.md)、[DATABASE.md](../DATABASE.md)、[ARCHITECTURE.md](../ARCHITECTURE.md)、[ADR 0008](0008-writer-works-and-memos.md)
 

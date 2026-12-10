@@ -117,6 +117,19 @@ export const DocumentTreeItemSchema = z.object({
 
 export const DocumentTreeItemListSchema = z.array(DocumentTreeItemSchema)
 
+export const OutlineDocumentSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  title: z.string(),
+  category: z.enum(['work', 'volume', 'chapter', 'idea', 'character', 'other']),
+  wordCount: z.number().int().nonnegative(),
+  sortOrder: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const OutlineDocumentListSchema = z.array(OutlineDocumentSchema)
+
 export const WriterImportChapterPreviewSchema = z.object({
   title: z.string(),
   text: z.string(),

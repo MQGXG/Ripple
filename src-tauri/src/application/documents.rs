@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::application::document_versions::DocumentVersionService;
 use crate::domain::document::{
     count_words, document_text, Document, DocumentStatus, DocumentSummary, DocumentTreeItem,
-    DocumentVersion, EMPTY_DOCUMENT_JSON,
+    DocumentVersion, OutlineDocument, EMPTY_DOCUMENT_JSON,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
@@ -120,6 +120,14 @@ impl<'a> DocumentService<'a> {
         Ok(items)
     }
 
+    /// 大纲列表：显式分类文档 + 角色设定绑定文档（后者统一归为 character）。
+    pub async fn outline(&self, work_id: &str) -> Result<Vec<OutlineDocument>, AppError> {
+        let work_id = normalize_id(work_id)?;
+        DocumentRepository::new(self.pool)
+            .list_outline(&work_id)
+            .await
+    }
+
     /// 未删除文档的字数合计。传入作品时只统计该作品。
     pub async fn total_word_count(&self, work_id: Option<&str>) -> Result<i64, AppError> {
         DocumentRepository::new(self.pool)
@@ -127,10 +135,22 @@ impl<'a> DocumentService<'a> {
             .await
     }
 
+    /// 测试与内部默认路径：不带大纲分类创建普通章节。
+    #[cfg(test)]
     pub async fn create(&self, input: CreateDocumentInput) -> Result<Document, AppError> {
+        self.create_with_outline_kind(input, None).await
+    }
+
+    /// 创建文档并可选写入大纲分类；`None` 表示普通章节。
+    pub async fn create_with_outline_kind(
+        &self,
+        input: CreateDocumentInput,
+        outline_kind: Option<String>,
+    ) -> Result<Document, AppError> {
         let title = normalize_title(input.title)?;
         let work_id = normalize_optional_id(input.work_id, "作品 ID")?;
         let folder_id = normalize_optional_id(input.folder_id, "文件夹 ID")?;
+        let outline_kind = normalize_outline_kind(outline_kind)?;
         ensure_work_exists(self.pool, work_id.as_deref()).await?;
         ensure_folder_matches_work(self.pool, folder_id.as_deref(), work_id.as_deref()).await?;
         let (content_json, content_text, word_count) = match input.content_json {
@@ -157,7 +177,8 @@ impl<'a> DocumentService<'a> {
             deleted_at: None,
         };
 
-        DocumentRepository::create_in(&mut tx, &document).await?;
+        DocumentRepository::create_with_kind_in(&mut tx, &document, outline_kind.as_deref())
+            .await?;
 
         let initial = DocumentVersion {
             id: Uuid::new_v4().to_string(),
@@ -477,6 +498,27 @@ fn normalize_title(title: Option<String>) -> Result<String, AppError> {
     }
 
     Ok(title.to_string())
+}
+
+/// 大纲分类白名单；空值表示普通章节，`character` 由角色绑定派生，不允许直接写入。
+fn normalize_outline_kind(kind: Option<String>) -> Result<Option<String>, AppError> {
+    const KINDS: [&str; 5] = ["work", "volume", "chapter", "idea", "other"];
+
+    let Some(kind) = kind else {
+        return Ok(None);
+    };
+
+    let kind = kind.trim().to_ascii_lowercase();
+
+    if kind.is_empty() {
+        return Ok(None);
+    }
+
+    if !KINDS.contains(&kind.as_str()) {
+        return Err(invalid("大纲分类无效"));
+    }
+
+    Ok(Some(kind))
 }
 
 fn normalize_id(id: &str) -> Result<String, AppError> {

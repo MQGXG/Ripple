@@ -106,9 +106,11 @@ impl<'a> WriterWorkRepository<'a> {
                     (SELECT COUNT(*) FROM document_folders f
                      WHERE f.work_id = w.id AND f.parent_id IS NULL) AS volume_count,
                     (SELECT COUNT(*) FROM documents d
-                     WHERE d.work_id = w.id AND d.deleted_at IS NULL) AS chapter_count,
+                     WHERE d.work_id = w.id AND d.deleted_at IS NULL
+                       AND d.outline_kind IS NULL) AS chapter_count,
                     (SELECT COALESCE(SUM(d.word_count), 0) FROM documents d
-                     WHERE d.work_id = w.id AND d.deleted_at IS NULL) AS word_count
+                     WHERE d.work_id = w.id AND d.deleted_at IS NULL
+                       AND d.outline_kind IS NULL) AS word_count
              FROM writer_works w
              WHERE {status}
              ORDER BY w.order_index, w.created_at, w.id"
@@ -144,9 +146,11 @@ impl<'a> WriterWorkRepository<'a> {
                     (SELECT COUNT(*) FROM document_folders f
                      WHERE f.work_id = w.id AND f.parent_id IS NULL) AS volume_count,
                     (SELECT COUNT(*) FROM documents d
-                     WHERE d.work_id = w.id AND d.deleted_at IS NULL) AS chapter_count,
+                     WHERE d.work_id = w.id AND d.deleted_at IS NULL
+                       AND d.outline_kind IS NULL) AS chapter_count,
                     (SELECT COALESCE(SUM(d.word_count), 0) FROM documents d
-                     WHERE d.work_id = w.id AND d.deleted_at IS NULL) AS word_count
+                     WHERE d.work_id = w.id AND d.deleted_at IS NULL
+                       AND d.outline_kind IS NULL) AS word_count
              FROM writer_works w
              WHERE w.id = ?",
         )

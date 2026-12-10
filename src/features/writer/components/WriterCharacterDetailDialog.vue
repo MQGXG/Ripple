@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { listDocumentTree } from '@/features/writer/services/documents'
+import { listOutlineDocuments } from '@/features/writer/services/documents'
 import { defaultWriterCharacterColor } from '@/theme/writerColors'
 import type {
   CharacterAppearanceOverview,
   CharacterDetail,
   CharacterGroup,
-  DocumentTreeItem,
+  OutlineDocument,
 } from '@/types/app'
 
 const props = defineProps<{
@@ -64,7 +64,7 @@ watch(
 
     profileLoading.value = true
     try {
-      const documents: DocumentTreeItem[] = await listDocumentTree(props.workId)
+      const documents: OutlineDocument[] = await listOutlineDocuments(props.workId)
       profileTitle.value =
         documents.find((item) => item.id === character.profileDocumentId)?.title ?? ''
     } catch {

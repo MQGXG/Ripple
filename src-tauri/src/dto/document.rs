@@ -5,7 +5,7 @@ use crate::application::document_history::{CleanupResult, HistoryStats};
 use crate::application::document_snapshots::DocumentSnapshotResult;
 use crate::domain::document::{
     count_words, Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
-    DocumentVersion, DocumentVersionSummary,
+    DocumentVersion, DocumentVersionSummary, OutlineDocument,
 };
 use crate::error::AppError;
 
@@ -93,6 +93,35 @@ impl From<DocumentTreeItem> for DocumentTreeItemDto {
             title: item.title,
             sort_order: item.sort_order,
             word_count: item.word_count,
+            created_at: item.created_at,
+            updated_at: item.updated_at,
+        }
+    }
+}
+
+/// 大纲列表项：`category` 为 work / volume / chapter / idea / character / other。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineDocumentDto {
+    pub id: String,
+    pub work_id: String,
+    pub title: String,
+    pub category: String,
+    pub word_count: i64,
+    pub sort_order: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<OutlineDocument> for OutlineDocumentDto {
+    fn from(item: OutlineDocument) -> Self {
+        Self {
+            id: item.id,
+            work_id: item.work_id,
+            title: item.title,
+            category: item.category,
+            word_count: item.word_count,
+            sort_order: item.sort_order,
             created_at: item.created_at,
             updated_at: item.updated_at,
         }
@@ -333,6 +362,9 @@ pub struct CreateDocumentInputDto {
     pub folder_id: Option<String>,
     #[serde(default)]
     pub content_json: Option<Value>,
+    /// 大纲分类：work / volume / chapter / idea / other；缺省为普通章节。
+    #[serde(default)]
+    pub outline_kind: Option<String>,
 }
 
 #[derive(Deserialize)]

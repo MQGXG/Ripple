@@ -64,6 +64,19 @@ pub struct DocumentTreeItem {
     pub updated_at: String,
 }
 
+/// 大纲列表项。`category` 取 `outline_kind`，被角色绑定的文档统一归为 `character`。
+#[derive(Debug, Clone)]
+pub struct OutlineDocument {
+    pub id: String,
+    pub work_id: String,
+    pub title: String,
+    pub category: String,
+    pub word_count: i64,
+    pub sort_order: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentStatus {
     Active,

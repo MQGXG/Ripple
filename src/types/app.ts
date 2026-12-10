@@ -421,6 +421,20 @@ export interface DocumentTreeItem {
   updatedAt: string
 }
 
+/** 大纲分类；「角色设定」由角色绑定派生，不直接写入。 */
+export type OutlineCategory = 'work' | 'volume' | 'chapter' | 'idea' | 'character' | 'other'
+
+export interface OutlineDocument {
+  id: string
+  workId: string
+  title: string
+  category: OutlineCategory
+  wordCount: number
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
 export type WriterImportTextFormat = 'plain' | 'markdown'
 
 export interface WriterImportChapterPreview {

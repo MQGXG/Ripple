@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
-import { createDocument, listDocumentTree } from '@/features/writer/services/documents'
+import { createCharacterGroup } from '@/features/writer/services/characters'
+import { createDocument, listOutlineDocuments } from '@/features/writer/services/documents'
 import { toIpcError } from '@/services/ipc/invoke'
 import WriterColorPicker from '@/features/writer/components/WriterColorPicker.vue'
 import { defaultWriterCharacterColor, writerCharacterPalette } from '@/theme/writerColors'
@@ -13,7 +15,8 @@ import type {
   CharacterAttribute,
   CharacterDetail,
   CharacterGroup,
-  DocumentTreeItem,
+  OutlineCategory,
+  OutlineDocument,
 } from '@/types/app'
 
 export interface CharacterFormValue {
@@ -45,10 +48,18 @@ const emit = defineEmits<{
   openAppearances: [character: CharacterDetail]
   openRelations: [characterId: string]
   openProfileDocument: [documentId: string]
+  /** 分组选择器内新建分组后通知外层刷新分组列表。 */
+  groupsChanged: []
 }>()
 
 const name = ref('')
 const groupId = ref<string | null>(null)
+const groupPickerOpen = ref(false)
+const groupPromptOpen = ref(false)
+const groupError = ref<string | null>(null)
+const creatingGroup = ref(false)
+/** 新建分组后 props.groups 尚未刷新时，用本地名称兜底显示。 */
+const createdGroupName = ref('')
 const tagline = ref('')
 const color = ref('')
 const aliases = ref<CharacterAlias[]>([])
@@ -59,8 +70,10 @@ const profileDocumentId = ref<string | null>(null)
 const tags = ref<string[]>([])
 const tagDraft = ref('')
 const tagAdding = ref(false)
-const documents = ref<DocumentTreeItem[]>([])
+const documents = ref<OutlineDocument[]>([])
 const documentsLoading = ref(false)
+/** 大纲列表是否成功加载过；用于区分“没有绑定”和“旧绑定指向章节”。 */
+const documentsLoaded = ref(false)
 const pickerOpen = ref(false)
 const creatingDocument = ref(false)
 const structureNotice = ref('')
@@ -78,6 +91,13 @@ const customColor = computed(
   () => color.value !== '' && !(colors as readonly string[]).includes(color.value),
 )
 const title = computed(() => (props.character ? '编辑角色' : '新建角色'))
+
+/** 分组选择器当前显示名：优先匹配 props.groups，新建后短暂用本地名称兜底。 */
+const groupLabel = computed(() => {
+  if (!groupId.value) return '未分组'
+  const group = props.groups.find((item) => item.id === groupId.value)
+  return group?.name ?? createdGroupName.value ?? '未分组'
+})
 const emptyIntro = computed(
   () => !props.character || props.character.introText.trim().length === 0,
 )
@@ -87,7 +107,7 @@ const selectedDocumentTitle = computed(() => {
   const document = documents.value.find((item) => item.id === profileDocumentId.value)
 
   if (document) return document.title
-  return documentsLoading.value ? '正在加载…' : '已绑定章节'
+  return documentsLoading.value ? '正在加载…' : '已绑定'
 })
 
 const documentQuery = ref('')
@@ -99,6 +119,27 @@ const filteredDocuments = computed(() => {
 
   return documents.value.filter((document) => document.title.toLowerCase().includes(keyword))
 })
+
+const OUTLINE_LABELS: Record<OutlineCategory, string> = {
+  work: '作品大纲',
+  volume: '分卷大纲',
+  chapter: '章节大纲',
+  idea: '灵感记录',
+  character: '角色设定',
+  other: '其他大纲',
+}
+
+function outlineLabel(category: OutlineCategory): string {
+  return OUTLINE_LABELS[category]
+}
+
+/** 旧数据：绑定的文档不在大纲列表里，说明它仍是章节，需要重新选择大纲文档。 */
+const legacyProfileBinding = computed(
+  () =>
+    Boolean(profileDocumentId.value) &&
+    documentsLoaded.value &&
+    !documents.value.some((item) => item.id === profileDocumentId.value),
+)
 
 /**
  * 只有当前选择与已保存的绑定一致时才允许直接打开大纲。
@@ -121,6 +162,8 @@ watch(
     if (!open) {
       editor.value = null
       pickerOpen.value = false
+      groupPickerOpen.value = false
+      groupPromptOpen.value = false
       return
     }
 
@@ -151,10 +194,12 @@ async function loadDocuments() {
   documentsLoading.value = true
 
   try {
-    documents.value = await listDocumentTree(props.workId)
+    documents.value = await listOutlineDocuments(props.workId)
+    documentsLoaded.value = true
   } catch {
     // 设定大纲是可选绑定，加载失败不阻塞角色编辑。
     documents.value = []
+    documentsLoaded.value = false
   } finally {
     documentsLoading.value = false
   }
@@ -176,9 +221,58 @@ function resetForm() {
   tagAdding.value = false
   structureNotice.value = ''
   pickerOpen.value = false
+  groupPickerOpen.value = false
+  groupPromptOpen.value = false
+  groupError.value = null
+  createdGroupName.value = ''
   introJson.value = character?.introJson ?? { type: 'doc', content: [] }
   editor.value = null
   editorKey.value += 1
+}
+
+function openGroupPicker() {
+  // 两个浮层互斥，避免重叠。
+  pickerOpen.value = false
+  groupError.value = null
+  groupPickerOpen.value = true
+}
+
+function selectGroup(id: string | null) {
+  groupId.value = id
+  createdGroupName.value = ''
+  groupPickerOpen.value = false
+}
+
+function openGroupCreate() {
+  groupError.value = null
+  groupPromptOpen.value = true
+}
+
+function closeGroupCreate() {
+  if (creatingGroup.value) return
+  groupPromptOpen.value = false
+}
+
+/** 在分组选择器内直接新建分组，创建后选中并通知外层刷新。 */
+async function submitGroupCreate(value: string) {
+  if (creatingGroup.value) return
+
+  creatingGroup.value = true
+  groupError.value = null
+
+  try {
+    const group = await createCharacterGroup(props.workId, value)
+    groupId.value = group.id
+    createdGroupName.value = group.name
+    groupPromptOpen.value = false
+    groupPickerOpen.value = false
+    emit('groupsChanged')
+  } catch (cause) {
+    groupPromptOpen.value = false
+    groupError.value = toIpcError(cause).message
+  } finally {
+    creatingGroup.value = false
+  }
 }
 
 function onEditorReady(adapter: EditorAdapter) {
@@ -299,14 +393,16 @@ async function createProfileDocument() {
     const created = await createDocument({
       workId: props.workId,
       title: `${name.value.trim() || '角色'}设定`,
+      // 角色设定属于大纲文档；先用 other 承载，绑定后在大纲里显示为「角色设定」。
+      outlineKind: 'other',
     })
     documents.value = [
       ...documents.value,
       {
         id: created.id,
         workId: created.workId ?? props.workId,
-        folderId: created.folderId,
         title: created.title,
+        category: 'other',
         sortOrder: created.sortOrder,
         wordCount: created.wordCount,
         createdAt: created.createdAt,
@@ -378,6 +474,18 @@ function onKeydown(event: KeyboardEvent) {
   if (pickerOpen.value) {
     event.preventDefault()
     pickerOpen.value = false
+    return
+  }
+
+  if (groupPromptOpen.value) {
+    event.preventDefault()
+    closeGroupCreate()
+    return
+  }
+
+  if (groupPickerOpen.value) {
+    event.preventDefault()
+    groupPickerOpen.value = false
     return
   }
 
@@ -454,15 +562,17 @@ function onKeydown(event: KeyboardEvent) {
         </label>
 
         <div class="mt-5 text-[11px] font-medium tracking-wide text-ink/40">角色分组</div>
-        <select
-          v-model="groupId"
-          class="mt-2 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+        <button
+          type="button"
+          class="mt-2 flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-left text-sm transition hover:border-accent/50"
+          aria-label="选择角色分组"
+          @click="openGroupPicker"
         >
-          <option :value="null">未分组</option>
-          <option v-for="group in groups" :key="group.id" :value="group.id">
-            {{ group.name }}
-          </option>
-        </select>
+          <span class="truncate" :class="groupId ? 'text-ink' : 'text-ink/40'">
+            {{ groupLabel }}
+          </span>
+          <span class="shrink-0 text-ink/30">⌄</span>
+        </button>
 
         <div class="mt-5 flex items-start justify-between gap-2">
           <div>
@@ -669,6 +779,9 @@ function onKeydown(event: KeyboardEvent) {
           <p v-if="profileDocumentDirty && profileDocumentId" class="mt-1 text-[11px] text-ink/35">
             保存后即可从角色档案直接打开这篇大纲。
           </p>
+          <p v-if="legacyProfileBinding" class="mt-1 text-[11px] text-ink/40">
+            当前绑定的是章节文档，已不再作为角色设定；请改选或新建一篇大纲文档。
+          </p>
         </div>
 
         <div class="mt-5 text-[11px] font-medium tracking-wide text-ink/40">正文高亮颜色</div>
@@ -833,6 +946,15 @@ function onKeydown(event: KeyboardEvent) {
           class="mb-2 w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none placeholder:text-ink/30 focus:border-accent"
           placeholder="搜索章节"
         />
+        <p class="mb-2 px-1 text-[10px] leading-relaxed text-ink/35">
+          角色设定属于大纲文档；绑定后会在大纲里归到「角色设定」，不影响章节目录。
+        </p>
+        <p
+          v-if="legacyProfileBinding"
+          class="mb-2 rounded border border-line bg-surface-muted px-2 py-1.5 text-[10px] leading-relaxed text-ink/45"
+        >
+          当前绑定的是章节文档，已不再是角色设定；请改选或新建一篇大纲文档。
+        </p>
         <button
           type="button"
           class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted"
@@ -849,22 +971,23 @@ function onKeydown(event: KeyboardEvent) {
           @click="selectDocument(document.id)"
         >
           <span class="min-w-0 flex-1 truncate text-ink/70">{{ document.title }}</span>
+          <span class="shrink-0 text-[10px] text-ink/35">{{ outlineLabel(document.category) }}</span>
           <span v-if="profileDocumentId === document.id" class="shrink-0 text-accent">✓</span>
         </button>
         <div v-if="documentsLoading" class="px-3 py-3 text-center text-[11px] text-ink/35">
-          正在加载章节…
+          正在加载大纲…
         </div>
         <div
           v-else-if="documents.length === 0"
           class="px-3 py-3 text-center text-[11px] text-ink/35"
         >
-          当前作品还没有章节。
+          当前作品还没有大纲文档。
         </div>
         <div
           v-else-if="filteredDocuments.length === 0"
           class="px-3 py-3 text-center text-[11px] text-ink/35"
         >
-          没有匹配的章节。
+          没有匹配的大纲。
         </div>
       </div>
 
@@ -897,5 +1020,95 @@ function onKeydown(event: KeyboardEvent) {
         </div>
       </footer>
     </section>
+
+    <div
+      v-if="groupPickerOpen"
+      class="absolute inset-0 z-10 bg-canvas/50"
+      @click="groupPickerOpen = false"
+    />
+
+    <section
+      v-if="groupPickerOpen"
+      class="absolute left-1/2 top-1/2 z-20 flex max-h-[70%] w-[420px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="character-group-picker-title"
+      @click.stop
+    >
+      <header class="flex items-center justify-between border-b border-line px-4 py-3">
+        <h3 id="character-group-picker-title" class="text-sm font-medium text-ink">角色分组</h3>
+        <button
+          type="button"
+          class="rounded px-2 text-base text-ink/45 transition hover:text-ink"
+          aria-label="关闭"
+          @click="groupPickerOpen = false"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="min-h-0 flex-1 overflow-y-auto bg-canvas/60 px-3 py-3">
+        <div class="overflow-hidden rounded-lg border border-line bg-surface">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted"
+            @click="selectGroup(null)"
+          >
+            <span class="text-ink/70">未分组</span>
+            <span v-if="!groupId" class="shrink-0 text-accent">✓</span>
+          </button>
+          <button
+            v-for="group in groups"
+            :key="group.id"
+            type="button"
+            class="flex w-full items-center justify-between gap-2 border-t border-line/70 px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted"
+            @click="selectGroup(group.id)"
+          >
+            <span class="min-w-0 flex-1 truncate text-ink/70">{{ group.name }}</span>
+            <span v-if="groupId === group.id" class="shrink-0 text-accent">✓</span>
+          </button>
+        </div>
+
+        <p v-if="groups.length === 0" class="mt-2 px-1 text-[11px] text-ink/35">
+          还没有分组，可以在下方新建。
+        </p>
+
+        <button
+          type="button"
+          class="mt-2 flex w-full items-center justify-center gap-1 rounded-lg py-2 text-xs text-accent transition hover:bg-surface-muted"
+          @click="openGroupCreate"
+        >
+          <span class="text-sm">⊕</span>
+          新建分组
+        </button>
+
+        <p
+          v-if="groupError"
+          class="mt-2 rounded border border-danger/30 bg-danger-soft px-2 py-1.5 text-[11px] text-danger"
+        >
+          {{ groupError }}
+        </p>
+      </div>
+
+      <footer class="flex justify-end border-t border-line px-4 py-2.5">
+        <button
+          type="button"
+          class="rounded border border-line px-4 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted"
+          @click="groupPickerOpen = false"
+        >
+          取消
+        </button>
+      </footer>
+    </section>
+
+    <TextPromptDialog
+      :open="groupPromptOpen"
+      title="新建分组"
+      placeholder="分组名称"
+      confirm-text="创建"
+      :max-length="40"
+      @confirm="submitGroupCreate"
+      @close="closeGroupCreate"
+    />
   </div>
 </template>
