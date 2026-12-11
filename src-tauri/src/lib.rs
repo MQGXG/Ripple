@@ -58,7 +58,11 @@ pub fn run() {
                 "storage initialized"
             );
 
-            app.manage(AppState::new(pool, database_path, storage));
+            let state = AppState::new(pool, database_path, storage);
+            state
+                .import_sessions
+                .cleanup_stale(std::time::Duration::from_secs(24 * 3600));
+            app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -128,14 +132,11 @@ pub fn run() {
             commands::writer_works::writer_works_move_to_group,
             commands::writer_works::writer_works_purge,
             commands::writer_works::writer_desk_reorder,
-            commands::writer_works::writer_import_prepare,
             commands::writer_works::writer_import_begin,
             commands::writer_works::writer_import_read_batch,
             commands::writer_works::writer_import_cancel,
             commands::writer_works::writer_import_stage_batch,
             commands::writer_works::writer_import_finish,
-            commands::writer_works::writer_import_commit,
-            commands::writer_works::writer_import_append,
             commands::writer_fonts::writer_fonts_list,
             commands::writer_fonts::writer_fonts_import,
             commands::writer_fonts::writer_fonts_delete,

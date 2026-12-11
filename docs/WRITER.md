@@ -234,7 +234,8 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 导出作品支持三种方式：单文件 Markdown、单文件 Word（`.docx`，保留分卷 / 章节标题、段落、列表、表格与图片），以及「作品名/0001-章节.md」的分章文件夹；分章导出带 `0000-目录.md`。多章合并也支持 TXT / Markdown / Word。
 - `writer_works_purge` 彻底删除回收站中的作品，同时清理章节图片与封面文件。
 - 「导入书籍」和拖拽支持 `.md` / `.markdown` / `.txt` / `.epub` / `.docx`：由 Rust 解析并按章节拆分，创建作品与多个章节；没有标题时整本作为一章。EPUB 按 spine 提取正文；DOCX 按 Heading 1 拆章并转为 Markdown，`Title` 样式作为文档标题、首个章节标题前的内容作为「前言」保留，粗体 / 斜体 / 删除线遵循 `w:val`，有序 / 无序列表读取 `numbering.xml` 并保留起始编号、层级与列表项续段，表格转为 Markdown 表格（合并单元格 warning），外部链接保留为 Markdown 链接；标题通过 `styles.xml` 的样式名、`basedOn` 继承与 `outlineLvl` 识别，无 Heading 1 时回退到最浅标题级别；同时存在卷标题（H1）与章节标题（H2）时按分卷结构导入，提交时为卷创建 `document_folders` 并把章节挂到对应卷下；目录字段与文本框跳过并 warning，脚注 / 尾注 / 批注 / altChunk / OLE 对象给出 warning，只有标题的章节也会保留；DOCX 图片在提交时提取到资料库 `attachments/`、登记 `document_assets` 并替换正文占位符，复杂行内 / 段落格式降级为 warning。
-- 分批导入阶段 3 已把码字台导入与写作页追加导入切到 `writer_import_begin` / `read_batch` / `stage_batch` / `finish`；warning 在全部暂存后确认，取消或失败清理会话。旧一次性命令暂时保留，下一步移除。
+- 分批导入阶段 3 已把码字台导入与写作页追加导入切到 `writer_import_begin` / `read_batch` / `stage_batch` / `finish`；warning 在全部暂存后确认，取消或失败清理会话。旧一次性 `writer_import_prepare / commit / append` 已移除，导入只保留分批入口。
+- 分批导入的 finish 阶段通过 `writer-import://progress` 同步章节创建进度；应用启动时清理超过 24 小时的 `import-sessions` 目录。
 - 写作导入在 Markdown → TipTap 转换阶段显示进度并支持取消；提交阶段的章节创建进度通过 Tauri 事件同步到导入浮层。取消后不会提交当前作品。预览与提交仍一次性读取全部章节，后续再做 IPC 分批。
 - 分批导入阶段 1 已接入暂存会话：`writer_import_begin` 解析一次并写入临时 JSONL，`writer_import_read_batch` 按 50 章 / 2 MB 分批读取，`writer_import_cancel` 清理会话目录；提交仍走一次性事务。
 - 分批导入阶段 2 已接入 `writer_import_stage_batch` 与 `writer_import_finish`：章节按批暂存到 `staged.jsonl`，finish 一次性事务新建或追加，成功后再清理会话；前端 UI 仍走旧一次性命令。

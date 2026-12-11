@@ -509,18 +509,6 @@ export interface WriterImportCommitChapter {
   volumeTitle?: string | null
 }
 
-export interface WriterImportResult {
-  workId: string
-  title: string
-  chapters: number
-}
-
-export interface WriterImportAppendResult {
-  workId: string
-  chapters: number
-  documentIds: string[]
-}
-
 export interface BackupSummary {
   path: string
   bytes: number

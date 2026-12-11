@@ -130,21 +130,6 @@ export const OutlineDocumentSchema = z.object({
 
 export const OutlineDocumentListSchema = z.array(OutlineDocumentSchema)
 
-export const WriterImportChapterPreviewSchema = z.object({
-  title: z.string(),
-  text: z.string(),
-  volumeTitle: z.string().nullable(),
-})
-
-export const WriterImportPreviewSchema = z.object({
-  title: z.string(),
-  author: z.string().nullable(),
-  description: z.string().nullable(),
-  format: z.enum(['plain', 'markdown']),
-  chapters: z.array(WriterImportChapterPreviewSchema),
-  warnings: z.array(z.string()),
-})
-
 export const WriterImportSessionSummarySchema = z.object({
   sessionId: z.string(),
   title: z.string(),
@@ -167,18 +152,6 @@ export const WriterImportFinishResultSchema = z.object({
   chapters: z.number().int().nonnegative(),
   documentIds: z.array(z.string()),
   appended: z.boolean(),
-})
-
-export const WriterImportResultSchema = z.object({
-  workId: z.string(),
-  title: z.string(),
-  chapters: z.number().int().nonnegative(),
-})
-
-export const WriterImportAppendResultSchema = z.object({
-  workId: z.string(),
-  chapters: z.number().int().nonnegative(),
-  documentIds: z.array(z.string()),
 })
 
 export const BackupSummarySchema = z.object({

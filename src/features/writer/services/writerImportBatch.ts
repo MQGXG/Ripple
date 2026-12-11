@@ -4,7 +4,11 @@ import type {
   WriterImportPreviewChapter,
 } from '@/types/app'
 
-import { convertWriterImportChapters, WriterImportCancelledError } from './writerImport'
+import {
+  convertWriterImportChapters,
+  subscribeWriterImportProgress,
+  WriterImportCancelledError,
+} from './writerImport'
 import {
   beginWriterImport,
   cancelWriterImport,
@@ -50,6 +54,7 @@ export async function importWriterBook(
         throw new WriterImportCancelledError()
       }
 
+      options.onPhase?.('reading')
       const batch = await readWriterImportBatch(session.sessionId, offset, READ_BATCH_SIZE)
 
       if (batch.length === 0) {
@@ -97,12 +102,15 @@ export async function importWriterBook(
     }
 
     options.onPhase?.('finishing')
+    const stopProgress = await subscribeWriterImportProgress(({ processed, total }) => {
+      options.onProgress?.(processed, total)
+    })
     const result = await finishWriterImport({
       sessionId: session.sessionId,
       title: session.title,
       author: session.author,
       description: session.description,
-    })
+    }).finally(stopProgress)
 
     sessionOpen = false
     return { ...result, warnings }

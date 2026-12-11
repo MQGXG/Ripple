@@ -26,6 +26,7 @@ vi.mock('@/features/writer/services/writerWorks', () => ({
 
 vi.mock('@/features/writer/services/writerImport', () => ({
   convertWriterImportChapters,
+  subscribeWriterImportProgress: vi.fn(async () => () => {}),
   WriterImportCancelledError: class WriterImportCancelledError extends Error {
     constructor() {
       super('导入已取消')

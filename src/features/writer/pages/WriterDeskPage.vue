@@ -254,13 +254,18 @@ async function importPaths(paths: string[]) {
 
       try {
         importStatus.value = '正在解析文件…'
+        let phase: 'reading' | 'staging' | 'finishing' = 'reading'
         const result = await importWriterBook(path, {
           onProgress: (completed, total) => {
-            importStatus.value = `正在转换章节 ${completed} / ${total}`
+            importStatus.value =
+              phase === 'finishing'
+                ? `正在创建章节 ${completed} / ${total}`
+                : `正在转换章节 ${completed} / ${total}`
           },
-          onPhase: (phase) => {
-            if (phase === 'staging') importStatus.value = '正在暂存章节…'
-            if (phase === 'finishing') importStatus.value = '正在创建作品与章节…'
+          onPhase: (next) => {
+            phase = next
+            if (next === 'staging') importStatus.value = '正在暂存章节…'
+            if (next === 'finishing') importStatus.value = '正在创建作品与章节…'
           },
           isCancelled: () => importCancelled.value,
         })

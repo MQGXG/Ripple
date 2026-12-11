@@ -531,6 +531,7 @@ async fn stages_and_finishes_import_session() {
             "分批作品".to_string(),
             None,
             None,
+            None,
         )
         .await
         .expect("finish");

@@ -161,12 +161,6 @@ pub struct ReorderWriterDeskInputDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PrepareWriterImportInputDto {
-    pub path: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct BeginWriterImportInputDto {
     pub path: String,
     #[serde(default)]
@@ -211,25 +205,6 @@ fn default_import_batch_limit() -> usize {
     50
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WriterImportChapterPreviewDto {
-    pub title: String,
-    pub text: String,
-    pub volume_title: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WriterImportPreviewDto {
-    pub title: String,
-    pub author: Option<String>,
-    pub description: Option<String>,
-    pub format: String,
-    pub chapters: Vec<WriterImportChapterPreviewDto>,
-    pub warnings: Vec<String>,
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WriterImportCommitChapterDto {
@@ -237,42 +212,4 @@ pub struct WriterImportCommitChapterDto {
     pub content_json: Value,
     #[serde(default)]
     pub volume_title: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CommitWriterImportInputDto {
-    pub title: String,
-    #[serde(default)]
-    pub author: Option<String>,
-    #[serde(default)]
-    pub description: Option<String>,
-    pub chapters: Vec<WriterImportCommitChapterDto>,
-    #[serde(default)]
-    pub source_path: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WriterImportResultDto {
-    pub work_id: String,
-    pub title: String,
-    pub chapters: usize,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppendWriterImportInputDto {
-    pub work_id: String,
-    pub chapters: Vec<WriterImportCommitChapterDto>,
-    #[serde(default)]
-    pub source_path: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WriterImportAppendResultDto {
-    pub work_id: String,
-    pub chapters: usize,
-    pub document_ids: Vec<String>,
 }

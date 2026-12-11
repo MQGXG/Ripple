@@ -30,14 +30,19 @@ export function useAppendImport(options: AppendImportOptions) {
     status.value = '正在解析文件…'
 
     try {
+      let phase: 'reading' | 'staging' | 'finishing' = 'reading'
       const result = await importWriterBook(path, {
         workId,
         onProgress: (completed, total) => {
-          status.value = `正在转换章节 ${completed} / ${total}`
+          status.value =
+            phase === 'finishing'
+              ? `正在创建章节 ${completed} / ${total}`
+              : `正在转换章节 ${completed} / ${total}`
         },
-        onPhase: (phase) => {
-          if (phase === 'staging') status.value = '正在暂存章节…'
-          if (phase === 'finishing') status.value = '正在创建章节…'
+        onPhase: (next) => {
+          phase = next
+          if (next === 'staging') status.value = '正在暂存章节…'
+          if (next === 'finishing') status.value = '正在创建章节…'
         },
         isCancelled: () => cancelled.value,
         confirmWarnings: (warnings) => {

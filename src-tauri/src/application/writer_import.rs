@@ -96,7 +96,6 @@ pub struct WriterImportAppendResult {
 #[derive(Debug, Clone)]
 pub struct WriterImportResult {
     pub work_id: String,
-    pub title: String,
     pub chapters: usize,
 }
 
@@ -288,6 +287,7 @@ impl<'a> WriterImportService<'a> {
     }
 
     /// 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚。
+    #[cfg(test)]
     pub async fn commit(
         &self,
         input: WriterImportCommitInput,
@@ -431,7 +431,6 @@ impl<'a> WriterImportService<'a> {
 
             Ok(WriterImportResult {
                 work_id,
-                title,
                 chapters: chapter_count,
             })
         }
@@ -445,6 +444,7 @@ impl<'a> WriterImportService<'a> {
     }
 
     /// 追加章节到现有作品；排序从当前末尾继续，整体事务提交。
+    #[cfg(test)]
     pub async fn append(
         &self,
         input: WriterImportAppendInput,

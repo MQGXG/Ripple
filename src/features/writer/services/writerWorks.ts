@@ -1,22 +1,16 @@
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {
-  WriterImportAppendResultSchema,
   WriterImportFinishResultSchema,
   WriterImportPreviewChapterSchema,
-  WriterImportPreviewSchema,
-  WriterImportResultSchema,
   WriterImportSessionSummarySchema,
   WriterWorkListSchema,
   WriterWorkSchema,
 } from '@/services/ipc/schemas'
 import type {
-  WriterImportAppendResult,
   WriterImportCommitChapter,
   WriterImportFinishResult,
-  WriterImportPreview,
   WriterImportPreviewChapter,
-  WriterImportResult,
   WriterImportSessionSummary,
   WriterWork,
 } from '@/types/app'
@@ -120,14 +114,6 @@ export async function reorderWriterDesk(
   })
 }
 
-/** 解析整本书，返回章节文本，由前端转换成 TipTap。 */
-export async function prepareWriterImport(path: string): Promise<WriterImportPreview> {
-  const raw = await invokeCommand<unknown>(Commands.writerImportPrepare, {
-    input: { path },
-  })
-  return WriterImportPreviewSchema.parse(raw)
-}
-
 /** 开始分批导入会话：解析一次源文件，后续按批读取。 */
 export async function beginWriterImport(
   path: string,
@@ -187,40 +173,4 @@ export async function finishWriterImport(input: {
     },
   })
   return WriterImportFinishResultSchema.parse(raw)
-}
-
-/** 在一个事务内创建作品、章节与初始版本。 */
-export async function commitWriterImport(input: {
-  title: string
-  author?: string | null
-  description?: string | null
-  chapters: WriterImportCommitChapter[]
-  sourcePath?: string | null
-}): Promise<WriterImportResult> {
-  const raw = await invokeCommand<unknown>(Commands.writerImportCommit, {
-    input: {
-      title: input.title,
-      author: input.author ?? null,
-      description: input.description ?? null,
-      chapters: input.chapters,
-      ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
-    },
-  })
-  return WriterImportResultSchema.parse(raw)
-}
-
-/** 追加章节到现有作品；排序从当前末尾继续。 */
-export async function appendWriterImport(input: {
-  workId: string
-  chapters: WriterImportCommitChapter[]
-  sourcePath?: string | null
-}): Promise<WriterImportAppendResult> {
-  const raw = await invokeCommand<unknown>(Commands.writerImportAppend, {
-    input: {
-      workId: input.workId,
-      chapters: input.chapters,
-      ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
-    },
-  })
-  return WriterImportAppendResultSchema.parse(raw)
 }

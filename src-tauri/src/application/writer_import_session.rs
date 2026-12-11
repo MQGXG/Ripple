@@ -7,6 +7,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -279,6 +280,7 @@ impl ImportSessionStore {
         Ok(session.staged_count)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn finish(
         &self,
         pool: &SqlitePool,
@@ -287,6 +289,7 @@ impl ImportSessionStore {
         title: String,
         author: Option<String>,
         description: Option<String>,
+        progress: Option<&(dyn Fn(usize, usize) + Sync)>,
     ) -> Result<WriterImportFinishResult, AppError> {
         let (directory, target_work_id, source_path, staged_count) = {
             let sessions = self
@@ -335,11 +338,14 @@ impl ImportSessionStore {
         let service = WriterImportService::new(pool, storage);
         let result = if let Some(work_id) = target_work_id {
             let appended = service
-                .append(WriterImportAppendInput {
-                    work_id,
-                    chapters,
-                    source_path: Some(source_path),
-                })
+                .append_with_progress(
+                    WriterImportAppendInput {
+                        work_id,
+                        chapters,
+                        source_path: Some(source_path),
+                    },
+                    progress,
+                )
                 .await?;
             WriterImportFinishResult {
                 work_id: appended.work_id,
@@ -349,13 +355,16 @@ impl ImportSessionStore {
             }
         } else {
             let committed = service
-                .commit(WriterImportCommitInput {
-                    title,
-                    author,
-                    description,
-                    chapters,
-                    source_path: Some(source_path),
-                })
+                .commit_with_progress(
+                    WriterImportCommitInput {
+                        title,
+                        author,
+                        description,
+                        chapters,
+                        source_path: Some(source_path),
+                    },
+                    progress,
+                )
                 .await?;
             WriterImportFinishResult {
                 work_id: committed.work_id,
@@ -367,6 +376,31 @@ impl ImportSessionStore {
 
         self.cancel(session_id)?;
         Ok(result)
+    }
+
+    /// 启动时清理超过 TTL 的暂存会话目录。
+    pub fn cleanup_stale(&self, max_age: Duration) {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return;
+        };
+        let now = SystemTime::now();
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+
+            if !path.is_dir() {
+                continue;
+            }
+
+            let modified = entry
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .unwrap_or(now);
+
+            if now.duration_since(modified).unwrap_or_default() > max_age {
+                remove_directory(&path);
+            }
+        }
     }
 
     pub fn cancel(&self, session_id: &str) -> Result<(), AppError> {
