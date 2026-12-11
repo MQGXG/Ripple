@@ -18,6 +18,7 @@ import WriterEditorContextMenu from '@/features/writer/components/WriterEditorCo
 import WriterEditorEmptyState from '@/features/writer/components/WriterEditorEmptyState.vue'
 import WriterForeshadowPanel from '@/features/writer/components/WriterForeshadowPanel.vue'
 import WriterFolderPicker from '@/features/writer/components/WriterFolderPicker.vue'
+import WriterImportOverlay from '@/features/writer/components/WriterImportOverlay.vue'
 import WriterNavButton from '@/features/writer/components/WriterNavButton.vue'
 import WriterOutlinePanel from '@/features/writer/components/WriterOutlinePanel.vue'
 import WriterSettingsPanel, {
@@ -51,10 +52,9 @@ import {
 import { snapshotDocument } from '@/features/writer/services/documentSnapshots'
 import { loadChapterSnapshotPreferences } from '@/features/settings/services/backupPreferences'
 import { useChapterExport } from '@/features/writer/composables/useChapterExport'
+import { useAppendImport } from '@/features/writer/composables/useAppendImport'
 import { useMergeExport } from '@/features/writer/composables/useMergeExport'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
-import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
-import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
 import {
   createDocumentVersion,
   getDocumentVersion,
@@ -134,6 +134,19 @@ const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
 const renameInitialTitle = ref('')
 const actionError = ref<string | null>(null)
+const {
+  importing: appendImporting,
+  status: appendImportStatus,
+  append: appendImport,
+  cancel: cancelAppendImport,
+} = useAppendImport({
+  workId: () => workId,
+  refresh: () => workspace.refresh(),
+  openDocument: (id) => workspace.openDocument(id),
+  refreshWords: () => refreshTotalWords(),
+  onError: (message) => (actionError.value = message),
+  onNotice: (message) => (actionNotice.value = message),
+})
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const sidebarTab = ref<'chapters' | 'outline' | 'characters' | 'foreshadows'>('chapters')
@@ -727,34 +740,7 @@ async function importChapters() {
 
   if (!path || Array.isArray(path)) return
 
-  try {
-    const preview = await prepareWriterImport(path)
-    const converted = convertWriterImportChapters(preview)
-
-    if (converted.warnings.length > 0) {
-      const details = converted.warnings.slice(0, 10).join('\n')
-      const more = converted.warnings.length > 10 ? `\n…共 ${converted.warnings.length} 条提示` : ''
-      const confirmed = window.confirm(
-        `以下内容可能无法完整导入：\n\n${details}${more}\n\n继续导入？`,
-      )
-      if (!confirmed) return
-    }
-
-    const result = await appendWriterImport({
-      workId,
-      chapters: converted.chapters,
-      sourcePath: path,
-    })
-
-    await workspace.refresh()
-
-    const first = result.documentIds[0]
-    if (first) await workspace.openDocument(first)
-
-    await refreshTotalWords()
-  } catch (cause) {
-    actionError.value = toIpcError(cause).message
-  }
+  await appendImport(path)
 }
 
 // 导出统一走 onExportCurrentChapter → ChapterExportDialog，支持 TXT / Markdown。
@@ -1483,5 +1469,11 @@ function sanitizeFilename(value: string): string {
     />
 
     <WriterEditorContextMenu :menu="foreshadowMenu.menu" @select="foreshadowMenu.select" />
+
+    <WriterImportOverlay
+      :open="appendImporting"
+      :status="appendImportStatus"
+      @cancel="cancelAppendImport"
+    />
   </section>
 </template>

@@ -9,6 +9,7 @@ import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
 import WriterWorkDialog, {
   type WriterWorkFormValue,
 } from '@/features/writer/components/WriterWorkDialog.vue'
+import WriterImportOverlay from '@/features/writer/components/WriterImportOverlay.vue'
 import WriterWorkExportDialog, {
   type WriterWorkExportMode,
 } from '@/features/writer/components/WriterWorkExportDialog.vue'
@@ -37,7 +38,7 @@ import {
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
 import { runBatchSequential } from '@/features/writer/services/batch'
-import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
+import { convertWriterImportChapters, WriterImportCancelledError } from '@/features/writer/services/writerImport'
 import { exportWriterWork, exportWriterWorkDocx, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
@@ -59,6 +60,8 @@ const activeGroupId = ref<string | 'all'>('all')
 const sortMode = ref<'default' | 'updated' | 'created' | 'title'>('default')
 const moreOpen = ref(false)
 const importing = ref(false)
+const importCancelled = ref(false)
+const importStatus = ref('正在导入作品…')
 const dragActive = ref(false)
 let dragUnlisten: UnlistenFn | null = null
 
@@ -234,6 +237,8 @@ async function importPaths(paths: string[]) {
   if (importing.value) return
 
   importing.value = true
+  importCancelled.value = false
+  importStatus.value = '正在导入作品…'
   error.value = null
   notice.value = null
   let imported = 0
@@ -243,13 +248,26 @@ async function importPaths(paths: string[]) {
 
   try {
     for (const path of paths) {
+      if (importCancelled.value) break
+
       const label = baseName(path)
 
       try {
+        importStatus.value = '正在解析文件…'
         const preview = await prepareWriterImport(path)
-        const converted = convertWriterImportChapters(preview)
+        const converted = await convertWriterImportChapters(preview, {
+          onProgress: (completed, total) => {
+            importStatus.value = `正在转换章节 ${completed} / ${total}`
+          },
+          isCancelled: () => importCancelled.value,
+        })
         warnings += converted.warnings.length
 
+        if (importCancelled.value) {
+          throw new WriterImportCancelledError()
+        }
+
+        importStatus.value = '正在创建作品与章节…'
         const result = await commitWriterImport({
           title: preview.title,
           author: preview.author,
@@ -265,13 +283,22 @@ async function importPaths(paths: string[]) {
         imported += 1
         importedChapters += result.chapters
       } catch (cause) {
+        if (cause instanceof WriterImportCancelledError) {
+          break
+        }
+
         failures.push(`${label}：${messageOf(cause)}`)
       }
     }
 
     await load()
 
-    if (imported > 0) {
+    if (importCancelled.value) {
+      notice.value =
+        imported > 0
+          ? `已取消导入，已完成 ${imported} 个作品、${importedChapters} 章`
+          : '已取消导入'
+    } else if (imported > 0) {
       notice.value = `已导入 ${imported} 个作品，共 ${importedChapters} 章`
       if (warnings > 0) {
         notice.value += `；${warnings} 处格式可能丢失`
@@ -283,6 +310,7 @@ async function importPaths(paths: string[]) {
     }
   } finally {
     importing.value = false
+    importStatus.value = '正在导入作品…'
   }
 }
 
@@ -1038,13 +1066,10 @@ function messageOf(cause: unknown): string {
       </div>
     </div>
 
-    <div
-      v-if="importing"
-      class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-canvas/30 backdrop-blur-[1px]"
-    >
-      <div class="rounded border border-line bg-surface px-4 py-2 text-xs text-ink/60 shadow">
-        正在导入作品…
-      </div>
-    </div>
+    <WriterImportOverlay
+      :open="importing"
+      :status="importStatus"
+      @cancel="importCancelled = true"
+    />
   </section>
 </template>

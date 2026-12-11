@@ -36,7 +36,7 @@ describe('convertWriterImportChapters', () => {
     plainTextToDocument.mockReset()
   })
 
-  it('Markdown 章节复用编辑器转换并合并 warning', () => {
+  it('Markdown 章节复用编辑器转换并合并 warning', async () => {
     parseMarkdownToDocument
       .mockReturnValueOnce({
         contentJson: { type: 'doc', content: [] },
@@ -47,17 +47,17 @@ describe('convertWriterImportChapters', () => {
         warnings: [],
       })
 
-    const converted = convertWriterImportChapters(preview('markdown'))
+    const converted = await convertWriterImportChapters(preview('markdown'))
 
     expect(converted.chapters).toHaveLength(2)
     expect(converted.warnings).toEqual(['原始 warning', '格式 warning'])
     expect(parseMarkdownToDocument).toHaveBeenCalledWith('正文一')
   })
 
-  it('纯文本章节走 plainTextToDocument', () => {
+  it('纯文本章节走 plainTextToDocument', async () => {
     plainTextToDocument.mockReturnValue({ type: 'doc', content: [] })
 
-    const converted = convertWriterImportChapters(preview('plain'))
+    const converted = await convertWriterImportChapters(preview('plain'))
 
     expect(converted.chapters).toHaveLength(2)
     expect(converted.warnings).toEqual(['原始 warning'])
@@ -65,7 +65,7 @@ describe('convertWriterImportChapters', () => {
     expect(parseMarkdownToDocument).not.toHaveBeenCalled()
   })
 
-  it('保留 DOCX 分卷标题', () => {
+  it('保留 DOCX 分卷标题', async () => {
     plainTextToDocument.mockReturnValue({ type: 'doc', content: [] })
     const source = preview('plain')
     source.chapters = [
@@ -73,9 +73,26 @@ describe('convertWriterImportChapters', () => {
       { title: '第2章', text: '正文二', volumeTitle: null },
     ]
 
-    const converted = convertWriterImportChapters(source)
+    const converted = await convertWriterImportChapters(source)
 
     expect(converted.chapters[0]?.volumeTitle).toBe('第一卷')
     expect(converted.chapters[1]?.volumeTitle).toBeNull()
+  })
+
+  it('报告进度并支持取消', async () => {
+    plainTextToDocument.mockReturnValue({ type: 'doc', content: [] })
+    const progress: number[] = []
+    let cancelled = false
+
+    const pending = convertWriterImportChapters(preview('plain'), {
+      onProgress: (completed) => {
+        progress.push(completed)
+        if (completed === 1) cancelled = true
+      },
+      isCancelled: () => cancelled,
+    })
+
+    await expect(pending).rejects.toThrow('导入已取消')
+    expect(progress).toEqual([0, 1])
   })
 })
