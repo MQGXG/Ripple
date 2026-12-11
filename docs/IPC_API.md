@@ -404,8 +404,8 @@
 | `writer_works_purge`         | `{ id }`                                                                               | `void`                     |
 | `writer_desk_reorder`        | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }`                         | `void`                     |
 | `writer_import_prepare`      | `{ input: { path } }`                                                                  | `WriterImportPreview`      |
-| `writer_import_commit`       | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }> } }` | `WriterImportResult`       |
-| `writer_import_append`       | `{ input: { workId, chapters: Array<{ title, contentJson }> } }`                       | `WriterImportAppendResult` |
+| `writer_import_commit`       | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson }>, sourcePath? } }` | `WriterImportResult`       |
+| `writer_import_append`       | `{ input: { workId, chapters: Array<{ title, contentJson }>, sourcePath? } }`                       | `WriterImportAppendResult` |
 
 约定：
 
@@ -418,6 +418,7 @@
 - `writer_works_purge` 只允许回收站中的作品，彻底删除章节、版本、资源、卷与作品，并清理封面文件。
 - `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
 - `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown` / `.epub` / `.docx`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 按 spine 提取正文，图片与复杂样式降级为 warning；DOCX 按 Heading 1 拆章并转为 Markdown，`Title` 样式作为文档标题、首个标题前内容作为「前言」，标题通过 `styles.xml` 的样式名、`basedOn` 继承与 `outlineLvl` 识别，无 H1 时回退最浅标题级别，列表读取 `numbering.xml` 并保留起始编号、层级与续段，表格转为 Markdown 表格，外部链接保留为 Markdown 链接，目录字段与文本框跳过，脚注 / 尾注 / 批注 / altChunk / OLE 对象 warning，超过 5000 章会截断并提示；PDF 后续。
+- `writer_import_commit` / `writer_import_append` 的 `sourcePath` 用于 DOCX 图片导入：解析阶段在正文插入 `attachments/__docx_import__/` 占位符，提交时重新读取源 DOCX 的 `word/media`，写入资料库 `attachments/<sha256>.<ext>`、登记 `document_assets`，并替换 contentJson 中的图片 `src`；文件写入失败会清理本次新建的附件。
 - `writer_import_commit` 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚，不留下半个作品。单章 JSON ≤ 10 MB，单章正文 ≤ 200 万字符，章节 ≤ 5000。
 - `writer_import_append` 把章节追加到现有作品末尾，`sortOrder` 从当前最大值继续；作品章节总数 ≤ 10000；同样在事务内写章节与初始版本，失败整体回滚。返回新章节 ID，供前端打开第一张新章节。
 - 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown / DOCX 保留原文，由前端转 TipTap。

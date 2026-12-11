@@ -128,6 +128,7 @@ export async function commitWriterImport(input: {
   author?: string | null
   description?: string | null
   chapters: WriterImportCommitChapter[]
+  sourcePath?: string | null
 }): Promise<WriterImportResult> {
   const raw = await invokeCommand<unknown>(Commands.writerImportCommit, {
     input: {
@@ -135,6 +136,7 @@ export async function commitWriterImport(input: {
       author: input.author ?? null,
       description: input.description ?? null,
       chapters: input.chapters,
+      ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
     },
   })
   return WriterImportResultSchema.parse(raw)
@@ -144,11 +146,13 @@ export async function commitWriterImport(input: {
 export async function appendWriterImport(input: {
   workId: string
   chapters: WriterImportCommitChapter[]
+  sourcePath?: string | null
 }): Promise<WriterImportAppendResult> {
   const raw = await invokeCommand<unknown>(Commands.writerImportAppend, {
     input: {
       workId: input.workId,
       chapters: input.chapters,
+      ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
     },
   })
   return WriterImportAppendResultSchema.parse(raw)

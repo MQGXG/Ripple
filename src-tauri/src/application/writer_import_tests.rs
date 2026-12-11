@@ -1,4 +1,7 @@
 use super::*;
+use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
+use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
+use crate::infrastructure::filesystem::layout::StorageLayout;
 use serde_json::json;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::io::Write;
@@ -18,6 +21,36 @@ async fn test_pool() -> SqlitePool {
         .expect("migrations");
 
     pool
+}
+
+fn temp_storage() -> StorageLayout {
+    let root = std::env::temp_dir().join(format!("ripple-import-{}", Uuid::new_v4()));
+    StorageLayout::create(&root).expect("storage")
+}
+
+fn temp_docx_with_media(
+    document: &str,
+    core: &str,
+    rels: &str,
+    media: &[u8],
+) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("ripple-import-{}.docx", Uuid::new_v4()));
+    let file = std::fs::File::create(&path).expect("docx file");
+    let mut writer = ZipWriter::new(file);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+
+    for (name, content) in [
+        ("word/document.xml", document.as_bytes()),
+        ("docProps/core.xml", core.as_bytes()),
+        ("word/_rels/document.xml.rels", rels.as_bytes()),
+        ("word/media/image1.png", media),
+    ] {
+        writer.start_file(name, options).expect("zip entry");
+        writer.write_all(content).expect("write entry");
+    }
+
+    writer.finish().expect("finish zip");
+    path
 }
 
 fn temp_text(contents: &str) -> std::path::PathBuf {
@@ -41,7 +74,8 @@ async fn prepares_txt_with_metadata_and_chapter_bodies() {
     let pool = test_pool().await;
     let path = temp_text("书名：龙族\n作者：江南\n第1章 开始\n正文一\n第2章 继续\n正文二\n");
 
-    let preview = WriterImportService::new(&pool)
+    let storage = temp_storage();
+    let preview = WriterImportService::new(&pool, &storage)
         .prepare(&path.to_string_lossy())
         .expect("prepare");
 
@@ -62,7 +96,8 @@ async fn prepares_markdown_headings_as_chapters() {
     let path = std::env::temp_dir().join(format!("ripple-import-{}.md", Uuid::new_v4()));
     std::fs::write(&path, "# 第一章\n\n正文一\n\n## 第二章\n\n**正文二**\n").expect("write");
 
-    let preview = WriterImportService::new(&pool)
+    let storage = temp_storage();
+    let preview = WriterImportService::new(&pool, &storage)
         .prepare(&path.to_string_lossy())
         .expect("prepare");
 
@@ -83,7 +118,8 @@ async fn prepares_gb18030_text() {
     let (encoded, _, _) = encoding_rs::GB18030.encode("书名：测试书\n第1章 开始\n正文\n");
     std::fs::write(&path, encoded.as_ref()).expect("write");
 
-    let preview = WriterImportService::new(&pool)
+    let storage = temp_storage();
+    let preview = WriterImportService::new(&pool, &storage)
         .prepare(&path.to_string_lossy())
         .expect("prepare");
 
@@ -177,7 +213,8 @@ async fn prepares_epub_content() {
     let pool = test_pool().await;
     let path = temp_epub();
 
-    let preview = WriterImportService::new(&pool)
+    let storage = temp_storage();
+    let preview = WriterImportService::new(&pool, &storage)
         .prepare(&path.to_string_lossy())
         .expect("prepare epub");
 
@@ -196,7 +233,8 @@ async fn prepares_docx_content_as_markdown() {
     let pool = test_pool().await;
     let path = temp_docx();
 
-    let preview = WriterImportService::new(&pool)
+    let storage = temp_storage();
+    let preview = WriterImportService::new(&pool, &storage)
         .prepare(&path.to_string_lossy())
         .expect("prepare docx");
 
@@ -213,7 +251,8 @@ async fn prepares_docx_content_as_markdown() {
 #[tokio::test]
 async fn appends_chapters_to_existing_work() {
     let pool = test_pool().await;
-    let service = WriterImportService::new(&pool);
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
     let created = service
         .commit(WriterImportCommitInput {
             title: "续写作品".to_string(),
@@ -223,6 +262,7 @@ async fn appends_chapters_to_existing_work() {
                 title: "第1章".to_string(),
                 content_json: content("正文一"),
             }],
+            source_path: None,
         })
         .await
         .expect("commit");
@@ -240,6 +280,7 @@ async fn appends_chapters_to_existing_work() {
                     content_json: content("正文三"),
                 },
             ],
+            source_path: None,
         })
         .await
         .expect("append");
@@ -278,7 +319,8 @@ async fn appends_chapters_to_existing_work() {
 #[tokio::test]
 async fn rolls_back_append_when_a_chapter_is_invalid() {
     let pool = test_pool().await;
-    let service = WriterImportService::new(&pool);
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
     let created = service
         .commit(WriterImportCommitInput {
             title: "续写作品".to_string(),
@@ -288,6 +330,7 @@ async fn rolls_back_append_when_a_chapter_is_invalid() {
                 title: "第1章".to_string(),
                 content_json: content("正文一"),
             }],
+            source_path: None,
         })
         .await
         .expect("commit");
@@ -305,6 +348,7 @@ async fn rolls_back_append_when_a_chapter_is_invalid() {
                     content_json: json!({}),
                 },
             ],
+            source_path: None,
         })
         .await
         .expect_err("invalid chapter");
@@ -322,7 +366,8 @@ async fn rolls_back_append_when_a_chapter_is_invalid() {
 #[tokio::test]
 async fn commits_work_chapters_and_initial_versions() {
     let pool = test_pool().await;
-    let service = WriterImportService::new(&pool);
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
 
     let result = service
         .commit(WriterImportCommitInput {
@@ -339,6 +384,7 @@ async fn commits_work_chapters_and_initial_versions() {
                     content_json: content("正文二"),
                 },
             ],
+            source_path: None,
         })
         .await
         .expect("commit");
@@ -376,7 +422,8 @@ async fn commits_work_chapters_and_initial_versions() {
 #[tokio::test]
 async fn rolls_back_when_a_chapter_is_invalid() {
     let pool = test_pool().await;
-    let service = WriterImportService::new(&pool);
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
 
     let error = service
         .commit(WriterImportCommitInput {
@@ -393,6 +440,7 @@ async fn rolls_back_when_a_chapter_is_invalid() {
                     content_json: json!({}),
                 },
             ],
+            source_path: None,
         })
         .await
         .expect_err("invalid chapter");
@@ -409,4 +457,75 @@ async fn rolls_back_when_a_chapter_is_invalid() {
         .expect("documents");
     assert_eq!(work_count, 0);
     assert_eq!(document_count, 0);
+}
+
+#[tokio::test]
+async fn imports_docx_images_into_library_assets() {
+    const PNG: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 218, 99, 252, 207, 192, 80,
+        15, 0, 4, 133, 1, 128, 132, 169, 140, 33, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+    let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>"#;
+    let rels = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+</Relationships>"#;
+    let path = temp_docx_with_media(document, "<cp:coreProperties/>", rels, PNG);
+    let pool = test_pool().await;
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
+
+    let result = service
+        .commit(WriterImportCommitInput {
+            title: "图片作品".to_string(),
+            author: None,
+            description: None,
+            chapters: vec![WriterImportCommitChapter {
+                title: "第1章".to_string(),
+                content_json: json!({
+                    "type": "doc",
+                    "content": [{
+                        "type": "image",
+                        "attrs": {
+                            "src": "attachments/__docx_import__/rId5.png",
+                            "alt": "示意图"
+                        }
+                    }]
+                }),
+            }],
+            source_path: Some(path.to_string_lossy().into_owned()),
+        })
+        .await
+        .expect("commit");
+
+    let (document_id,): (String,) = sqlx::query_as("SELECT id FROM documents WHERE work_id = ?")
+        .bind(&result.work_id)
+        .fetch_one(&pool)
+        .await
+        .expect("document id");
+    let document = DocumentRepository::new(&pool)
+        .get(&document_id)
+        .await
+        .expect("get document")
+        .expect("document");
+    let content: Value = serde_json::from_str(&document.content_json).expect("content json");
+    let src = content["content"][0]["attrs"]["src"]
+        .as_str()
+        .expect("image src");
+
+    assert!(src.starts_with("attachments/"));
+    assert!(!src.contains("__docx_import__"));
+    assert!(storage.resolve_in_library(src).expect("resolve").is_file());
+
+    let assets = DocumentAssetRepository::new(&pool)
+        .list_by_document(&document_id)
+        .await
+        .expect("assets");
+    assert_eq!(assets.len(), 1);
+    assert_eq!(assets[0].relative_path, src);
+
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir_all(&storage.root);
 }

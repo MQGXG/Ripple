@@ -255,6 +255,7 @@ async function importPaths(paths: string[]) {
           author: preview.author,
           description: preview.description,
           chapters: converted.chapters,
+          sourcePath: path,
         })
 
         if (activeGroupId.value !== 'all') {

@@ -1,4 +1,6 @@
 mod body;
+mod drawing;
+mod images;
 mod links;
 mod numbering;
 mod styles;
@@ -16,6 +18,7 @@ use crate::error::AppError;
 use crate::infrastructure::parsers::txt::is_heading;
 
 use self::body::parse_document;
+pub use self::images::{extract_docx_images, ImportedDocxImage};
 use self::links::parse_relationships;
 use self::numbering::parse_numbering;
 use self::styles::parse_styles;
@@ -26,6 +29,8 @@ const MAX_TOTAL_UNCOMPRESSED: u64 = 1024 * 1024 * 1024;
 const MAX_XML_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_CHAPTERS: usize = 5_000;
 const WORD_NAMESPACE: &[u8] = b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+/// DOCX 图片占位符前缀。提交导入时替换为资料库附件路径。
+pub const DOCX_IMAGE_PLACEHOLDER_PREFIX: &str = "attachments/__docx_import__/";
 
 #[derive(Debug, Clone)]
 pub struct ParsedDocx {
@@ -53,10 +58,16 @@ struct DocxParagraph {
     list_level: u8,
     left_indent: Option<u32>,
     table: Option<Box<DocxTable>>,
+    image: Option<DocxImage>,
 }
 
 struct DocxTable {
     rows: Vec<Vec<Vec<DocxParagraph>>>,
+}
+
+struct DocxImage {
+    placeholder: String,
+    alt: String,
 }
 
 #[derive(Debug, Clone)]
@@ -119,10 +130,6 @@ pub fn parse_docx(path: &Path) -> Result<ParsedDocx, AppError> {
     }
 
     let mut warnings = parsed.warnings;
-
-    if parsed.image_count > 0 {
-        warnings.push(format!("DOCX 中的 {} 张图片未导入。", parsed.image_count));
-    }
 
     if has_front_matter {
         warnings.push("首个章节标题前的内容已作为「前言」导入。".to_string());
@@ -426,6 +433,16 @@ fn render_paragraph(paragraph: &DocxParagraph) -> String {
 
     let text = render_paragraph_text(paragraph);
 
+    if let Some(image) = &paragraph.image {
+        let markdown = render_image_markdown(image);
+
+        return if text.is_empty() {
+            markdown
+        } else {
+            format!("{markdown}\n\n{text}")
+        };
+    }
+
     if text.is_empty() {
         return String::new();
     }
@@ -501,10 +518,29 @@ fn render_table(table: &DocxTable) -> String {
 fn render_cell_text(paragraphs: &[DocxParagraph]) -> String {
     paragraphs
         .iter()
-        .map(render_paragraph_text)
-        .filter(|value| !value.is_empty())
+        .flat_map(|paragraph| {
+            let mut parts = Vec::new();
+
+            if let Some(image) = &paragraph.image {
+                parts.push(render_image_markdown(image));
+            }
+
+            let text = render_paragraph_text(paragraph);
+
+            if !text.is_empty() {
+                parts.push(text);
+            }
+
+            parts
+        })
         .collect::<Vec<_>>()
         .join("<br>")
+}
+
+fn render_image_markdown(image: &DocxImage) -> String {
+    let alt = image.alt.replace('[', "\\[").replace(']', "\\]");
+
+    format!("![{alt}]({})", image.placeholder)
 }
 
 fn escape_table_cell(value: &str) -> String {

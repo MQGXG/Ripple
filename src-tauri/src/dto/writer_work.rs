@@ -199,6 +199,8 @@ pub struct CommitWriterImportInputDto {
     #[serde(default)]
     pub description: Option<String>,
     pub chapters: Vec<WriterImportCommitChapterDto>,
+    #[serde(default)]
+    pub source_path: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -214,6 +216,8 @@ pub struct WriterImportResultDto {
 pub struct AppendWriterImportInputDto {
     pub work_id: String,
     pub chapters: Vec<WriterImportCommitChapterDto>,
+    #[serde(default)]
+    pub source_path: Option<String>,
 }
 
 #[derive(Serialize)]

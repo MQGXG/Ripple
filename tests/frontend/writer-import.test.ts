@@ -68,6 +68,30 @@ describe('写作导入 service', () => {
     expect(result).toEqual({ workId: 'work-1', title: '龙族', chapters: 2 })
   })
 
+  it('commit 透传 DOCX sourcePath', async () => {
+    invokeCommand.mockResolvedValue({
+      workId: 'work-1',
+      title: '龙族',
+      chapters: 1,
+    })
+
+    await commitWriterImport({
+      title: '龙族',
+      chapters: [{ title: '第1章', contentJson: { type: 'doc', content: [] } }],
+      sourcePath: 'C:/books/龙族.docx',
+    })
+
+    expect(invokeCommand).toHaveBeenCalledWith(Commands.writerImportCommit, {
+      input: {
+        title: '龙族',
+        author: null,
+        description: null,
+        chapters: [{ title: '第1章', contentJson: { type: 'doc', content: [] } }],
+        sourcePath: 'C:/books/龙族.docx',
+      },
+    })
+  })
+
   it('append 调用 writer_import_append 并返回章节 ID', async () => {
     invokeCommand.mockResolvedValue({
       workId: 'work-1',

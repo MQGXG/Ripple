@@ -1,18 +1,27 @@
 use chrono::Utc;
 use serde_json::Value;
 use sqlx::SqlitePool;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-use crate::domain::document::{count_words, document_text, Document, DocumentVersion};
+use crate::domain::document::{
+    count_words, document_text, Document, DocumentAsset, DocumentVersion,
+};
 use crate::domain::writer_work::WriterWork;
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::database::repositories::document_version_repository::DocumentVersionRepository;
 use crate::infrastructure::database::repositories::writer_work_repository::WriterWorkRepository;
+use crate::infrastructure::filesystem::layout::StorageLayout;
 use crate::infrastructure::parsers::docx::parse_docx;
 use crate::infrastructure::parsers::parse_epub_content;
 use crate::infrastructure::parsers::txt::{is_heading, parse_text};
+
+use super::writer_import_images::{
+    cleanup_created_files, contains_image_placeholder, load_images, replace_images,
+};
 
 const MAX_IMPORT_CHAPTERS: usize = 5_000;
 const MAX_WORK_CHAPTERS: i64 = 10_000;
@@ -64,11 +73,22 @@ pub struct WriterImportCommitInput {
     pub author: Option<String>,
     pub description: Option<String>,
     pub chapters: Vec<WriterImportCommitChapter>,
+    pub source_path: Option<String>,
 }
 
 pub struct WriterImportAppendInput {
     pub work_id: String,
     pub chapters: Vec<WriterImportCommitChapter>,
+    pub source_path: Option<String>,
+}
+
+struct PreparedChapter {
+    id: String,
+    title: String,
+    content_json: String,
+    content_text: String,
+    word_count: i64,
+    assets: Vec<DocumentAsset>,
 }
 
 #[derive(Debug, Clone)]
@@ -87,11 +107,12 @@ pub struct WriterImportResult {
 
 pub struct WriterImportService<'a> {
     pool: &'a SqlitePool,
+    storage: &'a StorageLayout,
 }
 
 impl<'a> WriterImportService<'a> {
-    pub fn new(pool: &'a SqlitePool) -> Self {
-        Self { pool }
+    pub fn new(pool: &'a SqlitePool, storage: &'a StorageLayout) -> Self {
+        Self { pool, storage }
     }
 
     /// 解析 TXT / Markdown / EPUB，返回章节预览与文本，由前端转换成 TipTap 后再 commit。
@@ -210,6 +231,61 @@ impl<'a> WriterImportService<'a> {
     }
 
     /// 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚。
+    fn prepare_chapters(
+        &self,
+        chapters: Vec<WriterImportCommitChapter>,
+        source_path: Option<String>,
+    ) -> Result<(Vec<PreparedChapter>, Vec<PathBuf>), AppError> {
+        let needs_images = chapters
+            .iter()
+            .any(|chapter| contains_image_placeholder(&chapter.content_json));
+        let images = if needs_images {
+            load_images(source_path.as_deref())?
+        } else {
+            HashMap::new()
+        };
+        let now = Utc::now().to_rfc3339();
+        let mut prepared = Vec::with_capacity(chapters.len());
+        let mut created_files = Vec::new();
+
+        let result = (|| -> Result<(), AppError> {
+            for (index, chapter) in chapters.into_iter().enumerate() {
+                let id = Uuid::new_v4().to_string();
+                let title = normalize_chapter_title(chapter.title, index);
+                let mut content_value = chapter.content_json;
+                let assets = replace_images(
+                    &mut content_value,
+                    &id,
+                    &images,
+                    self.storage,
+                    &now,
+                    &mut created_files,
+                )?;
+                let (content_json, content_text, word_count) =
+                    normalize_chapter_content(content_value)?;
+
+                prepared.push(PreparedChapter {
+                    id,
+                    title,
+                    content_json,
+                    content_text,
+                    word_count,
+                    assets,
+                });
+            }
+
+            Ok(())
+        })();
+
+        if let Err(error) = result {
+            cleanup_created_files(&created_files);
+            return Err(error);
+        }
+
+        Ok((prepared, created_files))
+    }
+
+    /// 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚。
     pub async fn commit(
         &self,
         input: WriterImportCommitInput,
@@ -227,72 +303,82 @@ impl<'a> WriterImportService<'a> {
         let title = normalize_work_title(&input.title);
         let author = normalize_optional_text(input.author, MAX_AUTHOR_CHARS);
         let description = normalize_optional_text(input.description, MAX_DESCRIPTION_CHARS);
+        let (prepared, created_files) = self.prepare_chapters(input.chapters, input.source_path)?;
         let now = Utc::now().to_rfc3339();
         let work_id = Uuid::new_v4().to_string();
 
-        let mut tx = self.pool.begin().await?;
-        let sort_order = WriterWorkRepository::next_sort_order_in(&mut tx).await?;
+        let result = async {
+            let mut tx = self.pool.begin().await?;
+            let sort_order = WriterWorkRepository::next_sort_order_in(&mut tx).await?;
 
-        let work = WriterWork {
-            id: work_id.clone(),
-            title: title.clone(),
-            author,
-            description,
-            cover_path: None,
-            group_id: None,
-            sort_order,
-            hidden_at: None,
-            created_at: now.clone(),
-            updated_at: now.clone(),
-            deleted_at: None,
-        };
-
-        WriterWorkRepository::create_in(&mut tx, &work).await?;
-
-        let chapter_count = input.chapters.len();
-
-        for (index, chapter) in input.chapters.into_iter().enumerate() {
-            let chapter_title = normalize_chapter_title(chapter.title, index);
-            let (content_json, content_text, word_count) =
-                normalize_chapter_content(chapter.content_json)?;
-
-            let document = Document {
-                id: Uuid::new_v4().to_string(),
-                work_id: Some(work_id.clone()),
-                folder_id: None,
-                title: chapter_title,
-                content_json: content_json.clone(),
-                content_text: content_text.clone(),
-                word_count,
-                revision: 0,
-                sort_order: index as i64,
+            let work = WriterWork {
+                id: work_id.clone(),
+                title: title.clone(),
+                author,
+                description,
+                cover_path: None,
+                group_id: None,
+                sort_order,
+                hidden_at: None,
                 created_at: now.clone(),
                 updated_at: now.clone(),
                 deleted_at: None,
             };
 
-            DocumentRepository::create_in(&mut tx, &document).await?;
+            WriterWorkRepository::create_in(&mut tx, &work).await?;
 
-            let version = DocumentVersion {
-                id: Uuid::new_v4().to_string(),
-                document_id: document.id,
-                version_number: 1,
-                content_json,
-                content_text,
-                change_summary: Some("初始版本".to_string()),
-                created_at: now.clone(),
-            };
+            let chapter_count = prepared.len();
 
-            DocumentVersionRepository::create_in(&mut tx, &version).await?;
+            for (index, chapter) in prepared.into_iter().enumerate() {
+                let document = Document {
+                    id: chapter.id,
+                    work_id: Some(work_id.clone()),
+                    folder_id: None,
+                    title: chapter.title,
+                    content_json: chapter.content_json.clone(),
+                    content_text: chapter.content_text.clone(),
+                    word_count: chapter.word_count,
+                    revision: 0,
+                    sort_order: index as i64,
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                    deleted_at: None,
+                };
+
+                DocumentRepository::create_in(&mut tx, &document).await?;
+
+                for asset in chapter.assets {
+                    DocumentAssetRepository::create_in(&mut tx, &asset).await?;
+                }
+
+                let version = DocumentVersion {
+                    id: Uuid::new_v4().to_string(),
+                    document_id: document.id,
+                    version_number: 1,
+                    content_json: chapter.content_json,
+                    content_text: chapter.content_text,
+                    change_summary: Some("初始版本".to_string()),
+                    created_at: now.clone(),
+                };
+
+                DocumentVersionRepository::create_in(&mut tx, &version).await?;
+            }
+
+            tx.commit().await?;
+
+            Ok(WriterImportResult {
+                work_id,
+                title,
+                chapters: chapter_count,
+            })
+        }
+        .await;
+
+        if result.is_err() {
+            cleanup_created_files(&created_files);
         }
 
-        tx.commit().await?;
-
-        Ok(WriterImportResult {
-            work_id,
-            title,
-            chapters: chapter_count,
-        })
+        result
     }
 
     /// 追加章节到现有作品；排序从当前末尾继续，整体事务提交。
@@ -328,63 +414,76 @@ impl<'a> WriterImportService<'a> {
             ));
         }
 
+        let (prepared, created_files) = self.prepare_chapters(input.chapters, input.source_path)?;
         let now = Utc::now().to_rfc3339();
-        let mut tx = self.pool.begin().await?;
-        let current_count = DocumentRepository::count_active_in(&mut tx, &work_id).await?;
+        let chapter_count = prepared.len();
 
-        if current_count + input.chapters.len() as i64 > MAX_WORK_CHAPTERS {
-            return Err(import_error(format!(
-                "作品章节总数不能超过 {MAX_WORK_CHAPTERS}"
-            )));
+        let result = async {
+            let mut tx = self.pool.begin().await?;
+            let current_count = DocumentRepository::count_active_in(&mut tx, &work_id).await?;
+
+            if current_count + chapter_count as i64 > MAX_WORK_CHAPTERS {
+                return Err(import_error(format!(
+                    "作品章节总数不能超过 {MAX_WORK_CHAPTERS}"
+                )));
+            }
+
+            let start_order =
+                DocumentRepository::next_sort_order_in(&mut tx, Some(&work_id)).await?;
+            let mut document_ids = Vec::with_capacity(chapter_count);
+
+            for (index, chapter) in prepared.into_iter().enumerate() {
+                let document = Document {
+                    id: chapter.id,
+                    work_id: Some(work_id.clone()),
+                    folder_id: None,
+                    title: chapter.title,
+                    content_json: chapter.content_json.clone(),
+                    content_text: chapter.content_text.clone(),
+                    word_count: chapter.word_count,
+                    revision: 0,
+                    sort_order: start_order + index as i64,
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                    deleted_at: None,
+                };
+
+                DocumentRepository::create_in(&mut tx, &document).await?;
+                document_ids.push(document.id.clone());
+
+                for asset in chapter.assets {
+                    DocumentAssetRepository::create_in(&mut tx, &asset).await?;
+                }
+
+                let version = DocumentVersion {
+                    id: Uuid::new_v4().to_string(),
+                    document_id: document.id,
+                    version_number: 1,
+                    content_json: chapter.content_json,
+                    content_text: chapter.content_text,
+                    change_summary: Some("初始版本".to_string()),
+                    created_at: now.clone(),
+                };
+
+                DocumentVersionRepository::create_in(&mut tx, &version).await?;
+            }
+
+            WriterWorkRepository::touch_in(&mut tx, &work_id, &now).await?;
+            tx.commit().await?;
+
+            Ok(WriterImportAppendResult {
+                work_id,
+                chapters: document_ids.len(),
+                document_ids,
+            })
+        }
+        .await;
+
+        if result.is_err() {
+            cleanup_created_files(&created_files);
         }
 
-        let start_order = DocumentRepository::next_sort_order_in(&mut tx, Some(&work_id)).await?;
-        let mut document_ids = Vec::with_capacity(input.chapters.len());
-
-        for (index, chapter) in input.chapters.into_iter().enumerate() {
-            let chapter_title = normalize_chapter_title(chapter.title, index);
-            let (content_json, content_text, word_count) =
-                normalize_chapter_content(chapter.content_json)?;
-
-            let document = Document {
-                id: Uuid::new_v4().to_string(),
-                work_id: Some(work_id.clone()),
-                folder_id: None,
-                title: chapter_title,
-                content_json: content_json.clone(),
-                content_text: content_text.clone(),
-                word_count,
-                revision: 0,
-                sort_order: start_order + index as i64,
-                created_at: now.clone(),
-                updated_at: now.clone(),
-                deleted_at: None,
-            };
-
-            DocumentRepository::create_in(&mut tx, &document).await?;
-            document_ids.push(document.id.clone());
-
-            let version = DocumentVersion {
-                id: Uuid::new_v4().to_string(),
-                document_id: document.id,
-                version_number: 1,
-                content_json,
-                content_text,
-                change_summary: Some("初始版本".to_string()),
-                created_at: now.clone(),
-            };
-
-            DocumentVersionRepository::create_in(&mut tx, &version).await?;
-        }
-
-        WriterWorkRepository::touch_in(&mut tx, &work_id, &now).await?;
-        tx.commit().await?;
-
-        Ok(WriterImportAppendResult {
-            work_id,
-            chapters: document_ids.len(),
-            document_ids,
-        })
+        result
     }
 }
 

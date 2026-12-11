@@ -164,7 +164,7 @@ pub async fn writer_import_prepare(
     state: State<'_, AppState>,
     input: PrepareWriterImportInputDto,
 ) -> Result<WriterImportPreviewDto, crate::error::AppError> {
-    let preview = WriterImportService::new(&state.pool).prepare(&input.path)?;
+    let preview = WriterImportService::new(&state.pool, &state.storage).prepare(&input.path)?;
 
     Ok(WriterImportPreviewDto {
         title: preview.title,
@@ -188,7 +188,7 @@ pub async fn writer_import_commit(
     state: State<'_, AppState>,
     input: CommitWriterImportInputDto,
 ) -> Result<WriterImportResultDto, crate::error::AppError> {
-    let result = WriterImportService::new(&state.pool)
+    let result = WriterImportService::new(&state.pool, &state.storage)
         .commit(WriterImportCommitInput {
             title: input.title,
             author: input.author,
@@ -201,6 +201,7 @@ pub async fn writer_import_commit(
                     content_json: chapter.content_json,
                 })
                 .collect(),
+            source_path: input.source_path,
         })
         .await?;
 
@@ -216,7 +217,7 @@ pub async fn writer_import_append(
     state: State<'_, AppState>,
     input: AppendWriterImportInputDto,
 ) -> Result<WriterImportAppendResultDto, crate::error::AppError> {
-    let result = WriterImportService::new(&state.pool)
+    let result = WriterImportService::new(&state.pool, &state.storage)
         .append(WriterImportAppendInput {
             work_id: input.work_id,
             chapters: input
@@ -227,6 +228,7 @@ pub async fn writer_import_append(
                     content_json: chapter.content_json,
                 })
                 .collect(),
+            source_path: input.source_path,
         })
         .await?;
 

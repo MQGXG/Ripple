@@ -743,6 +743,7 @@ async function importChapters() {
     const result = await appendWriterImport({
       workId,
       chapters: converted.chapters,
+      sourcePath: path,
     })
 
     await workspace.refresh()

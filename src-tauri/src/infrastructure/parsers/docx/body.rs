@@ -8,6 +8,7 @@ use quick_xml::NsReader;
 
 use crate::error::AppError;
 
+use super::drawing::{capture_drawing_attr, docx_image};
 use super::links::hyperlink_target;
 use super::numbering::DocxNumbering;
 use super::styles::DocxStyles;
@@ -19,7 +20,6 @@ const TEXTBOX_WARNING: &str = "文本框内容未导入，已跳过。";
 
 pub(super) struct ParsedBody {
     pub(super) paragraphs: Vec<DocxParagraph>,
-    pub(super) image_count: usize,
     pub(super) warnings: Vec<String>,
 }
 
@@ -47,6 +47,8 @@ struct UnsupportedFormat {
     comment: bool,
     alt_chunk: bool,
     embedded_object: bool,
+    image: bool,
+    graphics: bool,
 }
 
 pub(super) fn parse_document(
@@ -66,24 +68,39 @@ pub(super) fn parse_document(
     let mut instr_buffer = String::new();
     let mut text_buffer = String::new();
     let mut in_run_props = false;
-    let mut image_count = 0usize;
     let mut warnings = Vec::new();
     let mut field_stack: Vec<FieldState> = Vec::new();
     let mut simple_fields: Vec<bool> = Vec::new();
     let mut textbox_depth = 0usize;
     let mut table: Option<TableBuilder> = None;
     let mut nested_table_depth = 0usize;
+    let mut drawing_depth = 0usize;
+    let mut drawing_image_id: Option<String> = None;
+    let mut drawing_alt = String::new();
     let mut unsupported = UnsupportedFormat::default();
 
     loop {
         match reader.read_resolved_event() {
             Ok((namespace, Event::Start(event))) => {
+                let event_name = event.name();
+                let name = local_name(event_name.as_ref());
+
+                if is_tag(name, b"drawing") || is_tag(name, b"pict") {
+                    if textbox_depth == 0
+                        && nested_table_depth == 0
+                        && !is_skipping(&field_stack, &simple_fields)
+                    {
+                        drawing_depth += 1;
+                        drawing_image_id = None;
+                        drawing_alt.clear();
+                    }
+                } else if drawing_depth > 0 {
+                    capture_drawing_attr(name, &event, &mut drawing_image_id, &mut drawing_alt);
+                }
+
                 if !is_word_element(namespace) {
                     continue;
                 }
-
-                let event_name = event.name();
-                let name = local_name(event_name.as_ref());
 
                 if is_tag(name, b"txbxContent") {
                     textbox_depth += 1;
@@ -192,19 +209,21 @@ pub(super) fn parse_document(
                 } else if is_tag(name, b"instrText") {
                     in_instr_text = true;
                     instr_buffer.clear();
-                } else if is_tag(name, b"drawing") || is_tag(name, b"pict") {
-                    image_count += 1;
                 } else if is_tag(name, b"hyperlink") {
                     current_link = hyperlink_target(&event, relationships, &mut warnings);
                 }
             }
             Ok((namespace, Event::Empty(event))) => {
+                let event_name = event.name();
+                let name = local_name(event_name.as_ref());
+
+                if drawing_depth > 0 {
+                    capture_drawing_attr(name, &event, &mut drawing_image_id, &mut drawing_alt);
+                }
+
                 if !is_word_element(namespace) {
                     continue;
                 }
-
-                let event_name = event.name();
-                let name = local_name(event_name.as_ref());
 
                 if textbox_depth > 0 {
                     continue;
@@ -225,6 +244,11 @@ pub(super) fn parse_document(
                 }
 
                 if is_skipping(&field_stack, &simple_fields) {
+                    continue;
+                }
+
+                if is_tag(name, b"drawing") || is_tag(name, b"pict") {
+                    unsupported.graphics = true;
                     continue;
                 }
 
@@ -255,8 +279,6 @@ pub(super) fn parse_document(
                     append_text(&mut current_run, &mut current, "\n");
                 } else if is_tag(name, b"tab") {
                     append_text(&mut current_run, &mut current, "\t");
-                } else if is_tag(name, b"drawing") || is_tag(name, b"pict") {
-                    image_count += 1;
                 }
             }
             Ok((_, Event::Text(text))) => {
@@ -300,6 +322,24 @@ pub(super) fn parse_document(
                 }
 
                 if is_skipping(&field_stack, &simple_fields) {
+                    continue;
+                }
+
+                if is_tag(name, b"drawing") || is_tag(name, b"pict") {
+                    if drawing_depth > 0 {
+                        drawing_depth -= 1;
+
+                        if drawing_depth == 0 {
+                            finish_drawing(
+                                &mut drawing_image_id,
+                                &mut drawing_alt,
+                                relationships,
+                                &mut current,
+                                &mut unsupported,
+                            );
+                        }
+                    }
+
                     continue;
                 }
 
@@ -380,7 +420,7 @@ pub(super) fn parse_document(
                     if let Some(mut paragraph) = current.take() {
                         paragraph.text = paragraph.text.trim().to_string();
 
-                        if !paragraph.text.is_empty() {
+                        if !paragraph.text.is_empty() || paragraph.image.is_some() {
                             if let Some(style_id) = paragraph.style.as_deref() {
                                 paragraph.style_name = styles.name(style_id).map(str::to_string);
                                 paragraph.outline_level = styles.outline_level(style_id);
@@ -445,6 +485,14 @@ pub(super) fn parse_document(
         push_warning(&mut warnings, "嵌入对象（OLE）未导入。");
     }
 
+    if unsupported.image {
+        push_warning(&mut warnings, "部分图片格式不受支持或关系缺失，已跳过。");
+    }
+
+    if unsupported.graphics {
+        push_warning(&mut warnings, "部分图形对象（图表 / SmartArt 等）未导入。");
+    }
+
     if unsupported.inline {
         push_warning(
             &mut warnings,
@@ -458,9 +506,37 @@ pub(super) fn parse_document(
 
     Ok(ParsedBody {
         paragraphs,
-        image_count,
         warnings,
     })
+}
+
+fn finish_drawing(
+    drawing_image_id: &mut Option<String>,
+    drawing_alt: &mut String,
+    relationships: &std::collections::HashMap<String, String>,
+    current: &mut Option<DocxParagraph>,
+    unsupported: &mut UnsupportedFormat,
+) {
+    let Some(id) = drawing_image_id.take() else {
+        unsupported.graphics = true;
+        drawing_alt.clear();
+        return;
+    };
+
+    match docx_image(&id, drawing_alt, relationships) {
+        Some(image) => {
+            if let Some(paragraph) = current.as_mut() {
+                if paragraph.image.is_none() {
+                    paragraph.image = Some(image);
+                } else {
+                    unsupported.graphics = true;
+                }
+            }
+        }
+        None => unsupported.image = true,
+    }
+
+    drawing_alt.clear();
 }
 
 fn apply_field_char(

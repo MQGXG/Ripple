@@ -67,7 +67,7 @@ fn parses_docx_headings_formatting_and_warnings() {
     assert!(parsed
         .warnings
         .iter()
-        .any(|warning| warning.contains("图片")));
+        .any(|warning| warning.contains("图形对象")));
 
     let _ = std::fs::remove_file(path);
 }
@@ -478,6 +478,58 @@ fn ignores_foreign_namespace_text() {
     assert_eq!(parsed.chapters.len(), 1);
     assert_eq!(parsed.chapters[0].markdown, "正文");
     assert!(!parsed.chapters[0].markdown.contains("公式"));
+
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn imports_images_as_placeholders() {
+    let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+  xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>
+    <w:p><w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><wp:docPr id="1" name="图" descr="示意图"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="image1.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId5"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+  </w:body>
+</w:document>"#;
+    let relationships = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+</Relationships>"#;
+
+    let path = temp_docx_with(
+        document,
+        "<cp:coreProperties/>",
+        &[("word/_rels/document.xml.rels", relationships)],
+    );
+    let parsed = parse_docx(&path).expect("parse docx");
+
+    assert_eq!(parsed.chapters.len(), 1);
+    assert!(parsed.chapters[0]
+        .markdown
+        .contains("![示意图](attachments/__docx_import__/rId5.png)"));
+
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn warns_about_graphics_without_image_relationship() {
+    let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>正文</w:t></w:r><w:r><w:drawing/></w:r></w:p>
+  </w:body>
+</w:document>"#;
+
+    let path = temp_docx(document, "<cp:coreProperties/>");
+    let parsed = parse_docx(&path).expect("parse docx");
+
+    assert!(parsed
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("图形对象")));
 
     let _ = std::fs::remove_file(path);
 }
