@@ -115,6 +115,9 @@ describe('exportWriterWorkDocx', () => {
       includeChapterTitles: true,
       headingOffset: 1,
       pageBreakBetween: true,
+      coverPage: false,
+      includeToc: false,
+      pageNumbers: false,
     })
     expect(result).toEqual({
       path: 'C:/tmp/观澜作品.docx',
@@ -123,8 +126,7 @@ describe('exportWriterWorkDocx', () => {
     })
   })
 
-  it('把根文件夹作为卷标题传入', async () => {
-    listDocumentTree.mockResolvedValue([
+  it('把根文件夹作为卷标题传入', async () => {    listDocumentTree.mockResolvedValue([
       chapter('c1', '第一章', 0, 'f1'),
       chapter('c2', '第二章', 1, 'f1'),
     ])
@@ -141,6 +143,30 @@ describe('exportWriterWorkDocx', () => {
 
     expect(exportDocx).toHaveBeenCalledWith(
       expect.objectContaining({ volumeTitles: { f1: '第一卷' } }),
+    )
+  })
+
+  it('透传封面、目录与页码选项', async () => {
+    save.mockResolvedValue('C:/tmp/观澜作品.docx')
+    exportDocx.mockResolvedValue({
+      path: 'C:/tmp/观澜作品.docx',
+      bytes: 4096,
+      chapters: 2,
+      warnings: [],
+    })
+
+    await exportWriterWorkDocx(work, {
+      coverPage: true,
+      includeToc: true,
+      pageNumbers: true,
+    })
+
+    expect(exportDocx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coverPage: true,
+        includeToc: true,
+        pageNumbers: true,
+      }),
     )
   })
 

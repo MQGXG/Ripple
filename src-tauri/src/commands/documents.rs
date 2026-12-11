@@ -352,6 +352,9 @@ pub async fn documents_export_docx(
             include_chapter_titles: input.include_chapter_titles,
             heading_offset: input.heading_offset,
             page_break_between: input.page_break_between,
+            cover_page: input.cover_page,
+            include_toc: input.include_toc,
+            page_numbers: input.page_numbers,
         })
         .await?;
 

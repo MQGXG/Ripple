@@ -533,6 +533,12 @@ pub struct ExportDocxInputDto {
     pub heading_offset: u8,
     #[serde(default = "default_true")]
     pub page_break_between: bool,
+    #[serde(default)]
+    pub cover_page: bool,
+    #[serde(default)]
+    pub include_toc: bool,
+    #[serde(default)]
+    pub page_numbers: bool,
 }
 
 #[derive(Serialize, Deserialize)]

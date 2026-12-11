@@ -9,7 +9,7 @@ use zip::{CompressionMethod, ZipWriter};
 use crate::domain::document_render::RenderDocument;
 use crate::error::AppError;
 
-use super::{xml, RenderContext};
+use super::{xml, DocxOptions, RenderContext};
 
 const CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -46,18 +46,30 @@ const APP_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"
 </Properties>
 "#;
 
-const SECT_PR: &str = r#"<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr>"#;
+const SECT_PR: &str = r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/>"#;
+
+const FOOTER_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>"#;
+
+const SETTINGS_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>"#;
 
 pub fn build(
     document: &RenderDocument,
     body: &str,
     context: &RenderContext,
+    options: DocxOptions,
 ) -> Result<Vec<u8>, AppError> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
 
-    write_text(&mut writer, "[Content_Types].xml", CONTENT_TYPES, deflated)?;
+    write_text(
+        &mut writer,
+        "[Content_Types].xml",
+        &content_types(options),
+        deflated,
+    )?;
     write_text(&mut writer, "_rels/.rels", ROOT_RELS, deflated)?;
     write_text(
         &mut writer,
@@ -69,7 +81,7 @@ pub fn build(
     write_text(
         &mut writer,
         "word/document.xml",
-        &document_xml(body),
+        &document_xml(body, options),
         deflated,
     )?;
     write_text(
@@ -87,9 +99,17 @@ pub fn build(
     write_text(
         &mut writer,
         "word/_rels/document.xml.rels",
-        &document_relationships(context),
+        &document_relationships(context, options),
         deflated,
     )?;
+
+    if options.page_numbers {
+        write_text(&mut writer, "word/footer1.xml", FOOTER_XML, deflated)?;
+    }
+
+    if options.include_toc {
+        write_text(&mut writer, "word/settings.xml", SETTINGS_XML, deflated)?;
+    }
 
     for media in &context.media {
         write_bytes(
@@ -107,22 +127,56 @@ pub fn build(
     Ok(cursor.into_inner())
 }
 
-fn document_xml(body: &str) -> String {
+fn content_types(options: DocxOptions) -> String {
+    let mut extra = String::new();
+
+    if options.page_numbers {
+        extra.push_str(r#"  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>"#);
+        extra.push('\n');
+    }
+
+    if options.include_toc {
+        extra.push_str(r#"  <Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>"#);
+        extra.push('\n');
+    }
+
+    CONTENT_TYPES.replace("</Types>", &format!("{extra}</Types>"))
+}
+
+fn document_xml(body: &str, options: DocxOptions) -> String {
+    let footer_reference = if options.page_numbers {
+        r#"<w:footerReference w:type="default" r:id="rIdFooter1"/>"#
+    } else {
+        ""
+    };
+
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-<w:body>{body}{SECT_PR}</w:body>
+<w:body>{body}<w:sectPr>{footer_reference}{SECT_PR}</w:sectPr></w:body>
 </w:document>"#
     )
 }
 
-fn document_relationships(context: &RenderContext) -> String {
+fn document_relationships(context: &RenderContext, options: DocxOptions) -> String {
     let mut xml = String::from(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
   <Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>"#,
     );
+
+    if options.include_toc {
+        xml.push_str(
+            r#"<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>"#,
+        );
+    }
+
+    if options.page_numbers {
+        xml.push_str(
+            r#"<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>"#,
+        );
+    }
 
     for (index, media) in context.media.iter().enumerate() {
         xml.push_str(&format!(

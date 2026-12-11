@@ -5,6 +5,12 @@ import type { WriterWork } from '@/types/app'
 
 export type WriterWorkExportMode = 'single' | 'folder' | 'docx'
 
+export interface WriterWorkExportOptions {
+  coverPage: boolean
+  includeToc: boolean
+  pageNumbers: boolean
+}
+
 const props = defineProps<{
   open: boolean
   work?: WriterWork | null
@@ -14,18 +20,37 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  submit: [mode: WriterWorkExportMode]
+  submit: [payload: { mode: WriterWorkExportMode; options: WriterWorkExportOptions }]
 }>()
 
 const mode = ref<WriterWorkExportMode>('single')
+const coverPage = ref(false)
+const includeToc = ref(false)
+const pageNumbers = ref(false)
 
 watch(
   () => props.open,
   (open) => {
-    if (open) mode.value = 'single'
+    if (!open) return
+
+    mode.value = 'single'
+    coverPage.value = false
+    includeToc.value = false
+    pageNumbers.value = false
   },
   { immediate: true },
 )
+
+function submit() {
+  emit('submit', {
+    mode: mode.value,
+    options: {
+      coverPage: coverPage.value,
+      includeToc: includeToc.value,
+      pageNumbers: pageNumbers.value,
+    },
+  })
+}
 
 const fileName = computed(() => {
   const title = props.work?.title?.trim() || '未命名作品'
@@ -118,6 +143,27 @@ const fileName = computed(() => {
           </div>
         </div>
 
+        <div v-if="mode === 'docx'" class="rounded border border-line bg-surface-muted px-3 py-2">
+          <p class="text-xs text-ink/45">Word 选项</p>
+          <div class="mt-2 grid gap-2 text-xs text-ink/70 sm:grid-cols-3">
+            <label class="flex cursor-pointer items-center gap-2">
+              <input v-model="coverPage" type="checkbox" class="accent-[var(--ripple-accent)]" />
+              封面单独一页
+            </label>
+            <label class="flex cursor-pointer items-center gap-2">
+              <input v-model="includeToc" type="checkbox" class="accent-[var(--ripple-accent)]" />
+              生成目录
+            </label>
+            <label class="flex cursor-pointer items-center gap-2">
+              <input v-model="pageNumbers" type="checkbox" class="accent-[var(--ripple-accent)]" />
+              页脚页码
+            </label>
+          </div>
+          <p class="mt-1 text-[11px] leading-4 text-ink/40">
+            目录需要在 Word 中右键“更新域”后显示完整内容。
+          </p>
+        </div>
+
         <div>
           <p class="text-ink/50">导出内容</p>
           <p class="mt-1 text-xs text-ink/45">
@@ -148,7 +194,7 @@ const fileName = computed(() => {
           type="button"
           class="rounded bg-accent px-4 py-1.5 text-sm font-medium text-on-accent transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="saving"
-          @click="emit('submit', mode)"
+          @click="submit"
         >
           {{ saving ? '导出中…' : '确定' }}
         </button>

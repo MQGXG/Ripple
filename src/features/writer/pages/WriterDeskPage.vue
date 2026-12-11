@@ -12,6 +12,7 @@ import WriterWorkDialog, {
 import WriterImportOverlay from '@/features/writer/components/WriterImportOverlay.vue'
 import WriterWorkExportDialog, {
   type WriterWorkExportMode,
+  type WriterWorkExportOptions,
 } from '@/features/writer/components/WriterWorkExportDialog.vue'
 import WriterWorkGroupCard from '@/features/writer/components/WriterWorkGroupCard.vue'
 import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupDialog.vue'
@@ -510,7 +511,11 @@ function openExportDialog(work: WriterWork) {
   exportDialogOpen.value = true
 }
 
-async function submitExport(mode: WriterWorkExportMode) {
+async function submitExport(payload: {
+  mode: WriterWorkExportMode
+  options: WriterWorkExportOptions
+}) {
+  const { mode, options } = payload
   const work = exportWorkTarget.value
   if (!work) return
 
@@ -521,7 +526,7 @@ async function submitExport(mode: WriterWorkExportMode) {
 
   try {
     if (mode === 'docx') {
-      const result = await exportWriterWorkDocx(work)
+      const result = await exportWriterWorkDocx(work, options)
       if (!result) {
         exportDialogOpen.value = false
         return

@@ -15,6 +15,12 @@ export interface ExportDocxInput {
   includeChapterTitles?: boolean
   headingOffset?: number
   pageBreakBetween?: boolean
+  /** 封面单独一页。 */
+  coverPage?: boolean
+  /** 生成目录域。 */
+  includeToc?: boolean
+  /** 页脚页码。 */
+  pageNumbers?: boolean
 }
 
 export async function exportDocx(input: ExportDocxInput): Promise<DocxExportResult> {

@@ -141,9 +141,16 @@ export async function exportWriterWork(
   return { path, chapters: chapters.length, warnings }
 }
 
+export interface WriterWorkDocxOptions {
+  coverPage?: boolean
+  includeToc?: boolean
+  pageNumbers?: boolean
+}
+
 /** 导出整本作品为单个 DOCX：作品标题 + 全部活动章节。 */
 export async function exportWriterWorkDocx(
   work: WriterWork,
+  options: WriterWorkDocxOptions = {},
 ): Promise<WorkExportResult | null> {
   const { plan, folders } = await loadChapterPlan(work)
   const volumeTitles = Object.fromEntries(
@@ -166,6 +173,9 @@ export async function exportWriterWorkDocx(
     includeChapterTitles: true,
     headingOffset: 1,
     pageBreakBetween: true,
+    coverPage: options.coverPage ?? false,
+    includeToc: options.includeToc ?? false,
+    pageNumbers: options.pageNumbers ?? false,
   })
 
   return {

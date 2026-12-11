@@ -36,6 +36,12 @@ pub struct ExportDocxInput {
     pub heading_offset: u8,
     /// 章节之间是否插入分页符。
     pub page_break_between: bool,
+    /// 封面单独一页。
+    pub cover_page: bool,
+    /// 生成目录域（Word 打开时更新）。
+    pub include_toc: bool,
+    /// 页脚页码。
+    pub page_numbers: bool,
 }
 
 pub struct ExportDocxResult {
@@ -172,7 +178,19 @@ impl<'a> DocumentExportService<'a> {
             blocks,
         };
 
-        let rendered = docx::render(&render_document, self.storage)?;
+        let rendered = if input.cover_page || input.include_toc || input.page_numbers {
+            docx::render_with_options(
+                &render_document,
+                self.storage,
+                docx::DocxOptions {
+                    cover_page: input.cover_page,
+                    include_toc: input.include_toc,
+                    page_numbers: input.page_numbers,
+                },
+            )?
+        } else {
+            docx::render(&render_document, self.storage)?
+        };
 
         for warning in rendered.warnings {
             warnings.push(warning);

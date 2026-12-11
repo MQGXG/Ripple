@@ -4,7 +4,7 @@ use crate::domain::document_render::{Align, Block, Inline, RenderDocument};
 
 use super::numbering::BULLET_NUM_ID;
 use super::xml;
-use super::RenderContext;
+use super::{DocxOptions, RenderContext};
 
 /// A4 去掉左右各 2.54 cm 页边距后的正文宽度（EMU）。
 const CONTENT_WIDTH_EMU: u64 = 5_731_510;
@@ -13,6 +13,8 @@ const CONTENT_WIDTH_EMU: u64 = 5_731_510;
 const CONTENT_HEIGHT_EMU: u64 = 13_958 * 635;
 /// A4 正文宽度（twips），用于表格列宽。
 const CONTENT_WIDTH_TWIPS: u64 = 9_026;
+const PAGE_BREAK: &str = r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#;
+const TOC_FIELD: &str = r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>请在 Word 中更新目录</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
 
 #[derive(Clone, Copy, Default)]
 struct Flags {
@@ -30,7 +32,11 @@ struct ListMarker {
     level: u8,
 }
 
-pub fn render_body(document: &RenderDocument, context: &mut RenderContext) -> String {
+pub fn render_body(
+    document: &RenderDocument,
+    context: &mut RenderContext,
+    options: DocxOptions,
+) -> String {
     let mut output = String::new();
 
     if let Some(title) = trimmed(document.title.as_deref()) {
@@ -64,6 +70,15 @@ pub fn render_body(document: &RenderDocument, context: &mut RenderContext) -> St
             &mut output,
             Flags::default(),
         );
+    }
+
+    if options.cover_page {
+        output.push_str(PAGE_BREAK);
+    }
+
+    if options.include_toc {
+        output.push_str(TOC_FIELD);
+        output.push_str(PAGE_BREAK);
     }
 
     render_blocks(&document.blocks, context, &mut output, Flags::default());

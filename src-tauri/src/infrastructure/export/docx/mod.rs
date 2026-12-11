@@ -148,13 +148,28 @@ impl<'a> RenderContext<'a> {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DocxOptions {
+    pub cover_page: bool,
+    pub include_toc: bool,
+    pub page_numbers: bool,
+}
+
 pub fn render(
     document: &RenderDocument,
     storage: &StorageLayout,
 ) -> Result<DocxRenderResult, AppError> {
+    render_with_options(document, storage, DocxOptions::default())
+}
+
+pub fn render_with_options(
+    document: &RenderDocument,
+    storage: &StorageLayout,
+    options: DocxOptions,
+) -> Result<DocxRenderResult, AppError> {
     let mut context = RenderContext::new(storage);
-    let body = document_xml::render_body(document, &mut context);
-    let bytes = package::build(document, &body, &context)?;
+    let body = document_xml::render_body(document, &mut context, options);
+    let bytes = package::build(document, &body, &context, options)?;
 
     if bytes.len() as u64 > MAX_DOCX_BYTES {
         return Err(AppError::business(
@@ -504,6 +519,49 @@ mod tests {
     }
 
     #[test]
+    fn adds_cover_toc_and_page_numbers() {
+        let layout = temp_layout();
+        let document = RenderDocument {
+            title: Some("作品".to_string()),
+            author: Some("作者".to_string()),
+            blocks: vec![Block::Heading {
+                level: 1,
+                inlines: vec![Inline::text("第一章")],
+            }],
+            ..RenderDocument::default()
+        };
+
+        let result = render_with_options(
+            &document,
+            &layout,
+            DocxOptions {
+                cover_page: true,
+                include_toc: true,
+                page_numbers: true,
+            },
+        )
+        .expect("render should succeed");
+        let bytes = result.bytes;
+
+        let document_xml = read_part(bytes.clone(), "word/document.xml");
+        assert!(document_xml.contains("TOC \\o"));
+        assert!(document_xml.contains("w:footerReference"));
+        assert!(document_xml.matches(r#"<w:br w:type="page"/>"#).count() >= 2);
+
+        let footer = read_part(bytes.clone(), "word/footer1.xml");
+        assert!(footer.contains("PAGE"));
+
+        let settings = read_part(bytes.clone(), "word/settings.xml");
+        assert!(settings.contains("updateFields"));
+
+        let content_types = read_part(bytes, "[Content_Types].xml");
+        assert!(content_types.contains("/word/footer1.xml"));
+        assert!(content_types.contains("/word/settings.xml"));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
     fn renders_well_formed_xml_parts() {
         let layout = temp_layout();
         let document = RenderDocument {
@@ -715,7 +773,16 @@ mod tests {
             ],
         };
 
-        let result = render(&document, &layout).expect("render should succeed");
+        let result = render_with_options(
+            &document,
+            &layout,
+            DocxOptions {
+                cover_page: true,
+                include_toc: true,
+                page_numbers: true,
+            },
+        )
+        .expect("render should succeed");
         let path = std::env::temp_dir().join("ripple-docx-smoke.docx");
 
         std::fs::write(&path, &result.bytes).expect("write sample");

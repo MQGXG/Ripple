@@ -110,6 +110,9 @@ async fn exports_chapters_in_requested_order_with_page_breaks() {
             include_chapter_titles: true,
             heading_offset: 1,
             page_break_between: true,
+            cover_page: false,
+            include_toc: false,
+            page_numbers: false,
         })
         .await
         .expect("export");
@@ -185,6 +188,9 @@ async fn exports_volume_headings_and_demotes_chapters() {
             include_chapter_titles: true,
             heading_offset: 1,
             page_break_between: true,
+            cover_page: false,
+            include_toc: false,
+            page_numbers: false,
         })
         .await
         .expect("export");
@@ -238,6 +244,9 @@ async fn exported_docx_can_be_parsed_back() {
             include_chapter_titles: true,
             heading_offset: 1,
             page_break_between: true,
+            cover_page: false,
+            include_toc: false,
+            page_numbers: false,
         })
         .await
         .expect("export");
