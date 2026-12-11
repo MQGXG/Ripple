@@ -170,6 +170,7 @@ pub struct PrepareWriterImportInputDto {
 pub struct WriterImportChapterPreviewDto {
     pub title: String,
     pub text: String,
+    pub volume_title: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -188,6 +189,8 @@ pub struct WriterImportPreviewDto {
 pub struct WriterImportCommitChapterDto {
     pub title: String,
     pub content_json: Value,
+    #[serde(default)]
+    pub volume_title: Option<String>,
 }
 
 #[derive(Deserialize)]

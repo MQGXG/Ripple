@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use crate::domain::document::{
-    count_words, document_text, Document, DocumentAsset, DocumentVersion,
+    count_words, document_text, Document, DocumentAsset, DocumentFolder, DocumentVersion,
 };
 use crate::domain::writer_work::WriterWork;
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
+use crate::infrastructure::database::repositories::document_folder_repository::DocumentFolderRepository;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::database::repositories::document_version_repository::DocumentVersionRepository;
 use crate::infrastructure::database::repositories::writer_work_repository::WriterWorkRepository;
@@ -51,6 +52,7 @@ impl ImportTextFormat {
 pub struct WriterImportChapterPreview {
     pub title: String,
     pub text: String,
+    pub volume_title: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -66,6 +68,7 @@ pub struct WriterImportPreview {
 pub struct WriterImportCommitChapter {
     pub title: String,
     pub content_json: Value,
+    pub volume_title: Option<String>,
 }
 
 pub struct WriterImportCommitInput {
@@ -88,6 +91,7 @@ struct PreparedChapter {
     content_json: String,
     content_text: String,
     word_count: i64,
+    volume_title: Option<String>,
     assets: Vec<DocumentAsset>,
 }
 
@@ -164,7 +168,11 @@ impl<'a> WriterImportService<'a> {
             chapters: chapters
                 .into_iter()
                 .take(MAX_IMPORT_CHAPTERS)
-                .map(|(title, text)| WriterImportChapterPreview { title, text })
+                .map(|(title, text)| WriterImportChapterPreview {
+                    title,
+                    text,
+                    volume_title: None,
+                })
                 .collect(),
             warnings,
         })
@@ -194,6 +202,7 @@ impl<'a> WriterImportService<'a> {
                 .map(|chapter| WriterImportChapterPreview {
                     title: chapter.title,
                     text: chapter.text,
+                    volume_title: None,
                 })
                 .collect(),
             warnings: parsed.warnings,
@@ -224,6 +233,7 @@ impl<'a> WriterImportService<'a> {
                 .map(|chapter| WriterImportChapterPreview {
                     title: chapter.title,
                     text: chapter.markdown,
+                    volume_title: chapter.volume_title,
                 })
                 .collect(),
             warnings: parsed.warnings,
@@ -270,6 +280,7 @@ impl<'a> WriterImportService<'a> {
                     content_json,
                     content_text,
                     word_count,
+                    volume_title: normalize_volume_title(chapter.volume_title),
                     assets,
                 });
             }
@@ -327,13 +338,45 @@ impl<'a> WriterImportService<'a> {
 
             WriterWorkRepository::create_in(&mut tx, &work).await?;
 
+            let mut folder_ids: HashMap<String, String> = HashMap::new();
+            let mut next_folder_order = 0i64;
+
+            for chapter in &prepared {
+                let Some(volume) = chapter.volume_title.as_deref() else {
+                    continue;
+                };
+                let key = volume.to_lowercase();
+
+                if folder_ids.contains_key(&key) {
+                    continue;
+                }
+
+                let folder = DocumentFolder {
+                    id: Uuid::new_v4().to_string(),
+                    work_id: Some(work_id.clone()),
+                    parent_id: None,
+                    name: volume.to_string(),
+                    sort_order: next_folder_order,
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                };
+                DocumentFolderRepository::create_in(&mut tx, &folder).await?;
+                folder_ids.insert(key, folder.id);
+                next_folder_order += 1;
+            }
+
             let chapter_count = prepared.len();
 
             for (index, chapter) in prepared.into_iter().enumerate() {
+                let folder_id = chapter
+                    .volume_title
+                    .as_deref()
+                    .and_then(|volume| folder_ids.get(&volume.to_lowercase()))
+                    .cloned();
                 let document = Document {
                     id: chapter.id,
                     work_id: Some(work_id.clone()),
-                    folder_id: None,
+                    folder_id,
                     title: chapter.title,
                     content_json: chapter.content_json.clone(),
                     content_text: chapter.content_text.clone(),
@@ -414,6 +457,21 @@ impl<'a> WriterImportService<'a> {
             ));
         }
 
+        let existing_folders = DocumentFolderRepository::new(self.pool)
+            .list(Some(&work_id))
+            .await?;
+        let mut folder_ids: HashMap<String, String> = HashMap::new();
+        let mut next_folder_order = 0i64;
+
+        for summary in existing_folders {
+            if summary.folder.parent_id.is_none() {
+                folder_ids
+                    .entry(summary.folder.name.to_lowercase())
+                    .or_insert(summary.folder.id.clone());
+                next_folder_order = next_folder_order.max(summary.folder.sort_order + 1);
+            }
+        }
+
         let (prepared, created_files) = self.prepare_chapters(input.chapters, input.source_path)?;
         let now = Utc::now().to_rfc3339();
         let chapter_count = prepared.len();
@@ -428,15 +486,44 @@ impl<'a> WriterImportService<'a> {
                 )));
             }
 
+            for chapter in &prepared {
+                let Some(volume) = chapter.volume_title.as_deref() else {
+                    continue;
+                };
+                let key = volume.to_lowercase();
+
+                if folder_ids.contains_key(&key) {
+                    continue;
+                }
+
+                let folder = DocumentFolder {
+                    id: Uuid::new_v4().to_string(),
+                    work_id: Some(work_id.clone()),
+                    parent_id: None,
+                    name: volume.to_string(),
+                    sort_order: next_folder_order,
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                };
+                DocumentFolderRepository::create_in(&mut tx, &folder).await?;
+                folder_ids.insert(key, folder.id);
+                next_folder_order += 1;
+            }
+
             let start_order =
                 DocumentRepository::next_sort_order_in(&mut tx, Some(&work_id)).await?;
             let mut document_ids = Vec::with_capacity(chapter_count);
 
             for (index, chapter) in prepared.into_iter().enumerate() {
+                let folder_id = chapter
+                    .volume_title
+                    .as_deref()
+                    .and_then(|volume| folder_ids.get(&volume.to_lowercase()))
+                    .cloned();
                 let document = Document {
                     id: chapter.id,
                     work_id: Some(work_id.clone()),
-                    folder_id: None,
+                    folder_id,
                     title: chapter.title,
                     content_json: chapter.content_json.clone(),
                     content_text: chapter.content_text.clone(),
@@ -626,6 +713,13 @@ fn normalize_chapter_title(value: String, index: usize) -> String {
     } else {
         title
     }
+}
+
+fn normalize_volume_title(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .map(|value| value.chars().take(100).collect())
 }
 
 fn normalize_chapter_content(value: Value) -> Result<(String, String, i64), AppError> {

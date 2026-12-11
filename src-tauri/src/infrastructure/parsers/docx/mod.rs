@@ -1,4 +1,5 @@
 mod body;
+mod chapters;
 mod drawing;
 mod images;
 mod links;
@@ -15,9 +16,9 @@ use zip::result::ZipError;
 use zip::ZipArchive;
 
 use crate::error::AppError;
-use crate::infrastructure::parsers::txt::is_heading;
 
 use self::body::parse_document;
+use self::chapters::{extract_style_title, heading_level, normalized_style_name, split_chapters};
 pub use self::images::{extract_docx_images, ImportedDocxImage};
 use self::links::parse_relationships;
 use self::numbering::parse_numbering;
@@ -44,6 +45,7 @@ pub struct ParsedDocx {
 pub struct ParsedDocxChapter {
     pub title: String,
     pub markdown: String,
+    pub volume_title: Option<String>,
 }
 
 #[derive(Default)]
@@ -257,95 +259,6 @@ fn parse_core_properties(xml: &str) -> (Option<String>, Vec<String>) {
     }
 
     (title, authors)
-}
-
-fn split_chapters(paragraphs: Vec<DocxParagraph>) -> (Vec<ParsedDocxChapter>, bool, bool) {
-    if paragraphs.is_empty() {
-        return (Vec::new(), false, false);
-    }
-
-    let mut starts: Vec<usize> = paragraphs
-        .iter()
-        .enumerate()
-        .filter(|(_, paragraph)| heading_level(paragraph) == Some(1))
-        .map(|(index, _)| index)
-        .collect();
-
-    if starts.is_empty() {
-        // 没有 Heading 1 时，退回到文档中出现的最浅标题级别，
-        // 兼容只用 Heading 2 / 标题 2 表示章节的文档。
-        if let Some(level) = paragraphs.iter().filter_map(heading_level).min() {
-            if level > 1 {
-                starts = paragraphs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, paragraph)| heading_level(paragraph) == Some(level))
-                    .map(|(index, _)| index)
-                    .collect();
-            }
-        }
-    }
-
-    if starts.is_empty() {
-        starts = paragraphs
-            .iter()
-            .enumerate()
-            .filter(|(_, paragraph)| is_heading(&paragraph.text))
-            .map(|(index, _)| index)
-            .collect();
-    }
-
-    if starts.is_empty() {
-        return (
-            vec![ParsedDocxChapter {
-                title: "全文".to_string(),
-                markdown: render_paragraphs(&paragraphs),
-            }],
-            false,
-            false,
-        );
-    }
-
-    let mut chapters = Vec::new();
-    let mut has_front_matter = false;
-    let mut truncated = false;
-
-    // 第一个章节标题之前的内容（作者、简介、序言等）不能丢。
-    if starts[0] > 0 {
-        let markdown = render_paragraphs(&paragraphs[..starts[0]]);
-
-        if !markdown.trim().is_empty() {
-            chapters.push(ParsedDocxChapter {
-                title: "前言".to_string(),
-                markdown,
-            });
-            has_front_matter = true;
-        }
-    }
-
-    for (index, start) in starts.iter().enumerate() {
-        let end = starts.get(index + 1).copied().unwrap_or(paragraphs.len());
-        let title = paragraphs[*start].text.clone();
-
-        if title.is_empty() {
-            continue;
-        }
-
-        let body = render_paragraphs(&paragraphs[start + 1..end]);
-
-        // 只有标题、没有正文的章节也保留，避免卷标题或分卷标题丢失。
-        chapters.push(ParsedDocxChapter {
-            title: truncate_chars(title, 200),
-            markdown: body,
-        });
-
-        if chapters.len() >= MAX_CHAPTERS {
-            truncated = starts.get(index + 1).is_some();
-            break;
-        }
-    }
-
-    (chapters, has_front_matter, truncated)
 }
 
 fn render_paragraphs(paragraphs: &[DocxParagraph]) -> String {
@@ -581,82 +494,6 @@ fn escape_link_target(value: &str) -> String {
         .replace('<', "%3C")
         .replace('>', "%3E")
         .replace('\\', "%5C")
-}
-
-fn heading_level(paragraph: &DocxParagraph) -> Option<u8> {
-    if let Some(outline) = paragraph.outline_level {
-        return Some((outline + 1).min(6));
-    }
-
-    let normalized = normalized_style_name(paragraph)?;
-
-    if let Some(rest) = normalized.strip_prefix("heading") {
-        if let Ok(level) = rest.parse::<u8>() {
-            if (1..=6).contains(&level) {
-                return Some(level);
-            }
-        }
-    }
-
-    if let Some(rest) = normalized.strip_prefix("标题") {
-        if let Ok(level) = rest.parse::<u8>() {
-            if (1..=6).contains(&level) {
-                return Some(level);
-            }
-        }
-    }
-
-    if normalized.len() == 1 {
-        if let Ok(level) = normalized.parse::<u8>() {
-            if (1..=6).contains(&level) {
-                return Some(level);
-            }
-        }
-    }
-
-    None
-}
-
-fn normalized_style_name(paragraph: &DocxParagraph) -> Option<String> {
-    paragraph
-        .style_name
-        .as_deref()
-        .or(paragraph.style.as_deref())
-        .map(|value| value.trim().to_ascii_lowercase().replace(' ', ""))
-}
-
-fn is_title_style(paragraph: &DocxParagraph) -> bool {
-    matches!(
-        normalized_style_name(paragraph).as_deref(),
-        Some("title") | Some("标题")
-    )
-}
-
-/// 第一个 Title 样式段落作为文档标题；其余 Title 段落保留为正文，避免误删内容。
-fn extract_style_title(paragraphs: Vec<DocxParagraph>) -> (Vec<DocxParagraph>, Option<String>) {
-    let mut title = None;
-    let mut body = Vec::with_capacity(paragraphs.len());
-    let mut before_first_heading = true;
-
-    for paragraph in paragraphs {
-        if before_first_heading && title.is_none() && is_title_style(&paragraph) {
-            let value = clean_text(&paragraph.text);
-
-            if !value.is_empty() {
-                title = Some(value);
-            }
-
-            continue;
-        }
-
-        if heading_level(&paragraph) == Some(1) {
-            before_first_heading = false;
-        }
-
-        body.push(paragraph);
-    }
-
-    (body, title)
 }
 
 fn deduplicate(warnings: Vec<String>) -> Vec<String> {

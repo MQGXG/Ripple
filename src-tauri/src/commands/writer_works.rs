@@ -177,6 +177,7 @@ pub async fn writer_import_prepare(
             .map(|chapter| WriterImportChapterPreviewDto {
                 title: chapter.title,
                 text: chapter.text,
+                volume_title: chapter.volume_title,
             })
             .collect(),
         warnings: preview.warnings,
@@ -199,6 +200,7 @@ pub async fn writer_import_commit(
                 .map(|chapter| WriterImportCommitChapter {
                     title: chapter.title,
                     content_json: chapter.content_json,
+                    volume_title: chapter.volume_title,
                 })
                 .collect(),
             source_path: input.source_path,
@@ -226,6 +228,7 @@ pub async fn writer_import_append(
                 .map(|chapter| WriterImportCommitChapter {
                     title: chapter.title,
                     content_json: chapter.content_json,
+                    volume_title: chapter.volume_title,
                 })
                 .collect(),
             source_path: input.source_path,

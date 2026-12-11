@@ -23,8 +23,8 @@ function preview(format: 'plain' | 'markdown'): WriterImportPreview {
     description: null,
     format,
     chapters: [
-      { title: '第1章', text: '正文一' },
-      { title: '第2章', text: '正文二' },
+      { title: '第1章', text: '正文一', volumeTitle: null },
+      { title: '第2章', text: '正文二', volumeTitle: null },
     ],
     warnings: ['原始 warning'],
   }
@@ -63,5 +63,19 @@ describe('convertWriterImportChapters', () => {
     expect(converted.warnings).toEqual(['原始 warning'])
     expect(plainTextToDocument).toHaveBeenCalledWith('正文一')
     expect(parseMarkdownToDocument).not.toHaveBeenCalled()
+  })
+
+  it('保留 DOCX 分卷标题', () => {
+    plainTextToDocument.mockReturnValue({ type: 'doc', content: [] })
+    const source = preview('plain')
+    source.chapters = [
+      { title: '第1章', text: '正文一', volumeTitle: '第一卷' },
+      { title: '第2章', text: '正文二', volumeTitle: null },
+    ]
+
+    const converted = convertWriterImportChapters(source)
+
+    expect(converted.chapters[0]?.volumeTitle).toBe('第一卷')
+    expect(converted.chapters[1]?.volumeTitle).toBeNull()
   })
 })

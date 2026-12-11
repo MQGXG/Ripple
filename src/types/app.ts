@@ -467,6 +467,7 @@ export type WriterImportTextFormat = 'plain' | 'markdown'
 export interface WriterImportChapterPreview {
   title: string
   text: string
+  volumeTitle: string | null
 }
 
 export interface WriterImportPreview {
@@ -481,6 +482,7 @@ export interface WriterImportPreview {
 export interface WriterImportCommitChapter {
   title: string
   contentJson: Record<string, unknown>
+  volumeTitle?: string | null
 }
 
 export interface WriterImportResult {

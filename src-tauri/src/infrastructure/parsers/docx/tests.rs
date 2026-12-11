@@ -327,6 +327,37 @@ fn warns_about_unsupported_inline_and_paragraph_formatting() {
 }
 
 #[test]
+fn splits_volume_and_chapter_headings() {
+    let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>第一卷</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>第一章</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文一</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>第二章</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文二</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>第二卷</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>第三章</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文三</w:t></w:r></w:p>
+  </w:body>
+</w:document>"#;
+
+    let path = temp_docx(document, "<cp:coreProperties/>");
+    let parsed = parse_docx(&path).expect("parse docx");
+
+    assert_eq!(parsed.chapters.len(), 3);
+    assert_eq!(parsed.chapters[0].title, "第一章");
+    assert_eq!(parsed.chapters[0].volume_title.as_deref(), Some("第一卷"));
+    assert_eq!(parsed.chapters[0].markdown, "正文一");
+    assert_eq!(parsed.chapters[1].title, "第二章");
+    assert_eq!(parsed.chapters[1].volume_title.as_deref(), Some("第一卷"));
+    assert_eq!(parsed.chapters[2].title, "第三章");
+    assert_eq!(parsed.chapters[2].volume_title.as_deref(), Some("第二卷"));
+
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
 fn keeps_heading_only_chapters() {
     let paragraphs = vec![
         DocxParagraph {

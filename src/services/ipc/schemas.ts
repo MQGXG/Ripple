@@ -133,6 +133,7 @@ export const OutlineDocumentListSchema = z.array(OutlineDocumentSchema)
 export const WriterImportChapterPreviewSchema = z.object({
   title: z.string(),
   text: z.string(),
+  volumeTitle: z.string().nullable(),
 })
 
 export const WriterImportPreviewSchema = z.object({

@@ -12,10 +12,18 @@ export function convertWriterImportChapters(preview: WriterImportPreview): {
     if (preview.format === 'markdown') {
       const parsed = parseMarkdownToDocument(chapter.text)
       warnings.push(...parsed.warnings)
-      return { title: chapter.title, contentJson: parsed.contentJson }
+      return {
+        title: chapter.title,
+        contentJson: parsed.contentJson,
+        volumeTitle: chapter.volumeTitle ?? null,
+      }
     }
 
-    return { title: chapter.title, contentJson: plainTextToDocument(chapter.text) }
+    return {
+      title: chapter.title,
+      contentJson: plainTextToDocument(chapter.text),
+      volumeTitle: chapter.volumeTitle ?? null,
+    }
   })
 
   return { chapters, warnings }

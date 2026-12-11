@@ -1,5 +1,6 @@
 use super::*;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
+use crate::infrastructure::database::repositories::document_folder_repository::DocumentFolderRepository;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 use serde_json::json;
@@ -261,6 +262,7 @@ async fn appends_chapters_to_existing_work() {
             chapters: vec![WriterImportCommitChapter {
                 title: "第1章".to_string(),
                 content_json: content("正文一"),
+                volume_title: None,
             }],
             source_path: None,
         })
@@ -274,10 +276,12 @@ async fn appends_chapters_to_existing_work() {
                 WriterImportCommitChapter {
                     title: "第2章".to_string(),
                     content_json: content("正文二"),
+                    volume_title: None,
                 },
                 WriterImportCommitChapter {
                     title: "第3章".to_string(),
                     content_json: content("正文三"),
+                    volume_title: None,
                 },
             ],
             source_path: None,
@@ -329,6 +333,7 @@ async fn rolls_back_append_when_a_chapter_is_invalid() {
             chapters: vec![WriterImportCommitChapter {
                 title: "第1章".to_string(),
                 content_json: content("正文一"),
+                volume_title: None,
             }],
             source_path: None,
         })
@@ -342,10 +347,12 @@ async fn rolls_back_append_when_a_chapter_is_invalid() {
                 WriterImportCommitChapter {
                     title: "第2章".to_string(),
                     content_json: content("正文二"),
+                    volume_title: None,
                 },
                 WriterImportCommitChapter {
                     title: "第3章".to_string(),
                     content_json: json!({}),
+                    volume_title: None,
                 },
             ],
             source_path: None,
@@ -378,10 +385,12 @@ async fn commits_work_chapters_and_initial_versions() {
                 WriterImportCommitChapter {
                     title: "第1章".to_string(),
                     content_json: content("正文一"),
+                    volume_title: None,
                 },
                 WriterImportCommitChapter {
                     title: "第2章".to_string(),
                     content_json: content("正文二"),
+                    volume_title: None,
                 },
             ],
             source_path: None,
@@ -434,10 +443,12 @@ async fn rolls_back_when_a_chapter_is_invalid() {
                 WriterImportCommitChapter {
                     title: "第1章".to_string(),
                     content_json: content("正文"),
+                    volume_title: None,
                 },
                 WriterImportCommitChapter {
                     title: "第2章".to_string(),
                     content_json: json!({}),
+                    volume_title: None,
                 },
             ],
             source_path: None,
@@ -457,6 +468,66 @@ async fn rolls_back_when_a_chapter_is_invalid() {
         .expect("documents");
     assert_eq!(work_count, 0);
     assert_eq!(document_count, 0);
+}
+
+#[tokio::test]
+async fn imports_chapters_into_volume_folders() {
+    let pool = test_pool().await;
+    let storage = temp_storage();
+    let service = WriterImportService::new(&pool, &storage);
+
+    let result = service
+        .commit(WriterImportCommitInput {
+            title: "分卷作品".to_string(),
+            author: None,
+            description: None,
+            chapters: vec![
+                WriterImportCommitChapter {
+                    title: "第一章".to_string(),
+                    content_json: content("正文一"),
+                    volume_title: Some("第一卷".to_string()),
+                },
+                WriterImportCommitChapter {
+                    title: "第二章".to_string(),
+                    content_json: content("正文二"),
+                    volume_title: Some("第一卷".to_string()),
+                },
+                WriterImportCommitChapter {
+                    title: "第三章".to_string(),
+                    content_json: content("正文三"),
+                    volume_title: Some("第二卷".to_string()),
+                },
+            ],
+            source_path: None,
+        })
+        .await
+        .expect("commit");
+
+    let folders = DocumentFolderRepository::new(&pool)
+        .list(Some(&result.work_id))
+        .await
+        .expect("folders");
+    let names: Vec<&str> = folders
+        .iter()
+        .map(|summary| summary.folder.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["第一卷", "第二卷"]);
+
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT d.title, f.name
+         FROM documents d LEFT JOIN document_folders f ON f.id = d.folder_id
+         WHERE d.work_id = ? ORDER BY d.sort_order",
+    )
+    .bind(&result.work_id)
+    .fetch_all(&pool)
+    .await
+    .expect("documents");
+
+    assert_eq!(rows[0], ("第一章".to_string(), Some("第一卷".to_string())));
+    assert_eq!(rows[1], ("第二章".to_string(), Some("第一卷".to_string())));
+    assert_eq!(rows[2], ("第三章".to_string(), Some("第二卷".to_string())));
+
+    let _ = std::fs::remove_dir_all(&storage.root);
 }
 
 #[tokio::test]
@@ -494,6 +565,7 @@ async fn imports_docx_images_into_library_assets() {
                         }
                     }]
                 }),
+                volume_title: None,
             }],
             source_path: Some(path.to_string_lossy().into_owned()),
         })

@@ -24,7 +24,7 @@ describe('写作导入 service', () => {
       author: '江南',
       description: null,
       format: 'plain',
-      chapters: [{ title: '第1章', text: '正文' }],
+      chapters: [{ title: '第1章', text: '正文', volumeTitle: null }],
       warnings: [],
     })
 
