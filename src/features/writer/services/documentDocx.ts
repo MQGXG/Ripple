@@ -21,6 +21,14 @@ export interface ExportDocxInput {
   includeToc?: boolean
   /** 页脚页码。 */
   pageNumbers?: boolean
+  /** 页眉显示作品标题。 */
+  headerTitle?: boolean
+  /** 页边距，twips。 */
+  marginTwips?: number
+  /** 正文字号，半磅。 */
+  bodySizeHalfPoints?: number
+  /** 正文行距，240 = 单倍。 */
+  lineSpacing?: number
 }
 
 export async function exportDocx(input: ExportDocxInput): Promise<DocxExportResult> {

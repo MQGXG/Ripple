@@ -355,6 +355,10 @@ pub async fn documents_export_docx(
             cover_page: input.cover_page,
             include_toc: input.include_toc,
             page_numbers: input.page_numbers,
+            header_title: input.header_title,
+            margin_twips: input.margin_twips,
+            body_size_half_points: input.body_size_half_points,
+            line_spacing: input.line_spacing,
         })
         .await?;
 

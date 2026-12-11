@@ -145,6 +145,16 @@ export interface WriterWorkDocxOptions {
   coverPage?: boolean
   includeToc?: boolean
   pageNumbers?: boolean
+  headerTitle?: boolean
+  marginPreset?: 'normal' | 'narrow' | 'wide'
+  bodySizeHalfPoints?: number
+  lineSpacing?: number
+}
+
+const DOCX_MARGINS: Record<'normal' | 'narrow' | 'wide', number> = {
+  normal: 1_440,
+  narrow: 720,
+  wide: 2_160,
 }
 
 /** 导出整本作品为单个 DOCX：作品标题 + 全部活动章节。 */
@@ -176,6 +186,10 @@ export async function exportWriterWorkDocx(
     coverPage: options.coverPage ?? false,
     includeToc: options.includeToc ?? false,
     pageNumbers: options.pageNumbers ?? false,
+    headerTitle: options.headerTitle ?? false,
+    marginTwips: DOCX_MARGINS[options.marginPreset ?? 'normal'],
+    bodySizeHalfPoints: options.bodySizeHalfPoints ?? 21,
+    lineSpacing: options.lineSpacing ?? 360,
   })
 
   return {

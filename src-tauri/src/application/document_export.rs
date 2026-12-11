@@ -42,6 +42,14 @@ pub struct ExportDocxInput {
     pub include_toc: bool,
     /// 页脚页码。
     pub page_numbers: bool,
+    /// 页眉显示作品标题。
+    pub header_title: bool,
+    /// 页边距，twips。
+    pub margin_twips: u32,
+    /// 正文字号，半磅。
+    pub body_size_half_points: u32,
+    /// 正文行距，240 = 单倍。
+    pub line_spacing: u32,
 }
 
 pub struct ExportDocxResult {
@@ -186,6 +194,10 @@ impl<'a> DocumentExportService<'a> {
                     cover_page: input.cover_page,
                     include_toc: input.include_toc,
                     page_numbers: input.page_numbers,
+                    header_title: input.header_title,
+                    margin_twips: input.margin_twips,
+                    body_size_half_points: input.body_size_half_points,
+                    line_spacing: input.line_spacing,
                 },
             )?
         } else {

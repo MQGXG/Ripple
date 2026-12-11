@@ -46,10 +46,11 @@ const APP_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"
 </Properties>
 "#;
 
-const SECT_PR: &str = r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/>"#;
-
 const FOOTER_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>"#;
+
+const HEADER_TEMPLATE: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="D0D0D0"/></w:pBdr></w:pPr><w:r><w:t xml:space="preserve">__HEADER_TITLE__</w:t></w:r></w:p></w:hdr>"#;
 
 const SETTINGS_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>"#;
@@ -63,6 +64,12 @@ pub fn build(
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    let header_title = options
+        .header_title
+        .then_some(document.title.as_deref())
+        .flatten()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
 
     write_text(
         &mut writer,
@@ -81,13 +88,13 @@ pub fn build(
     write_text(
         &mut writer,
         "word/document.xml",
-        &document_xml(body, options),
+        &document_xml(body, options, header_title.is_some()),
         deflated,
     )?;
     write_text(
         &mut writer,
         "word/styles.xml",
-        super::styles::STYLES_XML,
+        &super::styles::styles_xml(options),
         deflated,
     )?;
     write_text(
@@ -99,9 +106,18 @@ pub fn build(
     write_text(
         &mut writer,
         "word/_rels/document.xml.rels",
-        &document_relationships(context, options),
+        &document_relationships(context, options, header_title.is_some()),
         deflated,
     )?;
+
+    if let Some(title) = header_title {
+        write_text(
+            &mut writer,
+            "word/header1.xml",
+            &header_xml(title),
+            deflated,
+        )?;
+    }
 
     if options.page_numbers {
         write_text(&mut writer, "word/footer1.xml", FOOTER_XML, deflated)?;
@@ -140,31 +156,52 @@ fn content_types(options: DocxOptions) -> String {
         extra.push('\n');
     }
 
+    if options.header_title {
+        extra.push_str(r#"  <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>"#);
+        extra.push('\n');
+    }
+
     CONTENT_TYPES.replace("</Types>", &format!("{extra}</Types>"))
 }
 
-fn document_xml(body: &str, options: DocxOptions) -> String {
+fn document_xml(body: &str, options: DocxOptions, has_header: bool) -> String {
+    let header_reference = if has_header {
+        r#"<w:headerReference w:type="default" r:id="rIdHeader1"/>"#
+    } else {
+        ""
+    };
     let footer_reference = if options.page_numbers {
         r#"<w:footerReference w:type="default" r:id="rIdFooter1"/>"#
     } else {
         ""
     };
+    let margin = options.margin_twips.clamp(720, 2_880);
 
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-<w:body>{body}<w:sectPr>{footer_reference}{SECT_PR}</w:sectPr></w:body>
+<w:body>{body}<w:sectPr>{header_reference}{footer_reference}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="{margin}" w:right="{margin}" w:bottom="{margin}" w:left="{margin}" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body>
 </w:document>"#
     )
 }
 
-fn document_relationships(context: &RenderContext, options: DocxOptions) -> String {
+fn document_relationships(
+    context: &RenderContext,
+    options: DocxOptions,
+    has_header: bool,
+) -> String {
     let mut xml = String::from(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
   <Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>"#,
     );
+
+    if has_header {
+        xml.push_str(
+            r#"<Relationship Id="rIdHeader1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>"#,
+        );
+    }
 
     if options.include_toc {
         xml.push_str(
@@ -196,6 +233,10 @@ fn document_relationships(context: &RenderContext, options: DocxOptions) -> Stri
 
     xml.push_str("</Relationships>");
     xml
+}
+
+fn header_xml(title: &str) -> String {
+    HEADER_TEMPLATE.replace("__HEADER_TITLE__", &xml::escape(title))
 }
 
 fn core_properties(document: &RenderDocument) -> String {

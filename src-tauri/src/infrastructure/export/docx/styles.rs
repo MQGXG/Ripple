@@ -1,18 +1,20 @@
 //! 固定样式表：正文宋体、标题黑体，避免中文在 Word 中回退到默认字体。
 
-pub const STYLES_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+use super::DocxOptions;
+
+const STYLES_TEMPLATE: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:docDefaults>
     <w:rPrDefault>
       <w:rPr>
         <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="宋体" w:cs="Calibri"/>
-        <w:sz w:val="21"/>
-        <w:szCs w:val="21"/>
+        <w:sz w:val="__BODY_SIZE__"/>
+        <w:szCs w:val="__BODY_SIZE__"/>
       </w:rPr>
     </w:rPrDefault>
     <w:pPrDefault>
       <w:pPr>
-        <w:spacing w:after="120" w:line="360" w:lineRule="auto"/>
+        <w:spacing w:after="120" w:line="__LINE_SPACING__" w:lineRule="auto"/>
       </w:pPr>
     </w:pPrDefault>
   </w:docDefaults>
@@ -184,3 +186,15 @@ pub const STYLES_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone=
   </w:style>
 </w:styles>
 "#;
+
+pub fn styles_xml(options: DocxOptions) -> String {
+    STYLES_TEMPLATE
+        .replace(
+            "__BODY_SIZE__",
+            &options.body_size_half_points.clamp(16, 48).to_string(),
+        )
+        .replace(
+            "__LINE_SPACING__",
+            &options.line_spacing.clamp(240, 720).to_string(),
+        )
+}

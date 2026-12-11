@@ -9,6 +9,10 @@ export interface WriterWorkExportOptions {
   coverPage: boolean
   includeToc: boolean
   pageNumbers: boolean
+  headerTitle: boolean
+  marginPreset: 'normal' | 'narrow' | 'wide'
+  bodySizeHalfPoints: number
+  lineSpacing: number
 }
 
 const props = defineProps<{
@@ -27,6 +31,10 @@ const mode = ref<WriterWorkExportMode>('single')
 const coverPage = ref(false)
 const includeToc = ref(false)
 const pageNumbers = ref(false)
+const headerTitle = ref(false)
+const marginPreset = ref<'normal' | 'narrow' | 'wide'>('normal')
+const bodySizeHalfPoints = ref(21)
+const lineSpacing = ref(360)
 
 watch(
   () => props.open,
@@ -37,6 +45,10 @@ watch(
     coverPage.value = false
     includeToc.value = false
     pageNumbers.value = false
+    headerTitle.value = false
+    marginPreset.value = 'normal'
+    bodySizeHalfPoints.value = 21
+    lineSpacing.value = 360
   },
   { immediate: true },
 )
@@ -48,6 +60,10 @@ function submit() {
       coverPage: coverPage.value,
       includeToc: includeToc.value,
       pageNumbers: pageNumbers.value,
+      headerTitle: headerTitle.value,
+      marginPreset: marginPreset.value,
+      bodySizeHalfPoints: bodySizeHalfPoints.value,
+      lineSpacing: lineSpacing.value,
     },
   })
 }
@@ -145,7 +161,7 @@ const fileName = computed(() => {
 
         <div v-if="mode === 'docx'" class="rounded border border-line bg-surface-muted px-3 py-2">
           <p class="text-xs text-ink/45">Word 选项</p>
-          <div class="mt-2 grid gap-2 text-xs text-ink/70 sm:grid-cols-3">
+          <div class="mt-2 grid gap-2 text-xs text-ink/70 sm:grid-cols-2">
             <label class="flex cursor-pointer items-center gap-2">
               <input v-model="coverPage" type="checkbox" class="accent-[var(--ripple-accent)]" />
               封面单独一页
@@ -158,7 +174,48 @@ const fileName = computed(() => {
               <input v-model="pageNumbers" type="checkbox" class="accent-[var(--ripple-accent)]" />
               页脚页码
             </label>
+            <label class="flex cursor-pointer items-center gap-2">
+              <input v-model="headerTitle" type="checkbox" class="accent-[var(--ripple-accent)]" />
+              页眉显示作品标题
+            </label>
           </div>
+
+          <div class="mt-3 grid gap-2 text-xs text-ink/70 sm:grid-cols-3">
+            <label class="space-y-1">
+              <span class="block text-ink/45">页边距</span>
+              <select
+                v-model="marginPreset"
+                class="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+              >
+                <option value="normal">标准</option>
+                <option value="narrow">窄</option>
+                <option value="wide">宽</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="block text-ink/45">正文字号</span>
+              <select
+                v-model.number="bodySizeHalfPoints"
+                class="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+              >
+                <option :value="21">五号</option>
+                <option :value="24">小四</option>
+                <option :value="28">四号</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="block text-ink/45">行距</span>
+              <select
+                v-model.number="lineSpacing"
+                class="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+              >
+                <option :value="240">单倍</option>
+                <option :value="360">1.5 倍</option>
+                <option :value="480">2 倍</option>
+              </select>
+            </label>
+          </div>
+
           <p class="mt-1 text-[11px] leading-4 text-ink/40">
             目录需要在 Word 中右键“更新域”后显示完整内容。
           </p>

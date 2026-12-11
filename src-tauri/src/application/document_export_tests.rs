@@ -113,6 +113,10 @@ async fn exports_chapters_in_requested_order_with_page_breaks() {
             cover_page: false,
             include_toc: false,
             page_numbers: false,
+            header_title: false,
+            margin_twips: 1_440,
+            body_size_half_points: 21,
+            line_spacing: 360,
         })
         .await
         .expect("export");
@@ -191,6 +195,10 @@ async fn exports_volume_headings_and_demotes_chapters() {
             cover_page: false,
             include_toc: false,
             page_numbers: false,
+            header_title: false,
+            margin_twips: 1_440,
+            body_size_half_points: 21,
+            line_spacing: 360,
         })
         .await
         .expect("export");
@@ -247,6 +255,10 @@ async fn exported_docx_can_be_parsed_back() {
             cover_page: false,
             include_toc: false,
             page_numbers: false,
+            header_title: false,
+            margin_twips: 1_440,
+            body_size_half_points: 21,
+            line_spacing: 360,
         })
         .await
         .expect("export");

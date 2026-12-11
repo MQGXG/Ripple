@@ -539,6 +539,14 @@ pub struct ExportDocxInputDto {
     pub include_toc: bool,
     #[serde(default)]
     pub page_numbers: bool,
+    #[serde(default)]
+    pub header_title: bool,
+    #[serde(default = "default_margin_twips")]
+    pub margin_twips: u32,
+    #[serde(default = "default_body_size")]
+    pub body_size_half_points: u32,
+    #[serde(default = "default_line_spacing")]
+    pub line_spacing: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -556,6 +564,18 @@ fn default_true() -> bool {
 
 fn default_heading_offset() -> u8 {
     1
+}
+
+fn default_margin_twips() -> u32 {
+    1_440
+}
+
+fn default_body_size() -> u32 {
+    21
+}
+
+fn default_line_spacing() -> u32 {
+    360
 }
 
 #[derive(Deserialize)]

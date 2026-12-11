@@ -6,13 +6,6 @@ use super::numbering::BULLET_NUM_ID;
 use super::xml;
 use super::{DocxOptions, RenderContext};
 
-/// A4 去掉左右各 2.54 cm 页边距后的正文宽度（EMU）。
-const CONTENT_WIDTH_EMU: u64 = 5_731_510;
-/// A4 去掉上下各 2.54 cm 页边距后的正文可用高度（EMU）。
-/// 与 `package.rs` 中 `SECT_PR` 的 `w:pgSz` / `w:pgMar` 保持一致。
-const CONTENT_HEIGHT_EMU: u64 = 13_958 * 635;
-/// A4 正文宽度（twips），用于表格列宽。
-const CONTENT_WIDTH_TWIPS: u64 = 9_026;
 const PAGE_BREAK: &str = r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#;
 const TOC_FIELD: &str = r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>请在 Word 中更新目录</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
 
@@ -450,7 +443,7 @@ fn render_image(
     };
 
     let percent = width_percent.unwrap_or(100).clamp(10, 100) as u64;
-    let mut width_emu = CONTENT_WIDTH_EMU * percent / 100;
+    let mut width_emu = context.content_width_emu * percent / 100;
     let mut height_emu = width_emu
         .saturating_mul(pixel_height.max(1))
         .saturating_div(pixel_width.max(1))
@@ -458,12 +451,12 @@ fn render_image(
 
     // 图片高度不能超过一页正文高度，否则 Word 中会溢出页面。
     // 超出时保持宽高比，按最大高度反推宽度。
-    if height_emu > CONTENT_HEIGHT_EMU {
+    if height_emu > context.content_height_emu {
         width_emu = width_emu
-            .saturating_mul(CONTENT_HEIGHT_EMU)
+            .saturating_mul(context.content_height_emu)
             .saturating_div(height_emu)
             .max(1);
-        height_emu = CONTENT_HEIGHT_EMU;
+        height_emu = context.content_height_emu;
     }
 
     let relationship = index + 1;
@@ -487,7 +480,7 @@ fn render_table(rows: &[Vec<Vec<Block>>], context: &mut RenderContext, output: &
     }
 
     let columns = rows.iter().map(|row| row.len()).max().unwrap_or(1).max(1);
-    let column_width = CONTENT_WIDTH_TWIPS / columns as u64;
+    let column_width = context.content_width_twips / columns as u64;
 
     output.push_str(
         r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/></w:tblBorders><w:tblLayout w:type="autofit"/></w:tblPr><w:tblGrid>"#,

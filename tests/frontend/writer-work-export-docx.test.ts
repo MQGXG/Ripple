@@ -118,6 +118,10 @@ describe('exportWriterWorkDocx', () => {
       coverPage: false,
       includeToc: false,
       pageNumbers: false,
+      headerTitle: false,
+      marginTwips: 1_440,
+      bodySizeHalfPoints: 21,
+      lineSpacing: 360,
     })
     expect(result).toEqual({
       path: 'C:/tmp/观澜作品.docx',
