@@ -69,7 +69,7 @@ async function loadChapterPlan(work: WriterWork) {
   const folderOrder = new Map(folders.map((folder) => [folder.id, folder.sortOrder]))
   const plan = [...tree].sort((a, b) => compareChapterOrder(a, b, folderOrder))
 
-  return { plan, folderOrder }
+  return { plan, folderOrder, folders }
 }
 
 async function loadChapters(work: WriterWork) {
@@ -145,7 +145,10 @@ export async function exportWriterWork(
 export async function exportWriterWorkDocx(
   work: WriterWork,
 ): Promise<WorkExportResult | null> {
-  const { plan } = await loadChapterPlan(work)
+  const { plan, folders } = await loadChapterPlan(work)
+  const volumeTitles = Object.fromEntries(
+    folders.filter((folder) => folder.parentId === null).map((folder) => [folder.id, folder.name]),
+  )
   const path = await save({
     defaultPath: `${sanitizeFilename(work.title)}.docx`,
     filters: [{ name: 'Word 文档', extensions: ['docx'] }],
@@ -159,6 +162,7 @@ export async function exportWriterWorkDocx(
     title: work.title,
     author: work.author ?? undefined,
     subtitle: work.description ?? undefined,
+    volumeTitles,
     includeChapterTitles: true,
     headingOffset: 1,
     pageBreakBetween: true,

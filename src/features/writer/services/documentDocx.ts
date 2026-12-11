@@ -10,6 +10,8 @@ export interface ExportDocxInput {
   title?: string
   author?: string
   subtitle?: string
+  /** 根文件夹 ID → 卷标题；为空表示不输出卷标题。 */
+  volumeTitles?: Record<string, string>
   includeChapterTitles?: boolean
   headingOffset?: number
   pageBreakBetween?: boolean

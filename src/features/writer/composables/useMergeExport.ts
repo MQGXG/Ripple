@@ -90,9 +90,16 @@ export function useMergeExport(options: MergeExportOptions) {
 
         if (!path) return
 
+        const volumeTitles = Object.fromEntries(
+          folders.value
+            .filter((folder) => folder.parentId === null)
+            .map((folder) => [folder.id, folder.name]),
+        )
+
         const result = await exportMergeChapterDocx({
           path,
           documentIds: selectedChapters.map((chapter) => chapter.id),
+          volumeTitles,
           includeChapterTitles: true,
           headingOffset: 1,
         })

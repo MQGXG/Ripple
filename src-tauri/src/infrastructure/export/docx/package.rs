@@ -81,7 +81,7 @@ pub fn build(
     write_text(
         &mut writer,
         "word/numbering.xml",
-        &super::numbering::numbering_xml(),
+        &super::numbering::numbering_xml(&context.ordered_lists),
         deflated,
     )?;
     write_text(

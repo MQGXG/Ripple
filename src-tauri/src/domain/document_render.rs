@@ -57,6 +57,8 @@ pub enum Block {
     },
     List {
         ordered: bool,
+        /// 有序列表起始编号；无序列表固定为 1。
+        start: u32,
         items: Vec<Vec<Block>>,
     },
     Code {

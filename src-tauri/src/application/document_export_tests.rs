@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io::Read;
 
 use serde_json::json;
@@ -5,8 +6,10 @@ use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
 use super::*;
+use crate::application::document_folders::{CreateDocumentFolderInput, DocumentFolderService};
 use crate::application::documents::{CreateDocumentInput, DocumentService};
 use crate::infrastructure::filesystem::layout::StorageLayout;
+use crate::infrastructure::parsers::docx::parse_docx;
 
 async fn test_pool() -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -103,6 +106,7 @@ async fn exports_chapters_in_requested_order_with_page_breaks() {
             title: Some("作品标题".to_string()),
             author: Some("作者".to_string()),
             subtitle: None,
+            volume_titles: HashMap::new(),
             include_chapter_titles: true,
             heading_offset: 1,
             page_break_between: true,
@@ -131,4 +135,152 @@ async fn exports_chapters_in_requested_order_with_page_breaks() {
     assert!(core.contains("作者"));
 
     let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn exports_volume_headings_and_demotes_chapters() {
+    let pool = test_pool().await;
+    let layout = temp_layout();
+    let documents = DocumentService::new(&pool);
+    let folder = DocumentFolderService::new(&pool)
+        .create(CreateDocumentFolderInput {
+            work_id: None,
+            name: "第一卷".to_string(),
+            parent_id: None,
+        })
+        .await
+        .expect("volume");
+
+    let first = documents
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("第一章".to_string()),
+            folder_id: Some(folder.id.clone()),
+            content_json: Some(content("第一段")),
+        })
+        .await
+        .expect("first chapter");
+    let second = documents
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("第二章".to_string()),
+            folder_id: Some(folder.id.clone()),
+            content_json: Some(content("第二段")),
+        })
+        .await
+        .expect("second chapter");
+
+    let mut volume_titles = HashMap::new();
+    volume_titles.insert(folder.id.clone(), folder.name.clone());
+
+    let target = layout.root.join("分卷作品.docx");
+    DocumentExportService::new(&pool, &layout)
+        .export_docx(ExportDocxInput {
+            path: target.to_string_lossy().into_owned(),
+            document_ids: vec![first.id, second.id],
+            title: None,
+            author: None,
+            subtitle: None,
+            volume_titles,
+            include_chapter_titles: true,
+            heading_offset: 1,
+            page_break_between: true,
+        })
+        .await
+        .expect("export");
+
+    let bytes = std::fs::read(&target).expect("read target");
+    let body = read_part(&bytes, "word/document.xml");
+
+    // 卷标题 Heading 1 出现一次，章节标题降为 Heading 2。
+    assert_eq!(body.matches(r#"<w:pStyle w:val="Heading1"/>"#).count(), 1);
+    assert_eq!(body.matches(r#"<w:pStyle w:val="Heading2"/>"#).count(), 2);
+    assert!(body.contains("第一卷"));
+    assert!(body.find("第一卷").expect("volume") < body.find("第一章").expect("chapter"));
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn exported_docx_can_be_parsed_back() {
+    let pool = test_pool().await;
+    let layout = temp_layout();
+    let documents = DocumentService::new(&pool);
+
+    let first = documents
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("第一章".to_string()),
+            folder_id: None,
+            content_json: Some(content("第一段")),
+        })
+        .await
+        .expect("first chapter");
+    let second = documents
+        .create(CreateDocumentInput {
+            work_id: None,
+            title: Some("第二章".to_string()),
+            folder_id: None,
+            content_json: Some(content("第二段")),
+        })
+        .await
+        .expect("second chapter");
+
+    let target = layout.root.join("回环.docx");
+    DocumentExportService::new(&pool, &layout)
+        .export_docx(ExportDocxInput {
+            path: target.to_string_lossy().into_owned(),
+            document_ids: vec![first.id, second.id],
+            title: None,
+            author: None,
+            subtitle: None,
+            volume_titles: HashMap::new(),
+            include_chapter_titles: true,
+            heading_offset: 1,
+            page_break_between: true,
+        })
+        .await
+        .expect("export");
+
+    let parsed = parse_docx(&target).expect("parse exported docx");
+
+    assert_eq!(parsed.chapters.len(), 2);
+    assert_eq!(parsed.chapters[0].title, "第一章");
+    assert_eq!(parsed.chapters[0].markdown, "第一段");
+    assert_eq!(parsed.chapters[1].title, "第二章");
+    assert_eq!(parsed.chapters[1].markdown, "第二段");
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[test]
+fn write_atomic_replaces_existing_file_without_leftovers() {
+    let directory =
+        std::env::temp_dir().join(format!("ripple-docx-atomic-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&directory).expect("directory");
+
+    let target = directory.join("novel.docx");
+    std::fs::write(&target, b"old").expect("old content");
+
+    write_atomic(&target, b"new").expect("atomic write");
+
+    assert_eq!(std::fs::read(&target).expect("read target"), b"new");
+
+    let leftovers = std::fs::read_dir(&directory)
+        .expect("read directory")
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().contains(".tmp-"))
+        .count();
+
+    assert_eq!(leftovers, 0);
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn maps_permission_errors_to_actionable_messages() {
+    let error = write_error(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+    let message = error.to_string();
+
+    assert_eq!(error.code(), "DOCUMENT_EXPORT_FAILED");
+    assert!(message.contains("占用") || message.contains("权限"));
 }

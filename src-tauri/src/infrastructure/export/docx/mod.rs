@@ -17,6 +17,7 @@ use crate::error::AppError;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 
 use self::image::ImageFormat;
+use self::numbering::OrderedListNumbering;
 
 /// 单次导出上限，避免异常内容把内存和磁盘打满。
 pub const MAX_DOCX_BYTES: u64 = 200 * 1024 * 1024;
@@ -33,8 +34,10 @@ pub(super) struct RenderContext<'a> {
     pub media_by_src: HashMap<String, usize>,
     pub hyperlinks: Vec<String>,
     pub hyperlink_by_url: HashMap<String, usize>,
+    pub ordered_lists: Vec<OrderedListNumbering>,
     pub warnings: Vec<String>,
     next_doc_pr_id: u32,
+    next_list_num_id: u32,
 }
 
 pub(super) struct MediaFile {
@@ -52,8 +55,11 @@ impl<'a> RenderContext<'a> {
             media_by_src: HashMap::new(),
             hyperlinks: Vec::new(),
             hyperlink_by_url: HashMap::new(),
+            ordered_lists: Vec::new(),
             warnings: Vec::new(),
             next_doc_pr_id: 1,
+            // numId 1 保留给无序列表，有序列表从 2 开始。
+            next_list_num_id: 2,
         }
     }
 
@@ -126,6 +132,17 @@ impl<'a> RenderContext<'a> {
         id
     }
 
+    /// 为每个有序列表分配独立 numId，避免 Word 跨列表连续编号。
+    pub fn ordered_list(&mut self, start: u32) -> u32 {
+        let num_id = self.next_list_num_id;
+        self.next_list_num_id += 1;
+        self.ordered_lists.push(OrderedListNumbering {
+            num_id,
+            start: start.max(1),
+        });
+        num_id
+    }
+
     pub fn media(&self, index: usize) -> Option<&MediaFile> {
         self.media.get(index)
     }
@@ -166,6 +183,19 @@ mod tests {
         StorageLayout::create(&root).expect("layout should be created")
     }
 
+    fn read_part(bytes: Vec<u8>, name: &str) -> String {
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+        let mut text = String::new();
+
+        archive
+            .by_name(name)
+            .expect("part")
+            .read_to_string(&mut text)
+            .expect("read part");
+
+        text
+    }
+
     #[test]
     fn builds_valid_docx_package() {
         let layout = temp_layout();
@@ -184,6 +214,7 @@ mod tests {
                 },
                 Block::List {
                     ordered: true,
+                    start: 1,
                     items: vec![vec![Block::Paragraph {
                         inlines: vec![Inline::text("列表项")],
                         align: Align::Left,
@@ -306,6 +337,104 @@ mod tests {
 
         assert_eq!(result.warnings.len(), 1);
         assert!(result.warnings[0].contains("不存在"));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn numbers_each_ordered_list_independently() {
+        let layout = temp_layout();
+        let document = RenderDocument {
+            blocks: vec![
+                Block::List {
+                    ordered: true,
+                    start: 1,
+                    items: vec![vec![Block::Paragraph {
+                        inlines: vec![Inline::text("甲")],
+                        align: Align::Left,
+                    }]],
+                },
+                Block::Paragraph {
+                    inlines: vec![Inline::text("分隔")],
+                    align: Align::Left,
+                },
+                Block::List {
+                    ordered: true,
+                    start: 5,
+                    items: vec![vec![Block::Paragraph {
+                        inlines: vec![Inline::text("乙")],
+                        align: Align::Left,
+                    }]],
+                },
+            ],
+            ..RenderDocument::default()
+        };
+
+        let result = render(&document, &layout).expect("render should succeed");
+        let body = read_part(result.bytes.clone(), "word/document.xml");
+
+        assert!(body.contains(r#"<w:numId w:val="2"/>"#));
+        assert!(body.contains(r#"<w:numId w:val="3"/>"#));
+
+        let numbering = read_part(result.bytes, "word/numbering.xml");
+        assert!(numbering.contains(r#"<w:startOverride w:val="5"/>"#));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn indents_list_item_continuation_paragraphs() {
+        let layout = temp_layout();
+        let document = RenderDocument {
+            blocks: vec![Block::List {
+                ordered: false,
+                start: 1,
+                items: vec![vec![
+                    Block::Paragraph {
+                        inlines: vec![Inline::text("第一段")],
+                        align: Align::Left,
+                    },
+                    Block::Paragraph {
+                        inlines: vec![Inline::text("第二段")],
+                        align: Align::Left,
+                    },
+                ]],
+            }],
+            ..RenderDocument::default()
+        };
+
+        let result = render(&document, &layout).expect("render should succeed");
+        let body = read_part(result.bytes, "word/document.xml");
+
+        assert_eq!(body.matches(r#"<w:ind w:left="420"/>"#).count(), 1);
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn clamps_tall_images_to_page_height() {
+        let layout = temp_layout();
+        let mut png = vec![0u8; 24];
+        png[..8].copy_from_slice(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        png[12..16].copy_from_slice(b"IHDR");
+        png[16..20].copy_from_slice(&10u32.to_be_bytes());
+        png[20..24].copy_from_slice(&10000u32.to_be_bytes());
+        std::fs::write(layout.attachments_dir.join("tall.png"), &png).expect("write png");
+
+        let document = RenderDocument {
+            blocks: vec![Block::Image {
+                src: "attachments/tall.png".to_string(),
+                width_percent: Some(100),
+                align: Align::Center,
+                alt: String::new(),
+            }],
+            ..RenderDocument::default()
+        };
+
+        let result = render(&document, &layout).expect("render should succeed");
+        let body = read_part(result.bytes, "word/document.xml");
+
+        assert!(body.contains(r#"cy="8863330""#));
 
         let _ = std::fs::remove_dir_all(&layout.root);
     }
@@ -443,16 +572,43 @@ mod tests {
                 },
                 Block::List {
                     ordered: true,
+                    start: 1,
                     items: vec![
                         vec![Block::Paragraph {
                             inlines: vec![Inline::text("有序列表第一项")],
                             align: Align::Left,
                         }],
-                        vec![Block::Paragraph {
-                            inlines: vec![Inline::text("有序列表第二项")],
-                            align: Align::Left,
-                        }],
+                        vec![
+                            Block::Paragraph {
+                                inlines: vec![Inline::text("有序列表第二项")],
+                                align: Align::Left,
+                            },
+                            Block::Paragraph {
+                                inlines: vec![Inline::text("列表项续段，应与列表文字对齐")],
+                                align: Align::Left,
+                            },
+                        ],
                     ],
+                },
+                Block::Paragraph {
+                    inlines: vec![Inline::text("列表之间的正文")],
+                    align: Align::Left,
+                },
+                Block::List {
+                    ordered: true,
+                    start: 1,
+                    items: vec![vec![Block::Paragraph {
+                        inlines: vec![Inline::text("第二个有序列表第一项")],
+                        align: Align::Left,
+                    }]],
+                },
+                Block::List {
+                    ordered: true,
+                    start: 5,
+                    items: vec![vec![Block::Paragraph {
+                        inlines: vec![Inline::text("从 5 开始的有序列表")],
+                        align: Align::Left,
+                    }]],
                 },
                 Block::Table {
                     rows: vec![

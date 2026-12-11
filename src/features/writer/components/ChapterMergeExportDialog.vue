@@ -248,7 +248,7 @@ function submit() {
             >
               <span class="block text-sm font-medium text-ink">Word (.docx)</span>
               <span class="mt-0.5 block text-[11px] leading-4 text-ink/45">
-                适合投稿与办公，保留表格与图片
+                适合投稿与办公，保留分卷 / 章节标题、表格与图片
               </span>
             </button>
           </div>

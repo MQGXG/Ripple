@@ -2,11 +2,15 @@
 
 use crate::domain::document_render::{Align, Block, Inline, RenderDocument};
 
+use super::numbering::BULLET_NUM_ID;
 use super::xml;
 use super::RenderContext;
 
 /// A4 去掉左右各 2.54 cm 页边距后的正文宽度（EMU）。
 const CONTENT_WIDTH_EMU: u64 = 5_731_510;
+/// A4 去掉上下各 2.54 cm 页边距后的正文可用高度（EMU）。
+/// 与 `package.rs` 中 `SECT_PR` 的 `w:pgSz` / `w:pgMar` 保持一致。
+const CONTENT_HEIGHT_EMU: u64 = 13_958 * 635;
 /// A4 正文宽度（twips），用于表格列宽。
 const CONTENT_WIDTH_TWIPS: u64 = 9_026;
 
@@ -14,11 +18,13 @@ const CONTENT_WIDTH_TWIPS: u64 = 9_026;
 struct Flags {
     quote: bool,
     list: Option<ListMarker>,
+    /// 列表项后续段落：只保留与列表文字对齐的缩进，不再输出标记。
+    list_cont: Option<u8>,
 }
 
 #[derive(Clone, Copy)]
 struct ListMarker {
-    ordered: bool,
+    num_id: u32,
     level: u8,
 }
 
@@ -87,8 +93,12 @@ fn render_blocks(blocks: &[Block], context: &mut RenderContext, output: &mut Str
                     },
                 );
             }
-            Block::List { ordered, items } => {
-                render_list(items, *ordered, 0, context, output, flags);
+            Block::List {
+                ordered,
+                start,
+                items,
+            } => {
+                render_list(items, *ordered, *start, 0, context, output, flags);
             }
             Block::Code { text } => render_code(text, context, output),
             Block::Rule => render_rule(output),
@@ -109,12 +119,18 @@ fn render_blocks(blocks: &[Block], context: &mut RenderContext, output: &mut Str
 fn render_list(
     items: &[Vec<Block>],
     ordered: bool,
+    start: u32,
     level: u8,
     context: &mut RenderContext,
     output: &mut String,
     flags: Flags,
 ) {
     let level = level.min(8);
+    let num_id = if ordered {
+        context.ordered_list(start)
+    } else {
+        BULLET_NUM_ID
+    };
 
     for item in items {
         let mut marker_pending = true;
@@ -123,11 +139,13 @@ fn render_list(
             match block {
                 Block::List {
                     ordered: nested_ordered,
+                    start: nested_start,
                     items: nested_items,
                 } => {
                     render_list(
                         nested_items,
                         *nested_ordered,
+                        *nested_start,
                         level + 1,
                         context,
                         output,
@@ -136,7 +154,7 @@ fn render_list(
                 }
                 Block::Paragraph { inlines, align } => {
                     let marker = if marker_pending {
-                        Some(ListMarker { ordered, level })
+                        Some(ListMarker { num_id, level })
                     } else {
                         None
                     };
@@ -150,6 +168,7 @@ fn render_list(
                         Flags {
                             quote: flags.quote,
                             list: marker,
+                            list_cont: if marker_pending { None } else { Some(level) },
                         },
                     );
                     marker_pending = false;
@@ -164,7 +183,8 @@ fn render_list(
                             output,
                             Flags {
                                 quote: flags.quote,
-                                list: Some(ListMarker { ordered, level }),
+                                list: Some(ListMarker { num_id, level }),
+                                list_cont: None,
                             },
                         );
                         marker_pending = false;
@@ -177,6 +197,7 @@ fn render_list(
                         Flags {
                             quote: flags.quote,
                             list: None,
+                            list_cont: Some(level),
                         },
                     );
                 }
@@ -193,7 +214,8 @@ fn render_list(
                 output,
                 Flags {
                     quote: flags.quote,
-                    list: Some(ListMarker { ordered, level }),
+                    list: Some(ListMarker { num_id, level }),
+                    list_cont: None,
                 },
             );
         }
@@ -215,7 +237,8 @@ fn render_paragraph(
 }
 
 fn push_paragraph_properties(output: &mut String, align: Align, style: Option<&str>, flags: Flags) {
-    if style.is_none() && flags.list.is_none() && align == Align::Left {
+    if style.is_none() && flags.list.is_none() && flags.list_cont.is_none() && align == Align::Left
+    {
         return;
     }
 
@@ -226,12 +249,15 @@ fn push_paragraph_properties(output: &mut String, align: Align, style: Option<&s
     }
 
     if let Some(marker) = flags.list {
-        let num_id = if marker.ordered { 2 } else { 1 };
-
         output.push_str(&format!(
-            r#"<w:numPr><w:ilvl w:val="{}"/><w:numId w:val="{num_id}"/></w:numPr>"#,
-            marker.level.min(8)
+            r#"<w:numPr><w:ilvl w:val="{}"/><w:numId w:val="{}"/></w:numPr>"#,
+            marker.level.min(8),
+            marker.num_id
         ));
+    } else if let Some(level) = flags.list_cont {
+        let indent = 420 * (level.min(8) as u32 + 1);
+
+        output.push_str(&format!(r#"<w:ind w:left="{indent}"/>"#));
     }
 
     match align {
@@ -374,11 +400,21 @@ fn render_image(
     };
 
     let percent = width_percent.unwrap_or(100).clamp(10, 100) as u64;
-    let width_emu = CONTENT_WIDTH_EMU * percent / 100;
-    let height_emu = width_emu
+    let mut width_emu = CONTENT_WIDTH_EMU * percent / 100;
+    let mut height_emu = width_emu
         .saturating_mul(pixel_height.max(1))
         .saturating_div(pixel_width.max(1))
         .max(1);
+
+    // 图片高度不能超过一页正文高度，否则 Word 中会溢出页面。
+    // 超出时保持宽高比，按最大高度反推宽度。
+    if height_emu > CONTENT_HEIGHT_EMU {
+        width_emu = width_emu
+            .saturating_mul(CONTENT_HEIGHT_EMU)
+            .saturating_div(height_emu)
+            .max(1);
+        height_emu = CONTENT_HEIGHT_EMU;
+    }
 
     let relationship = index + 1;
     let doc_pr_id = context.next_doc_pr_id();

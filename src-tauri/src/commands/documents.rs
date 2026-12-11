@@ -348,6 +348,7 @@ pub async fn documents_export_docx(
             title: input.title,
             author: input.author,
             subtitle: input.subtitle,
+            volume_titles: input.volume_titles,
             include_chapter_titles: input.include_chapter_titles,
             heading_offset: input.heading_offset,
             page_break_between: input.page_break_between,

@@ -94,7 +94,7 @@ const fileName = computed(() => {
               <span>
                 <span class="block text-ink">单文件 Word (.docx)</span>
                 <span class="mt-0.5 block text-xs text-ink/45">
-                  所有章节合并为一个 .docx，保留标题、列表、表格与图片，适合投稿。
+                  所有章节合并为一个 .docx，保留分卷 / 章节标题、列表、表格与图片，适合投稿。
                 </span>
               </span>
             </label>

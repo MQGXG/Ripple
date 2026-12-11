@@ -50,17 +50,33 @@ const work: WriterWork = {
   deletedAt: null,
 }
 
-function chapter(id: string, title: string, sortOrder: number): DocumentTreeItem {
+function chapter(
+  id: string,
+  title: string,
+  sortOrder: number,
+  folderId: string | null = null,
+): DocumentTreeItem {
   return {
     id,
     workId: 'work-1',
-    folderId: null,
+    folderId,
     title,
     wordCount: 10,
     sortOrder,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   }
+}
+
+const volume = {
+  id: 'f1',
+  workId: 'work-1',
+  parentId: null,
+  name: '第一卷',
+  sortOrder: 0,
+  documentCount: 2,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
 }
 
 describe('exportWriterWorkDocx', () => {
@@ -95,6 +111,7 @@ describe('exportWriterWorkDocx', () => {
       title: '观澜作品',
       author: '作者',
       subtitle: '简介',
+      volumeTitles: {},
       includeChapterTitles: true,
       headingOffset: 1,
       pageBreakBetween: true,
@@ -104,6 +121,27 @@ describe('exportWriterWorkDocx', () => {
       chapters: 2,
       warnings: [],
     })
+  })
+
+  it('把根文件夹作为卷标题传入', async () => {
+    listDocumentTree.mockResolvedValue([
+      chapter('c1', '第一章', 0, 'f1'),
+      chapter('c2', '第二章', 1, 'f1'),
+    ])
+    listDocumentFolders.mockResolvedValue([volume])
+    save.mockResolvedValue('C:/tmp/观澜作品.docx')
+    exportDocx.mockResolvedValue({
+      path: 'C:/tmp/观澜作品.docx',
+      bytes: 4096,
+      chapters: 2,
+      warnings: [],
+    })
+
+    await exportWriterWorkDocx(work)
+
+    expect(exportDocx).toHaveBeenCalledWith(
+      expect.objectContaining({ volumeTitles: { f1: '第一卷' } }),
+    )
   })
 
   it('取消保存时不调用导出命令', async () => {

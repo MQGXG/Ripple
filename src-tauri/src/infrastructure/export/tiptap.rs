@@ -128,7 +128,21 @@ impl ParseContext {
             }
         }
 
-        Block::List { ordered, items }
+        let start = if ordered {
+            node.get("attrs")
+                .and_then(|attrs| attrs.get("start"))
+                .and_then(Value::as_u64)
+                .unwrap_or(1)
+                .clamp(1, 100_000) as u32
+        } else {
+            1
+        };
+
+        Block::List {
+            ordered,
+            start,
+            items,
+        }
     }
 
     fn parse_image(&mut self, node: &Value) -> Vec<Block> {

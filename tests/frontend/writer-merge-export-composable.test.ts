@@ -38,17 +38,33 @@ vi.mock('@/platform/dialog', () => ({ save }))
 import { useMergeExport } from '@/features/writer/composables/useMergeExport'
 import type { DocumentFolder, DocumentTreeItem } from '@/types/app'
 
-function chapter(id: string, title: string, sortOrder: number): DocumentTreeItem {
+function chapter(
+  id: string,
+  title: string,
+  sortOrder: number,
+  folderId: string | null = null,
+): DocumentTreeItem {
   return {
     id,
     workId: 'work-1',
-    folderId: null,
+    folderId,
     title,
     wordCount: 10,
     sortOrder,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   }
+}
+
+const volume: DocumentFolder = {
+  id: 'f1',
+  workId: 'work-1',
+  parentId: null,
+  name: '第一卷',
+  sortOrder: 0,
+  documentCount: 2,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
 }
 
 const tree = [chapter('c2', '第二章', 1), chapter('c1', '第一章', 0)]
@@ -108,12 +124,36 @@ describe('useMergeExport', () => {
     expect(exportMergeChapterDocx).toHaveBeenCalledWith({
       path: 'C:/tmp/合集.docx',
       documentIds: ['c1', 'c2'],
+      volumeTitles: {},
       includeChapterTitles: true,
       headingOffset: 1,
     })
     expect(prepareMergeChapterExport).not.toHaveBeenCalled()
     expect(merge.open.value).toBe(false)
     expect(onNotice).toHaveBeenCalledWith('已导出到 C:/tmp/合集.docx')
+  })
+
+  it('把根文件夹作为卷标题传入', async () => {
+    listDocumentTree.mockResolvedValue([
+      chapter('c1', '第一章', 0, 'f1'),
+      chapter('c2', '第二章', 1, 'f1'),
+    ])
+    listDocumentFolders.mockResolvedValue([volume])
+    exportMergeChapterDocx.mockResolvedValue({
+      path: 'C:/tmp/合集.docx',
+      bytes: 2048,
+      chapters: 2,
+      warnings: [],
+    })
+    save.mockResolvedValue('C:/tmp/合集.docx')
+    const merge = createMerge()
+
+    await merge.openMergeExport()
+    await merge.submitMergeExport({ ids: ['c1', 'c2'], format: 'docx', filename: '合集' })
+
+    expect(exportMergeChapterDocx).toHaveBeenCalledWith(
+      expect.objectContaining({ volumeTitles: { f1: '第一卷' } }),
+    )
   })
 
   it('DOCX warning 会拼进导出提示', async () => {

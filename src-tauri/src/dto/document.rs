@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 use crate::application::document_history::{CleanupResult, HistoryStats};
 use crate::application::document_snapshots::DocumentSnapshotResult;
@@ -524,6 +525,8 @@ pub struct ExportDocxInputDto {
     pub author: Option<String>,
     #[serde(default)]
     pub subtitle: Option<String>,
+    #[serde(default)]
+    pub volume_titles: HashMap<String, String>,
     #[serde(default = "default_true")]
     pub include_chapter_titles: bool,
     #[serde(default = "default_heading_offset")]

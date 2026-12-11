@@ -94,6 +94,9 @@ const SUMMARY_COLUMNS: &str = "SELECT id, work_id, folder_id, title,
 /// 章节与大纲是两套独立内容：角色绑定只影响大纲分类，不改变章节归属。
 const CHAPTER_ONLY: &str = " outline_kind IS NULL";
 
+/// SQLite 单条语句的参数上限约 999，批量读取按 500 个 ID 分批。
+const GET_MANY_CHUNK: usize = 500;
+
 #[derive(sqlx::FromRow)]
 struct DocumentTreeRow {
     id: String,
@@ -306,6 +309,29 @@ impl<'a> DocumentRepository<'a> {
             .await?;
 
         Ok(row.map(Document::from))
+    }
+
+    /// 按传入顺序批量读取文档；缺失或已删除的位置返回 `None`。
+    /// 用于导出等需要一次取回大量章节、又必须保持顺序的场景。
+    pub async fn get_many(&self, ids: &[String]) -> Result<Vec<Option<Document>>, AppError> {
+        let mut documents = HashMap::with_capacity(ids.len());
+
+        for chunk in ids.chunks(GET_MANY_CHUNK) {
+            let placeholders = vec!["?"; chunk.len()].join(", ");
+            let sql =
+                format!("{SELECT_COLUMNS} WHERE id IN ({placeholders}) AND deleted_at IS NULL");
+            let mut query = sqlx::query_as::<_, DocumentRow>(&sql);
+
+            for id in chunk {
+                query = query.bind(id.as_str());
+            }
+
+            for row in query.fetch_all(self.pool).await? {
+                documents.insert(row.id.clone(), Document::from(row));
+            }
+        }
+
+        Ok(ids.iter().map(|id| documents.remove(id)).collect())
     }
 
     pub async fn get_summary(&self, id: &str) -> Result<Option<DocumentSummary>, AppError> {
