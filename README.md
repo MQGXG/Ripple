@@ -18,7 +18,7 @@
 | 阅读记录 | 阅读进度、最近阅读、书签 |
 | 标注 | 高亮、批注、摘录 |
 | 写作 | 富文本编辑、新建文档、自动保存、文档版本基础能力 |
-| 知识整理 | 笔记、知识卡片、标签、引用 |
+| 知识整理 | 笔记、摘录、标签与引用；知识卡片与通用关系表为预留，尚未实现 |
 | 搜索 | 书籍、文档、笔记、摘录的统一搜索 |
 | 数据管理 | 本地 SQLite、附件托管、备份与恢复 |
 | 设置 | 阅读与编辑偏好、存储位置、基础应用设置 |
@@ -167,7 +167,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ### 当前进度
 
-当前已完成 M0.1–M0.4 工程骨架、M2 导入阅读与 M3 标注 / 知识整理；M4 写作系统实现中（基础链路已接入，正式冒烟待做），M5 全局搜索 / 备份尚未开始；阅读器收尾重构已提交。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
+当前已完成 M0–M3 主体；M4 写作主链路（作品、章节、版本、图片、回收站、备忘录、角色、伏笔与分类大纲）已实现，W3 树形大纲 / 脑图、W4 剧本与 W5 增强包未开始；M5 的全局搜索与备份恢复已实现，加密 / 增量备份、单章快照恢复 UI 与 Windows 安装包待完成；系统级手动冒烟与 E2E 尚未完成。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
 
 ## 许可证
 

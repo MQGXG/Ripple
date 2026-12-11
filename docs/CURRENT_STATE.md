@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
-> 更新时间：2026-12-10
-> 基线提交：`8ab5ba9`
+> 更新时间：2026-12-11
+> 基线提交：`dc29ce1`
 > 当前阶段：Windows V1；M3 与 M4 主链路（W1–W2c-1、W1-D 备忘录、W1-E 角色、W1-F 伏笔、W3 分类大纲第一期）已完成，M5 搜索与备份恢复已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包，以及 M5 的加密 / 增量备份、单章快照恢复 UI 与 Windows 安装包
-> 工作区状态：W1-F 伏笔切片已实现（`0026_writer_foreshadows.sql`、伏笔 commands、侧栏面板、正文右键菜单与统一回收站第四分区），尚未提交；W1-D 备忘录（`0017`–`0018`）、W1-E 角色切片（`0019`–`0024`）、ADR 0009 与 W3 分类大纲（`0025`）均已提交，系统手动冒烟仍未完成
+> 工作区状态：W1-F 伏笔切片已实现并提交（`dc29ce1`，含 `0026_writer_foreshadows.sql`、伏笔 commands、侧栏面板、正文右键菜单与统一回收站第四分区）；W1-D 备忘录（`0017`–`0018`）、W1-E 角色切片（`0019`–`0024`）、ADR 0009 与 W3 分类大纲（`0025`）均已提交，工作区干净，系统手动冒烟仍未完成
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -41,7 +41,7 @@
 - `attachments`：通用附件仅建表，暂无读写代码。
 - `search_history`：表已建，全局搜索已实现但暂不写入搜索历史。
 - `backup_records`：表已建，备份恢复已实现但暂不写入备份记录。
-- `tags` 目前随摘录 / 笔记写入，没有独立的标签 CRUD。
+- `tags` 目前随摘录 / 笔记 / 角色写入，只有 `tags_list` 使用统计，没有独立的标签 CRUD。
 
 ## 4. 已知技术债
 
@@ -49,7 +49,8 @@
 - `docs/validation/reader-refactor/smoke.md` 中大量手动冒烟项仍为“未测”。
 - 平台适配已集中到 `src/platform/`，页面不再直接调用 `invokeCommand`；`check:layers` 无提示。
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
-- `ReaderPage.vue` 当前 **1400 行**，低于 1500 行阈值，仍有约 100 行缓冲；`check:structure` 无提示。后续若继续加阅读器功能，建议先抽出 locator 桥接。
+- `ReaderPage.vue` 当前 **1400 行**、`WriterPage.vue` 当前 **1303 行**，均低于 1500 行阈值；`check:structure` 无 Vue 提示。后续若继续加阅读器或写作功能，建议先抽出 locator 桥接或页面编排 composable。
+- `application/characters.rs` 当前 **818 行**，超过 Rust 800 行阈值，是 `check:structure` 唯一提示；后续扩展角色能力前建议按分组 / 档案 / 出场 / 关系拆分。
 - 写作目录已按 `documents.sort_order` 稳定排序，并支持侧栏拖拽重排（`documents_reorder`）；作品导出复用同一顺序。排序字段由 `0014_document_sort_order.sql` 增加并回填。
 - 活动章节目录已改用 `documents_tree` 轻量接口，侧栏虚拟滚动 + 本地搜索，单作品上限 10000 章；统一回收站浮层通过 `documents_list` 按章节 / 大纲分别请求，每类单次最多 500 条。
 - 版本历史已支持全文预览、与当前正文的行级对比与安全恢复；恢复前会自动保存当前正文快照。仍缺版本全文搜索与容量超限的自动清理。
@@ -73,6 +74,8 @@
 - `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：0 个错误，1 个提示（`application/characters.rs` 818 行）。
 - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
 - 构建告警：`ReaderPage`、`documentMarkdown`、`pdf.worker` 产物超过 500 kB，仅告警，不阻塞构建。
+
+2026-12-11 文档同步复核（基线 `dc29ce1`）：全量门禁重跑通过——前端 110 个测试文件 / 604 个用例通过，Rust 256 个测试通过；`pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm check:theme`、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过；`pnpm check:structure` 为 0 个错误、1 个提示（`application/characters.rs` 818 行）。
 
 2026-12-10 W1-F 伏笔验证：新增 `0026_writer_foreshadows.sql`、`ForeshadowRepository` / `ForeshadowService`、`foreshadows_*` commands / DTO，前端新增 `foreshadows` service、`useWriterForeshadows`、`WriterForeshadowPanel` / `WriterForeshadowDialog` 与 `useWriterEditorMenu` / `useWriterForeshadowMenu`；写作页侧栏「伏笔」页签、状态筛选、埋下 / 回收位置锚点与正文右键菜单（剪切 / 复制 / 粘贴 / 全选 / 伏笔）已接通，统一回收站增加「伏笔」第四分区。为控制页面长度，抽离 `WriterEditorEmptyState` / `WriterEditorContextMenu`，`WriterPage` 降至 1485 行，`check:structure` 只剩既有的 `application/characters.rs` 提示。Rust 新增 2 个伏笔 service 用例；前端新增 `writer-foreshadow-panel`（8 个）、`writer-editor-menu`（3 个）与回收站伏笔分区、侧栏伏笔页签用例。全量验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（110 文件 / 604 用例）、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（256 用例）。
 
@@ -162,6 +165,7 @@
 
 ## 6. 文档漂移提醒
 
+- 2026-12-11 已校正：基线提交更新为 `dc29ce1`，工作区标注为干净，W1-F 伏笔标注为已提交；同步 `README.md` 的 V1 范围与「当前进度」、`ROADMAP.md` 的 M4 基线与 W1-F 阶段行、`ACCEPTANCE.md` 的验收状态日期、`IPC_API.md` 的 `tags_list` 实体类型（补充 `character`）。`THIRD_PARTY_NOTICES.md` 仍是占位模板，发布前需用 `license-checker` / `cargo-about` 生成真实清单。
 - 2026-12-10 已校正：基线提交更新为 `8ab5ba9`，工作区标注为干净；W1-D / W1-E / W3 分类大纲均已提交，M4 状态改为待真机冒烟；角色条目统一按 ROADMAP 的 W1-E 编号表述。`ROADMAP.md` 同步更新基线与 migration 范围，`ACCEPTANCE.md` 补充复选框语义与当前验收状态。
 - 此前已修正：基线提交、工作区状态、M4 / W1 状态、写作技术债、定向测试结果；并同步 `WRITER.md`、`FRONTEND.md`、`ROADMAP.md`、`ADR/0008-writer-works-and-memos.md` 与 `DATABASE.md` 的写作现状。
 - 2026-12-09 已校正：基线提交 `8a68d1a`、M4 W2 与 M5 状态、`search_history` / `backup_records` 表述；并同步 `ARCHITECTURE.md`、`FRONTEND.md`、`BACKUP.md`、`DATABASE.md`、`IPC_API.md` 与 `ROADMAP.md` 的搜索 / 备份现状。
