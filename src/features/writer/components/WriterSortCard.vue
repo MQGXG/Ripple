@@ -11,35 +11,44 @@ const props = defineProps<{
   hidden?: boolean
 }>()
 
-const coverUrl = computed(() =>
-  props.coverPath ? libraryAssetUrl(props.coverPath) : null,
-)
+const coverUrl = computed(() => (props.coverPath ? libraryAssetUrl(props.coverPath) : null))
+const clothIndex = computed(() => {
+  const hash = Array.from(props.title).reduce(
+    (total, character) => total + character.charCodeAt(0),
+    0,
+  )
+  return hash % 4
+})
+const vertical = computed(() => /[\u3400-\u9fff]/.test(props.title))
+const initial = computed(() => Array.from(props.title.trim())[0]?.toUpperCase() ?? '?')
+const shortTitle = computed(() => {
+  const characters = Array.from(props.title)
+  return characters.length > 8 ? `${characters.slice(0, 7).join('')}…` : characters.join('')
+})
 </script>
 
 <template>
   <article class="select-none">
-    <div class="relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface">
-      <img
-        v-if="coverUrl"
-        :src="coverUrl"
-        alt=""
-        class="h-full w-full object-cover"
-        draggable="false"
-      />
-      <span
-        v-else
-        class="writer-work-cover flex h-full flex-col justify-between bg-surface-muted p-3"
-      >
-        <span class="text-[9px] tracking-[0.28em] text-ink/30">
-          {{ kind === 'group' ? 'GROUP' : 'RIPPLE' }}
-        </span>
-        <span class="flex flex-1 items-center justify-center">
-          <span class="writer-work-cover-title">{{ title }}</span>
-        </span>
-        <span class="truncate text-right text-[10px] text-ink/40">
-          {{ kind === 'group' ? '分组' : author || '未署名' }}
-        </span>
-      </span>
+    <div class="book" :data-tone="clothIndex">
+      <div class="book__body">
+        <div class="book__spine">
+          <span class="book__spine-label">{{ kind === 'group' ? 'GROUP' : 'RIPPLE' }}</span>
+        </div>
+
+        <div class="book__face" :class="{ 'book__face--printed': !coverUrl }">
+          <img v-if="coverUrl" :src="coverUrl" alt="" class="book__face-image" draggable="false" />
+          <template v-else>
+            <span class="book__ticket">
+              <span class="book__title" :class="{ 'book__title--latin': !vertical }">
+                {{ vertical ? shortTitle : initial }}
+              </span>
+            </span>
+            <span class="book__byline">{{ kind === 'group' ? '分组' : author || '未署名' }}</span>
+          </template>
+        </div>
+
+        <div class="book__pages"></div>
+      </div>
 
       <span
         v-if="hidden"

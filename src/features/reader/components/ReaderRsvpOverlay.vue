@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import ReaderRsvpIcon from '@/features/reader/components/ReaderRsvpIcon.vue'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 import { rsvpLimits, type RsvpWord } from '@/features/reader/services/rsvp'
 import { readerPreferenceLimits } from '@/features/reader/services/readerPreferences'
 
@@ -163,6 +163,18 @@ function closeMenus(): void {
   showChapterMenu.value = false
 }
 
+function toggleChapterMenu(): void {
+  const open = !showChapterMenu.value
+  closeMenus()
+  showChapterMenu.value = open
+}
+
+function toggleWpmMenu(): void {
+  const open = !showWpmMenu.value
+  closeMenus()
+  showWpmMenu.value = open
+}
+
 function onProgressPointerDown(event: PointerEvent): void {
   const bar = progressBar.value
 
@@ -240,7 +252,7 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
 
-  if (event.key === ',' ) {
+  if (event.key === ',') {
     stopEvent(event)
     seek(props.index - 1)
     return
@@ -345,7 +357,7 @@ onBeforeUnmount(() => {
         aria-label="退出快读"
         @click="emit('close')"
       >
-        <ReaderRsvpIcon name="close" class="h-5 w-5" />
+        <ReaderIcon name="close" class="h-5 w-5" />
       </button>
 
       <div class="relative min-w-0 flex-1">
@@ -356,10 +368,10 @@ onBeforeUnmount(() => {
           class="flex w-full items-center gap-1.5 rounded-full border border-line bg-surface-muted/60 px-3 py-1.5 text-sm transition hover:bg-surface-muted"
           aria-haspopup="listbox"
           :aria-expanded="showChapterMenu"
-          @click="showChapterMenu = !showChapterMenu; showWpmMenu = false"
+          @click="toggleChapterMenu"
         >
           <span class="min-w-0 flex-1 truncate text-left">{{ label }}</span>
-          <ReaderRsvpIcon name="chevron-down" class="h-3.5 w-3.5 text-ink/40" />
+          <ReaderIcon name="chevron-down" class="h-3.5 w-3.5 text-ink/40" />
         </button>
         <div
           v-else
@@ -401,11 +413,11 @@ onBeforeUnmount(() => {
           aria-label="选择阅读速度"
           aria-haspopup="listbox"
           :aria-expanded="showWpmMenu"
-          @click="showWpmMenu = !showWpmMenu; showChapterMenu = false"
+          @click="toggleWpmMenu"
         >
           <span class="font-semibold">{{ wpm }}</span>
           <span class="text-xs text-ink/40">WPM</span>
-          <ReaderRsvpIcon name="chevron-down" class="h-3 w-3 text-ink/40" />
+          <ReaderIcon name="chevron-down" class="h-3 w-3 text-ink/40" />
         </button>
 
         <div
@@ -421,7 +433,7 @@ onBeforeUnmount(() => {
               aria-label="减速"
               @click="adjustWpm(-rsvpLimits.step)"
             >
-              <ReaderRsvpIcon name="minus" class="h-4 w-4" />
+              <ReaderIcon name="minus" class="h-4 w-4" />
             </button>
             <span class="text-sm font-semibold tabular-nums">{{ wpm }} WPM</span>
             <button
@@ -430,7 +442,7 @@ onBeforeUnmount(() => {
               aria-label="加速"
               @click="adjustWpm(rsvpLimits.step)"
             >
-              <ReaderRsvpIcon name="plus" class="h-4 w-4" />
+              <ReaderIcon name="plus" class="h-4 w-4" />
             </button>
           </div>
 
@@ -476,9 +488,9 @@ onBeforeUnmount(() => {
         :aria-label="contextOpen ? '收起上下文' : '展开上下文'"
         @click="toggleContext"
       >
-        <ReaderRsvpIcon name="list" class="h-4 w-4" />
+        <ReaderIcon name="list" class="h-4 w-4" />
         <span class="flex-1 text-left">上下文</span>
-        <ReaderRsvpIcon
+        <ReaderIcon
           name="chevron-down"
           class="h-3.5 w-3.5 transition-transform duration-200"
           :class="contextOpen ? 'rotate-180' : ''"
@@ -509,12 +521,7 @@ onBeforeUnmount(() => {
         <div class="w-px flex-1 bg-ink/15" aria-hidden="true"></div>
 
         <div class="flex w-full flex-col items-center justify-center py-4">
-          <div
-            v-if="loading"
-            class="animate-pulse text-4xl font-semibold text-ink/35"
-          >
-            加载中…
-          </div>
+          <div v-if="loading" class="animate-pulse text-4xl font-semibold text-ink/35">加载中…</div>
           <div
             v-else
             data-rsvp-word-display
@@ -526,11 +533,7 @@ onBeforeUnmount(() => {
               :style="{ right: `calc(50% + ${wordSideOffset})` }"
               v-text="parts.before"
             ></span>
-            <span
-              data-rsvp-pivot
-              class="relative z-10 text-accent"
-              v-text="parts.pivot"
-            ></span>
+            <span data-rsvp-pivot class="relative z-10 text-accent" v-text="parts.pivot"></span>
             <span
               class="absolute max-w-[calc(50%-1.5rem)] overflow-hidden text-ellipsis text-left text-ink/55"
               :style="{ left: `calc(50% + ${wordSideOffset})` }"
@@ -597,7 +600,7 @@ onBeforeUnmount(() => {
             @click="seek(index - 15)"
           >
             <span class="text-xs font-semibold">15</span>
-            <ReaderRsvpIcon name="skip-back" class="h-5 w-5" />
+            <ReaderIcon name="skip-back" class="h-5 w-5" />
           </button>
 
           <button
@@ -607,7 +610,7 @@ onBeforeUnmount(() => {
             title="减速（↑/↓）"
             @click="adjustWpm(-rsvpLimits.step)"
           >
-            <ReaderRsvpIcon name="minus" class="h-4 w-4" />
+            <ReaderIcon name="minus" class="h-4 w-4" />
           </button>
 
           <button
@@ -617,7 +620,7 @@ onBeforeUnmount(() => {
             title="上一个词（←）"
             @click="seek(index - 1)"
           >
-            <ReaderRsvpIcon name="chevron-left" class="h-4 w-4" />
+            <ReaderIcon name="chevron-left" class="h-4 w-4" />
           </button>
 
           <button
@@ -627,8 +630,8 @@ onBeforeUnmount(() => {
             :title="paused ? '继续（空格）' : '暂停（空格）'"
             @click="emit('toggle')"
           >
-            <ReaderRsvpIcon v-if="paused" name="play" class="h-7 w-7" />
-            <ReaderRsvpIcon v-else name="pause" class="h-7 w-7" />
+            <ReaderIcon v-if="paused" name="play" class="h-7 w-7" />
+            <ReaderIcon v-else name="pause" class="h-7 w-7" />
           </button>
 
           <button
@@ -638,7 +641,7 @@ onBeforeUnmount(() => {
             title="下一个词（→）"
             @click="seek(index + 1)"
           >
-            <ReaderRsvpIcon name="chevron-right" class="h-4 w-4" />
+            <ReaderIcon name="chevron-right" class="h-4 w-4" />
           </button>
 
           <button
@@ -648,7 +651,7 @@ onBeforeUnmount(() => {
             title="加速（↑/↓）"
             @click="adjustWpm(rsvpLimits.step)"
           >
-            <ReaderRsvpIcon name="plus" class="h-4 w-4" />
+            <ReaderIcon name="plus" class="h-4 w-4" />
           </button>
 
           <button
@@ -658,7 +661,7 @@ onBeforeUnmount(() => {
             title="前进 15 词（Shift+→）"
             @click="seek(index + 15)"
           >
-            <ReaderRsvpIcon name="skip-forward" class="h-5 w-5" />
+            <ReaderIcon name="skip-forward" class="h-5 w-5" />
             <span class="text-xs font-semibold">15</span>
           </button>
 
@@ -670,7 +673,7 @@ onBeforeUnmount(() => {
             :aria-expanded="showSettings"
             @click="showSettings = !showSettings"
           >
-            <ReaderRsvpIcon name="settings" class="h-4 w-4" />
+            <ReaderIcon name="settings" class="h-4 w-4" />
           </button>
         </div>
 
@@ -687,9 +690,11 @@ onBeforeUnmount(() => {
               :disabled="fontSize <= readerPreferenceLimits.rsvpFontSize.min"
               @click="changeFontSize(-0.25)"
             >
-              <ReaderRsvpIcon name="minus" class="h-3 w-3" />
+              <ReaderIcon name="minus" class="h-3 w-3" />
             </button>
-            <span class="min-w-8 text-center tabular-nums text-ink/70">{{ fontSize.toFixed(2) }}</span>
+            <span class="min-w-8 text-center tabular-nums text-ink/70">{{
+              fontSize.toFixed(2)
+            }}</span>
             <button
               type="button"
               class="flex h-6 w-6 items-center justify-center rounded-full text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:opacity-30"
@@ -697,7 +702,7 @@ onBeforeUnmount(() => {
               :disabled="fontSize >= readerPreferenceLimits.rsvpFontSize.max"
               @click="changeFontSize(0.25)"
             >
-              <ReaderRsvpIcon name="plus" class="h-3 w-3" />
+              <ReaderIcon name="plus" class="h-3 w-3" />
             </button>
           </label>
 
@@ -708,10 +713,7 @@ onBeforeUnmount(() => {
               class="rounded-md border border-line bg-canvas px-1.5 py-1 text-xs text-ink/70"
               aria-label="标点停顿"
               @change="
-                emit(
-                  'set-punctuation-pause',
-                  Number(($event.target as HTMLSelectElement).value),
-                )
+                emit('set-punctuation-pause', Number(($event.target as HTMLSelectElement).value))
               "
             >
               <option v-for="pause in PUNCTUATION_OPTIONS" :key="pause" :value="pause">

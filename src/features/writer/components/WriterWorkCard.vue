@@ -72,12 +72,8 @@ function formatCount(value: number): string {
 <template>
   <article class="relative" @contextmenu.prevent="openMenuAt">
     <div
-      class="group relative aspect-[3/4] overflow-hidden rounded-md border bg-surface transition"
-      :class="
-        selected && selectMode
-          ? 'border-accent ring-2 ring-accent/30'
-          : 'border-line'
-      "
+      class="group relative aspect-[3/4] transition"
+      :class="selected && selectMode ? 'outline outline-2 outline-offset-4 outline-accent' : ''"
     >
       <button
         type="button"
@@ -85,21 +81,21 @@ function formatCount(value: number): string {
         :title="work.title"
         @click="activate"
       >
-        <WriterWorkCover
-          :title="work.title"
-          :author="work.author"
-          :cover-path="work.coverPath"
-        />
+        <WriterWorkCover :title="work.title" :author="work.author" :cover-path="work.coverPath" />
         <span
-          class="pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset ring-transparent transition group-hover:ring-accent/40"
+          class="pointer-events-none absolute inset-0 rounded-[3px] ring-1 ring-inset ring-transparent transition group-hover:ring-accent/40"
         />
       </button>
 
       <div
         class="pointer-events-none absolute inset-0 z-10 flex flex-col justify-center gap-1.5 bg-canvas/90 p-4 text-[11px] leading-relaxed text-ink/75 opacity-0 backdrop-blur-[1px] transition group-hover:opacity-100 group-focus-within:opacity-100"
       >
-        <p>卷：<strong class="font-medium text-ink">{{ work.volumeCount }}</strong> 卷</p>
-        <p>章：<strong class="font-medium text-ink">{{ work.chapterCount }}</strong> 章</p>
+        <p>
+          卷：<strong class="font-medium text-ink">{{ work.volumeCount }}</strong> 卷
+        </p>
+        <p>
+          章：<strong class="font-medium text-ink">{{ work.chapterCount }}</strong> 章
+        </p>
         <p>
           总字数：<strong class="font-medium text-ink">{{ formatCount(work.wordCount) }}</strong>
         </p>

@@ -26,14 +26,14 @@ const model = defineModel<string>({ required: true })
       v-model="model"
       :rows="rows"
       :placeholder="placeholder"
-      class="mt-1 w-full rounded border border-line bg-surface/70 px-3 py-2 outline-none focus:border-accent"
+      class="ui-field mt-1 w-full border border-line bg-surface/70 px-3 py-2 outline-none"
     ></textarea>
     <input
       v-else
       v-model="model"
       :type="type"
       :placeholder="placeholder"
-      class="mt-1 w-full rounded border border-line bg-surface/70 px-3 py-2 outline-none focus:border-accent"
+      class="ui-field mt-1 w-full border border-line bg-surface/70 px-3 py-2 outline-none"
     />
   </label>
 </template>

@@ -28,8 +28,9 @@ describe('ReaderHeader', () => {
     const buttons = wrapper.findAll('button')
 
     expect(wrapper.text()).toContain('观澜')
-    expect(wrapper.text()).toContain('侧栏')
-    expect(wrapper.text()).toContain('固定')
+    expect(wrapper.find('button[aria-label="侧栏"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="固定工具栏"]').exists()).toBe(true)
+    expect(wrapper.findAll('button[title]')).toHaveLength(buttons.length)
 
     for (const button of buttons) {
       await button.trigger('click')
@@ -44,10 +45,9 @@ describe('ReaderHeader', () => {
 
   it('shows the dock action in detached windows', () => {
     const wrapper = mountHeader({ detached: true })
-    const text = wrapper.text()
 
-    expect(text).toContain('收回主窗')
-    expect(text).not.toContain('← 书库')
+    expect(wrapper.find('button[aria-label="收回主窗"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="返回书库"]').exists()).toBe(false)
   })
 
   it('renders the compact companion header', async () => {
@@ -68,5 +68,12 @@ describe('ReaderHeader', () => {
     const colored = wrapper.find('button[aria-label="内容上色"]')
 
     expect(colored.attributes('aria-pressed')).toBe('true')
+  })
+
+  it('exposes pinned chrome as a pressed toggle', () => {
+    const wrapper = mountHeader({ chromePinned: true })
+    const pin = wrapper.find('button[aria-label="取消固定工具栏"]')
+
+    expect(pin.attributes('aria-pressed')).toBe('true')
   })
 })

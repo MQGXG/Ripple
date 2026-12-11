@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
 import { buttonVariants } from '@/components/ui/buttonStyles'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 
 defineProps<{
   companion: boolean
@@ -46,23 +47,91 @@ const emit = defineEmits<{
       <span class="min-w-0 flex-1 truncate text-xs font-medium">
         {{ title || '伴读' }}
       </span>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('settings')"> Aa </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('more')">更多</Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('dock')">收回</Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="阅读设置"
+        aria-label="阅读设置"
+        @click="emit('settings')"
+      >
+        Aa
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="更多"
+        aria-label="更多"
+        @click="emit('more')"
+      >
+        <ReaderIcon name="more" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="收回"
+        aria-label="收回"
+        @click="emit('dock')"
+      >
+        <ReaderIcon name="dock" />
+      </Button>
     </template>
     <template v-else>
-      <RouterLink v-if="!detached" to="/library" :class="buttonVariants('ghost', 'xs')">
-        ← 书库
+      <RouterLink
+        v-if="!detached"
+        to="/library"
+        :class="buttonVariants('ghost', 'xs')"
+        title="返回书库"
+        aria-label="返回书库"
+      >
+        <ReaderIcon name="arrow-left" />
       </RouterLink>
-      <Button v-else variant="ghost" size="xs" :disabled="loading" @click="emit('dock')">
-        收回主窗
+      <Button
+        v-else
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="收回主窗"
+        aria-label="收回主窗"
+        @click="emit('dock')"
+      >
+        <ReaderIcon name="dock" />
       </Button>
       <span class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ title || '阅读' }}
       </span>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('sidebar')"> 侧栏 </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('search')"> 搜索 </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('settings')"> Aa </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="侧栏"
+        aria-label="侧栏"
+        @click="emit('sidebar')"
+      >
+        <ReaderIcon name="sidebar" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="搜索本书"
+        aria-label="搜索本书"
+        @click="emit('search')"
+      >
+        <ReaderIcon name="search" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="阅读设置"
+        aria-label="阅读设置"
+        @click="emit('settings')"
+      >
+        Aa
+      </Button>
       <Button
         variant="ghost"
         size="xs"
@@ -73,17 +142,28 @@ const emit = defineEmits<{
         :aria-pressed="contentColorEnabled"
         @click="emit('coloring')"
       >
-        上色
+        <ReaderIcon name="palette" />
       </Button>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('more')"> 更多 </Button>
       <Button
         variant="ghost"
         size="xs"
         :disabled="loading"
+        title="更多"
+        aria-label="更多"
+        @click="emit('more')"
+      >
+        <ReaderIcon name="more" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        :title="chromePinned ? '取消固定工具栏' : '固定工具栏'"
         :aria-label="chromePinned ? '取消固定工具栏' : '固定工具栏'"
+        :aria-pressed="chromePinned"
         @click="emit('pin')"
       >
-        {{ chromePinned ? '已固定' : '固定' }}
+        <ReaderIcon name="pin" />
       </Button>
     </template>
   </header>

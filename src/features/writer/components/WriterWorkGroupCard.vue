@@ -42,7 +42,9 @@ function onMenuSelect(id: string) {
 
 <template>
   <article class="relative" @contextmenu.prevent="openMenuAt">
-    <div class="group relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface">
+    <div
+      class="group relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface"
+    >
       <button
         type="button"
         class="absolute inset-0 flex h-full w-full flex-col justify-between bg-surface-muted p-3 text-left"
@@ -51,7 +53,12 @@ function onMenuSelect(id: string) {
       >
         <span class="text-[9px] tracking-[0.32em] text-ink/30">GROUP</span>
         <span class="flex flex-1 items-center justify-center">
-          <span class="writer-work-cover-title">{{ group.name }}</span>
+          <span
+            class="font-display max-h-full overflow-hidden text-[1.4rem] leading-tight tracking-[0.18em] text-ink"
+            style="writing-mode: vertical-rl"
+          >
+            {{ group.name }}
+          </span>
         </span>
         <span class="text-right text-[10px] text-ink/40">{{ count }} 部作品</span>
         <span

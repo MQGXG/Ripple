@@ -33,18 +33,193 @@ body,
 
 body {
   margin: 0;
-  font-family:
-    'Segoe UI',
-    'Microsoft YaHei',
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
 
 #app {
   isolation: isolate;
+}
+
+/* ---------- 交互与排版基础 ---------- */
+::selection {
+  background: var(--ripple-selection);
+}
+
+/* 展示字体只用于标题与品牌，不进入正文编辑区 */
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* 统计数字对齐，避免位数变化时跳动 */
+.ui-numeric {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* 规范 6：所有可交互元素的焦点态必须可见 */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ripple-accent);
+  outline-offset: 2px;
+}
+
+/* 输入框使用自己的焦点环，避免与全局 outline 叠加 */
+.ui-field:focus-visible {
+  outline: none;
+}
+
+.ui-field {
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.ui-field:focus {
+  border-color: var(--ripple-accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.ui-field::placeholder {
+  color: color-mix(in srgb, var(--ripple-text) 36%, transparent);
+}
+
+/* 卡片表面：圆角与阴影取自 token，皮肤模式下保留 bg-surface/60 的透纹效果 */
+.ui-surface {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-surface-interactive {
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out);
+}
+
+.ui-surface-interactive:hover {
+  border-color: color-mix(in srgb, var(--ripple-accent) 40%, var(--ripple-border));
+  box-shadow: var(--shadow-md);
+}
+
+/* 主按钮的悬浮层次，由 token 控制而非写死色值 */
+.ui-btn-primary {
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+.ui-btn-primary:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* 封面链接：悬浮时浮现轮廓与投影，不用 transform，避免影响内部 fixed 浮层 */
+.ui-cover-link {
+  border-radius: var(--radius-md);
+  outline: 1px solid transparent;
+  outline-offset: 3px;
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    outline-color var(--duration-base) var(--ease-out);
+}
+
+.ui-cover-link:hover {
+  box-shadow: var(--shadow-md);
+  outline-color: color-mix(in srgb, var(--ripple-accent) 38%, transparent);
+}
+
+/* 导航当前项：用一条细指示条表达位置，不只靠背景色 */
+.nav-link {
+  position: relative;
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.nav-link.is-current::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--ripple-accent);
+  transform: translateY(-50%);
+}
+
+/* 弹窗与浮层：淡入 + 轻微缩放 */
+@keyframes ripple-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ui-dialog-enter {
+  animation: ripple-dialog-in var(--duration-base) var(--ease-out-expo) both;
+}
+
+/* 页面切换：只做短暂淡入，不改动 DOM 与组件生命周期。
+   不使用 transform，避免给阅读器/写作页的 fixed 浮层创建新的包含块。 */
+@keyframes ripple-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-main > :first-child {
+    animation: ripple-page-in var(--duration-slow) var(--ease-out) both;
+  }
+}
+
+/* 细滚动条：跟随语义 token，皮肤与深浅模式自动适配 */
+* {
+  scrollbar-color: color-mix(in srgb, var(--ripple-text) 22%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-full);
+  background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--ripple-text) 22%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ripple-text) 38%, transparent);
+}
+
+/* 尊重系统「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .pdf-page-shell {
@@ -159,33 +334,238 @@ body {
   color: color-mix(in srgb, var(--ripple-text) 28%, transparent);
 }
 
-/* 码字台卡片：没有封面时用竖排书名占位，避免空白卡片。 */
-.writer-work-cover {
-  background-image: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--ripple-muted) 70%, transparent),
-    transparent 70%
-  );
+/* ---------- 书籍封面：立体书册 ---------- */
+/* .book 是叶子容器，内部没有 fixed 浮层；容器查询与轻微位移都不会给外部浮层建立包含块。
+   书脊、封面、页口三段横向排布，不使用 3D transform，缩放与深浅模式都能保持形状。 */
+.book {
+  --book-cloth: var(--book-cloth-0);
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  container-type: inline-size;
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
-.writer-work-cover-title {
+.book[data-tone='1'] {
+  --book-cloth: var(--book-cloth-1);
+}
+.book[data-tone='2'] {
+  --book-cloth: var(--book-cloth-2);
+}
+.book[data-tone='3'] {
+  --book-cloth: var(--book-cloth-3);
+}
+
+.book__body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 1px 3px 3px 1px;
+  background: var(--book-face);
+  box-shadow: var(--book-shadow);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+/* 书脊：布面圆弧受光，上下两道环带 */
+.book__spine {
+  position: relative;
+  flex: 0 0 9%;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--book-cloth) 68%, var(--ripple-ink)) 0%,
+    var(--book-cloth) 36%,
+    color-mix(in srgb, var(--book-cloth) 76%, var(--book-page)) 58%,
+    var(--book-cloth) 82%,
+    color-mix(in srgb, var(--book-cloth) 66%, var(--ripple-ink)) 100%
+  );
+  box-shadow:
+    inset -1px 0 0 var(--book-edge),
+    inset 1px 0 0 color-mix(in srgb, var(--book-page) 30%, transparent);
+}
+
+.book__spine::before,
+.book__spine::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--book-gild);
+}
+
+.book__spine::before {
+  top: 9%;
+}
+
+.book__spine::after {
+  bottom: 9%;
+}
+
+.book__spine-label {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  color: color-mix(in srgb, var(--book-page) 88%, transparent);
+  font-size: clamp(5px, 4.6cqw, 10px);
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+  transform: translateX(-50%);
+}
+
+/* 封面：斜向纸面光影、护封反光与内框 */
+.book__face {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    148deg,
+    var(--book-face-hi) 0%,
+    var(--book-face) 46%,
+    var(--book-face-lo) 100%
+  );
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--book-page) 45%, transparent);
+}
+
+.book__face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--book-page) 42%, transparent),
+    transparent 46%
+  );
+  pointer-events: none;
+}
+
+/* 内框只用于占位封面，不压在用户导入的真实封面上 */
+.book__face--printed::after {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border: 1px solid var(--book-rule);
+  pointer-events: none;
+}
+
+.book__face-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 题签：中式书封的竖排题名条 */
+.book__ticket {
+  position: absolute;
+  top: 11%;
+  left: 16%;
+  display: flex;
+  width: 30%;
+  max-height: 74%;
+  justify-content: center;
+  padding: 5% 0;
+  border: 1px solid var(--book-rule);
+  border-radius: 1px;
+  background: var(--book-ticket);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ripple-ink) 12%, transparent);
+}
+
+.book__title {
   max-height: 100%;
   overflow: hidden;
-  color: var(--ripple-text);
-  font-family: 'Songti SC', 'SimSun', 'Source Han Serif SC', serif;
-  font-size: 1.4rem;
+  color: var(--book-ink);
+  font-family: var(--font-display);
+  font-size: clamp(7px, 9.2cqw, 17px);
   font-weight: 500;
-  letter-spacing: 0.18em;
-  line-height: 1.2;
-  text-orientation: mixed;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  text-align: center;
   writing-mode: vertical-rl;
 }
 
-/* 首页等小尺寸封面：缩小字号与字距，保证短书名完整显示。 */
-.writer-work-cover-title--compact {
-  font-size: 0.8rem;
+.book__title--latin {
+  font-size: clamp(12px, 26cqw, 44px);
+  letter-spacing: 0;
+}
+
+.book__byline {
+  position: absolute;
+  right: 9%;
+  bottom: 9%;
+  max-width: 76%;
+  overflow: hidden;
+  color: var(--book-ink-soft);
+  font-size: clamp(5px, 5.2cqw, 10px);
   letter-spacing: 0.06em;
-  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 页口：细密页线，已读部分从底部着色，像书页的厚度 */
+.book__pages {
+  position: relative;
+  flex: 0 0 4.5%;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--book-page) 0 2px,
+    var(--book-page-line) 2px 3px
+  );
+  box-shadow: inset 1px 0 0 var(--book-edge);
+}
+
+.book__read {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-top: 1px solid var(--ripple-accent);
+  background: color-mix(in srgb, var(--ripple-accent) 46%, transparent);
+}
+
+/* 悬浮：像把书从架上轻轻抽出一点 */
+.ui-cover-link:hover .book {
+  transform: translateY(-3px);
+}
+
+.ui-cover-link:hover .book__body {
+  box-shadow: var(--book-shadow-hover);
+}
+
+/* 列表行等小尺寸：收敛细节，只保留书脊、题名与页口 */
+@container (max-width: 84px) {
+  .book__ticket {
+    top: 8%;
+    left: 14%;
+    width: 36%;
+    max-height: 80%;
+    padding: 3% 0;
+  }
+
+  .book__title {
+    font-size: 8px;
+    letter-spacing: 0.04em;
+  }
+
+  .book__title--latin {
+    font-size: 16px;
+  }
+
+  .book__spine::before,
+  .book__spine::after {
+    height: 1px;
+  }
+
+  .book__face--printed::after {
+    inset: 4%;
+  }
+
+  .book__byline {
+    display: none;
+  }
 }
 
 /* 写作编辑器正文。排版变量由 WriterEditor 内联注入，避免页面级写死字号。 */
@@ -247,24 +627,12 @@ body {
     currentColor 0 12px,
     transparent 12px 20px
   );
-  mask-image: repeating-linear-gradient(
-    to right,
-    currentColor 0 12px,
-    transparent 12px 20px
-  );
+  mask-image: repeating-linear-gradient(to right, currentColor 0 12px, transparent 12px 20px);
 }
 
 .writer-rule-short-dash .writer-prose::before {
-  -webkit-mask-image: repeating-linear-gradient(
-    to right,
-    currentColor 0 5px,
-    transparent 5px 9px
-  );
-  mask-image: repeating-linear-gradient(
-    to right,
-    currentColor 0 5px,
-    transparent 5px 9px
-  );
+  -webkit-mask-image: repeating-linear-gradient(to right, currentColor 0 5px, transparent 5px 9px);
+  mask-image: repeating-linear-gradient(to right, currentColor 0 5px, transparent 5px 9px);
 }
 
 /* 双线：在常规横线上方 4px 再叠一条细线。 */
@@ -282,9 +650,7 @@ body {
           var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) -
             var(--writer-rule-thickness, 1px) - 4px
         )
-        calc(
-          var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) - 4px
-        ),
+        calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) - 4px),
       transparent calc(var(--writer-grid-size, 34px) - var(--writer-rule-offset, 0px) - 4px)
         var(--writer-grid-size, 34px)
     ),

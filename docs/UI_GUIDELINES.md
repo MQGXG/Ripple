@@ -21,16 +21,18 @@
 
 ## 2. 整体布局
 
-1. **顶部工具栏**：品牌标识、全局搜索、当前工作区、窗口控制。
+1. **顶部标题栏**：自绘 32px 标题栏，左侧品牌、居中当前页面标题、右侧窗口控制；不设全局搜索入口与「当前工作区」字段。
 2. **左侧导航**：稳定的功能入口。
 3. **主内容区**：书库、阅读器、笔记或编辑器。
 4. **辅助面板**：目录、批注、笔记、属性，按需显示。
 
 主窗口标题栏由 `src/app/components/WindowTitleBar.vue` 自绘，高 32px：左侧品牌标识，右侧最小化 / 最大化 / 关闭。背景用 `bg-canvas`、边框用 `border-line`、悬停用 `bg-surface-muted`、关闭悬停用 `bg-danger`，不写死色值，自动跟随浅色 / 深色 / 皮肤。拖动区使用 `data-tauri-drag-region="deep"`，按钮等可交互元素自动排除；双击标题栏切换最大化。
 
-左侧导航：观澜（总览）/ 阅读（书库）/ 写作 / 任务 / 设置。最近阅读、高亮、摘录作为页内区域，不单独占一级入口。
+左侧导航展开态依次为观澜 / 阅读 / 写作，细分隔线后是搜索 / 统计 / 任务 / 设置，侧栏底部另有「知微 · 精读与笔记」文字链接。最近阅读、高亮、摘录作为页内区域，不单独占一级入口。
 
-底部：标签管理、搜索、设置、本地资料库状态。
+**侧栏不写功能分组标题**（「工作台」「工具」「管理」等后台式语汇）。分组只用间距与细分隔线表达；文案语域遵循 `BRAND.md` 第 5 节，用产品场景词，不用 SaaS 后台 / 效率工具的分类词。全大写、拉开字距、低对比度的 eyebrow 小标属于同一类后台语汇，不用于导航分组。
+
+底部：侧栏折叠 / 收起 / 隐藏控件，以及「知微 · 精读与笔记」文字链接。
 
 阅读器与编辑器沿用同一套全局导航，避免页面切换时产品体验断裂。
 
@@ -62,6 +64,8 @@
 - 保存状态：轻量提示，不使用大型成功弹窗。
 
 动效帮助用户理解状态，而不是持续吸引注意力。
+
+已落地实现：`tokens.css` 提供 `--duration-*` 与 `--ease-*`；共享组件统一引用，按钮具备悬停 / 按压 / 焦点 / 加载四态；弹窗可用 `.ui-dialog-enter`；页面切换由 `main > :first-child` 做纯 opacity 淡入（不用 `transform`，避免给阅读器与写作页的 `fixed` 浮层创建新的包含块）；`prefers-reduced-motion` 下统一关闭动效。
 
 ## 5. Design Token
 
@@ -146,7 +150,12 @@ document.documentElement.dataset.theme = 'dark'
 
 ### 5.5 圆角与阴影
 
-圆角与阴影目前仍使用 Tailwind 默认工具类，尚未 token 化。做完整皮肤系统时再补 `--radius-*` 与 `--shadow-*`。
+圆角与阴影已 token 化，定义在 `src/styles/tokens.css`，深色模式单独覆盖阴影值：
+
+- 圆角：`--radius-xs / sm / md / lg / xl / full`。
+- 阴影：`--shadow-sm / md / lg` 与 `--shadow-focus`；浅色由 `--ripple-ink` 混合派生，深色覆盖为纯黑混合。
+- 这些变量不映射为 Tailwind 工具类，组件只引用 `main.css` 的语义类：卡片 `.ui-surface`、输入框 `.ui-field`、主按钮 `.ui-btn-primary`、悬浮卡片 `.ui-surface-interactive`、封面链接 `.ui-cover-link`。
+- 皮肤只改背景，不改圆角与阴影；阴影随浅色 / 深色切换。
 
 ### 5.6 皮肤与背景
 
@@ -176,6 +185,7 @@ document.documentElement.dataset.theme = 'dark'
 - 浮层层级：正文 0，触发区 20，侧栏 20，顶栏/底栏 30，选区浮条 40；不要在每个组件里各自写更大的 `z-index`。
 - 阅读侧栏宽 320px，使用实色 `bg-canvas`，不要用半透明背景盖住正文；目录、书签、标注使用同一套页签、空状态和底部计数。
 - 选区浮条使用 `position: fixed` 和视口坐标，贴着选区显示；空间不足自动翻到下方。
+- 顶栏、底栏与选区浮条的操作按钮统一用 `ReaderIcon.vue` 线性图标，配 `title` 悬浮说明与 `aria-label` 无障碍名称；开关状态用 `aria-pressed` 表达，不靠颜色单独传达。`Aa` 作为通用排版符号保留。More 菜单、侧栏与设置面板的菜单项 / 表单操作保留文字，图标化会损失可读性。
 
 ### 5.9 写作页与编辑器表面（M4 已接入）
 
@@ -208,10 +218,20 @@ document.documentElement.dataset.theme = 'dark'
 - 码字台拖拽导入只接受 `.md` / `.markdown` / `.txt`；EPUB / PDF 仍提示去书库导入，不能伪装成已支持。
 - 码字台和章节页共用「观澜 / 无邪 / 知微 / 游艺」外壳，不新增独立导航体系。
 
+### 5.11 书籍封面
+
+- 书库封面 `BookCover.vue` 与码字台作品封面 `WriterWorkCover.vue` 共用 `main.css` 的 `.book` 语义类，不各自造一套封面样式。
+- 一本书由三段横向排布：`.book__spine`（布面书脊，圆弧受光与上下环带）、`.book__face`（封面纸面，斜向光影与内框）、`.book__pages`（页口，细密页线）。不使用 3D transform，缩放、深浅模式与皮肤下形状保持一致。
+- 书脊布色由书名散列到 `--book-cloth-0…3` 四套低饱和国风色（`data-tone`）；其余材质取 `tokens.css` 的 `--book-face* / --book-ticket / --book-page* / --book-ink* / --book-rule / --book-gild / --book-edge / --book-shadow*`，浅色与深色各一套，组件里不写裸色值。
+- 无封面时使用竖排宋体题签（`.book__ticket`）占位，中文书名最多 8 字并加省略号，非中文显示首字母；真实封面只铺在 `.book__face` 内，不覆盖书脊与页口，也不叠内框。
+- 格式角标放在书脊上，作者落款放在封面右下；阅读进度由页口从底部着色表达（`.book__read`），百分比仍在卡片下方文字显示，不把进度条浮在封面上。
+- `.book` 用 `container-type: inline-size` 让题签字号随封面宽度缩放；小于 84px 时由 `@container` 收敛细节。`.book` 是叶子容器，内部没有 `fixed` 浮层，悬浮位移与容器查询不会给阅读器 / 写作页浮层建立新的包含块。
+- 悬浮时书本轻微上浮并加深落地影，只用于解释可点击状态；`prefers-reduced-motion` 由全局规则降级。
+
 ## 6. 可访问性
 
 - 正文对比度不低于 4.5:1；大字号不低于 3:1。
-- 焦点态必须可见，使用 `--color-accent` 作为聚焦边框或焦点环。
+- 焦点态必须可见，使用 `--color-accent` 作为聚焦边框或焦点环。`main.css` 对 `button / a / input / textarea / select / [tabindex]` 统一提供 `:focus-visible` 轮廓；`.ui-field` 使用 `--shadow-focus` 焦点环并排除全局轮廓。
 - 不只用颜色传达状态，配合图标或文字。
 - 键盘可达：所有主要操作有快捷键或 Tab 路径。
 

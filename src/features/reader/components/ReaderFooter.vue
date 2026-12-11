@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Button from '@/components/ui/Button.vue'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 import { formatBytes } from '@/utils/format'
 
 defineProps<{
@@ -48,7 +49,16 @@ function updatePageInput(event: Event): void {
     @focusin="emit('reveal')"
   >
     <span class="flex min-w-0 items-center gap-2">
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('prev')">上一页</Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="上一页"
+        aria-label="上一页"
+        @click="emit('prev')"
+      >
+        <ReaderIcon name="chevron-left" />
+      </Button>
       <span v-if="mode === 'pdf'" class="flex items-center gap-1 tabular-nums">
         第
         <input
@@ -73,24 +83,35 @@ function updatePageInput(event: Event): void {
         <button
           type="button"
           class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          title="缩小 PDF"
           aria-label="缩小 PDF"
           @click="emit('zoomOut')"
         >
-          −
+          <ReaderIcon name="minus" class="h-3.5 w-3.5" />
         </button>
         <span class="w-10 text-center">{{ pdfZoomLabel }}</span>
         <button
           type="button"
           class="rounded px-1.5 text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          title="放大 PDF"
           aria-label="放大 PDF"
           @click="emit('zoomIn')"
         >
-          +
+          <ReaderIcon name="plus" class="h-3.5 w-3.5" />
         </button>
       </span>
       <span>{{ percentLabel }}</span>
       <span v-if="!companion">{{ modeLabel }}</span>
-      <Button variant="ghost" size="xs" :disabled="loading" @click="emit('next')">下一页</Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        :disabled="loading"
+        title="下一页"
+        aria-label="下一页"
+        @click="emit('next')"
+      >
+        <ReaderIcon name="chevron-right" />
+      </Button>
     </span>
   </footer>
 </template>

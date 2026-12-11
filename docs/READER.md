@@ -778,7 +778,7 @@ IPC：
 | --- | --- |
 | `src/features/reader/services/rsvp.ts` | 分词、ORP、WPM 时长、标点停顿 |
 | `src/features/reader/components/ReaderRsvpOverlay.vue` | 全屏快读浮层、上下文、进度与控制 |
-| `src/features/reader/components/ReaderRsvpIcon.vue` | 快读浮层线性图标 |
+| `src/features/reader/components/ReaderIcon.vue` | 阅读器顶栏 / 底栏 / 浮条线性图标 |
 | `src/features/reader/pages/ReaderPage.vue` | 快读调度、章节切换、退出定位 |
 | `src/features/reader/services/readerAdapter.ts` | section 文本、标题、spine 列表与字符偏移转 CFI |
 | `src/features/reader/services/readerPreferences.ts` | `rsvpWpm` / `rsvpFontSize` / `rsvpPunctuationPause` |

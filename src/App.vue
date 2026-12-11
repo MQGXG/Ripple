@@ -106,7 +106,7 @@ const utilities = [
 
       <aside
         v-if="!detached && !hidden && !writerEditorActive"
-        class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-200"
+        class="flex h-full shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar py-4 transition-[width] duration-[var(--duration-base)] ease-[var(--ease-out)]"
         :class="collapsed ? 'w-16 px-2' : 'w-56 px-3'"
         :style="sidebarStyle"
       >
@@ -125,8 +125,8 @@ const utilities = [
           <div v-else class="flex items-center gap-2">
             <img :src="logoUrl" alt="" class="h-8 w-8 shrink-0 rounded-md object-cover" />
             <div class="min-w-0">
-              <div class="text-lg font-semibold tracking-wide">Ripple 观澜</div>
-              <div class="mt-1 text-xs text-ink/50">观其澜，起于微</div>
+              <div class="font-display text-lg font-medium tracking-[0.08em]">Ripple 观澜</div>
+              <div class="mt-1 text-xs tracking-[0.12em] text-ink/50">观其澜，起于微</div>
             </div>
           </div>
         </RouterLink>
@@ -137,12 +137,15 @@ const utilities = [
             :key="item.to"
             :to="item.to"
             :title="item.label"
-            class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+            class="nav-link flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
             :class="[
               collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2',
-              { 'bg-surface-muted text-ink': item.to === '/writer' && writerSectionActive },
+              {
+                'is-current bg-surface-muted text-ink':
+                  item.to === '/writer' && writerSectionActive,
+              },
             ]"
-            exact-active-class="bg-surface-muted text-ink"
+            exact-active-class="is-current bg-surface-muted text-ink"
           >
             <AppNavIcon :name="item.icon" />
             <span v-if="!collapsed">{{ item.label }}</span>
@@ -156,9 +159,9 @@ const utilities = [
               :key="item.to"
               :to="item.to"
               :title="item.label"
-              class="flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
+              class="nav-link flex items-center rounded-md text-sm text-ink/70 hover:bg-surface-muted hover:text-ink"
               :class="collapsed ? 'justify-center py-2.5' : 'gap-2.5 px-3 py-2'"
-              exact-active-class="bg-surface-muted text-ink"
+              exact-active-class="is-current bg-surface-muted text-ink"
             >
               <AppNavIcon :name="item.icon" />
               <span v-if="!collapsed">{{ item.label }}</span>
@@ -216,7 +219,7 @@ const utilities = [
         </div>
       </aside>
 
-      <main class="min-w-0 flex-1 overflow-y-auto">
+      <main class="app-main min-w-0 flex-1 overflow-y-auto">
         <RouterView />
       </main>
     </div>

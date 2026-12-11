@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { ReaderSelection } from '@/features/reader/services/readerAdapter'
 import type { ReaderSelectionAction } from '@/features/reader/services/selectionToolbar'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 
 const props = defineProps<{
   selection: ReaderSelection
@@ -101,29 +102,35 @@ onMounted(() => {
     <button
       v-if="visible.has('copy')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="复制"
+      aria-label="复制"
       :disabled="busy"
       @click="emit('copy')"
     >
-      复制
+      <ReaderIcon name="copy" />
     </button>
     <button
       v-if="visible.has('search')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="搜索"
+      aria-label="搜索"
       :disabled="busy"
       @click="emit('search')"
     >
-      搜索
+      <ReaderIcon name="search" />
     </button>
     <button
       v-if="visible.has('citation')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="引用"
+      aria-label="引用"
       :disabled="busy"
       @click="emit('citation')"
     >
-      引用
+      <ReaderIcon name="quote" />
     </button>
     <span v-if="showGroupOne && showHighlight" class="mx-1 h-5 w-px bg-line"></span>
     <template v-if="showHighlight">
@@ -142,56 +149,71 @@ onMounted(() => {
       <span class="mx-1 h-5 w-px bg-line"></span>
       <button
         type="button"
-        class="rounded px-2 py-1 text-xs font-medium text-accent transition hover:bg-surface-muted"
+        class="flex h-8 w-8 items-center justify-center rounded text-accent transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+        title="高亮"
+        aria-label="高亮"
         :disabled="busy"
         @click="emit('highlight')"
       >
-        高亮
+        <ReaderIcon name="highlight" />
       </button>
     </template>
-    <span v-if="(showGroupOne || showHighlight) && showGroupThree" class="mx-1 h-5 w-px bg-line"></span>
+    <span
+      v-if="(showGroupOne || showHighlight) && showGroupThree"
+      class="mx-1 h-5 w-px bg-line"
+    ></span>
     <button
       v-if="visible.has('excerpt')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="摘录"
+      aria-label="摘录"
       :disabled="busy"
       @click="emit('excerpt')"
     >
-      摘录
+      <ReaderIcon name="excerpt" />
     </button>
     <button
       v-if="visible.has('annotate')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="批注"
+      aria-label="批注"
       :disabled="busy"
       @click="emit('annotate')"
     >
-      批注
+      <ReaderIcon name="annotate" />
     </button>
     <button
       v-if="visible.has('note')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="笔记"
+      aria-label="笔记"
       :disabled="busy"
       @click="emit('note')"
     >
-      笔记
+      <ReaderIcon name="note" />
     </button>
     <button
       v-if="visible.has('colorTerm')"
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/70 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      title="上色"
+      aria-label="上色"
       :disabled="busy"
       @click="emit('colorTerm')"
     >
-      上色
+      <ReaderIcon name="palette" />
     </button>
     <button
       type="button"
-      class="rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+      class="flex h-8 w-8 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+      title="取消"
+      aria-label="取消"
       @click="emit('cancel')"
     >
-      取消
+      <ReaderIcon name="close" />
     </button>
   </div>
 </template>

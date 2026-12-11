@@ -189,9 +189,11 @@ onMounted(load)
   <section class="px-10 py-8">
     <header class="mb-8 flex items-start justify-between gap-6">
       <div>
-        <p class="text-xs tracking-[0.2em] text-accent/80">OVERVIEW</p>
-        <h1 class="mt-2 text-3xl font-semibold">{{ greeting }}。观其澜，起于微。</h1>
-        <p class="mt-2 text-sm text-ink/50">{{ dateLabel }}</p>
+        <p class="text-xs tracking-[0.24em] text-accent/80">OVERVIEW</p>
+        <h1 class="font-display mt-2 text-3xl font-medium tracking-[0.02em]">
+          {{ greeting }}。观其澜，起于微。
+        </h1>
+        <p class="ui-numeric mt-2 text-sm text-ink/50">{{ dateLabel }}</p>
         <p v-if="importStage" class="mt-2 text-sm text-accent">{{ importStage }}</p>
       </div>
       <Button class="shrink-0" :disabled="importing" @click="importBook">
@@ -222,7 +224,7 @@ onMounted(load)
             <p class="mt-1 truncate text-xs text-ink/45">
               {{ continueReading.authors.join('、') || '未知作者' }}
             </p>
-            <p class="mt-1 text-xs text-ink/40">
+            <p class="ui-numeric mt-1 text-xs text-ink/40">
               {{
                 continueReading.started
                   ? `${formatPercent(continueReading.progress)} · 上次阅读`
@@ -264,7 +266,7 @@ onMounted(load)
 
         <div v-if="continueWriting" class="mt-4 flex gap-4">
           <div class="w-24 shrink-0">
-            <div class="aspect-[3/4] overflow-hidden rounded-md border border-line">
+            <div class="aspect-[3/4]">
               <WriterWorkCover
                 :title="continueWriting.workTitle"
                 :author="continueWriting.author"
@@ -275,14 +277,11 @@ onMounted(load)
           </div>
 
           <div class="min-w-0 flex-1">
-            <p
-              v-if="continueWriting.documentId"
-              class="truncate text-xs text-ink/45"
-            >
+            <p v-if="continueWriting.documentId" class="truncate text-xs text-ink/45">
               {{ continueWriting.workTitle }}
             </p>
             <p class="mt-1 truncate text-lg font-medium">{{ continueWriting.title }}</p>
-            <p class="mt-1 text-xs text-ink/40">
+            <p class="ui-numeric mt-1 text-xs text-ink/40">
               <template v-if="continueWriting.documentId">
                 本章 {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字 · 共
                 {{ continueWriting.chapterCount }} 章 · 更新于
@@ -337,6 +336,7 @@ onMounted(load)
           v-for="book in shelfBooks"
           :key="book.id"
           :to="{ name: 'reader', params: { id: book.id } }"
+          class="ui-cover-link block"
         >
           <BookCover
             :title="book.title"
@@ -348,7 +348,7 @@ onMounted(load)
 
         <button
           type="button"
-          class="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/50 hover:text-accent disabled:opacity-40"
+          class="ui-surface-interactive flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/50 hover:text-accent disabled:opacity-40"
           :disabled="importing"
           @click="importBook"
         >
@@ -362,7 +362,7 @@ onMounted(load)
       <div class="flex items-center justify-between gap-4 px-5 py-4">
         <div class="min-w-0">
           <p class="text-sm font-medium">最近任务</p>
-          <p class="mt-1 truncate text-xs text-ink/45">
+          <p class="ui-numeric mt-1 truncate text-xs text-ink/45">
             {{ taskLabel(activeTask.kind) }} · {{ statusLabels[activeTask.status] }} ·
             {{ taskProgress(activeTask) }}
           </p>

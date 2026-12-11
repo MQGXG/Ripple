@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { libraryAssetUrl } from '@/services/ipc/assets'
+import WriterWorkCover from '@/features/writer/components/WriterWorkCover.vue'
 import { open as openFileDialog } from '@/platform/dialog'
 import type { WriterWork } from '@/types/app'
 
@@ -45,11 +45,6 @@ watch(
   },
   { immediate: true },
 )
-
-const coverUrl = computed(() => {
-  if (clearCover.value) return null
-  return props.work?.coverPath ? libraryAssetUrl(props.work.coverPath) : null
-})
 
 const trimmedTitle = computed(() => title.value.trim())
 const canSubmit = computed(
@@ -122,26 +117,12 @@ function undoRemoveCover() {
 
       <div class="mt-5 flex gap-6">
         <div class="w-36 shrink-0">
-          <div
-            class="relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface-muted"
-          >
-            <img
-              v-if="coverUrl"
-              :src="coverUrl"
-              alt=""
-              class="h-full w-full object-cover"
+          <div class="aspect-[3/4]">
+            <WriterWorkCover
+              :title="trimmedTitle || '作品名称'"
+              :author="author.trim() || '未署名'"
+              :cover-path="clearCover ? null : (work?.coverPath ?? null)"
             />
-            <span v-else class="writer-work-cover flex h-full flex-col justify-between p-3">
-              <span class="text-[9px] tracking-[0.3em] text-ink/30">RIPPLE</span>
-              <span class="flex flex-1 items-center justify-center">
-                <span class="writer-work-cover-title text-base">
-                  {{ trimmedTitle || '作品名称' }}
-                </span>
-              </span>
-              <span class="truncate text-right text-[10px] text-ink/40">
-                {{ author.trim() || '未署名' }}
-              </span>
-            </span>
           </div>
 
           <button
