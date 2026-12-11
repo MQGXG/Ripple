@@ -1,12 +1,14 @@
 use tauri::State;
 
 use crate::app::state::AppState;
+use crate::application::memo_files::{export_memo_docx, export_memo_epub, parse_memo_file};
 use crate::application::memos::{
     CreateMemoInput, ListMemosInput, MemoService, RenameMemoInput, UpdateMemoInput,
 };
 use crate::dto::memo::{
-    CreateMemoInputDto, ListMemosInputDto, MemoDetailDto, MemoListDto, RenameMemoInputDto,
-    UpdateMemoInputDto,
+    CreateMemoInputDto, ExportMemoDocxInputDto, ExportMemoEpubInputDto, ListMemosInputDto,
+    MemoDetailDto, MemoDocxExportDto, MemoEpubExportDto, MemoFileImportDto, MemoListDto,
+    ParseMemoFileInputDto, RenameMemoInputDto, UpdateMemoInputDto,
 };
 
 #[tauri::command]
@@ -104,4 +106,39 @@ pub async fn memos_purge(
     id: String,
 ) -> Result<(), crate::error::AppError> {
     MemoService::new(&state.pool).purge(&id).await
+}
+
+#[tauri::command]
+pub fn memos_parse_file(
+    input: ParseMemoFileInputDto,
+) -> Result<MemoFileImportDto, crate::error::AppError> {
+    parse_memo_file(&input.path).map(MemoFileImportDto::from)
+}
+
+#[tauri::command]
+pub async fn memos_export_docx(
+    state: State<'_, AppState>,
+    input: ExportMemoDocxInputDto,
+) -> Result<MemoDocxExportDto, crate::error::AppError> {
+    let result = export_memo_docx(&state.pool, &state.storage, &input.id, &input.path).await?;
+
+    Ok(MemoDocxExportDto {
+        path: result.path,
+        bytes: result.bytes,
+        warnings: result.warnings,
+    })
+}
+
+#[tauri::command]
+pub async fn memos_export_epub(
+    state: State<'_, AppState>,
+    input: ExportMemoEpubInputDto,
+) -> Result<MemoEpubExportDto, crate::error::AppError> {
+    let result = export_memo_epub(&state.pool, &state.storage, &input.id, &input.path).await?;
+
+    Ok(MemoEpubExportDto {
+        path: result.path,
+        bytes: result.bytes,
+        warnings: result.warnings,
+    })
 }

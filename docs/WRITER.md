@@ -126,6 +126,14 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 不支持页眉页脚、页码、目录域、脚注、批注、公式、文本框与分栏。
 - 只做 `.docx`，不做旧版 `.doc`。
 
+### 2.5 EPUB 导出
+
+- 整本作品支持导出 `.epub`；正文同样由 Rust 按有序 `documentIds` 读取，前端只传章节 ID、标题、作者、卷标题与保存路径。
+- 复用 `RenderDocument` 中间模型，新增 `infrastructure/export/epub`：`Block` / `Inline` 渲染为 XHTML，再按 EPUB 3 规范打包。
+- 包结构包含：`mimetype`（首条且不压缩）、`META-INF/container.xml`、`OEBPS/content.opf`、`nav.xhtml`、章节 XHTML、基础 CSS 与图片；元数据写入标题、作者、语言与 `dcterms:modified`。
+- 分卷只用于导航分组；每章一个 XHTML，章节标题为 `h1`，正文标题顺延一级。图片从资料库 `attachments/` 读取并打包，缺失或非法图片返回 `warnings` 并跳过。
+- 流式排版，不内嵌字体，不做固定版式；单次最多 5000 章，输出 ≤ 200 MB。
+
 ## 3. 摘录
 
 摘录保留来源信息：
@@ -231,7 +239,7 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 作品与分组都支持隐藏；默认不显示隐藏项，更多菜单「显示隐藏」后显示并带标记。隐藏不等于删除；隐藏作品可直接进入写作页，不会被退回码字台。
 - 排序支持默认顺序、最近更新、创建时间、名称；默认顺序使用共享 `order_index`。码字台「作品排序」页支持把作品与分组混合拖拽，松开鼠标即保存。
 - 批量操作支持选择多部作品后隐藏、移入回收站、移动到分组。
-- 导出作品支持三种方式：单文件 Markdown、单文件 Word（`.docx`，保留分卷 / 章节标题、段落、列表、表格与图片），以及「作品名/0001-章节.md」的分章文件夹；分章导出带 `0000-目录.md`。多章合并也支持 TXT / Markdown / Word。
+- 导出作品支持四种方式：单文件 Markdown、单文件 Word（`.docx`，保留分卷 / 章节标题、段落、列表、表格与图片）、单文件 EPUB（`.epub`，流式排版、目录与分卷导航、内嵌图片），以及「作品名/0001-章节.md」的分章文件夹；分章导出带 `0000-目录.md`。多章合并也支持 TXT / Markdown / Word。
 - `writer_works_purge` 彻底删除回收站中的作品，同时清理章节图片与封面文件。
 - 「导入书籍」和拖拽支持 `.md` / `.markdown` / `.txt` / `.epub` / `.docx`：由 Rust 解析并按章节拆分，创建作品与多个章节；没有标题时整本作为一章。EPUB 按 spine 提取正文；DOCX 按 Heading 1 拆章并转为 Markdown，`Title` 样式作为文档标题、首个章节标题前的内容作为「前言」保留，粗体 / 斜体 / 删除线遵循 `w:val`，有序 / 无序列表读取 `numbering.xml` 并保留起始编号、层级与列表项续段，表格转为 Markdown 表格（合并单元格 warning），外部链接保留为 Markdown 链接；标题通过 `styles.xml` 的样式名、`basedOn` 继承与 `outlineLvl` 识别，无 Heading 1 时回退到最浅标题级别；同时存在卷标题（H1）与章节标题（H2）时按分卷结构导入，提交时为卷创建 `document_folders` 并把章节挂到对应卷下；目录字段与文本框跳过并 warning，脚注 / 尾注 / 批注 / altChunk / OLE 对象给出 warning，只有标题的章节也会保留；DOCX 图片在提交时提取到资料库 `attachments/`、登记 `document_assets` 并替换正文占位符，复杂行内 / 段落格式降级为 warning。
 - 分批导入阶段 3 已把码字台导入与写作页追加导入切到 `writer_import_begin` / `read_batch` / `stage_batch` / `finish`；warning 在全部暂存后确认，取消或失败清理会话。旧一次性 `writer_import_prepare / commit / append` 已移除，导入只保留分批入口。
@@ -309,7 +317,7 @@ Markdown 转换在前端 feature service 完成，Rust 只负责受控文件读�
 - 入口：码字台与备忘录共用顶部「码字台 / 备忘录」切换；备忘录为独立路由 `/writer/memos`，不塞进 `WriterDeskPage` 的视图状态。
 - 数据：独立 `memos` 表与 `MemoService`，不复用 `documents` / `notes` / `knowledge_cards`；不参与作品字数、章节目录与全书统计。
 - 交互：备忘录以瀑布流卡片墙浏览，每页 20 条、页码分页；点击卡片打开大尺寸编辑弹窗，关闭 / 切换 / 离开 / 关窗时先落盘。弹窗内可编辑标题与富文本正文，复用 `WriterToolbar` / `WriterFormatBar`（粗体、标题、列表、引用、代码、链接、表格等，不含图片），自动保存使用与章节相同的防抖、串行与 `revision` 乐观锁语义。
-- 导入导出：列表顶部「导入」支持单个 `.md` / `.markdown` / `.txt` 新建备忘录，标题取文件名；弹窗内可导出当前条目为 Markdown（保留格式）或 TXT（纯文本）。文件读写复用 `documents_*` 的 Markdown / 文本命令，不新增 IPC。
+- 导入导出：列表顶部「导入」支持单个 `.md` / `.markdown` / `.txt` / `.docx` 新建备忘录，标题取文件名或 DOCX 元数据；DOCX 多章合并为一篇，图片占位符移除并提示。弹窗内可导出当前条目为 Markdown（保留格式）、TXT（纯文本）、Word（`.docx`）或 EPUB（`.epub`）。文档导入与 Word / EPUB 导出走 `memos_parse_file` / `memos_export_docx` / `memos_export_epub`，Markdown / TXT 仍复用 `documents_*` 命令。
 - 回收站：软删除后可恢复或彻底删除；彻底删除要求记录已在回收站。
 - V1 未做：分组、跨实体引用。备忘录已接入全局 FTS（`search_memos`），可在 `/search` 按标题或正文检索并跳回编辑弹窗；备忘录不写入 `writing_sessions`，码字统计只统计章节新增字数。
 - 错误码：`MEMO_NOT_FOUND`、`MEMO_INVALID_INPUT`、`MEMO_REVISION_CONFLICT`。

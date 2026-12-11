@@ -558,6 +558,28 @@ pub struct DocxExportResultDto {
     pub warnings: Vec<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportEpubInputDto {
+    pub path: String,
+    pub document_ids: Vec<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub volume_titles: HashMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EpubExportResultDto {
+    pub path: String,
+    pub bytes: u64,
+    pub chapters: usize,
+    pub warnings: Vec<String>,
+}
+
 fn default_true() -> bool {
     true
 }

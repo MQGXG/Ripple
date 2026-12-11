@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { WriterWork } from '@/types/app'
 
-export type WriterWorkExportMode = 'single' | 'folder' | 'docx'
+export type WriterWorkExportMode = 'single' | 'folder' | 'docx' | 'epub'
 
 export interface WriterWorkExportOptions {
   coverPage: boolean
@@ -73,6 +73,7 @@ const fileName = computed(() => {
 
   if (mode.value === 'single') return `${title}.md`
   if (mode.value === 'docx') return `${title}.docx`
+  if (mode.value === 'epub') return `${title}.epub`
 
   return `${title}/`
 })
@@ -136,6 +137,23 @@ const fileName = computed(() => {
                 <span class="block text-ink">单文件 Word (.docx)</span>
                 <span class="mt-0.5 block text-xs text-ink/45">
                   所有章节合并为一个 .docx，保留分卷 / 章节标题、列表、表格与图片，适合投稿。
+                </span>
+              </span>
+            </label>
+
+            <label
+              class="flex cursor-pointer items-start gap-2 rounded border px-3 py-2 transition"
+              :class="
+                mode === 'epub'
+                  ? 'border-accent bg-surface-muted'
+                  : 'border-line hover:bg-surface-muted'
+              "
+            >
+              <input v-model="mode" type="radio" value="epub" class="mt-0.5 accent-[var(--ripple-accent)]" />
+              <span>
+                <span class="block text-ink">EPUB 电子书 (.epub)</span>
+                <span class="mt-0.5 block text-xs text-ink/45">
+                  流式排版，保留目录、分卷、章节标题、表格与图片，适合在阅读器中打开。
                 </span>
               </span>
             </label>

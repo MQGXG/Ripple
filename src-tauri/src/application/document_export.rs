@@ -4,10 +4,10 @@
 //! 避免整本 JSON 过 IPC。
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 
+use crate::application::export_file::{export_error, validate_export_path, write_atomic};
 use crate::domain::document_render::{Block, Inline, RenderDocument};
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
@@ -16,7 +16,6 @@ use crate::infrastructure::export::tiptap;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 
 const MAX_CHAPTERS: usize = 5_000;
-const MAX_PATH_CHARS: usize = 4_096;
 const MAX_VOLUME_TITLE_CHARS: usize = 200;
 
 #[derive(Debug, Clone)]
@@ -70,7 +69,7 @@ impl<'a> DocumentExportService<'a> {
     }
 
     pub async fn export_docx(&self, input: ExportDocxInput) -> Result<ExportDocxResult, AppError> {
-        let target = validate_docx_path(&input.path)?;
+        let target = validate_export_path(&input.path, "docx")?;
 
         if input.document_ids.is_empty() {
             return Err(export_error("没有可导出的章节"));
@@ -221,39 +220,6 @@ impl<'a> DocumentExportService<'a> {
     }
 }
 
-fn validate_docx_path(path: &str) -> Result<PathBuf, AppError> {
-    let trimmed = path.trim();
-
-    if trimmed.is_empty() {
-        return Err(export_error("导出路径为空"));
-    }
-
-    if trimmed.chars().count() > MAX_PATH_CHARS {
-        return Err(export_error("导出路径过长"));
-    }
-
-    let target = PathBuf::from(trimmed);
-    let extension = target
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-
-    if extension != "docx" {
-        return Err(export_error("仅支持导出 .docx 文件"));
-    }
-
-    let parent = target
-        .parent()
-        .ok_or_else(|| export_error("导出目录不存在"))?;
-
-    if !parent.is_dir() {
-        return Err(export_error("导出目录不存在"));
-    }
-
-    Ok(target)
-}
-
 fn clean_optional(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
@@ -275,65 +241,6 @@ fn truncate_chars(value: &str, max: usize) -> String {
     } else {
         value.to_string()
     }
-}
-
-/// 先写同目录临时文件，再替换目标文件，避免失败时留下半截 DOCX。
-fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), AppError> {
-    let temp = target.with_extension(format!("docx.tmp-{}", uuid::Uuid::new_v4()));
-
-    if let Err(error) = std::fs::write(&temp, bytes) {
-        let _ = std::fs::remove_file(&temp);
-        return Err(write_error(error));
-    }
-
-    if let Err(error) = std::fs::rename(&temp, target) {
-        // Windows 上目标已存在时 rename 会失败；先移除旧文件再重试。
-        // 移除失败（例如文件被 Word 占用）时保留旧文件，直接返回错误。
-        if !target.exists() {
-            let _ = std::fs::remove_file(&temp);
-            return Err(write_error(error));
-        }
-
-        if let Err(remove_error) = std::fs::remove_file(target) {
-            let _ = std::fs::remove_file(&temp);
-            return Err(write_error(remove_error));
-        }
-
-        if let Err(retry_error) = std::fs::rename(&temp, target) {
-            let _ = std::fs::remove_file(&temp);
-            return Err(write_error(retry_error));
-        }
-    }
-
-    Ok(())
-}
-
-fn write_error(error: std::io::Error) -> AppError {
-    let message = match error.kind() {
-        std::io::ErrorKind::PermissionDenied => {
-            "没有写入权限，或目标文件正被其他程序占用".to_string()
-        }
-        std::io::ErrorKind::NotFound => "导出目录不存在".to_string(),
-        _ if is_disk_full(&error) => "磁盘空间不足，无法写入 DOCX".to_string(),
-        _ => format!("写入 DOCX 文件失败：{error}"),
-    };
-
-    export_error(message)
-}
-
-fn is_disk_full(error: &std::io::Error) -> bool {
-    #[cfg(windows)]
-    {
-        matches!(error.raw_os_error(), Some(39) | Some(112))
-    }
-    #[cfg(not(windows))]
-    {
-        error.raw_os_error() == Some(28)
-    }
-}
-
-fn export_error(message: impl Into<String>) -> AppError {
-    AppError::business("DOCUMENT_EXPORT_FAILED", message)
 }
 
 #[cfg(test)]

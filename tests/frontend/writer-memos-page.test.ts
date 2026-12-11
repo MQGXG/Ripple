@@ -267,7 +267,9 @@ describe('WriterMemosPage 浏览与编辑', () => {
     expect(openDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         multiple: false,
-        filters: [{ name: 'Markdown / 文本', extensions: ['md', 'markdown', 'txt'] }],
+        filters: [
+          { name: 'Markdown / 文本 / Word', extensions: ['md', 'markdown', 'txt', 'docx'] },
+        ],
       }),
     )
     expect(createMemo).toHaveBeenCalledWith({

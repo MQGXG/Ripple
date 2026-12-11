@@ -312,6 +312,31 @@ export const DocxExportResultSchema = z.object({
   warnings: z.array(z.string()),
 })
 
+export const MemoFileImportSchema = z.object({
+  title: z.string(),
+  markdown: z.string(),
+  warnings: z.array(z.string()),
+})
+
+export const MemoDocxExportSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+})
+
+export const MemoEpubExportSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+})
+
+export const EpubExportResultSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  chapters: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+})
+
 export const MarkdownFolderExportResultSchema = z.object({
   directory: z.string(),
   files: z.number().int().nonnegative(),

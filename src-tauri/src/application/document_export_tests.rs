@@ -8,6 +8,7 @@ use sqlx::SqlitePool;
 use super::*;
 use crate::application::document_folders::{CreateDocumentFolderInput, DocumentFolderService};
 use crate::application::documents::{CreateDocumentInput, DocumentService};
+use crate::application::export_file::write_error;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 use crate::infrastructure::parsers::docx::parse_docx;
 
@@ -56,7 +57,7 @@ fn read_part(bytes: &[u8], name: &str) -> String {
 
 #[test]
 fn rejects_non_docx_extension() {
-    let error = validate_docx_path("D:/tmp/novel.txt").expect_err("must reject");
+    let error = validate_export_path("D:/tmp/novel.txt", "docx").expect_err("must reject");
 
     assert_eq!(error.code(), "DOCUMENT_EXPORT_FAILED");
 }
@@ -67,7 +68,7 @@ fn rejects_missing_parent_directory() {
         .join(format!("ripple-missing-{}", uuid::Uuid::new_v4()))
         .join("novel.docx");
 
-    let error = validate_docx_path(&path.to_string_lossy()).expect_err("must reject");
+    let error = validate_export_path(&path.to_string_lossy(), "docx").expect_err("must reject");
 
     assert_eq!(error.code(), "DOCUMENT_EXPORT_FAILED");
 }

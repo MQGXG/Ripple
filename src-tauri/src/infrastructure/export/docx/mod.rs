@@ -4,7 +4,7 @@
 //! 输出范围只覆盖 Ripple 编辑器实际支持的节点，未知内容由上层记录 warning。
 
 mod document_xml;
-mod image;
+pub(crate) mod image;
 mod numbering;
 mod package;
 mod styles;

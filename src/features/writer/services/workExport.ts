@@ -5,6 +5,7 @@ import {
   exportMarkdownFolder,
 } from '@/features/writer/services/documentMarkdown'
 import { exportDocx } from '@/features/writer/services/documentDocx'
+import { exportEpub } from '@/features/writer/services/documentEpub'
 import { getDocument, listDocumentTree } from '@/features/writer/services/documents'
 import { serializeDocumentToMarkdown } from '@/features/writer/services/editor/markdownConversion'
 import type { WriterWork } from '@/types/app'
@@ -190,6 +191,39 @@ export async function exportWriterWorkDocx(
     marginTwips: DOCX_MARGINS[options.marginPreset ?? 'normal'],
     bodySizeHalfPoints: options.bodySizeHalfPoints ?? 21,
     lineSpacing: options.lineSpacing ?? 360,
+  })
+
+  return {
+    path: result.path,
+    chapters: result.chapters,
+    warnings: result.warnings,
+  }
+}
+
+/**
+ * 导出整本作品为单个 EPUB：作品标题 + 全部活动章节。
+ * 分卷写入导航分组，正文由 Rust 按顺序读取。
+ */
+export async function exportWriterWorkEpub(
+  work: WriterWork,
+): Promise<WorkExportResult | null> {
+  const { plan, folders } = await loadChapterPlan(work)
+  const volumeTitles = Object.fromEntries(
+    folders.filter((folder) => folder.parentId === null).map((folder) => [folder.id, folder.name]),
+  )
+  const path = await save({
+    defaultPath: `${sanitizeFilename(work.title)}.epub`,
+    filters: [{ name: 'EPUB 电子书', extensions: ['epub'] }],
+  })
+
+  if (!path) return null
+
+  const result = await exportEpub({
+    path,
+    documentIds: plan.map((chapter) => chapter.id),
+    title: work.title,
+    author: work.author ?? undefined,
+    volumeTitles,
   })
 
   return {

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::application::memo_files::MemoFileImport;
 use crate::domain::memo::{Memo, MemoListPage, MemoSummary};
 use crate::error::AppError;
 
@@ -121,4 +122,58 @@ pub struct UpdateMemoInputDto {
 pub struct RenameMemoInputDto {
     pub id: String,
     pub title: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParseMemoFileInputDto {
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoFileImportDto {
+    pub title: String,
+    pub markdown: String,
+    pub warnings: Vec<String>,
+}
+
+impl From<MemoFileImport> for MemoFileImportDto {
+    fn from(value: MemoFileImport) -> Self {
+        Self {
+            title: value.title,
+            markdown: value.markdown,
+            warnings: value.warnings,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportMemoDocxInputDto {
+    pub id: String,
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoDocxExportDto {
+    pub path: String,
+    pub bytes: u64,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportMemoEpubInputDto {
+    pub id: String,
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoEpubExportDto {
+    pub path: String,
+    pub bytes: u64,
+    pub warnings: Vec<String>,
 }

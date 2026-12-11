@@ -14,11 +14,13 @@ import {
 } from '@/features/writer/composables/useWriterMemos'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 import {
+  exportMemoDocx,
+  exportMemoEpub,
   memoExportFilename,
   prepareMemoExport,
   prepareMemoImport,
   writeMemoExport,
-  type MemoFileFormat,
+  type MemoExportFormat,
 } from '@/features/writer/services/memoFiles'
 import { createMemo, getMemo, renameMemo } from '@/features/writer/services/memos'
 import { countWords, documentTextFromJson } from '@/features/writer/services/wordCount'
@@ -38,6 +40,7 @@ const savedTitle = ref('')
 const titleDirty = ref(false)
 const titleSaving = ref(false)
 const actionError = ref<string | null>(null)
+const actionNotice = ref<string | null>(null)
 const editor = ref<EditorAdapter | null>(null)
 const editorKey = ref(0)
 const editorTick = ref(0)
@@ -304,13 +307,13 @@ async function createDraft() {
   }
 }
 
-/** 从 md / txt 文件新建一条备忘录，标题取自文件名。 */
+/** 从 md / txt / docx 文件新建一条备忘录，标题取自文件名或文档元数据。 */
 async function importMemoFile() {
   if (changingSelection.value) return
 
   const path = await open({
     multiple: false,
-    filters: [{ name: 'Markdown / 文本', extensions: ['md', 'markdown', 'txt'] }],
+    filters: [{ name: 'Markdown / 文本 / Word', extensions: ['md', 'markdown', 'txt', 'docx'] }],
   })
 
   if (!path || Array.isArray(path)) return
@@ -414,13 +417,14 @@ function onEditorSelectionChange() {
   editorTick.value += 1
 }
 
-/** 导出当前备忘录：Markdown 保留格式，TXT 为派生纯文本。 */
-async function exportMemo(format: MemoFileFormat) {
+/** 导出当前备忘录：Markdown 保留格式，TXT 为纯文本，DOCX 交给 Rust 渲染。 */
+async function exportMemo(format: MemoExportFormat) {
   const memo = selected.value
   if (!memo) return
 
   if (exportMenu.value) exportMenu.value.open = false
   actionError.value = null
+  actionNotice.value = null
 
   if (!(await commitTitle())) return
   await autoSave.flush()
@@ -431,6 +435,28 @@ async function exportMemo(format: MemoFileFormat) {
   }
 
   try {
+    if (format === 'docx' || format === 'epub') {
+      const path = await save({
+        defaultPath: memoExportFilename(title.value.trim() || savedTitle.value, format),
+        filters:
+          format === 'docx'
+            ? [{ name: 'Word 文档', extensions: ['docx'] }]
+            : [{ name: 'EPUB 电子书', extensions: ['epub'] }],
+      })
+
+      if (!path) return
+
+      const result =
+        format === 'docx'
+          ? await exportMemoDocx(memo.id, path)
+          : await exportMemoEpub(memo.id, path)
+      actionNotice.value =
+        result.warnings.length > 0
+          ? `已导出到 ${result.path}；${result.warnings.length} 处格式可能丢失`
+          : `已导出到 ${result.path}`
+      return
+    }
+
     const prepared = await prepareMemoExport(memo.id, format)
 
     if (prepared.warnings.length > 0) {
@@ -512,7 +538,7 @@ function formatUpdatedAt(value: string): string {
         <button
           type="button"
           class="rounded border border-line bg-surface px-3 py-1.5 text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          title="从 Markdown 或 TXT 新建备忘录"
+          title="从 Markdown、TXT 或 Word 新建备忘录"
           @click="importMemoFile"
         >
           导入
@@ -739,6 +765,20 @@ function formatUpdatedAt(value: string): string {
               >
                 导出纯文本
               </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="exportMemo('docx')"
+              >
+                导出 Word (.docx)
+              </button>
+              <button
+                type="button"
+                class="block w-full px-3 py-1.5 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+                @click="exportMemo('epub')"
+              >
+                导出 EPUB (.epub)
+              </button>
             </div>
           </details>
 
@@ -780,6 +820,13 @@ function formatUpdatedAt(value: string): string {
         <div v-if="actionError" class="px-6 pt-3">
           <ErrorBanner :message="actionError" />
         </div>
+
+        <p
+          v-if="actionNotice"
+          class="mx-6 mt-3 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60"
+        >
+          {{ actionNotice }}
+        </p>
 
         <WriterEditor
           :key="editorKey"

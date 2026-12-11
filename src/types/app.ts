@@ -650,6 +650,24 @@ export interface MemoListPage {
   total: number
 }
 
+export interface MemoFileImport {
+  title: string
+  markdown: string
+  warnings: string[]
+}
+
+export interface MemoDocxExport {
+  path: string
+  bytes: number
+  warnings: string[]
+}
+
+export interface MemoEpubExport {
+  path: string
+  bytes: number
+  warnings: string[]
+}
+
 export interface CharacterGroup {
   id: string
   workId: string
@@ -762,6 +780,13 @@ export interface MarkdownExportResult {
 }
 
 export interface DocxExportResult {
+  path: string
+  bytes: number
+  chapters: number
+  warnings: string[]
+}
+
+export interface EpubExportResult {
   path: string
   bytes: number
   chapters: number

@@ -267,6 +267,9 @@
 - `memos_delete`
 - `memos_restore`
 - `memos_purge`
+- `memos_parse_file`
+- `memos_export_docx`
+- `memos_export_epub`
 
 备忘录命令约定：
 
@@ -278,6 +281,8 @@
 - `memos_delete`：`{ id }` → `void`，软删除。
 - `memos_restore`：`{ id }` → `MemoDetail`，从回收站恢复。
 - `memos_purge`：`{ id }` → `void`，要求已在回收站，彻底删除。
+- `memos_parse_file`：`{ input: { path } }` → `{ title, markdown, warnings }`；当前支持 `.docx`，多章合并为一篇，图片占位符移除并返回 warning，正文 ≤ 200 万字符、文件 ≤ 50 MB。
+- `memos_export_docx` / `memos_export_epub`：`{ input: { id, path } }` → `{ path, bytes, warnings }`；正文由 Rust 读取，标题作为一级标题 / 章节标题，正文标题顺延一级；DOCX 与 EPUB 共用 `RenderDocument` 中间模型。
 - 返回字段：摘要为 `id`、`title`、`preview`、`wordCount`、`revision`、`createdAt`、`updatedAt`、`deletedAt`；详情另含 `contentJson`、`contentText`。
 - 标题 1–200 字符；`contentJson` ≤ 10 MB；派生文本 ≤ 2,000,000 字符；`query` ≤ 100 字符；`limit` 默认 100、最大 500，`offset` 默认 0；`total` 为当前过滤条件下的总数。
 - 备忘录独立于作品与章节，不进入作品字数、章节目录或全书统计；V1 不分组；已接入 FTS（`search_memos`）。
@@ -553,6 +558,7 @@
 | `documents_export_markdown`        | `{ input: { path, markdown } }`                                              | `{ path, bytes }`             |
 | `documents_export_text`            | `{ input: { path, text } }`                                                  | `{ path, bytes }`             |
 | `documents_export_docx`            | `{ input: { path, documentIds, title?, author?, subtitle?, volumeTitles?, includeChapterTitles?, headingOffset?, pageBreakBetween?, coverPage?, includeToc?, pageNumbers?, headerTitle?, marginTwips?, bodySizeHalfPoints?, lineSpacing? } }` | `{ path, bytes, chapters, warnings }` |
+| `documents_export_epub`            | `{ input: { path, documentIds, title?, author?, volumeTitles? } }` | `{ path, bytes, chapters, warnings }` |
 | `documents_export_markdown_folder` | `{ input: { directory, folderName, files: Array<{ filename, markdown }> } }` | `{ directory, files, bytes }` |
 | `documents_upload_asset`           | `{ input: { documentId, path } }`                                            | `DocumentAsset`               |
 
@@ -563,6 +569,7 @@
 - `documents_read_markdown` 只接受 `.md` / `.markdown`，≤ 5 MB，UTF-8；`documents_export_markdown` 只接受 `.md` / `.markdown`，内容 ≤ 5 MB，父目录必须存在。
 - `documents_export_text` 只接受 `.txt`，内容 ≤ 5 MB，父目录必须存在；用于单章导出纯文本。
 - `documents_export_docx` 只接受 `.docx`，父目录必须存在；正文由 Rust 按 `documentIds` 顺序从数据库读取，单次最多 5000 章，输出 ≤ 200 MB。图片只从资料库 `attachments/` 读取并嵌入，单图 ≤ 20 MB；链接只保留 `http` / `https` / `mailto`；列表、表格、图片与标题层级无法完整表达时通过 `warnings` 返回，不阻断导出。`volumeTitles` 是根文件夹 ID → 卷标题的映射：命中时卷标题为 Heading 1、章节标题为 Heading 2，正文标题继续顺延；未命中时章节标题仍为 Heading 1。`includeChapterTitles` 默认 `true`，`headingOffset` 默认 `1`（章节标题级别），`pageBreakBetween` 默认 `true`。`coverPage` / `includeToc` / `pageNumbers` 默认 `false`：开启后分别插入封面分页、目录域（Word 中更新域后显示）、页脚 PAGE 页码；目录同时写入 `w:updateFields`。`headerTitle` 默认 `false`，开启后在页眉显示作品标题；`marginTwips` 默认 `1440`，`bodySizeHalfPoints` 默认 `21`（五号），`lineSpacing` 默认 `360`（1.5 倍）。章节批量读取，文件先写同目录临时文件再替换目标。
+- `documents_export_epub` 只接受 `.epub`，父目录必须存在；正文由 Rust 按 `documentIds` 顺序读取，单次最多 5000 章，输出 ≤ 200 MB。生成 EPUB 3 流式包：`mimetype` 首条且不压缩、`META-INF/container.xml`、OPF 清单与 spine、`nav.xhtml` 目录、章节 XHTML、基础 CSS 与内嵌图片；`volumeTitles` 用于导航分组。图片只从资料库 `attachments/` 读取，单图 ≤ 20 MB，缺失或非法图片返回 `warnings` 并跳过；不内嵌字体，不做固定版式。
 - `documents_export_markdown_folder` 在用户选择目录下创建作品子目录，每章一个 `.md`；单章 ≤ 5 MB，总计 ≤ 200 MB，最多 5000 个文件，文件名拒绝路径分隔符与重复。
 - `documents_upload_asset` 只接受 PNG / JPEG / WebP / GIF，≤ 10 MB，校验文件魔数；写入 `attachments/<sha256>.<ext>`，元数据写 `document_assets`。
 - 图片 `src` 只保存 `attachments/` 开头的相对路径；拒绝绝对路径、`..`、`file://`、`javascript:`、`data:`。

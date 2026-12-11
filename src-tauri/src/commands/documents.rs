@@ -13,13 +13,14 @@ use crate::application::documents::{
     MoveDocumentInput, RenameDocumentInput, ReorderDocumentsInput, UpdateDocumentInput,
 };
 use crate::application::documents_markdown::{DocumentMarkdownService, MarkdownFolderFile};
+use crate::application::epub_export::{EpubExportService, ExportEpubInput};
 use crate::dto::document::{
     CreateDocumentInputDto, CreateDocumentVersionInputDto, DocumentAssetDto, DocumentDetailDto,
     DocumentHistoryCleanupInputDto, DocumentHistoryCleanupResultDto, DocumentHistoryStatsDto,
     DocumentHistoryStatsInputDto, DocumentSnapshotInputDto, DocumentSnapshotResultDto,
     DocumentSummaryDto, DocumentTreeItemDto, DocumentVersionDetailDto, DocumentVersionSummaryDto,
-    DocumentWordTotalInputDto, DocxExportResultDto, ExportDocxInputDto,
-    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
+    DocumentWordTotalInputDto, DocxExportResultDto, EpubExportResultDto, ExportDocxInputDto,
+    ExportEpubInputDto, ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
     GetDocumentVersionInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
     MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
     OutlineDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
@@ -363,6 +364,29 @@ pub async fn documents_export_docx(
         .await?;
 
     Ok(DocxExportResultDto {
+        path: result.path,
+        bytes: result.bytes,
+        chapters: result.chapters,
+        warnings: result.warnings,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_export_epub(
+    state: State<'_, AppState>,
+    input: ExportEpubInputDto,
+) -> Result<EpubExportResultDto, crate::error::AppError> {
+    let result = EpubExportService::new(&state.pool, &state.storage)
+        .export(ExportEpubInput {
+            path: input.path,
+            document_ids: input.document_ids,
+            title: input.title,
+            author: input.author,
+            volume_titles: input.volume_titles,
+        })
+        .await?;
+
+    Ok(EpubExportResultDto {
         path: result.path,
         bytes: result.bytes,
         chapters: result.chapters,
