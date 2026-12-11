@@ -114,6 +114,7 @@ pub fn run() {
             commands::documents::documents_read_text,
             commands::documents::documents_export_markdown,
             commands::documents::documents_export_text,
+            commands::documents::documents_export_docx,
             commands::documents::documents_export_markdown_folder,
             commands::documents::documents_upload_asset,
             commands::writer_works::writer_works_list,

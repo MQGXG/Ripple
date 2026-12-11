@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { WriterWork } from '@/types/app'
 
-export type WriterWorkExportMode = 'single' | 'folder'
+export type WriterWorkExportMode = 'single' | 'folder' | 'docx'
 
 const props = defineProps<{
   open: boolean
@@ -29,7 +29,11 @@ watch(
 
 const fileName = computed(() => {
   const title = props.work?.title?.trim() || '未命名作品'
-  return mode.value === 'single' ? `${title}.md` : `${title}/`
+
+  if (mode.value === 'single') return `${title}.md`
+  if (mode.value === 'docx') return `${title}.docx`
+
+  return `${title}/`
 })
 </script>
 
@@ -81,6 +85,23 @@ const fileName = computed(() => {
             <label
               class="flex cursor-pointer items-start gap-2 rounded border px-3 py-2 transition"
               :class="
+                mode === 'docx'
+                  ? 'border-accent bg-surface-muted'
+                  : 'border-line hover:bg-surface-muted'
+              "
+            >
+              <input v-model="mode" type="radio" value="docx" class="mt-0.5 accent-[var(--ripple-accent)]" />
+              <span>
+                <span class="block text-ink">单文件 Word (.docx)</span>
+                <span class="mt-0.5 block text-xs text-ink/45">
+                  所有章节合并为一个 .docx，保留标题、列表、表格与图片，适合投稿。
+                </span>
+              </span>
+            </label>
+
+            <label
+              class="flex cursor-pointer items-start gap-2 rounded border px-3 py-2 transition"
+              :class="
                 mode === 'folder'
                   ? 'border-accent bg-surface-muted'
                   : 'border-line hover:bg-surface-muted'
@@ -106,7 +127,7 @@ const fileName = computed(() => {
 
         <div class="rounded border border-line bg-surface-muted px-3 py-2">
           <p class="text-xs text-ink/45">
-            {{ mode === 'single' ? '文件名' : '文件夹' }}
+            {{ mode === 'folder' ? '文件夹' : '文件名' }}
           </p>
           <p class="mt-0.5 truncate text-sm text-ink">{{ fileName }}</p>
         </div>

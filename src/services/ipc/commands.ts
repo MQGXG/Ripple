@@ -76,6 +76,7 @@ export const Commands = {
   documentsReadText: 'documents_read_text',
   documentsExportMarkdown: 'documents_export_markdown',
   documentsExportText: 'documents_export_text',
+  documentsExportDocx: 'documents_export_docx',
   documentsExportMarkdownFolder: 'documents_export_markdown_folder',
   documentsUploadAsset: 'documents_upload_asset',
   memosList: 'memos_list',

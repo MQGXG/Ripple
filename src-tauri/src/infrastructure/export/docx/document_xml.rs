@@ -1,0 +1,447 @@
+//! 将中间模型渲染为 `word/document.xml` 的 body 片段。
+
+use crate::domain::document_render::{Align, Block, Inline, RenderDocument};
+
+use super::xml;
+use super::RenderContext;
+
+/// A4 去掉左右各 2.54 cm 页边距后的正文宽度（EMU）。
+const CONTENT_WIDTH_EMU: u64 = 5_731_510;
+/// A4 正文宽度（twips），用于表格列宽。
+const CONTENT_WIDTH_TWIPS: u64 = 9_026;
+
+#[derive(Clone, Copy, Default)]
+struct Flags {
+    quote: bool,
+    list: Option<ListMarker>,
+}
+
+#[derive(Clone, Copy)]
+struct ListMarker {
+    ordered: bool,
+    level: u8,
+}
+
+pub fn render_body(document: &RenderDocument, context: &mut RenderContext) -> String {
+    let mut output = String::new();
+
+    if let Some(title) = trimmed(document.title.as_deref()) {
+        render_paragraph(
+            &[Inline::text(title)],
+            Align::Center,
+            Some("Title"),
+            context,
+            &mut output,
+            Flags::default(),
+        );
+    }
+
+    if let Some(author) = trimmed(document.author.as_deref()) {
+        render_paragraph(
+            &[Inline::text(format!("作者：{author}"))],
+            Align::Center,
+            None,
+            context,
+            &mut output,
+            Flags::default(),
+        );
+    }
+
+    if let Some(subtitle) = trimmed(document.subtitle.as_deref()) {
+        render_paragraph(
+            &[Inline::text(subtitle)],
+            Align::Left,
+            None,
+            context,
+            &mut output,
+            Flags::default(),
+        );
+    }
+
+    render_blocks(&document.blocks, context, &mut output, Flags::default());
+
+    output
+}
+
+fn render_blocks(blocks: &[Block], context: &mut RenderContext, output: &mut String, flags: Flags) {
+    for block in blocks {
+        match block {
+            Block::Heading { level, inlines } => {
+                let style = format!("Heading{}", (*level).clamp(1, 6));
+
+                render_paragraph(inlines, Align::Left, Some(&style), context, output, flags);
+            }
+            Block::Paragraph { inlines, align } => {
+                let style = if flags.quote { Some("Quote") } else { None };
+
+                render_paragraph(inlines, *align, style, context, output, flags);
+            }
+            Block::Quote { blocks } => {
+                render_blocks(
+                    blocks,
+                    context,
+                    output,
+                    Flags {
+                        quote: true,
+                        ..flags
+                    },
+                );
+            }
+            Block::List { ordered, items } => {
+                render_list(items, *ordered, 0, context, output, flags);
+            }
+            Block::Code { text } => render_code(text, context, output),
+            Block::Rule => render_rule(output),
+            Block::Image {
+                src,
+                width_percent,
+                align,
+                alt,
+            } => render_image(src, *width_percent, *align, alt, context, output),
+            Block::Table { rows } => render_table(rows, context, output),
+            Block::PageBreak => {
+                output.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
+            }
+        }
+    }
+}
+
+fn render_list(
+    items: &[Vec<Block>],
+    ordered: bool,
+    level: u8,
+    context: &mut RenderContext,
+    output: &mut String,
+    flags: Flags,
+) {
+    let level = level.min(8);
+
+    for item in items {
+        let mut marker_pending = true;
+
+        for block in item {
+            match block {
+                Block::List {
+                    ordered: nested_ordered,
+                    items: nested_items,
+                } => {
+                    render_list(
+                        nested_items,
+                        *nested_ordered,
+                        level + 1,
+                        context,
+                        output,
+                        flags,
+                    );
+                }
+                Block::Paragraph { inlines, align } => {
+                    let marker = if marker_pending {
+                        Some(ListMarker { ordered, level })
+                    } else {
+                        None
+                    };
+
+                    render_paragraph(
+                        inlines,
+                        *align,
+                        if flags.quote { Some("Quote") } else { None },
+                        context,
+                        output,
+                        Flags {
+                            quote: flags.quote,
+                            list: marker,
+                        },
+                    );
+                    marker_pending = false;
+                }
+                other => {
+                    if marker_pending {
+                        render_paragraph(
+                            &[],
+                            Align::Left,
+                            if flags.quote { Some("Quote") } else { None },
+                            context,
+                            output,
+                            Flags {
+                                quote: flags.quote,
+                                list: Some(ListMarker { ordered, level }),
+                            },
+                        );
+                        marker_pending = false;
+                    }
+
+                    render_blocks(
+                        std::slice::from_ref(other),
+                        context,
+                        output,
+                        Flags {
+                            quote: flags.quote,
+                            list: None,
+                        },
+                    );
+                }
+            }
+        }
+
+        // 空列表项也要保留一个项目符号，避免编号丢失。
+        if marker_pending {
+            render_paragraph(
+                &[],
+                Align::Left,
+                if flags.quote { Some("Quote") } else { None },
+                context,
+                output,
+                Flags {
+                    quote: flags.quote,
+                    list: Some(ListMarker { ordered, level }),
+                },
+            );
+        }
+    }
+}
+
+fn render_paragraph(
+    inlines: &[Inline],
+    align: Align,
+    style: Option<&str>,
+    context: &mut RenderContext,
+    output: &mut String,
+    flags: Flags,
+) {
+    output.push_str("<w:p>");
+    push_paragraph_properties(output, align, style, flags);
+    render_inlines(inlines, context, output);
+    output.push_str("</w:p>");
+}
+
+fn push_paragraph_properties(output: &mut String, align: Align, style: Option<&str>, flags: Flags) {
+    if style.is_none() && flags.list.is_none() && align == Align::Left {
+        return;
+    }
+
+    output.push_str("<w:pPr>");
+
+    if let Some(style) = style {
+        output.push_str(&format!(r#"<w:pStyle w:val="{style}"/>"#));
+    }
+
+    if let Some(marker) = flags.list {
+        let num_id = if marker.ordered { 2 } else { 1 };
+
+        output.push_str(&format!(
+            r#"<w:numPr><w:ilvl w:val="{}"/><w:numId w:val="{num_id}"/></w:numPr>"#,
+            marker.level.min(8)
+        ));
+    }
+
+    match align {
+        Align::Center => output.push_str(r#"<w:jc w:val="center"/>"#),
+        Align::Right => output.push_str(r#"<w:jc w:val="right"/>"#),
+        Align::Left => {}
+    }
+
+    output.push_str("</w:pPr>");
+}
+
+fn render_inlines(inlines: &[Inline], context: &mut RenderContext, output: &mut String) {
+    let mut index = 0;
+
+    while index < inlines.len() {
+        let inline = &inlines[index];
+        let url = inline
+            .link
+            .as_deref()
+            .map(str::trim)
+            .filter(|url| !url.is_empty());
+
+        if let Some(url) = url {
+            if let Some(relationship) = context.hyperlink(url) {
+                output.push_str(&format!(
+                    r#"<w:hyperlink r:id="rIdLink{}" w:history="1">"#,
+                    relationship + 1
+                ));
+
+                let mut cursor = index;
+                while cursor < inlines.len()
+                    && inlines[cursor].link.as_deref().map(str::trim) == Some(url)
+                {
+                    render_run(&inlines[cursor], true, output);
+                    cursor += 1;
+                }
+
+                output.push_str("</w:hyperlink>");
+                index = cursor;
+                continue;
+            }
+        }
+
+        render_run(inline, false, output);
+        index += 1;
+    }
+}
+
+fn render_run(inline: &Inline, linked: bool, output: &mut String) {
+    if inline.line_break {
+        output.push_str("<w:r><w:br/></w:r>");
+        return;
+    }
+
+    let text = xml::escape(&inline.text);
+
+    if text.is_empty() {
+        return;
+    }
+
+    output.push_str("<w:r>");
+
+    let mut properties = String::new();
+
+    if inline.code {
+        properties
+            .push_str(r#"<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:eastAsia="宋体"/>"#);
+    }
+
+    if inline.bold {
+        properties.push_str("<w:b/><w:bCs/>");
+    }
+
+    if inline.italic {
+        properties.push_str("<w:i/><w:iCs/>");
+    }
+
+    if inline.strike {
+        properties.push_str("<w:strike/>");
+    }
+
+    if linked {
+        properties.push_str(r#"<w:color w:val="0563C1"/>"#);
+    }
+
+    if inline.underline || linked {
+        properties.push_str(r#"<w:u w:val="single"/>"#);
+    }
+
+    if inline.code {
+        properties.push_str(r#"<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>"#);
+    }
+
+    if !properties.is_empty() {
+        output.push_str("<w:rPr>");
+        output.push_str(&properties);
+        output.push_str("</w:rPr>");
+    }
+
+    output.push_str(r#"<w:t xml:space="preserve">"#);
+    output.push_str(&text);
+    output.push_str("</w:t></w:r>");
+}
+
+fn render_code(text: &str, context: &mut RenderContext, output: &mut String) {
+    for line in text.split('\n') {
+        render_paragraph(
+            &[Inline::text(line)],
+            Align::Left,
+            Some("Code"),
+            context,
+            output,
+            Flags::default(),
+        );
+    }
+}
+
+fn render_rule(output: &mut String) {
+    output.push_str(
+        r#"<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="D0D0D0"/></w:pBdr></w:pPr></w:p>"#,
+    );
+}
+
+fn render_image(
+    src: &str,
+    width_percent: Option<u8>,
+    align: Align,
+    alt: &str,
+    context: &mut RenderContext,
+    output: &mut String,
+) {
+    let Some(index) = context.image(src) else {
+        return;
+    };
+    let Some((name, pixel_width, pixel_height)) = context
+        .media(index)
+        .map(|media| (media.name.clone(), media.width as u64, media.height as u64))
+    else {
+        return;
+    };
+
+    let percent = width_percent.unwrap_or(100).clamp(10, 100) as u64;
+    let width_emu = CONTENT_WIDTH_EMU * percent / 100;
+    let height_emu = width_emu
+        .saturating_mul(pixel_height.max(1))
+        .saturating_div(pixel_width.max(1))
+        .max(1);
+
+    let relationship = index + 1;
+    let doc_pr_id = context.next_doc_pr_id();
+    let alignment = match align {
+        Align::Center => "center",
+        Align::Right => "right",
+        Align::Left => "left",
+    };
+    let description = xml::escape(alt);
+    let name = xml::escape(&name);
+
+    output.push_str(&format!(
+        r#"<w:p><w:pPr><w:jc w:val="{alignment}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{width_emu}" cy="{height_emu}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="{doc_pr_id}" name="Picture {doc_pr_id}" descr="{description}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="{doc_pr_id}" name="{name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImage{relationship}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{width_emu}" cy="{height_emu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#
+    ));
+}
+
+fn render_table(rows: &[Vec<Vec<Block>>], context: &mut RenderContext, output: &mut String) {
+    if rows.is_empty() {
+        return;
+    }
+
+    let columns = rows.iter().map(|row| row.len()).max().unwrap_or(1).max(1);
+    let column_width = CONTENT_WIDTH_TWIPS / columns as u64;
+
+    output.push_str(
+        r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/></w:tblBorders><w:tblLayout w:type="autofit"/></w:tblPr><w:tblGrid>"#,
+    );
+
+    for _ in 0..columns {
+        output.push_str(&format!(r#"<w:gridCol w:w="{column_width}"/>"#));
+    }
+
+    output.push_str("</w:tblGrid>");
+
+    for (row_index, row) in rows.iter().enumerate() {
+        output.push_str("<w:tr>");
+
+        if row_index == 0 {
+            output.push_str("<w:trPr><w:tblHeader/></w:trPr>");
+        }
+
+        for cell_index in 0..columns {
+            output.push_str(&format!(
+                r#"<w:tc><w:tcPr><w:tcW w:w="{column_width}" w:type="dxa"/></w:tcPr>"#
+            ));
+
+            match row.get(cell_index) {
+                Some(blocks) if !blocks.is_empty() => {
+                    render_blocks(blocks, context, output, Flags::default());
+                }
+                _ => output.push_str("<w:p/>"),
+            }
+
+            output.push_str("</w:tc>");
+        }
+
+        output.push_str("</w:tr>");
+    }
+
+    // Word 要求表格后必须有段落，否则文档结构可能被判为损坏。
+    output.push_str("</w:tbl><w:p/>");
+}
+
+fn trimmed(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}

@@ -548,6 +548,7 @@
 | `documents_read_text`              | `{ path }`                                                                   | `{ filename, text }`          |
 | `documents_export_markdown`        | `{ input: { path, markdown } }`                                              | `{ path, bytes }`             |
 | `documents_export_text`            | `{ input: { path, text } }`                                                  | `{ path, bytes }`             |
+| `documents_export_docx`            | `{ input: { path, documentIds, title?, author?, subtitle?, includeChapterTitles?, headingOffset?, pageBreakBetween? } }` | `{ path, bytes, chapters, warnings }` |
 | `documents_export_markdown_folder` | `{ input: { directory, folderName, files: Array<{ filename, markdown }> } }` | `{ directory, files, bytes }` |
 | `documents_upload_asset`           | `{ input: { documentId, path } }`                                            | `DocumentAsset`               |
 
@@ -557,6 +558,7 @@
 - `documents_read_text` 读取 `.txt`，≤ 5 MB，UTF-8；用于码字台拖拽导入。
 - `documents_read_markdown` 只接受 `.md` / `.markdown`，≤ 5 MB，UTF-8；`documents_export_markdown` 只接受 `.md` / `.markdown`，内容 ≤ 5 MB，父目录必须存在。
 - `documents_export_text` 只接受 `.txt`，内容 ≤ 5 MB，父目录必须存在；用于单章导出纯文本。
+- `documents_export_docx` 只接受 `.docx`，父目录必须存在；正文由 Rust 按 `documentIds` 顺序从数据库读取，单次最多 5000 章，输出 ≤ 200 MB。图片只从资料库 `attachments/` 读取并嵌入，单图 ≤ 20 MB；链接只保留 `http` / `https` / `mailto`；列表、表格、图片与标题层级无法完整表达时通过 `warnings` 返回，不阻断导出。`includeChapterTitles` 默认 `true`，`headingOffset` 默认 `1`（正文标题整体顺延一级），`pageBreakBetween` 默认 `true`。
 - `documents_export_markdown_folder` 在用户选择目录下创建作品子目录，每章一个 `.md`；单章 ≤ 5 MB，总计 ≤ 200 MB，最多 5000 个文件，文件名拒绝路径分隔符与重复。
 - `documents_upload_asset` 只接受 PNG / JPEG / WebP / GIF，≤ 10 MB，校验文件魔数；写入 `attachments/<sha256>.<ext>`，元数据写 `document_assets`。
 - 图片 `src` 只保存 `attachments/` 开头的相对路径；拒绝绝对路径、`..`、`file://`、`javascript:`、`data:`。

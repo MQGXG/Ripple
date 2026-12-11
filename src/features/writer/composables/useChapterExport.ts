@@ -1,10 +1,12 @@
 import { ref } from 'vue'
 
 import {
+  exportChapterDocx,
   prepareChapterExport,
   writeChapterExport,
   type ChapterExportFormat,
 } from '@/features/writer/services/chapterExport'
+import { docxWarningNotice } from '@/features/writer/services/documentDocx'
 import { save } from '@/platform/dialog'
 import { toIpcError } from '@/services/ipc/invoke'
 import type { DocumentSummary } from '@/types/app'
@@ -16,6 +18,7 @@ interface ChapterExportOptions {
   flushBody: () => Promise<void>
   isBodyDirty: () => boolean
   sanitizeFilename: (value: string) => string
+  onNotice?: (message: string) => void
 }
 
 export interface ChapterExportPayload {
@@ -68,6 +71,26 @@ export function useChapterExport(options: ChapterExportOptions) {
           error.value = '正文尚未保存成功，已取消导出。'
           return
         }
+      }
+
+      if (payload.format === 'docx') {
+        const path = await save({
+          defaultPath: `${options.sanitizeFilename(payload.filename)}.docx`,
+          filters: [{ name: 'Word 文档', extensions: ['docx'] }],
+        })
+
+        if (!path) return
+
+        const result = await exportChapterDocx({
+          path,
+          documentIds: [current.id],
+          includeChapterTitles: true,
+          headingOffset: 1,
+        })
+
+        open.value = false
+        options.onNotice?.(`已导出到 ${result.path}${docxWarningNotice(result.warnings)}`)
+        return
       }
 
       const prepared = await prepareChapterExport(current.id, payload.format)

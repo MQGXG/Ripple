@@ -4,6 +4,7 @@ import {
   exportMarkdownFile,
   exportMarkdownFolder,
 } from '@/features/writer/services/documentMarkdown'
+import { exportDocx } from '@/features/writer/services/documentDocx'
 import { getDocument, listDocumentTree } from '@/features/writer/services/documents'
 import { serializeDocumentToMarkdown } from '@/features/writer/services/editor/markdownConversion'
 import type { WriterWork } from '@/types/app'
@@ -138,6 +139,36 @@ export async function exportWriterWork(
 
   await exportMarkdownFile(path, markdown)
   return { path, chapters: chapters.length, warnings }
+}
+
+/** 导出整本作品为单个 DOCX：作品标题 + 全部活动章节。 */
+export async function exportWriterWorkDocx(
+  work: WriterWork,
+): Promise<WorkExportResult | null> {
+  const { plan } = await loadChapterPlan(work)
+  const path = await save({
+    defaultPath: `${sanitizeFilename(work.title)}.docx`,
+    filters: [{ name: 'Word 文档', extensions: ['docx'] }],
+  })
+
+  if (!path) return null
+
+  const result = await exportDocx({
+    path,
+    documentIds: plan.map((chapter) => chapter.id),
+    title: work.title,
+    author: work.author ?? undefined,
+    subtitle: work.description ?? undefined,
+    includeChapterTitles: true,
+    headingOffset: 1,
+    pageBreakBetween: true,
+  })
+
+  return {
+    path: result.path,
+    chapters: result.chapters,
+    warnings: result.warnings,
+  }
 }
 
 /**

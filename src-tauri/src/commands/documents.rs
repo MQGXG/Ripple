@@ -2,6 +2,7 @@ use tauri::State;
 
 use crate::app::state::AppState;
 use crate::application::document_assets::{DocumentAssetService, UploadDocumentAssetInput};
+use crate::application::document_export::{DocumentExportService, ExportDocxInput};
 use crate::application::document_history::{CleanupInput, DocumentHistoryService};
 use crate::application::document_snapshots::{DocumentSnapshotInput, DocumentSnapshotService};
 use crate::application::document_versions::{
@@ -17,10 +18,11 @@ use crate::dto::document::{
     DocumentHistoryCleanupInputDto, DocumentHistoryCleanupResultDto, DocumentHistoryStatsDto,
     DocumentHistoryStatsInputDto, DocumentSnapshotInputDto, DocumentSnapshotResultDto,
     DocumentSummaryDto, DocumentTreeItemDto, DocumentVersionDetailDto, DocumentVersionSummaryDto,
-    DocumentWordTotalInputDto, ExportMarkdownFolderInputDto, ExportMarkdownInputDto,
-    ExportTextInputDto, GetDocumentVersionInputDto, ListDocumentTreeInputDto,
-    ListDocumentsInputDto, MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto,
-    MoveDocumentInputDto, OutlineDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
+    DocumentWordTotalInputDto, DocxExportResultDto, ExportDocxInputDto,
+    ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
+    GetDocumentVersionInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
+    MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
+    OutlineDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
     RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
@@ -331,6 +333,32 @@ pub async fn documents_export_text(
     Ok(MarkdownExportResultDto {
         path: result.path,
         bytes: result.bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn documents_export_docx(
+    state: State<'_, AppState>,
+    input: ExportDocxInputDto,
+) -> Result<DocxExportResultDto, crate::error::AppError> {
+    let result = DocumentExportService::new(&state.pool, &state.storage)
+        .export_docx(ExportDocxInput {
+            path: input.path,
+            document_ids: input.document_ids,
+            title: input.title,
+            author: input.author,
+            subtitle: input.subtitle,
+            include_chapter_titles: input.include_chapter_titles,
+            heading_offset: input.heading_offset,
+            page_break_between: input.page_break_between,
+        })
+        .await?;
+
+    Ok(DocxExportResultDto {
+        path: result.path,
+        bytes: result.bytes,
+        chapters: result.chapters,
+        warnings: result.warnings,
     })
 }
 

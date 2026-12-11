@@ -1,0 +1,205 @@
+//! DOCX 包结构：Content Types、关系文件、核心属性、正文与媒体。
+
+use std::io::{Cursor, Write};
+
+use chrono::{SecondsFormat, Utc};
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipWriter};
+
+use crate::domain::document_render::RenderDocument;
+use crate::error::AppError;
+
+use super::{xml, RenderContext};
+
+const CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
+  <Default Extension="jpeg" ContentType="image/jpeg"/>
+  <Default Extension="gif" ContentType="image/gif"/>
+  <Default Extension="webp" ContentType="image/webp"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+</Types>
+"#;
+
+const ROOT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
+</Relationships>
+"#;
+
+const APP_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
+  <Application>Ripple</Application>
+  <DocSecurity>0</DocSecurity>
+  <ScaleCrop>false</ScaleCrop>
+  <SharedDoc>false</SharedDoc>
+  <HyperlinksChanged>false</HyperlinksChanged>
+</Properties>
+"#;
+
+const SECT_PR: &str = r#"<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr>"#;
+
+pub fn build(
+    document: &RenderDocument,
+    body: &str,
+    context: &RenderContext,
+) -> Result<Vec<u8>, AppError> {
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+
+    write_text(&mut writer, "[Content_Types].xml", CONTENT_TYPES, deflated)?;
+    write_text(&mut writer, "_rels/.rels", ROOT_RELS, deflated)?;
+    write_text(
+        &mut writer,
+        "docProps/core.xml",
+        &core_properties(document),
+        deflated,
+    )?;
+    write_text(&mut writer, "docProps/app.xml", APP_PROPS, deflated)?;
+    write_text(
+        &mut writer,
+        "word/document.xml",
+        &document_xml(body),
+        deflated,
+    )?;
+    write_text(
+        &mut writer,
+        "word/styles.xml",
+        super::styles::STYLES_XML,
+        deflated,
+    )?;
+    write_text(
+        &mut writer,
+        "word/numbering.xml",
+        &super::numbering::numbering_xml(),
+        deflated,
+    )?;
+    write_text(
+        &mut writer,
+        "word/_rels/document.xml.rels",
+        &document_relationships(context),
+        deflated,
+    )?;
+
+    for media in &context.media {
+        write_bytes(
+            &mut writer,
+            &format!("word/media/{}", media.name),
+            &media.bytes,
+            stored,
+        )?;
+    }
+
+    let cursor = writer
+        .finish()
+        .map_err(|error| export_error(format!("写入 DOCX 失败：{error}")))?;
+
+    Ok(cursor.into_inner())
+}
+
+fn document_xml(body: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<w:body>{body}{SECT_PR}</w:body>
+</w:document>"#
+    )
+}
+
+fn document_relationships(context: &RenderContext) -> String {
+    let mut xml = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>"#,
+    );
+
+    for (index, media) in context.media.iter().enumerate() {
+        xml.push_str(&format!(
+            r#"<Relationship Id="rIdImage{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{}"/>"#,
+            index + 1,
+            media.name
+        ));
+    }
+
+    for (index, url) in context.hyperlinks.iter().enumerate() {
+        xml.push_str(&format!(
+            r#"<Relationship Id="rIdLink{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="{}" TargetMode="External"/>"#,
+            index + 1,
+            super::xml::escape(url)
+        ));
+    }
+
+    xml.push_str("</Relationships>");
+    xml
+}
+
+fn core_properties(document: &RenderDocument) -> String {
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
+    let mut xml = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">"#,
+    );
+
+    if let Some(title) = document
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        xml.push_str(&format!("<dc:title>{}</dc:title>", xml::escape(title)));
+    }
+
+    if let Some(author) = document
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        xml.push_str(&format!("<dc:creator>{}</dc:creator>", xml::escape(author)));
+    }
+
+    xml.push_str(&format!(
+        r#"<cp:lastModifiedBy>Ripple</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">{now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">{now}</dcterms:modified></cp:coreProperties>"#
+    ));
+
+    xml
+}
+
+fn write_text(
+    writer: &mut ZipWriter<Cursor<Vec<u8>>>,
+    name: &str,
+    content: &str,
+    options: SimpleFileOptions,
+) -> Result<(), AppError> {
+    write_bytes(writer, name, content.as_bytes(), options)
+}
+
+fn write_bytes(
+    writer: &mut ZipWriter<Cursor<Vec<u8>>>,
+    name: &str,
+    content: &[u8],
+    options: SimpleFileOptions,
+) -> Result<(), AppError> {
+    writer
+        .start_file(name, options)
+        .map_err(|error| export_error(format!("写入 DOCX 条目失败：{error}")))?;
+    writer
+        .write_all(content)
+        .map_err(|error| export_error(format!("写入 DOCX 内容失败：{error}")))?;
+    Ok(())
+}
+
+fn export_error(message: impl Into<String>) -> AppError {
+    AppError::business("DOCUMENT_EXPORT_FAILED", message)
+}

@@ -7,6 +7,7 @@ pub mod character_relation;
 pub mod citation;
 pub mod cleanup;
 pub mod document;
+pub mod document_render;
 pub mod excerpt;
 pub mod foreshadow;
 pub mod highlight;

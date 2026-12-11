@@ -1,10 +1,12 @@
-import type { MarkdownExportResult } from '@/types/app'
+import type { DocxExportResult, MarkdownExportResult } from '@/types/app'
 
 import { getDocument } from './documents'
+import { exportDocx, type ExportDocxInput } from './documentDocx'
 import { exportMarkdownFile, exportTextFile } from './documentMarkdown'
 import { serializeDocumentToMarkdown } from './editor/markdownConversion'
 
-export type ChapterExportFormat = 'txt' | 'md'
+export type ChapterExportFormat = 'txt' | 'md' | 'docx'
+export type ChapterTextExportFormat = 'txt' | 'md'
 
 export interface PreparedChapterExport {
   content: string
@@ -17,7 +19,7 @@ export interface PreparedChapterExport {
  */
 export async function prepareChapterExport(
   documentId: string,
-  format: ChapterExportFormat,
+  format: ChapterTextExportFormat,
 ): Promise<PreparedChapterExport> {
   const document = await getDocument(documentId)
 
@@ -31,8 +33,13 @@ export async function prepareChapterExport(
 
 export function writeChapterExport(
   path: string,
-  format: ChapterExportFormat,
+  format: ChapterTextExportFormat,
   content: string,
 ): Promise<MarkdownExportResult> {
   return format === 'txt' ? exportTextFile(path, content) : exportMarkdownFile(path, content)
+}
+
+/** DOCX 单章/多章导出共用同一个命令，正文由 Rust 读取。 */
+export function exportChapterDocx(input: ExportDocxInput): Promise<DocxExportResult> {
+  return exportDocx(input)
 }

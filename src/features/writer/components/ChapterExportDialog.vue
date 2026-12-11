@@ -83,9 +83,18 @@ function submit() {
               />
               md
             </label>
+            <label class="flex cursor-pointer items-center gap-2 text-ink/70">
+              <input
+                v-model="format"
+                type="radio"
+                value="docx"
+                class="accent-[var(--ripple-accent)]"
+              />
+              docx
+            </label>
           </div>
           <p class="mt-2 text-xs text-ink/45">
-            TXT 为纯文本；Markdown 保留标题、列表与基础格式。
+            TXT 为纯文本；Markdown 保留标题、列表与基础格式；DOCX 生成 Word 文档，保留章节标题、段落、列表、表格与图片。
           </p>
         </div>
 

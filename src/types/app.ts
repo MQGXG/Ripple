@@ -746,3 +746,10 @@ export interface MarkdownExportResult {
   path: string
   bytes: number
 }
+
+export interface DocxExportResult {
+  path: string
+  bytes: number
+  chapters: number
+  warnings: string[]
+}

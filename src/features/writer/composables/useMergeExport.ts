@@ -1,10 +1,12 @@
 import { ref } from 'vue'
 
 import {
+  exportMergeChapterDocx,
   prepareMergeChapterExport,
   writeMergeChapterExport,
   type MergeChapterExportFormat,
 } from '@/features/writer/services/chapterMergeExport'
+import { docxWarningNotice } from '@/features/writer/services/documentDocx'
 import { listDocumentFolders } from '@/features/writer/services/documentFolders'
 import { listDocumentTree } from '@/features/writer/services/documents'
 import { compareChapterOrder } from '@/features/writer/services/workExport'
@@ -17,6 +19,7 @@ interface MergeExportOptions {
   activeDocument: () => DocumentSummary | null
   ensureSaved: () => Promise<boolean>
   sanitizeFilename: (value: string) => string
+  onNotice?: (message: string) => void
 }
 
 export interface MergeExportPayload {
@@ -79,6 +82,26 @@ export function useMergeExport(options: MergeExportOptions) {
     error.value = null
 
     try {
+      if (payload.format === 'docx') {
+        const path = await save({
+          defaultPath: `${options.sanitizeFilename(payload.filename)}.docx`,
+          filters: [{ name: 'Word 文档', extensions: ['docx'] }],
+        })
+
+        if (!path) return
+
+        const result = await exportMergeChapterDocx({
+          path,
+          documentIds: selectedChapters.map((chapter) => chapter.id),
+          includeChapterTitles: true,
+          headingOffset: 1,
+        })
+
+        open.value = false
+        options.onNotice?.(`已导出到 ${result.path}${docxWarningNotice(result.warnings)}`)
+        return
+      }
+
       const prepared = await prepareMergeChapterExport(selectedChapters, payload.format)
 
       if (prepared.warnings.length > 0) {

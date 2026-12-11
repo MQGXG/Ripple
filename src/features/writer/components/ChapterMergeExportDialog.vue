@@ -207,7 +207,7 @@ function submit() {
 
         <section class="rounded-lg border border-line p-4">
           <h3 class="text-sm font-medium text-ink">导出格式</h3>
-          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+          <div class="mt-2 grid gap-2 sm:grid-cols-3">
             <button
               type="button"
               class="rounded border px-3 py-2 text-left transition"
@@ -234,6 +234,21 @@ function submit() {
               <span class="block text-sm font-medium text-ink">Markdown</span>
               <span class="mt-0.5 block text-[11px] leading-4 text-ink/45">
                 保留标题、列表与基础格式
+              </span>
+            </button>
+            <button
+              type="button"
+              class="rounded border px-3 py-2 text-left transition"
+              :class="
+                format === 'docx'
+                  ? 'border-accent bg-accent/5'
+                  : 'border-line hover:border-accent/50'
+              "
+              @click="format = 'docx'"
+            >
+              <span class="block text-sm font-medium text-ink">Word (.docx)</span>
+              <span class="mt-0.5 block text-[11px] leading-4 text-ink/45">
+                适合投稿与办公，保留表格与图片
               </span>
             </button>
           </div>

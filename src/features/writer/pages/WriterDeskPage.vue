@@ -38,7 +38,7 @@ import {
 } from '@/features/writer/services/writerWorkGroups'
 import { runBatchSequential } from '@/features/writer/services/batch'
 import { convertWriterImportChapters } from '@/features/writer/services/writerImport'
-import { exportWriterWork, exportWriterWorkFolder } from '@/features/writer/services/workExport'
+import { exportWriterWork, exportWriterWorkDocx, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
 import { getCurrentWebview } from '@/platform/window'
@@ -491,6 +491,22 @@ async function submitExport(mode: WriterWorkExportMode) {
   notice.value = null
 
   try {
+    if (mode === 'docx') {
+      const result = await exportWriterWorkDocx(work)
+      if (!result) {
+        exportDialogOpen.value = false
+        return
+      }
+
+      exportDialogOpen.value = false
+      notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+
+      if (result.warnings.length > 0) {
+        notice.value += `；${result.warnings.length} 处格式可能丢失`
+      }
+      return
+    }
+
     if (mode === 'single') {
       const result = await exportWriterWork(work)
       if (!result) {

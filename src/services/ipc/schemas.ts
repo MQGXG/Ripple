@@ -307,6 +307,13 @@ export const MarkdownExportResultSchema = z.object({
   bytes: z.number().int().nonnegative(),
 })
 
+export const DocxExportResultSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  chapters: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+})
+
 export const MarkdownFolderExportResultSchema = z.object({
   directory: z.string(),
   files: z.number().int().nonnegative(),

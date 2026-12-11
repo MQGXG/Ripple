@@ -515,6 +515,42 @@ pub struct ExportTextInputDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ExportDocxInputDto {
+    pub path: String,
+    pub document_ids: Vec<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub subtitle: Option<String>,
+    #[serde(default = "default_true")]
+    pub include_chapter_titles: bool,
+    #[serde(default = "default_heading_offset")]
+    pub heading_offset: u8,
+    #[serde(default = "default_true")]
+    pub page_break_between: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocxExportResultDto {
+    pub path: String,
+    pub bytes: u64,
+    pub chapters: usize,
+    pub warnings: Vec<String>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_heading_offset() -> u8 {
+    1
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentSnapshotInputDto {
     pub id: String,
     #[serde(default)]

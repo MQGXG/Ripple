@@ -112,6 +112,7 @@ const versionRestoring = ref(false)
 const versionError = ref<string | null>(null)
 let versionRequestId = 0
 let wordPreviewTimer: ReturnType<typeof setTimeout> | null = null
+const actionNotice = ref<string | null>(null)
 const {
   open: mergeExportOpen,
   chapters: mergeExportChapters,
@@ -127,12 +128,12 @@ const {
   activeDocument: () => workspace.activeDocument.value,
   ensureSaved: () => ensureSavedBeforeChange(),
   sanitizeFilename: (value) => sanitizeFilename(value),
+  onNotice: (message) => (actionNotice.value = message),
 })
 const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
 const renameInitialTitle = ref('')
 const actionError = ref<string | null>(null)
-const actionNotice = ref<string | null>(null)
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
 const sidebarTab = ref<'chapters' | 'outline' | 'characters' | 'foreshadows'>('chapters')
@@ -265,6 +266,7 @@ const {
   flushBody: () => autoSave.flush(),
   isBodyDirty: () => autoSave.isDirty.value,
   sanitizeFilename: (value) => sanitizeFilename(value),
+  onNotice: (message) => (actionNotice.value = message),
 })
 
 watch(

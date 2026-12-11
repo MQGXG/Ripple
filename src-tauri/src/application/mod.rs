@@ -9,6 +9,7 @@ pub mod character_appearances;
 pub mod character_relations;
 pub mod characters;
 pub mod document_assets;
+pub mod document_export;
 pub mod document_folders;
 pub mod document_history;
 pub mod document_snapshots;

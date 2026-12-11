@@ -1,10 +1,12 @@
-import type { DocumentTreeItem, MarkdownExportResult } from '@/types/app'
+import type { DocxExportResult, DocumentTreeItem, MarkdownExportResult } from '@/types/app'
 
+import { exportDocx, type ExportDocxInput } from './documentDocx'
 import { getDocument } from './documents'
 import { exportMarkdownFile, exportTextFile } from './documentMarkdown'
 import { serializeDocumentToMarkdown } from './editor/markdownConversion'
 
-export type MergeChapterExportFormat = 'txt' | 'md'
+export type MergeChapterExportFormat = 'txt' | 'md' | 'docx'
+export type MergeTextExportFormat = 'txt' | 'md'
 
 export interface PreparedMergeChapterExport {
   content: string
@@ -18,7 +20,7 @@ export interface PreparedMergeChapterExport {
  */
 export async function prepareMergeChapterExport(
   chapters: DocumentTreeItem[],
-  format: MergeChapterExportFormat,
+  format: MergeTextExportFormat,
 ): Promise<PreparedMergeChapterExport> {
   const parts: string[] = []
   const warnings: string[] = []
@@ -47,8 +49,13 @@ export async function prepareMergeChapterExport(
 
 export function writeMergeChapterExport(
   path: string,
-  format: MergeChapterExportFormat,
+  format: MergeTextExportFormat,
   content: string,
 ): Promise<MarkdownExportResult> {
   return format === 'txt' ? exportTextFile(path, content) : exportMarkdownFile(path, content)
+}
+
+/** 多章合并为单个 DOCX，正文由 Rust 按顺序读取。 */
+export function exportMergeChapterDocx(input: ExportDocxInput): Promise<DocxExportResult> {
+  return exportDocx(input)
 }

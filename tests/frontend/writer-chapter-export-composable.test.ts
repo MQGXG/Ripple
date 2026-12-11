@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { prepareChapterExport, writeChapterExport, save } = vi.hoisted(() => ({
+const { prepareChapterExport, writeChapterExport, exportChapterDocx, save } = vi.hoisted(() => ({
   prepareChapterExport: vi.fn(),
   writeChapterExport: vi.fn(),
+  exportChapterDocx: vi.fn(),
   save: vi.fn(),
 }))
 
 vi.mock('@/features/writer/services/chapterExport', () => ({
   prepareChapterExport,
   writeChapterExport,
+  exportChapterDocx,
+}))
+
+vi.mock('@/features/writer/services/documentDocx', () => ({
+  docxWarningNotice: (warnings: string[]) =>
+    warnings.length > 0 ? `；${warnings.length} 处格式可能丢失` : '',
 }))
 
 vi.mock('@/platform/dialog', () => ({ save }))
@@ -48,6 +55,7 @@ describe('useChapterExport', () => {
   beforeEach(() => {
     prepareChapterExport.mockReset()
     writeChapterExport.mockReset()
+    exportChapterDocx.mockReset()
     save.mockReset()
   })
 
@@ -112,6 +120,43 @@ describe('useChapterExport', () => {
     expect(writeChapterExport).toHaveBeenCalledWith('C:/tmp/第二章.md', 'md', '# 内容')
     expect(exportState.open.value).toBe(false)
     expect(exportState.saving.value).toBe(false)
+  })
+
+  it('导出 DOCX 时只传章节 ID，正文由 Rust 读取', async () => {
+    exportChapterDocx.mockResolvedValue({
+      path: 'C:/tmp/第二章.docx',
+      bytes: 1024,
+      chapters: 1,
+      warnings: ['图片已跳过'],
+    })
+    save.mockResolvedValue('C:/tmp/第二章.docx')
+    const onNotice = vi.fn()
+    const exportState = createExport({ onNotice })
+    await exportState.openExport(documentSummary('d2', '第二章'))
+
+    await exportState.confirm({ filename: '第二章', format: 'docx' })
+
+    expect(exportChapterDocx).toHaveBeenCalledWith({
+      path: 'C:/tmp/第二章.docx',
+      documentIds: ['d2'],
+      includeChapterTitles: true,
+      headingOffset: 1,
+    })
+    expect(prepareChapterExport).not.toHaveBeenCalled()
+    expect(writeChapterExport).not.toHaveBeenCalled()
+    expect(exportState.open.value).toBe(false)
+    expect(onNotice).toHaveBeenCalledWith('已导出到 C:/tmp/第二章.docx；1 处格式可能丢失')
+  })
+
+  it('导出 DOCX 取消保存时不调用命令', async () => {
+    save.mockResolvedValue(null)
+    const exportState = createExport()
+    await exportState.openExport(documentSummary('d2', '第二章'))
+
+    await exportState.confirm({ filename: '第二章', format: 'docx' })
+
+    expect(exportChapterDocx).not.toHaveBeenCalled()
+    expect(exportState.open.value).toBe(true)
   })
 
   it('导出警告未确认时放弃保存', async () => {
