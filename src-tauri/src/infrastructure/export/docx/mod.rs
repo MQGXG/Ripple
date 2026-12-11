@@ -440,6 +440,70 @@ mod tests {
     }
 
     #[test]
+    fn converts_text_newlines_and_tabs_to_word_breaks() {
+        let layout = temp_layout();
+        let document = RenderDocument {
+            blocks: vec![Block::Paragraph {
+                inlines: vec![Inline::text("第一行\n第二行\t制表")],
+                align: Align::Left,
+            }],
+            ..RenderDocument::default()
+        };
+
+        let result = render(&document, &layout).expect("render should succeed");
+        let body = read_part(result.bytes, "word/document.xml");
+
+        assert!(body.contains("<w:br/>"));
+        assert!(body.contains("<w:tab/>"));
+        assert!(body.contains("第一行"));
+        assert!(body.contains("第二行"));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn formats_table_header_and_prevents_row_splitting() {
+        let layout = temp_layout();
+        let document = RenderDocument {
+            blocks: vec![Block::Table {
+                rows: vec![
+                    vec![
+                        vec![Block::Paragraph {
+                            inlines: vec![Inline::text("表头 A")],
+                            align: Align::Left,
+                        }],
+                        vec![Block::Paragraph {
+                            inlines: vec![Inline::text("表头 B")],
+                            align: Align::Left,
+                        }],
+                    ],
+                    vec![
+                        vec![Block::Paragraph {
+                            inlines: vec![Inline::text("单元格")],
+                            align: Align::Left,
+                        }],
+                        vec![Block::Paragraph {
+                            inlines: vec![Inline::text("值")],
+                            align: Align::Left,
+                        }],
+                    ],
+                ],
+            }],
+            ..RenderDocument::default()
+        };
+
+        let result = render(&document, &layout).expect("render should succeed");
+        let body = read_part(result.bytes, "word/document.xml");
+        let table = &body[body.find("<w:tbl>").expect("table")..];
+
+        assert!(table.contains("<w:cantSplit/>"));
+        assert!(table.contains(r#"w:fill="F2F2F2""#));
+        assert!(table.contains("<w:b/>"));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
     fn renders_well_formed_xml_parts() {
         let layout = temp_layout();
         let document = RenderDocument {

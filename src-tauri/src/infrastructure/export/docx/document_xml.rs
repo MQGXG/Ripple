@@ -20,6 +20,8 @@ struct Flags {
     list: Option<ListMarker>,
     /// 列表项后续段落：只保留与列表文字对齐的缩进，不再输出标记。
     list_cont: Option<u8>,
+    /// 表格首行：文字加粗，单元格加底纹。
+    header: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -167,6 +169,7 @@ fn render_list(
                         output,
                         Flags {
                             quote: flags.quote,
+                            header: flags.header,
                             list: marker,
                             list_cont: if marker_pending { None } else { Some(level) },
                         },
@@ -183,6 +186,7 @@ fn render_list(
                             output,
                             Flags {
                                 quote: flags.quote,
+                                header: flags.header,
                                 list: Some(ListMarker { num_id, level }),
                                 list_cont: None,
                             },
@@ -196,6 +200,7 @@ fn render_list(
                         output,
                         Flags {
                             quote: flags.quote,
+                            header: flags.header,
                             list: None,
                             list_cont: Some(level),
                         },
@@ -214,6 +219,7 @@ fn render_list(
                 output,
                 Flags {
                     quote: flags.quote,
+                    header: flags.header,
                     list: Some(ListMarker { num_id, level }),
                     list_cont: None,
                 },
@@ -232,7 +238,7 @@ fn render_paragraph(
 ) {
     output.push_str("<w:p>");
     push_paragraph_properties(output, align, style, flags);
-    render_inlines(inlines, context, output);
+    render_inlines(inlines, context, output, flags.header);
     output.push_str("</w:p>");
 }
 
@@ -269,7 +275,12 @@ fn push_paragraph_properties(output: &mut String, align: Align, style: Option<&s
     output.push_str("</w:pPr>");
 }
 
-fn render_inlines(inlines: &[Inline], context: &mut RenderContext, output: &mut String) {
+fn render_inlines(
+    inlines: &[Inline],
+    context: &mut RenderContext,
+    output: &mut String,
+    force_bold: bool,
+) {
     let mut index = 0;
 
     while index < inlines.len() {
@@ -291,7 +302,7 @@ fn render_inlines(inlines: &[Inline], context: &mut RenderContext, output: &mut 
                 while cursor < inlines.len()
                     && inlines[cursor].link.as_deref().map(str::trim) == Some(url)
                 {
-                    render_run(&inlines[cursor], true, output);
+                    render_run(&inlines[cursor], true, force_bold, output);
                     cursor += 1;
                 }
 
@@ -301,20 +312,18 @@ fn render_inlines(inlines: &[Inline], context: &mut RenderContext, output: &mut 
             }
         }
 
-        render_run(inline, false, output);
+        render_run(inline, false, force_bold, output);
         index += 1;
     }
 }
 
-fn render_run(inline: &Inline, linked: bool, output: &mut String) {
+fn render_run(inline: &Inline, linked: bool, force_bold: bool, output: &mut String) {
     if inline.line_break {
         output.push_str("<w:r><w:br/></w:r>");
         return;
     }
 
-    let text = xml::escape(&inline.text);
-
-    if text.is_empty() {
+    if inline.text.is_empty() {
         return;
     }
 
@@ -327,7 +336,7 @@ fn render_run(inline: &Inline, linked: bool, output: &mut String) {
             .push_str(r#"<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:eastAsia="宋体"/>"#);
     }
 
-    if inline.bold {
+    if inline.bold || force_bold {
         properties.push_str("<w:b/><w:bCs/>");
     }
 
@@ -357,9 +366,35 @@ fn render_run(inline: &Inline, linked: bool, output: &mut String) {
         output.push_str("</w:rPr>");
     }
 
+    let mut buffer = String::new();
+
+    for value in inline.text.chars() {
+        match value {
+            '\n' => {
+                flush_text(&mut buffer, output);
+                output.push_str("<w:br/>");
+            }
+            '\t' => {
+                flush_text(&mut buffer, output);
+                output.push_str("<w:tab/>");
+            }
+            _ => buffer.push(value),
+        }
+    }
+
+    flush_text(&mut buffer, output);
+    output.push_str("</w:r>");
+}
+
+fn flush_text(buffer: &mut String, output: &mut String) {
+    if buffer.is_empty() {
+        return;
+    }
+
     output.push_str(r#"<w:t xml:space="preserve">"#);
-    output.push_str(&text);
-    output.push_str("</w:t></w:r>");
+    output.push_str(&xml::escape(buffer));
+    output.push_str("</w:t>");
+    buffer.clear();
 }
 
 fn render_code(text: &str, context: &mut RenderContext, output: &mut String) {
@@ -450,20 +485,39 @@ fn render_table(rows: &[Vec<Vec<Block>>], context: &mut RenderContext, output: &
     output.push_str("</w:tblGrid>");
 
     for (row_index, row) in rows.iter().enumerate() {
+        let header = row_index == 0;
         output.push_str("<w:tr>");
 
-        if row_index == 0 {
-            output.push_str("<w:trPr><w:tblHeader/></w:trPr>");
+        output.push_str("<w:trPr><w:cantSplit/>");
+
+        if header {
+            output.push_str("<w:tblHeader/>");
         }
+
+        output.push_str("</w:trPr>");
 
         for cell_index in 0..columns {
             output.push_str(&format!(
-                r#"<w:tc><w:tcPr><w:tcW w:w="{column_width}" w:type="dxa"/></w:tcPr>"#
+                r#"<w:tc><w:tcPr><w:tcW w:w="{column_width}" w:type="dxa"/>"#
             ));
+
+            if header {
+                output.push_str(r#"<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>"#);
+            }
+
+            output.push_str("</w:tcPr>");
 
             match row.get(cell_index) {
                 Some(blocks) if !blocks.is_empty() => {
-                    render_blocks(blocks, context, output, Flags::default());
+                    render_blocks(
+                        blocks,
+                        context,
+                        output,
+                        Flags {
+                            header,
+                            ..Flags::default()
+                        },
+                    );
                 }
                 _ => output.push_str("<w:p/>"),
             }
