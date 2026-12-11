@@ -3,19 +3,27 @@
 //! 会话数据存放在应用数据目录，不进入资料库备份。
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::SqlitePool;
 use uuid::Uuid;
 
-use crate::application::writer_import::WriterImportPreview;
+use crate::application::writer_import::{
+    WriterImportAppendInput, WriterImportCommitChapter, WriterImportCommitInput,
+    WriterImportPreview, WriterImportService,
+};
 use crate::error::AppError;
+use crate::infrastructure::filesystem::layout::StorageLayout;
 
 const MAX_READ_LIMIT: usize = 50;
 const MAX_BATCH_BYTES: usize = 2 * 1024 * 1024;
+const MAX_STAGE_CHAPTERS: usize = 50;
+const MAX_STAGED_CHAPTERS: usize = 5_000;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +74,24 @@ struct Session {
     offsets: Vec<u64>,
     target_work_id: Option<String>,
     source_path: String,
+    staged_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StagedChapterRecord {
+    title: String,
+    content_json: Value,
+    volume_title: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriterImportFinishResult {
+    pub work_id: String,
+    pub chapters: usize,
+    pub document_ids: Vec<String>,
+    pub appended: bool,
 }
 
 pub struct ImportSessionStore {
@@ -142,6 +168,7 @@ impl ImportSessionStore {
             offsets,
             target_work_id,
             source_path: source_path.to_string(),
+            staged_count: 0,
         };
 
         self.sessions
@@ -198,6 +225,148 @@ impl ImportSessionStore {
         }
 
         Ok(chapters)
+    }
+
+    pub fn stage_batch(
+        &self,
+        session_id: &str,
+        chapters: Vec<WriterImportCommitChapter>,
+    ) -> Result<usize, AppError> {
+        if chapters.is_empty() {
+            return Err(import_error("暂存批次为空"));
+        }
+
+        if chapters.len() > MAX_STAGE_CHAPTERS {
+            return Err(import_error(format!(
+                "单次暂存不能超过 {MAX_STAGE_CHAPTERS} 章"
+            )));
+        }
+
+        let mut sessions = self
+            .sessions
+            .write()
+            .map_err(|_| import_error("导入会话锁失败"))?;
+        let session = sessions
+            .get_mut(session_id)
+            .ok_or_else(|| import_error("导入会话不存在或已过期"))?;
+
+        if session.staged_count + chapters.len() > MAX_STAGED_CHAPTERS {
+            return Err(import_error("导入章节数超过上限"));
+        }
+
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(session.directory.join("staged.jsonl"))?;
+
+        for chapter in chapters {
+            if chapter.title.trim().is_empty() {
+                return Err(import_error("暂存章节标题为空"));
+            }
+
+            let line = serde_json::to_string(&StagedChapterRecord {
+                title: chapter.title,
+                content_json: chapter.content_json,
+                volume_title: chapter.volume_title,
+            })
+            .map_err(|_| import_error("序列化暂存章节失败"))?;
+            file.write_all(line.as_bytes())?;
+            file.write_all(b"\n")?;
+            session.staged_count += 1;
+        }
+
+        file.flush()?;
+        Ok(session.staged_count)
+    }
+
+    pub async fn finish(
+        &self,
+        pool: &SqlitePool,
+        storage: &StorageLayout,
+        session_id: &str,
+        title: String,
+        author: Option<String>,
+        description: Option<String>,
+    ) -> Result<WriterImportFinishResult, AppError> {
+        let (directory, target_work_id, source_path, staged_count) = {
+            let sessions = self
+                .sessions
+                .read()
+                .map_err(|_| import_error("导入会话锁失败"))?;
+            let session = sessions
+                .get(session_id)
+                .ok_or_else(|| import_error("导入会话不存在或已过期"))?;
+
+            (
+                session.directory.clone(),
+                session.target_work_id.clone(),
+                session.source_path.clone(),
+                session.staged_count,
+            )
+        };
+
+        if staged_count == 0 {
+            return Err(import_error("没有已暂存的章节"));
+        }
+
+        let file = File::open(directory.join("staged.jsonl"))?;
+        let mut chapters = Vec::with_capacity(staged_count);
+
+        for line in BufReader::new(file).lines() {
+            let line = line?;
+
+            if line.trim().is_empty() {
+                continue;
+            }
+
+            let record: StagedChapterRecord =
+                serde_json::from_str(&line).map_err(|_| import_error("暂存章节内容损坏"))?;
+            chapters.push(WriterImportCommitChapter {
+                title: record.title,
+                content_json: record.content_json,
+                volume_title: record.volume_title,
+            });
+        }
+
+        if chapters.len() != staged_count {
+            return Err(import_error("暂存章节数量不一致"));
+        }
+
+        let service = WriterImportService::new(pool, storage);
+        let result = if let Some(work_id) = target_work_id {
+            let appended = service
+                .append(WriterImportAppendInput {
+                    work_id,
+                    chapters,
+                    source_path: Some(source_path),
+                })
+                .await?;
+            WriterImportFinishResult {
+                work_id: appended.work_id,
+                chapters: appended.chapters,
+                document_ids: appended.document_ids,
+                appended: true,
+            }
+        } else {
+            let committed = service
+                .commit(WriterImportCommitInput {
+                    title,
+                    author,
+                    description,
+                    chapters,
+                    source_path: Some(source_path),
+                })
+                .await?;
+            WriterImportFinishResult {
+                work_id: committed.work_id,
+                chapters: committed.chapters,
+                document_ids: Vec::new(),
+                appended: false,
+            }
+        };
+
+        self.cancel(session_id)?;
+        Ok(result)
     }
 
     pub fn cancel(&self, session_id: &str) -> Result<(), AppError> {

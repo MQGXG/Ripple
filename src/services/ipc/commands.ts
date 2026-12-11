@@ -44,6 +44,8 @@ export const Commands = {
   writerImportBegin: 'writer_import_begin',
   writerImportReadBatch: 'writer_import_read_batch',
   writerImportCancel: 'writer_import_cancel',
+  writerImportStageBatch: 'writer_import_stage_batch',
+  writerImportFinish: 'writer_import_finish',
   writerImportCommit: 'writer_import_commit',
   writerImportAppend: 'writer_import_append',
   writerDeskReorder: 'writer_desk_reorder',

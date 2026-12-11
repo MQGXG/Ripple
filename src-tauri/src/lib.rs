@@ -132,6 +132,8 @@ pub fn run() {
             commands::writer_works::writer_import_begin,
             commands::writer_works::writer_import_read_batch,
             commands::writer_works::writer_import_cancel,
+            commands::writer_works::writer_import_stage_batch,
+            commands::writer_works::writer_import_finish,
             commands::writer_works::writer_import_commit,
             commands::writer_works::writer_import_append,
             commands::writer_fonts::writer_fonts_list,

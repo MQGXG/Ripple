@@ -6,7 +6,7 @@ use crate::application::writer_import::{
     WriterImportService,
 };
 use crate::application::writer_import_session::{
-    WriterImportPreviewChapter, WriterImportSessionSummary,
+    WriterImportFinishResult, WriterImportPreviewChapter, WriterImportSessionSummary,
 };
 use crate::application::writer_work_covers::WriterWorkCoverService;
 use crate::application::writer_works::{
@@ -14,11 +14,12 @@ use crate::application::writer_works::{
 };
 use crate::dto::writer_work::{
     AppendWriterImportInputDto, BeginWriterImportInputDto, CancelWriterImportInputDto,
-    CommitWriterImportInputDto, CreateWriterWorkInputDto, ListWriterWorksInputDto,
-    MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto, ReadWriterImportBatchInputDto,
-    ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto,
-    UpdateWriterWorkInputDto, WriterImportAppendResultDto, WriterImportChapterPreviewDto,
-    WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
+    CommitWriterImportInputDto, CreateWriterWorkInputDto, FinishWriterImportInputDto,
+    ListWriterWorksInputDto, MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto,
+    ReadWriterImportBatchInputDto, ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto,
+    SetWriterWorkHiddenInputDto, StageWriterImportBatchInputDto, UpdateWriterWorkInputDto,
+    WriterImportAppendResultDto, WriterImportChapterPreviewDto, WriterImportPreviewDto,
+    WriterImportResultDto, WriterWorkDto,
 };
 use crate::events::emit_writer_import_progress;
 
@@ -222,6 +223,44 @@ pub fn writer_import_cancel(
     input: CancelWriterImportInputDto,
 ) -> Result<(), crate::error::AppError> {
     state.import_sessions.cancel(&input.session_id)
+}
+
+#[tauri::command]
+pub fn writer_import_stage_batch(
+    state: State<'_, AppState>,
+    input: StageWriterImportBatchInputDto,
+) -> Result<usize, crate::error::AppError> {
+    let chapters = input
+        .chapters
+        .into_iter()
+        .map(|chapter| WriterImportCommitChapter {
+            title: chapter.title,
+            content_json: chapter.content_json,
+            volume_title: chapter.volume_title,
+        })
+        .collect();
+
+    state
+        .import_sessions
+        .stage_batch(&input.session_id, chapters)
+}
+
+#[tauri::command]
+pub async fn writer_import_finish(
+    state: State<'_, AppState>,
+    input: FinishWriterImportInputDto,
+) -> Result<WriterImportFinishResult, crate::error::AppError> {
+    state
+        .import_sessions
+        .finish(
+            &state.pool,
+            &state.storage,
+            &input.session_id,
+            input.title,
+            input.author,
+            input.description,
+        )
+        .await
 }
 
 #[tauri::command]

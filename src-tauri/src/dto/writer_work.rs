@@ -189,6 +189,24 @@ pub struct CancelWriterImportInputDto {
     pub session_id: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageWriterImportBatchInputDto {
+    pub session_id: String,
+    pub chapters: Vec<WriterImportCommitChapterDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinishWriterImportInputDto {
+    pub session_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
 fn default_import_batch_limit() -> usize {
     50
 }

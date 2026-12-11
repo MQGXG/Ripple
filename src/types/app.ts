@@ -496,6 +496,13 @@ export interface WriterImportPreviewChapter {
   volumeTitle: string | null
 }
 
+export interface WriterImportFinishResult {
+  workId: string
+  chapters: number
+  documentIds: string[]
+  appended: boolean
+}
+
 export interface WriterImportCommitChapter {
   title: string
   contentJson: Record<string, unknown>

@@ -162,6 +162,13 @@ export const WriterImportPreviewChapterSchema = z.object({
   volumeTitle: z.string().nullable(),
 })
 
+export const WriterImportFinishResultSchema = z.object({
+  workId: z.string(),
+  chapters: z.number().int().nonnegative(),
+  documentIds: z.array(z.string()),
+  appended: z.boolean(),
+})
+
 export const WriterImportResultSchema = z.object({
   workId: z.string(),
   title: z.string(),

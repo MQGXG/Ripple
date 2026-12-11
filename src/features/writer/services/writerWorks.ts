@@ -2,6 +2,7 @@ import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {
   WriterImportAppendResultSchema,
+  WriterImportFinishResultSchema,
   WriterImportPreviewChapterSchema,
   WriterImportPreviewSchema,
   WriterImportResultSchema,
@@ -12,6 +13,7 @@ import {
 import type {
   WriterImportAppendResult,
   WriterImportCommitChapter,
+  WriterImportFinishResult,
   WriterImportPreview,
   WriterImportPreviewChapter,
   WriterImportResult,
@@ -157,6 +159,34 @@ export async function cancelWriterImport(sessionId: string): Promise<void> {
   await invokeCommand<void>(Commands.writerImportCancel, {
     input: { sessionId },
   })
+}
+
+/** 暂存一批已转换章节；提交前不会写数据库。 */
+export async function stageWriterImportBatch(
+  sessionId: string,
+  chapters: WriterImportCommitChapter[],
+): Promise<number> {
+  return invokeCommand<number>(Commands.writerImportStageBatch, {
+    input: { sessionId, chapters },
+  })
+}
+
+/** 一次性事务提交暂存章节，新建作品或追加到目标作品。 */
+export async function finishWriterImport(input: {
+  sessionId: string
+  title: string
+  author?: string | null
+  description?: string | null
+}): Promise<WriterImportFinishResult> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportFinish, {
+    input: {
+      sessionId: input.sessionId,
+      title: input.title,
+      author: input.author ?? null,
+      description: input.description ?? null,
+    },
+  })
+  return WriterImportFinishResultSchema.parse(raw)
 }
 
 /** 在一个事务内创建作品、章节与初始版本。 */

@@ -1,4 +1,5 @@
 use super::*;
+use crate::application::writer_import_session::ImportSessionStore;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
 use crate::infrastructure::database::repositories::document_folder_repository::DocumentFolderRepository;
 use crate::infrastructure::database::repositories::document_repository::DocumentRepository;
@@ -468,6 +469,88 @@ async fn rolls_back_when_a_chapter_is_invalid() {
         .expect("documents");
     assert_eq!(work_count, 0);
     assert_eq!(document_count, 0);
+}
+
+#[tokio::test]
+async fn stages_and_finishes_import_session() {
+    let pool = test_pool().await;
+    let storage = temp_storage();
+    let session_root = std::env::temp_dir().join(format!("ripple-sessions-{}", Uuid::new_v4()));
+    let sessions = ImportSessionStore::new(session_root.clone());
+    let preview = WriterImportPreview {
+        title: "分批作品".to_string(),
+        author: None,
+        description: None,
+        format: ImportTextFormat::Markdown,
+        chapters: vec![
+            WriterImportChapterPreview {
+                title: "第一章".to_string(),
+                text: "正文一".to_string(),
+                volume_title: Some("第一卷".to_string()),
+            },
+            WriterImportChapterPreview {
+                title: "第二章".to_string(),
+                text: "正文二".to_string(),
+                volume_title: Some("第一卷".to_string()),
+            },
+        ],
+        warnings: Vec::new(),
+    };
+    let session = sessions
+        .create(preview, "C:/tmp/book.docx", None)
+        .expect("session");
+
+    let staged = sessions
+        .stage_batch(
+            &session.session_id,
+            vec![WriterImportCommitChapter {
+                title: "第一章".to_string(),
+                content_json: content("正文一"),
+                volume_title: Some("第一卷".to_string()),
+            }],
+        )
+        .expect("stage first");
+    assert_eq!(staged, 1);
+
+    sessions
+        .stage_batch(
+            &session.session_id,
+            vec![WriterImportCommitChapter {
+                title: "第二章".to_string(),
+                content_json: content("正文二"),
+                volume_title: Some("第一卷".to_string()),
+            }],
+        )
+        .expect("stage second");
+
+    let result = sessions
+        .finish(
+            &pool,
+            &storage,
+            &session.session_id,
+            "分批作品".to_string(),
+            None,
+            None,
+        )
+        .await
+        .expect("finish");
+
+    assert_eq!(result.chapters, 2);
+    assert!(!result.appended);
+
+    let (work_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM writer_works")
+        .fetch_one(&pool)
+        .await
+        .expect("works");
+    let (document_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM documents")
+        .fetch_one(&pool)
+        .await
+        .expect("documents");
+    assert_eq!(work_count, 1);
+    assert_eq!(document_count, 2);
+
+    let _ = std::fs::remove_dir_all(&storage.root);
+    let _ = std::fs::remove_dir_all(&session_root);
 }
 
 #[tokio::test]
