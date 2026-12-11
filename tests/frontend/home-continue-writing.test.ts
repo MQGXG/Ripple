@@ -62,6 +62,10 @@ describe('首页继续写作', () => {
       title: '第九章',
       wordCount: 120,
       updatedAt: '2026-03-01T00:00:00Z',
+      coverPath: null,
+      author: null,
+      chapterCount: 1,
+      volumeCount: 0,
     })
   })
 

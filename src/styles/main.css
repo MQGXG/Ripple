@@ -181,6 +181,13 @@ body {
   writing-mode: vertical-rl;
 }
 
+/* 首页等小尺寸封面：缩小字号与字距，保证短书名完整显示。 */
+.writer-work-cover-title--compact {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
 /* 写作编辑器正文。排版变量由 WriterEditor 内联注入，避免页面级写死字号。 */
 .writer-prose-shell {
   display: flex;

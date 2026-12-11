@@ -7,6 +7,10 @@ export interface ContinueWriting {
   title: string
   wordCount: number
   updatedAt: string
+  coverPath: string | null
+  author: string | null
+  chapterCount: number
+  volumeCount: number
 }
 
 /**
@@ -22,6 +26,8 @@ export function pickContinueWriting(
   const latest = recent[0]
 
   if (latest) {
+    const work = works.find((item) => item.id === latest.workId)
+
     return {
       workId: latest.workId,
       documentId: latest.id,
@@ -29,6 +35,10 @@ export function pickContinueWriting(
       title: latest.title,
       wordCount: latest.wordCount,
       updatedAt: latest.updatedAt,
+      coverPath: work?.coverPath ?? null,
+      author: work?.author ?? null,
+      chapterCount: work?.chapterCount ?? 0,
+      volumeCount: work?.volumeCount ?? 0,
     }
   }
 
@@ -43,5 +53,9 @@ export function pickContinueWriting(
     title: work.title,
     wordCount: work.wordCount,
     updatedAt: work.updatedAt,
+    coverPath: work.coverPath,
+    author: work.author,
+    chapterCount: work.chapterCount,
+    volumeCount: work.volumeCount,
   }
 }

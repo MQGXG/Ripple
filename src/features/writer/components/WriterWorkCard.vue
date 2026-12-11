@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
-import { libraryAssetUrl } from '@/services/ipc/assets'
+import WriterWorkCover from '@/features/writer/components/WriterWorkCover.vue'
 import type { WriterWork } from '@/types/app'
 
 const props = defineProps<{
@@ -27,10 +27,6 @@ const emit = defineEmits<{
 }>()
 
 const menu = useContextMenu()
-
-const coverUrl = computed(() =>
-  props.work.coverPath ? libraryAssetUrl(props.work.coverPath) : null,
-)
 
 const menuItems = computed<ContextMenuItem[]>(() => [
   { id: 'hide', label: props.work.hiddenAt ? '取消隐藏' : '隐藏作品' },
@@ -89,24 +85,11 @@ function formatCount(value: number): string {
         :title="work.title"
         @click="activate"
       >
-        <img
-          v-if="coverUrl"
-          :src="coverUrl"
-          :alt="work.title"
-          class="h-full w-full object-cover"
+        <WriterWorkCover
+          :title="work.title"
+          :author="work.author"
+          :cover-path="work.coverPath"
         />
-        <span
-          v-else
-          class="writer-work-cover flex h-full flex-col justify-between bg-surface-muted p-3"
-        >
-          <span class="text-[9px] tracking-[0.32em] text-ink/30">RIPPLE</span>
-          <span class="flex flex-1 items-center justify-center">
-            <span class="writer-work-cover-title">{{ work.title }}</span>
-          </span>
-          <span class="truncate text-right text-[10px] text-ink/40">
-            {{ work.author || '未署名' }}
-          </span>
-        </span>
         <span
           class="pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset ring-transparent transition group-hover:ring-accent/40"
         />

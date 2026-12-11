@@ -10,6 +10,7 @@ import { listTasks } from '@/features/tasks/services/tasks'
 import { getRecentBooks } from '@/features/reader/services/readingProgress'
 import { useBookImport } from '@/features/library/composables/useBookImport'
 import BookCover from '@/features/library/components/BookCover.vue'
+import WriterWorkCover from '@/features/writer/components/WriterWorkCover.vue'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -261,23 +262,46 @@ onMounted(load)
           <span class="text-[11px] tracking-[0.2em] text-ink/30">WRITING</span>
         </div>
 
-        <div v-if="continueWriting" class="mt-4">
-          <p class="truncate text-xs text-ink/45">{{ continueWriting.workTitle }}</p>
-          <p class="mt-1 truncate text-lg font-medium">{{ continueWriting.title }}</p>
-          <p class="mt-1 text-xs text-ink/40">
-            <template v-if="continueWriting.documentId">
-              {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字 · 更新于
-              {{ formatUpdatedAt(continueWriting.updatedAt) }}
-            </template>
-            <template v-else>还没有章节，先建第一章吧。</template>
-          </p>
-          <div class="mt-5 flex items-center gap-3">
-            <RouterLink :to="continueWritingLink" :class="buttonVariants('primary', 'sm')">
-              {{ continueWriting.documentId ? '继续写作' : '打开作品' }}
-            </RouterLink>
-            <RouterLink to="/writer" class="text-xs text-ink/45 transition hover:text-accent">
-              打开码字台 →
-            </RouterLink>
+        <div v-if="continueWriting" class="mt-4 flex gap-4">
+          <div class="w-24 shrink-0">
+            <div class="aspect-[3/4] overflow-hidden rounded-md border border-line">
+              <WriterWorkCover
+                :title="continueWriting.workTitle"
+                :author="continueWriting.author"
+                :cover-path="continueWriting.coverPath"
+                compact
+              />
+            </div>
+          </div>
+
+          <div class="min-w-0 flex-1">
+            <p
+              v-if="continueWriting.documentId"
+              class="truncate text-xs text-ink/45"
+            >
+              {{ continueWriting.workTitle }}
+            </p>
+            <p class="mt-1 truncate text-lg font-medium">{{ continueWriting.title }}</p>
+            <p class="mt-1 text-xs text-ink/40">
+              <template v-if="continueWriting.documentId">
+                本章 {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字 · 共
+                {{ continueWriting.chapterCount }} 章 · 更新于
+                {{ formatUpdatedAt(continueWriting.updatedAt) }}
+              </template>
+              <template v-else-if="continueWriting.chapterCount > 0">
+                共 {{ continueWriting.chapterCount }} 章 ·
+                {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字
+              </template>
+              <template v-else>还没有章节，先建第一章吧。</template>
+            </p>
+            <div class="mt-5 flex items-center gap-3">
+              <RouterLink :to="continueWritingLink" :class="buttonVariants('primary', 'sm')">
+                {{ continueWriting.documentId ? '继续写作' : '打开作品' }}
+              </RouterLink>
+              <RouterLink to="/writer" class="text-xs text-ink/45 transition hover:text-accent">
+                打开码字台 →
+              </RouterLink>
+            </div>
           </div>
         </div>
 
