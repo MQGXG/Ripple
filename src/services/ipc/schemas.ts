@@ -389,6 +389,11 @@ export const BookFileSchema = z.object({
 
 export const BookFileListSchema = z.array(BookFileSchema)
 
+export const BookFileExportSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+})
+
 export const ReadingProgressSchema = z.object({
   bookId: z.string(),
   locatorJson: z.string(),

@@ -63,6 +63,7 @@
 - `books_delete`
 - `books_get_chapters`
 - `books_get_files`
+- `books_export_file`
 - `books_set_cover`
 - `books_clear_cover`
 - `book_groups_list`
@@ -83,6 +84,7 @@
 - `books_list` 返回 `BookSummary[]`，额外包含 `coverPath`、`groupId`、`createdAt`、`progressPercent`、`lastReadAt`、`fileSize`，用于书库卡片、排序和分组。
 - `books_set_cover`：`{ id, path }`，校验图片并复制到 `library/covers/`，更新 `books.cover_path`，返回 `BookDetail`。
 - `books_clear_cover`：`{ id }`，移除封面文件并清空 `books.cover_path`。
+- `books_export_file`：`{ input: { id, path } }` → `{ path, bytes }`；只导出书籍托管的原文件，不做格式转换。源路径由数据库读取，目标扩展名必须与源格式一致，目标目录必须存在且不能位于资料库目录内；复制到同目录临时文件后原子替换。错误码：`BOOK_EXPORT_FAILED`、`BOOK_FILE_NOT_FOUND`、`BOOK_NOT_FOUND`。
 - 封面支持 PNG / JPG / WebP，单文件不超过 10 MB。
 - `book_groups_list` 返回 `{ groups: BookGroup[], ungroupedCount: number }`；`BookGroup` 含 `id / name / sortOrder / bookCount`。
 - `book_groups_create`、`book_groups_rename`、`book_groups_delete` 管理自定义分组；删除分组后书籍回到未分组。

@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { open } from '@/platform/dialog'
+import { open, save } from '@/platform/dialog'
 import BookCover from '@/features/library/components/BookCover.vue'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
+import {
+  bookFileFilter,
+  exportBookFile,
+  readableBookFile,
+} from '@/features/library/services/books'
 import { Commands } from '@/services/ipc/commands'
 import { invokeCommand, toIpcError } from '@/services/ipc/invoke'
 import {
@@ -34,6 +39,9 @@ const progress = ref<ReadingProgress | null>(null)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const coverBusy = ref(false)
+const exporting = ref(false)
+const notice = ref<string | null>(null)
+const actionError = ref<string | null>(null)
 
 const fileSize = computed(() =>
   files.value.reduce((total, file) => total + file.fileSize, 0),
@@ -110,6 +118,39 @@ async function removeCover() {
     error.value = toIpcError(cause).message
   } finally {
     coverBusy.value = false
+  }
+}
+
+async function exportOriginal() {
+  const current = book.value
+  if (!current || exporting.value) return
+
+  const file = readableBookFile(files.value)
+
+  if (!file) {
+    actionError.value = '这本书没有可导出的文件'
+    return
+  }
+
+  const format = file.fileFormat.toLowerCase()
+  const path = await save({
+    defaultPath: file.originalFilename || `${current.title}.${format}`,
+    filters: [bookFileFilter(format)],
+  })
+
+  if (!path) return
+
+  exporting.value = true
+  actionError.value = null
+  notice.value = null
+
+  try {
+    const result = await exportBookFile(current.id, path)
+    notice.value = `已导出到 ${result.path}`
+  } catch (cause) {
+    actionError.value = toIpcError(cause).message
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -245,12 +286,30 @@ onMounted(load)
                 </button>
                 <button
                   type="button"
+                  class="rounded-md border border-line px-3 py-1.5 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  :disabled="exporting"
+                  @click="exportOriginal"
+                >
+                  {{ exporting ? '导出中…' : '导出原文件' }}
+                </button>
+                <button
+                  type="button"
                   class="rounded-md border border-danger-border px-3 py-1.5 text-xs text-danger transition hover:bg-danger-soft"
                   @click="confirmingDelete = true"
                 >
                   删除
                 </button>
               </div>
+
+              <p
+                v-if="notice"
+                class="mt-3 break-all rounded-md border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60"
+              >
+                {{ notice }}
+              </p>
+              <p v-if="actionError" class="mt-3 text-xs text-danger">
+                {{ actionError }}
+              </p>
             </div>
           </div>
 

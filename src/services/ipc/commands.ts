@@ -17,6 +17,7 @@ export const Commands = {
   booksGet: 'books_get',
   booksGetChapters: 'books_get_chapters',
   booksGetFiles: 'books_get_files',
+  booksExportFile: 'books_export_file',
   booksUpdate: 'books_update',
   booksDelete: 'books_delete',
   booksSetCover: 'books_set_cover',

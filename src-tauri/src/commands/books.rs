@@ -5,11 +5,12 @@ use tauri::{AppHandle, State};
 use crate::app::state::AppState;
 use crate::application::book_covers::BookCoverService;
 use crate::application::book_deletion::BookDeletionService;
+use crate::application::book_export::{BookExportService, ExportBookFileInput};
 use crate::application::books::{BookMetadataUpdate, BookService};
 use crate::application::import_task::{BookImportTaskService, KIND_BOOK_IMPORT};
 use crate::dto::book::{
-    BookChapterDto, BookDetailDto, BookFileDto, BookImportResultDto, BookSummaryDto,
-    BookUpdateInput,
+    BookChapterDto, BookDetailDto, BookFileDto, BookFileExportDto, BookImportResultDto,
+    BookSummaryDto, BookUpdateInput, ExportBookFileInputDto,
 };
 use crate::error::AppError;
 use crate::events::task::TauriTaskSink;
@@ -82,6 +83,26 @@ pub async fn books_get_files(
     let files = BookService::new(&state.pool).list_files(id.trim()).await?;
 
     Ok(files.into_iter().map(BookFileDto::from).collect())
+}
+
+#[tauri::command]
+pub async fn books_export_file(
+    state: State<'_, AppState>,
+    input: ExportBookFileInputDto,
+) -> Result<BookFileExportDto, AppError> {
+    validate_id(&input.id)?;
+
+    let result = BookExportService::new(&state.pool, &state.storage)
+        .export_original(ExportBookFileInput {
+            book_id: input.id.trim().to_string(),
+            path: input.path,
+        })
+        .await?;
+
+    Ok(BookFileExportDto {
+        path: result.path,
+        bytes: result.bytes,
+    })
 }
 
 #[tauri::command]

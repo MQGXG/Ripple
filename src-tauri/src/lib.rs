@@ -81,6 +81,7 @@ pub fn run() {
             commands::books::books_get,
             commands::books::books_get_chapters,
             commands::books::books_get_files,
+            commands::books::books_export_file,
             commands::books::books_update,
             commands::books::books_delete,
             commands::books::books_set_cover,

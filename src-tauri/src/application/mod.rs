@@ -2,6 +2,7 @@ pub mod annotations;
 pub mod backup;
 pub mod book_covers;
 pub mod book_deletion;
+pub mod book_export;
 pub mod book_groups;
 pub mod bookmarks;
 pub mod books;

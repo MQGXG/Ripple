@@ -97,6 +97,11 @@ export interface BookFile {
   importedAt: string
 }
 
+export interface BookFileExport {
+  path: string
+  bytes: number
+}
+
 export interface ReadingProgress {
   bookId: string
   locatorJson: string

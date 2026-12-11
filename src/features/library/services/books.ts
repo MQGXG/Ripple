@@ -3,10 +3,17 @@ import { invokeCommand } from '@/services/ipc/invoke'
 import {
   BookChapterListSchema,
   BookDetailSchema,
+  BookFileExportSchema,
   BookFileListSchema,
   BookSummaryListSchema,
 } from '@/services/ipc/schemas'
-import type { BookChapter, BookDetail, BookFile, BookSummary } from '@/types/app'
+import type {
+  BookChapter,
+  BookDetail,
+  BookFile,
+  BookFileExport,
+  BookSummary,
+} from '@/types/app'
 
 export interface BookUpdateInput {
   id: string
@@ -34,6 +41,39 @@ export async function getBookDetail(id: string): Promise<BookDetail> {
 export async function getBookFiles(id: string): Promise<BookFile[]> {
   const raw = await invokeCommand<unknown>(Commands.booksGetFiles, { id })
   return BookFileListSchema.parse(raw)
+}
+
+/** 把书籍托管的原文件复制到用户选择的位置，不做格式转换。 */
+export async function exportBookFile(
+  id: string,
+  path: string,
+): Promise<BookFileExport> {
+  const raw = await invokeCommand<unknown>(Commands.booksExportFile, {
+    input: { id, path },
+  })
+  return BookFileExportSchema.parse(raw)
+}
+
+const READABLE_BOOK_FORMATS = ['epub', 'pdf', 'txt', 'md']
+
+/** 与阅读器一致：取第一个可读格式的文件。 */
+export function readableBookFile(files: BookFile[]): BookFile | undefined {
+  return files.find((file) =>
+    READABLE_BOOK_FORMATS.includes(file.fileFormat.toLowerCase()),
+  )
+}
+
+export function bookFileFilter(format: string): { name: string; extensions: string[] } {
+  switch (format.toLowerCase()) {
+    case 'epub':
+      return { name: 'EPUB 电子书', extensions: ['epub'] }
+    case 'pdf':
+      return { name: 'PDF 文档', extensions: ['pdf'] }
+    case 'md':
+      return { name: 'Markdown', extensions: ['md'] }
+    default:
+      return { name: '文本文件', extensions: [format.toLowerCase() || 'txt'] }
+  }
 }
 
 export async function getBookChapters(id: string): Promise<BookChapter[]> {

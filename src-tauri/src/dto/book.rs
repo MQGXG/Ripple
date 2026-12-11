@@ -180,6 +180,20 @@ pub struct BookFileDto {
     pub imported_at: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportBookFileInputDto {
+    pub id: String,
+    pub path: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookFileExportDto {
+    pub path: String,
+    pub bytes: u64,
+}
+
 impl From<BookFile> for BookFileDto {
     fn from(file: BookFile) -> Self {
         Self {

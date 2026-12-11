@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { open } from '@/platform/dialog'
+import { open, save as saveFile } from '@/platform/dialog'
 import { toIpcError } from '@/services/ipc/invoke'
 import {
+  bookFileFilter,
   deleteBook,
+  exportBookFile,
   getBookChapters,
   getBookDetail,
   getBookFiles,
+  readableBookFile,
   updateBook,
 } from '@/features/library/services/books'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
@@ -31,6 +34,7 @@ const saving = ref(false)
 const deleting = ref(false)
 const coverBusy = ref(false)
 const confirmingDelete = ref(false)
+const exporting = ref(false)
 const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 
@@ -164,6 +168,39 @@ async function removeCover() {
   }
 }
 
+async function exportOriginal() {
+  const current = book.value
+  if (!current || exporting.value) return
+
+  const file = readableBookFile(files.value)
+
+  if (!file) {
+    error.value = '这本书没有可导出的文件'
+    return
+  }
+
+  const format = file.fileFormat.toLowerCase()
+  const path = await saveFile({
+    defaultPath: file.originalFilename || `${current.title}.${format}`,
+    filters: [bookFileFilter(format)],
+  })
+
+  if (!path) return
+
+  exporting.value = true
+  error.value = null
+  notice.value = null
+
+  try {
+    const result = await exportBookFile(current.id, path)
+    notice.value = `已导出到 ${result.path}`
+  } catch (cause) {
+    error.value = toIpcError(cause).message
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function removeBook() {
   if (deleting.value) return
 
@@ -203,6 +240,9 @@ onMounted(load)
         >
           阅读
         </RouterLink>
+        <Button variant="secondary" :disabled="exporting" @click="exportOriginal">
+          {{ exporting ? '导出中…' : '导出原文件' }}
+        </Button>
         <Button variant="danger" :disabled="deleting" @click="confirmingDelete = true">
           删除
         </Button>
