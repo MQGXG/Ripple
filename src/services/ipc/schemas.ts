@@ -145,6 +145,23 @@ export const WriterImportPreviewSchema = z.object({
   warnings: z.array(z.string()),
 })
 
+export const WriterImportSessionSummarySchema = z.object({
+  sessionId: z.string(),
+  title: z.string(),
+  author: z.string().nullable(),
+  description: z.string().nullable(),
+  format: z.enum(['plain', 'markdown']),
+  totalChapters: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+})
+
+export const WriterImportPreviewChapterSchema = z.object({
+  index: z.number().int().nonnegative(),
+  title: z.string(),
+  text: z.string(),
+  volumeTitle: z.string().nullable(),
+})
+
 export const WriterImportResultSchema = z.object({
   workId: z.string(),
   title: z.string(),

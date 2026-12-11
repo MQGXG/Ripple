@@ -165,6 +165,34 @@ pub struct PrepareWriterImportInputDto {
     pub path: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BeginWriterImportInputDto {
+    pub path: String,
+    #[serde(default)]
+    pub work_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadWriterImportBatchInputDto {
+    pub session_id: String,
+    #[serde(default)]
+    pub offset: usize,
+    #[serde(default = "default_import_batch_limit")]
+    pub limit: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CancelWriterImportInputDto {
+    pub session_id: String,
+}
+
+fn default_import_batch_limit() -> usize {
+    50
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WriterImportChapterPreviewDto {

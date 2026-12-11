@@ -479,6 +479,23 @@ export interface WriterImportPreview {
   warnings: string[]
 }
 
+export interface WriterImportSessionSummary {
+  sessionId: string
+  title: string
+  author: string | null
+  description: string | null
+  format: WriterImportTextFormat
+  totalChapters: number
+  warnings: string[]
+}
+
+export interface WriterImportPreviewChapter {
+  index: number
+  title: string
+  text: string
+  volumeTitle: string | null
+}
+
 export interface WriterImportCommitChapter {
   title: string
   contentJson: Record<string, unknown>

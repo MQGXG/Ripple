@@ -2,8 +2,10 @@ import { Commands } from '@/services/ipc/commands'
 import { invokeCommand } from '@/services/ipc/invoke'
 import {
   WriterImportAppendResultSchema,
+  WriterImportPreviewChapterSchema,
   WriterImportPreviewSchema,
   WriterImportResultSchema,
+  WriterImportSessionSummarySchema,
   WriterWorkListSchema,
   WriterWorkSchema,
 } from '@/services/ipc/schemas'
@@ -11,7 +13,9 @@ import type {
   WriterImportAppendResult,
   WriterImportCommitChapter,
   WriterImportPreview,
+  WriterImportPreviewChapter,
   WriterImportResult,
+  WriterImportSessionSummary,
   WriterWork,
 } from '@/types/app'
 
@@ -120,6 +124,39 @@ export async function prepareWriterImport(path: string): Promise<WriterImportPre
     input: { path },
   })
   return WriterImportPreviewSchema.parse(raw)
+}
+
+/** 开始分批导入会话：解析一次源文件，后续按批读取。 */
+export async function beginWriterImport(
+  path: string,
+  workId?: string | null,
+): Promise<WriterImportSessionSummary> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportBegin, {
+    input: {
+      path,
+      ...(workId ? { workId } : {}),
+    },
+  })
+  return WriterImportSessionSummarySchema.parse(raw)
+}
+
+/** 读取一批章节预览。 */
+export async function readWriterImportBatch(
+  sessionId: string,
+  offset: number,
+  limit = 50,
+): Promise<WriterImportPreviewChapter[]> {
+  const raw = await invokeCommand<unknown>(Commands.writerImportReadBatch, {
+    input: { sessionId, offset, limit },
+  })
+  return WriterImportPreviewChapterSchema.array().parse(raw)
+}
+
+/** 取消分批导入并清理暂存目录。 */
+export async function cancelWriterImport(sessionId: string): Promise<void> {
+  await invokeCommand<void>(Commands.writerImportCancel, {
+    input: { sessionId },
+  })
 }
 
 /** 在一个事务内创建作品、章节与初始版本。 */

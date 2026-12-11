@@ -36,6 +36,8 @@ pub mod term_highlights;
 pub mod writer_fonts;
 pub mod writer_import;
 pub mod writer_import_images;
+pub mod writer_import_session;
+pub mod writer_import_staging;
 pub mod writer_work_covers;
 pub mod writer_work_groups;
 pub mod writer_works;

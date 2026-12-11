@@ -404,6 +404,9 @@
 | `writer_works_purge`         | `{ id }`                                                                               | `void`                     |
 | `writer_desk_reorder`        | `{ input: { items: Array<{ kind: 'work' \| 'group', id }> } }`                         | `void`                     |
 | `writer_import_prepare`      | `{ input: { path } }`                                                                  | `WriterImportPreview`      |
+| `writer_import_begin`        | `{ input: { path, workId? } }`                                                         | `WriterImportSessionSummary` |
+| `writer_import_read_batch`   | `{ input: { sessionId, offset?, limit? } }`                                            | `WriterImportPreviewChapter[]` |
+| `writer_import_cancel`       | `{ input: { sessionId } }`                                                             | `void`                     |
 | `writer_import_commit`       | `{ input: { title, author?, description?, chapters: Array<{ title, contentJson, volumeTitle? }>, sourcePath? } }` | `WriterImportResult`       |
 | `writer_import_append`       | `{ input: { workId, chapters: Array<{ title, contentJson, volumeTitle? }>, sourcePath? } }`                       | `WriterImportAppendResult` |
 
@@ -419,6 +422,7 @@
 - `writer_desk_reorder` 接收作品与分组的混合顺序，索引从 0 开始；只改 `order_index`，不改 `updated_at`。
 - `writer_import_prepare` 当前支持 `.txt` / `.md` / `.markdown` / `.epub` / `.docx`，单文件 ≤ 50 MB、章节 ≤ 5000；返回 `format`（`plain` / `markdown`）与每章文本。EPUB 按 spine 提取正文，图片与复杂样式降级为 warning；DOCX 按 Heading 1 拆章并转为 Markdown，`Title` 样式作为文档标题、首个标题前内容作为「前言」，标题通过 `styles.xml` 的样式名、`basedOn` 继承与 `outlineLvl` 识别，无 H1 时回退最浅标题级别；同时存在卷标题（H1）与章节标题（H2）时返回每章的 `volumeTitle`，列表读取 `numbering.xml` 并保留起始编号、层级与续段，表格转为 Markdown 表格，外部链接保留为 Markdown 链接，目录字段与文本框跳过，脚注 / 尾注 / 批注 / altChunk / OLE 对象 warning，超过 5000 章会截断并提示；PDF 后续。
 - `writer_import_commit` / `writer_import_append` 的 `chapters[].volumeTitle` 用于分卷导入：提交时为卷创建根 `document_folders`（同名卷复用），章节写入对应 `folder_id`；`sourcePath` 用于 DOCX 图片导入：解析阶段在正文插入 `attachments/__docx_import__/` 占位符，提交时重新读取源 DOCX 的 `word/media`，写入资料库 `attachments/<sha256>.<ext>`、登记 `document_assets`，并替换 contentJson 中的图片 `src`；文件写入失败会清理本次新建的附件。
+- `writer_import_begin` 解析一次源文件，把章节预览写入应用数据目录下的 `import-sessions/<sessionId>/`，返回元数据与总章数；`writer_import_read_batch` 每次最多 50 章或约 2 MB，按 `offset` 顺序读取；`writer_import_cancel` 删除会话目录。会话暂存目录不进入资料库备份。当前分批方案处于阶段 1：仅预览分批，提交仍使用 `writer_import_commit` / `writer_import_append`。
 - `writer_import_commit` 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚，不留下半个作品。单章 JSON ≤ 10 MB，单章正文 ≤ 200 万字符，章节 ≤ 5000。
 - `writer_import_append` 把章节追加到现有作品末尾，`sortOrder` 从当前最大值继续；作品章节总数 ≤ 10000；同样在事务内写章节与初始版本，失败整体回滚。返回新章节 ID，供前端打开第一张新章节。
 - 导入时跳过章节标题行；没有识别到标题则整本作为「全文」一章。Markdown / DOCX 保留原文，由前端转 TipTap。

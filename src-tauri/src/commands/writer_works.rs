@@ -5,13 +5,17 @@ use crate::application::writer_import::{
     WriterImportAppendInput, WriterImportCommitChapter, WriterImportCommitInput,
     WriterImportService,
 };
+use crate::application::writer_import_session::{
+    WriterImportPreviewChapter, WriterImportSessionSummary,
+};
 use crate::application::writer_work_covers::WriterWorkCoverService;
 use crate::application::writer_works::{
     CreateWriterWorkInput, DeskOrderItem, UpdateWriterWorkInput, WriterWorkService,
 };
 use crate::dto::writer_work::{
-    AppendWriterImportInputDto, CommitWriterImportInputDto, CreateWriterWorkInputDto,
-    ListWriterWorksInputDto, MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto,
+    AppendWriterImportInputDto, BeginWriterImportInputDto, CancelWriterImportInputDto,
+    CommitWriterImportInputDto, CreateWriterWorkInputDto, ListWriterWorksInputDto,
+    MoveWriterWorkGroupInputDto, PrepareWriterImportInputDto, ReadWriterImportBatchInputDto,
     ReorderWriterDeskInputDto, SetWriterWorkCoverInputDto, SetWriterWorkHiddenInputDto,
     UpdateWriterWorkInputDto, WriterImportAppendResultDto, WriterImportChapterPreviewDto,
     WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
@@ -183,6 +187,41 @@ pub async fn writer_import_prepare(
             .collect(),
         warnings: preview.warnings,
     })
+}
+
+#[tauri::command]
+pub async fn writer_import_begin(
+    state: State<'_, AppState>,
+    input: BeginWriterImportInputDto,
+) -> Result<WriterImportSessionSummary, crate::error::AppError> {
+    let service = WriterImportService::new(&state.pool, &state.storage);
+
+    if let Some(work_id) = input.work_id.as_deref() {
+        service.ensure_target_work(work_id).await?;
+    }
+
+    let preview = service.prepare(&input.path)?;
+    state
+        .import_sessions
+        .create(preview, &input.path, input.work_id)
+}
+
+#[tauri::command]
+pub fn writer_import_read_batch(
+    state: State<'_, AppState>,
+    input: ReadWriterImportBatchInputDto,
+) -> Result<Vec<WriterImportPreviewChapter>, crate::error::AppError> {
+    state
+        .import_sessions
+        .read_batch(&input.session_id, input.offset, input.limit)
+}
+
+#[tauri::command]
+pub fn writer_import_cancel(
+    state: State<'_, AppState>,
+    input: CancelWriterImportInputDto,
+) -> Result<(), crate::error::AppError> {
+    state.import_sessions.cancel(&input.session_id)
 }
 
 #[tauri::command]

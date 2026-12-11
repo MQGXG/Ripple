@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use crate::domain::document::{
-    count_words, document_text, Document, DocumentAsset, DocumentFolder, DocumentVersion,
+    count_words, document_text, Document, DocumentFolder, DocumentVersion,
 };
 use crate::domain::writer_work::WriterWork;
 use crate::error::AppError;
@@ -23,6 +23,7 @@ use crate::infrastructure::parsers::txt::{is_heading, parse_text};
 use super::writer_import_images::{
     cleanup_created_files, contains_image_placeholder, load_images, replace_images,
 };
+use super::writer_import_staging::PreparedChapter;
 
 const MAX_IMPORT_CHAPTERS: usize = 5_000;
 const MAX_WORK_CHAPTERS: i64 = 10_000;
@@ -83,16 +84,6 @@ pub struct WriterImportAppendInput {
     pub work_id: String,
     pub chapters: Vec<WriterImportCommitChapter>,
     pub source_path: Option<String>,
-}
-
-struct PreparedChapter {
-    id: String,
-    title: String,
-    content_json: String,
-    content_text: String,
-    word_count: i64,
-    volume_title: Option<String>,
-    assets: Vec<DocumentAsset>,
 }
 
 #[derive(Debug, Clone)]
@@ -303,6 +294,23 @@ impl<'a> WriterImportService<'a> {
         input: WriterImportCommitInput,
     ) -> Result<WriterImportResult, AppError> {
         self.commit_with_progress(input, None).await
+    }
+
+    /// 校验追加目标作品存在且未删除。
+    pub async fn ensure_target_work(&self, work_id: &str) -> Result<(), AppError> {
+        let work = WriterWorkRepository::new(self.pool)
+            .get(work_id)
+            .await?
+            .ok_or_else(|| AppError::business("WRITER_WORK_NOT_FOUND", "作品不存在或已删除"))?;
+
+        if work.deleted_at.is_some() {
+            return Err(AppError::business(
+                "WRITER_WORK_NOT_FOUND",
+                "作品不存在或已删除",
+            ));
+        }
+
+        Ok(())
     }
 
     pub async fn commit_with_progress(
