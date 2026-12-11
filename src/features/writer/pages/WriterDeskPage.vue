@@ -19,12 +19,10 @@ import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupD
 import WriterWorkGroupPicker from '@/features/writer/components/WriterWorkGroupPicker.vue'
 import {
   clearWriterWorkCover,
-  commitWriterImport,
   createWriterWork,
   deleteWriterWork,
   listWriterWorks,
   moveWriterWorkToGroup,
-  prepareWriterImport,
   purgeWriterWork,
   restoreWriterWork,
   setWriterWorkCover,
@@ -39,7 +37,8 @@ import {
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
 import { runBatchSequential } from '@/features/writer/services/batch'
-import { convertWriterImportChapters, subscribeWriterImportProgress, WriterImportCancelledError } from '@/features/writer/services/writerImport'
+import { importWriterBook } from '@/features/writer/services/writerImportBatch'
+import { WriterImportCancelledError } from '@/features/writer/services/writerImport'
 import { exportWriterWork, exportWriterWorkDocx, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
@@ -255,30 +254,23 @@ async function importPaths(paths: string[]) {
 
       try {
         importStatus.value = '正在解析文件…'
-        const preview = await prepareWriterImport(path)
-        const converted = await convertWriterImportChapters(preview, {
+        const result = await importWriterBook(path, {
           onProgress: (completed, total) => {
             importStatus.value = `正在转换章节 ${completed} / ${total}`
           },
+          onPhase: (phase) => {
+            if (phase === 'staging') importStatus.value = '正在暂存章节…'
+            if (phase === 'finishing') importStatus.value = '正在创建作品与章节…'
+          },
           isCancelled: () => importCancelled.value,
         })
-        warnings += converted.warnings.length
 
-        if (importCancelled.value) {
-          throw new WriterImportCancelledError()
+        if (!result) {
+          importCancelled.value = true
+          break
         }
 
-        importStatus.value = '正在创建作品与章节…'
-        const stopProgress = await subscribeWriterImportProgress(({ processed, total }) => {
-          importStatus.value = `正在创建章节 ${processed} / ${total}`
-        })
-        const result = await commitWriterImport({
-          title: preview.title,
-          author: preview.author,
-          description: preview.description,
-          chapters: converted.chapters,
-          sourcePath: path,
-        }).finally(stopProgress)
+        warnings += result.warnings.length
 
         if (activeGroupId.value !== 'all') {
           await moveWriterWorkToGroup(result.workId, activeGroupId.value).catch(() => {})

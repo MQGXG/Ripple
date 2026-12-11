@@ -1,11 +1,7 @@
 import { ref } from 'vue'
 
-import {
-  convertWriterImportChapters,
-  subscribeWriterImportProgress,
-  WriterImportCancelledError,
-} from '@/features/writer/services/writerImport'
-import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
+import { WriterImportCancelledError } from '@/features/writer/services/writerImport'
+import { importWriterBook } from '@/features/writer/services/writerImportBatch'
 import { toIpcError } from '@/services/ipc/invoke'
 
 interface AppendImportOptions {
@@ -34,37 +30,30 @@ export function useAppendImport(options: AppendImportOptions) {
     status.value = '正在解析文件…'
 
     try {
-      const preview = await prepareWriterImport(path)
-      const converted = await convertWriterImportChapters(preview, {
+      const result = await importWriterBook(path, {
+        workId,
         onProgress: (completed, total) => {
           status.value = `正在转换章节 ${completed} / ${total}`
         },
+        onPhase: (phase) => {
+          if (phase === 'staging') status.value = '正在暂存章节…'
+          if (phase === 'finishing') status.value = '正在创建章节…'
+        },
         isCancelled: () => cancelled.value,
+        confirmWarnings: (warnings) => {
+          const details = warnings.slice(0, 10).join('\n')
+          const more = warnings.length > 10 ? `\n…共 ${warnings.length} 条提示` : ''
+
+          return window.confirm(
+            `以下内容可能无法完整导入：\n\n${details}${more}\n\n继续导入？`,
+          )
+        },
       })
 
-      if (cancelled.value) {
-        throw new WriterImportCancelledError()
+      if (!result) {
+        options.onNotice('已取消导入')
+        return
       }
-
-      if (converted.warnings.length > 0) {
-        const details = converted.warnings.slice(0, 10).join('\n')
-        const more =
-          converted.warnings.length > 10 ? `\n…共 ${converted.warnings.length} 条提示` : ''
-        const confirmed = window.confirm(
-          `以下内容可能无法完整导入：\n\n${details}${more}\n\n继续导入？`,
-        )
-        if (!confirmed) return
-      }
-
-      status.value = '正在创建章节…'
-      const stopProgress = await subscribeWriterImportProgress(({ processed, total }) => {
-        status.value = `正在创建章节 ${processed} / ${total}`
-      })
-      const result = await appendWriterImport({
-        workId,
-        chapters: converted.chapters,
-        sourcePath: path,
-      }).finally(stopProgress)
 
       await options.refresh()
 
