@@ -7,6 +7,7 @@ import {
   DocumentTreeItemListSchema,
   DocumentWordTotalSchema,
   OutlineDocumentListSchema,
+  RecentDocumentListSchema,
 } from '@/services/ipc/schemas'
 import type {
   DocumentDetail,
@@ -14,6 +15,7 @@ import type {
   DocumentTreeItem,
   OutlineCategory,
   OutlineDocument,
+  RecentDocument,
 } from '@/types/app'
 
 export type DocumentListStatus = 'active' | 'deleted'
@@ -43,6 +45,12 @@ export interface UpdateDocumentDraft {
   id: string
   baseRevision: number
   contentJson: Record<string, unknown>
+}
+
+/** 首页「继续写作」：最近更新的活动章节。 */
+export async function listRecentDocuments(limit = 1): Promise<RecentDocument[]> {
+  const raw = await invokeCommand<unknown>(Commands.documentsRecent, { limit })
+  return RecentDocumentListSchema.parse(raw)
 }
 
 export async function listDocuments(

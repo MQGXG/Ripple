@@ -671,3 +671,111 @@ async fn recycle_bin_lists_are_scoped_by_chapter_and_outline() {
         .expect_err("invalid scope");
     assert_eq!(error.code(), "DOCUMENT_INVALID_INPUT");
 }
+
+#[tokio::test]
+async fn lists_recent_active_chapters_with_work_title() {
+    let pool = test_pool().await;
+
+    for (id, title, hidden_at, deleted_at) in [
+        ("work-1", "作品一", None, None),
+        ("work-2", "隐藏作品", Some("2026-01-01T00:00:00Z"), None),
+        ("work-3", "删除作品", None, Some("2026-01-01T00:00:00Z")),
+    ] {
+        sqlx::query(
+            "INSERT INTO writer_works
+             (id, title, order_index, hidden_at, deleted_at, created_at, updated_at)
+             VALUES (?, ?, 0, ?, ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .bind(title)
+        .bind(hidden_at)
+        .bind(deleted_at)
+        .execute(&pool)
+        .await
+        .expect("work");
+    }
+
+    for (id, work_id, title, updated_at, deleted_at, outline_kind) in [
+        (
+            "doc-1",
+            "work-1",
+            "第一章",
+            "2026-03-01T00:00:00Z",
+            None,
+            None,
+        ),
+        (
+            "doc-2",
+            "work-1",
+            "第二章",
+            "2026-03-03T00:00:00Z",
+            None,
+            None,
+        ),
+        (
+            "doc-3",
+            "work-2",
+            "隐藏章节",
+            "2026-03-04T00:00:00Z",
+            None,
+            None,
+        ),
+        (
+            "doc-4",
+            "work-3",
+            "删除作品的章节",
+            "2026-03-05T00:00:00Z",
+            None,
+            None,
+        ),
+        (
+            "doc-5",
+            "work-1",
+            "已删除章节",
+            "2026-03-06T00:00:00Z",
+            Some("2026-03-06T00:00:00Z"),
+            None,
+        ),
+        (
+            "doc-6",
+            "work-1",
+            "大纲",
+            "2026-03-07T00:00:00Z",
+            None,
+            Some("work"),
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO documents
+             (id, work_id, title, content_json, content_text, word_count, revision,
+              sort_order, created_at, updated_at, deleted_at, outline_kind)
+             VALUES (?, ?, ?, '{\"type\":\"doc\"}', '正文', 10, 0, 0,
+                     '2026-01-01T00:00:00Z', ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(work_id)
+        .bind(title)
+        .bind(updated_at)
+        .bind(deleted_at)
+        .bind(outline_kind)
+        .execute(&pool)
+        .await
+        .expect("document");
+    }
+
+    let recent = DocumentService::new(&pool)
+        .list_recent(Some(5))
+        .await
+        .expect("recent");
+
+    assert_eq!(
+        recent
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["doc-2", "doc-1"]
+    );
+    assert_eq!(recent[0].work_title, "作品一");
+    assert_eq!(recent[0].title, "第二章");
+    assert_eq!(recent[0].word_count, 10);
+}

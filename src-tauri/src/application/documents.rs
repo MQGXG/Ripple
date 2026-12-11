@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::application::document_versions::DocumentVersionService;
 use crate::domain::document::{
     count_words, document_text, Document, DocumentScope, DocumentStatus, DocumentSummary,
-    DocumentTreeItem, DocumentVersion, OutlineDocument, EMPTY_DOCUMENT_JSON,
+    DocumentTreeItem, DocumentVersion, OutlineDocument, RecentDocument, EMPTY_DOCUMENT_JSON,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::document_asset_repository::DocumentAssetRepository;
@@ -99,6 +99,13 @@ impl<'a> DocumentService<'a> {
                 limit,
             )
             .await
+    }
+
+    /// 首页「继续写作」：最近更新的活动章节。
+    pub async fn list_recent(&self, limit: Option<u32>) -> Result<Vec<RecentDocument>, AppError> {
+        let limit = limit.unwrap_or(1).clamp(1, 20) as i64;
+
+        DocumentRepository::new(self.pool).list_recent(limit).await
     }
 
     /// 作品目录的轻量列表，供长作品侧栏与整本导出使用。

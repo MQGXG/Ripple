@@ -415,6 +415,16 @@ export interface DocumentSummary {
   deletedAt: string | null
 }
 
+export interface RecentDocument {
+  id: string
+  workId: string
+  workTitle: string
+  title: string
+  preview: string
+  wordCount: number
+  updatedAt: string
+}
+
 export interface DocumentTreeItem {
   id: string
   workId: string

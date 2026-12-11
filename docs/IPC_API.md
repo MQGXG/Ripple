@@ -492,6 +492,7 @@
 | 命令                   | 入参                                                                                                | 返回                     |
 | ---------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ |
 | `documents_list`       | `{ input: { workId?, folderId?: string \| null, status?: 'active' \| 'deleted', scope?: 'chapter' \| 'outline', query?, limit? } }` | `DocumentSummary[]`      |
+| `documents_recent`     | `{ limit? }`                                                                                        | `RecentDocument[]`       |
 | `documents_tree`       | `{ input: { workId, query? } }`                                                                     | `DocumentTreeItem[]`     |
 | `documents_outline_list` | `{ input: { workId } }`                                                                           | `OutlineDocument[]`      |
 | `documents_word_total` | `{ input: { workId } }`                                                                             | `number`                 |
@@ -509,6 +510,7 @@
 约定：
 
 - `documents_list` 的 `workId` 用于限定作品；`folderId` 省略表示作品内全部；`null` 表示未分组；字符串表示指定文件夹。`status` 默认 `active`；`deleted` 用于回收站。`scope` 取 `chapter` 或 `outline`：活动列表默认只看章节，回收站省略 `scope` 时返回全部文档，传 `chapter` / `outline` 时按模块分区。
+- `documents_recent` 返回最近更新的活动章节，默认 1 条、最多 20 条；只包含活动作品下的章节，过滤已删除章节、已删除 / 隐藏作品与大纲节点，返回 `id / workId / workTitle / title / preview / wordCount / updatedAt`，用于首页「继续写作」。
 - `documents_tree` 是活动章节目录的轻量接口：只返回 `id / workId / folderId / title / sortOrder / wordCount / createdAt / updatedAt`，不返回正文预览或内容；按 `sortOrder` 稳定排序，最多 10000 章，超过返回 `DOCUMENT_TREE_TOO_LARGE`。写作页目录与整本导出使用该接口。
 - `documents_list` 仍保留 `limit` 默认 200、上限 500，主要用于回收站与兼容旧调用；活动章节侧栏不再依赖该分页。
 - `documents_reorder` 只重排 `orderedIds` 中的章节，这些章节占用原有排序槽位，未传入章节相对位置不变；`orderedIds` 不能为空、不能重复，且必须属于当前作品。排序不递增 `revision`，也不改 `updatedAt`。

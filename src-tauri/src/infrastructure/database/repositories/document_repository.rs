@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use crate::domain::document::{
     Document, DocumentScope, DocumentStatus, DocumentSummary, DocumentTreeItem, OutlineDocument,
+    RecentDocument,
 };
 use crate::error::AppError;
 
@@ -77,6 +78,31 @@ impl From<DocumentSummaryRow> for DocumentSummary {
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct RecentDocumentRow {
+    id: String,
+    work_id: String,
+    work_title: String,
+    title: String,
+    preview: String,
+    word_count: i64,
+    updated_at: String,
+}
+
+impl From<RecentDocumentRow> for RecentDocument {
+    fn from(row: RecentDocumentRow) -> Self {
+        Self {
+            id: row.id,
+            work_id: row.work_id,
+            work_title: row.work_title,
+            title: row.title,
+            preview: row.preview,
+            word_count: row.word_count,
+            updated_at: row.updated_at,
         }
     }
 }
@@ -234,6 +260,28 @@ impl<'a> DocumentRepository<'a> {
 
         let rows = query.fetch_all(self.pool).await?;
         Ok(rows.into_iter().map(DocumentSummary::from).collect())
+    }
+
+    /// 首页「继续写作」：返回最近更新的活动章节，过滤已删除章节与已删除 / 隐藏作品。
+    pub async fn list_recent(&self, limit: i64) -> Result<Vec<RecentDocument>, AppError> {
+        let rows: Vec<RecentDocumentRow> = sqlx::query_as(
+            "SELECT d.id, d.work_id, w.title AS work_title, d.title,
+                    substr(d.content_text, 1, 200) AS preview,
+                    d.word_count, d.updated_at
+             FROM documents d
+             JOIN writer_works w ON w.id = d.work_id
+             WHERE d.deleted_at IS NULL
+               AND d.outline_kind IS NULL
+               AND w.deleted_at IS NULL
+               AND w.hidden_at IS NULL
+             ORDER BY d.updated_at DESC, d.id DESC
+             LIMIT ?",
+        )
+        .bind(limit)
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(RecentDocument::from).collect())
     }
 
     /// 作品目录的轻量列表：不读取 content_text / preview，避免长作品把正文带进目录。

@@ -96,6 +96,7 @@ pub fn run() {
             commands::document_folders::document_folders_rename,
             commands::document_folders::document_folders_delete,
             commands::documents::documents_list,
+            commands::documents::documents_recent,
             commands::documents::documents_tree,
             commands::documents::documents_outline_list,
             commands::documents::documents_word_total,

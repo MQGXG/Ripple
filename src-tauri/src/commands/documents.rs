@@ -23,7 +23,7 @@ use crate::dto::document::{
     ExportEpubInputDto, ExportMarkdownFolderInputDto, ExportMarkdownInputDto, ExportTextInputDto,
     GetDocumentVersionInputDto, ListDocumentTreeInputDto, ListDocumentsInputDto,
     MarkdownExportResultDto, MarkdownFileDto, MarkdownFolderExportResultDto, MoveDocumentInputDto,
-    OutlineDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
+    OutlineDocumentDto, RecentDocumentDto, RenameDocumentInputDto, ReorderDocumentsInputDto,
     RestoreDocumentVersionInputDto, UpdateDocumentInputDto, UploadDocumentAssetInputDto,
 };
 
@@ -47,6 +47,16 @@ pub async fn documents_list(
         .into_iter()
         .map(DocumentSummaryDto::from)
         .collect())
+}
+
+#[tauri::command]
+pub async fn documents_recent(
+    state: State<'_, AppState>,
+    limit: Option<u32>,
+) -> Result<Vec<RecentDocumentDto>, crate::error::AppError> {
+    let documents = DocumentService::new(&state.pool).list_recent(limit).await?;
+
+    Ok(documents.into_iter().map(RecentDocumentDto::from).collect())
 }
 
 #[tauri::command]

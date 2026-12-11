@@ -6,7 +6,7 @@ use crate::application::document_history::{CleanupResult, HistoryStats};
 use crate::application::document_snapshots::DocumentSnapshotResult;
 use crate::domain::document::{
     count_words, Document, DocumentAsset, DocumentFolderSummary, DocumentSummary, DocumentTreeItem,
-    DocumentVersion, DocumentVersionSummary, OutlineDocument,
+    DocumentVersion, DocumentVersionSummary, OutlineDocument, RecentDocument,
 };
 use crate::error::AppError;
 
@@ -52,6 +52,32 @@ pub struct DocumentSummaryDto {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentDocumentDto {
+    pub id: String,
+    pub work_id: String,
+    pub work_title: String,
+    pub title: String,
+    pub preview: String,
+    pub word_count: i64,
+    pub updated_at: String,
+}
+
+impl From<RecentDocument> for RecentDocumentDto {
+    fn from(document: RecentDocument) -> Self {
+        Self {
+            id: document.id,
+            work_id: document.work_id,
+            work_title: document.work_title,
+            title: document.title,
+            preview: document.preview,
+            word_count: document.word_count,
+            updated_at: document.updated_at,
+        }
+    }
 }
 
 impl From<DocumentSummary> for DocumentSummaryDto {

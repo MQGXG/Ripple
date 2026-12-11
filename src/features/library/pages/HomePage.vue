@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toIpcError } from '@/services/ipc/invoke'
 import { listBooks } from '@/features/library/services/books'
+import { pickContinueWriting } from '@/features/library/services/continueWriting'
+import { listRecentDocuments } from '@/features/writer/services/documents'
+import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import { listTasks } from '@/features/tasks/services/tasks'
 import { getRecentBooks } from '@/features/reader/services/readingProgress'
 import { useBookImport } from '@/features/library/composables/useBookImport'
@@ -13,7 +16,14 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { buttonVariants } from '@/components/ui/buttonStyles'
 import { formatPercent } from '@/utils/format'
-import type { BookSummary, RecentBook, TaskSnapshot, TaskStatus } from '@/types/app'
+import type {
+  BookSummary,
+  RecentBook,
+  RecentDocument,
+  TaskSnapshot,
+  TaskStatus,
+  WriterWork,
+} from '@/types/app'
 
 interface ShelfBook {
   id: string
@@ -26,6 +36,8 @@ interface ShelfBook {
 const books = ref<BookSummary[]>([])
 const recent = ref<RecentBook[]>([])
 const tasks = ref<TaskSnapshot[]>([])
+const works = ref<WriterWork[]>([])
+const recentDocuments = ref<RecentDocument[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
@@ -105,6 +117,20 @@ const activeTask = computed(
     null,
 )
 
+const continueWriting = computed(() => pickContinueWriting(works.value, recentDocuments.value))
+
+const continueWritingLink = computed(() => {
+  const target = continueWriting.value
+
+  if (!target) return { name: 'writer-desk' }
+
+  return {
+    name: 'writer-work',
+    params: { workId: target.workId },
+    query: target.documentId ? { document: target.documentId } : {},
+  }
+})
+
 const kindLabels: Record<string, string> = {
   book_import: '导入书籍',
 }
@@ -125,20 +151,29 @@ function taskProgress(task: TaskSnapshot): string {
   return task.total === null ? `${task.processed}` : `${task.processed} / ${task.total}`
 }
 
+function formatUpdatedAt(value: string): string {
+  return value.slice(0, 10)
+}
+
 async function load() {
   loading.value = true
   loadError.value = null
 
   try {
-    const [loadedBooks, loadedRecent, loadedTasks] = await Promise.all([
-      listBooks(),
-      getRecentBooks(5),
-      listTasks(),
-    ])
+    const [loadedBooks, loadedRecent, loadedTasks, loadedWorks, loadedDocuments] =
+      await Promise.all([
+        listBooks(),
+        getRecentBooks(5),
+        listTasks(),
+        listWriterWorks(),
+        listRecentDocuments(1),
+      ])
 
     books.value = loadedBooks
     recent.value = loadedRecent
     tasks.value = loadedTasks
+    works.value = loadedWorks
+    recentDocuments.value = loadedDocuments
   } catch (cause) {
     loadError.value = toIpcError(cause).message
   } finally {
@@ -226,7 +261,28 @@ onMounted(load)
           <span class="text-[11px] tracking-[0.2em] text-ink/30">WRITING</span>
         </div>
 
+        <div v-if="continueWriting" class="mt-4">
+          <p class="truncate text-xs text-ink/45">{{ continueWriting.workTitle }}</p>
+          <p class="mt-1 truncate text-lg font-medium">{{ continueWriting.title }}</p>
+          <p class="mt-1 text-xs text-ink/40">
+            <template v-if="continueWriting.documentId">
+              {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字 · 更新于
+              {{ formatUpdatedAt(continueWriting.updatedAt) }}
+            </template>
+            <template v-else>还没有章节，先建第一章吧。</template>
+          </p>
+          <div class="mt-5 flex items-center gap-3">
+            <RouterLink :to="continueWritingLink" :class="buttonVariants('primary', 'sm')">
+              {{ continueWriting.documentId ? '继续写作' : '打开作品' }}
+            </RouterLink>
+            <RouterLink to="/writer" class="text-xs text-ink/45 transition hover:text-accent">
+              打开码字台 →
+            </RouterLink>
+          </div>
+        </div>
+
         <EmptyState
+          v-else
           title="空白也是一种开始。"
           description="从码字台建一部作品，章节会自动保存并保留版本。"
         >

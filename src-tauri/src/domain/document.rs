@@ -51,6 +51,18 @@ pub struct DocumentSummary {
     pub deleted_at: Option<String>,
 }
 
+/// 首页「继续写作」使用的最近章节：带作品标题，避免前端再拼一次查询。
+#[derive(Debug, Clone)]
+pub struct RecentDocument {
+    pub id: String,
+    pub work_id: String,
+    pub work_title: String,
+    pub title: String,
+    pub preview: String,
+    pub word_count: i64,
+    pub updated_at: String,
+}
+
 /// 长作品目录的轻量节点：只包含侧栏需要的字段，不返回正文预览。
 #[derive(Debug, Clone)]
 pub struct DocumentTreeItem {

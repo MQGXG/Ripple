@@ -83,6 +83,18 @@ export const DocumentSummarySchema = z.object({
 
 export const DocumentSummaryListSchema = z.array(DocumentSummarySchema)
 
+export const RecentDocumentSchema = z.object({
+  id: z.string(),
+  workId: z.string(),
+  workTitle: z.string(),
+  title: z.string(),
+  preview: z.string(),
+  wordCount: z.number().int().nonnegative(),
+  updatedAt: z.string(),
+})
+
+export const RecentDocumentListSchema = z.array(RecentDocumentSchema)
+
 export const MemoSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
