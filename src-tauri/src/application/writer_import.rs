@@ -297,9 +297,18 @@ impl<'a> WriterImportService<'a> {
     }
 
     /// 在一个事务内创建作品、章节与初始版本；任一步失败整体回滚。
+    #[cfg(test)]
     pub async fn commit(
         &self,
         input: WriterImportCommitInput,
+    ) -> Result<WriterImportResult, AppError> {
+        self.commit_with_progress(input, None).await
+    }
+
+    pub async fn commit_with_progress(
+        &self,
+        input: WriterImportCommitInput,
+        progress: Option<&(dyn Fn(usize, usize) + Sync)>,
     ) -> Result<WriterImportResult, AppError> {
         if input.chapters.is_empty() {
             return Err(import_error("没有可导入的章节"));
@@ -405,6 +414,10 @@ impl<'a> WriterImportService<'a> {
                 };
 
                 DocumentVersionRepository::create_in(&mut tx, &version).await?;
+
+                if let Some(progress) = progress {
+                    progress(index + 1, chapter_count);
+                }
             }
 
             tx.commit().await?;
@@ -425,9 +438,18 @@ impl<'a> WriterImportService<'a> {
     }
 
     /// 追加章节到现有作品；排序从当前末尾继续，整体事务提交。
+    #[cfg(test)]
     pub async fn append(
         &self,
         input: WriterImportAppendInput,
+    ) -> Result<WriterImportAppendResult, AppError> {
+        self.append_with_progress(input, None).await
+    }
+
+    pub async fn append_with_progress(
+        &self,
+        input: WriterImportAppendInput,
+        progress: Option<&(dyn Fn(usize, usize) + Sync)>,
     ) -> Result<WriterImportAppendResult, AppError> {
         if input.chapters.is_empty() {
             return Err(import_error("没有可追加的章节"));
@@ -553,6 +575,10 @@ impl<'a> WriterImportService<'a> {
                 };
 
                 DocumentVersionRepository::create_in(&mut tx, &version).await?;
+
+                if let Some(progress) = progress {
+                    progress(index + 1, chapter_count);
+                }
             }
 
             WriterWorkRepository::touch_in(&mut tx, &work_id, &now).await?;

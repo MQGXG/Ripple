@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 import {
   convertWriterImportChapters,
+  subscribeWriterImportProgress,
   WriterImportCancelledError,
 } from '@/features/writer/services/writerImport'
 import { appendWriterImport, prepareWriterImport } from '@/features/writer/services/writerWorks'
@@ -56,11 +57,14 @@ export function useAppendImport(options: AppendImportOptions) {
       }
 
       status.value = '正在创建章节…'
+      const stopProgress = await subscribeWriterImportProgress(({ processed, total }) => {
+        status.value = `正在创建章节 ${processed} / ${total}`
+      })
       const result = await appendWriterImport({
         workId,
         chapters: converted.chapters,
         sourcePath: path,
-      })
+      }).finally(stopProgress)
 
       await options.refresh()
 

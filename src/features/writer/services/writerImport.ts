@@ -1,3 +1,5 @@
+import type { UnlistenFn } from '@/platform/events'
+import { listen } from '@/platform/events'
 import type { WriterImportCommitChapter, WriterImportPreview } from '@/types/app'
 
 import { parseMarkdownToDocument } from './editor/markdownConversion'
@@ -13,6 +15,24 @@ export class WriterImportCancelledError extends Error {
 export interface ConvertWriterImportOptions {
   onProgress?: (completed: number, total: number) => void
   isCancelled?: () => boolean
+}
+
+export interface WriterImportProgress {
+  processed: number
+  total: number
+}
+
+/** 监听后端提交章节进度；非 Tauri 环境返回空清理函数。 */
+export async function subscribeWriterImportProgress(
+  callback: (progress: WriterImportProgress) => void,
+): Promise<UnlistenFn> {
+  try {
+    return await listen<WriterImportProgress>('writer-import://progress', (event) => {
+      callback(event.payload)
+    })
+  } catch {
+    return () => {}
+  }
 }
 
 export async function convertWriterImportChapters(

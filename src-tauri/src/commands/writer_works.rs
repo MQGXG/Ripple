@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::app::state::AppState;
 use crate::application::writer_import::{
@@ -16,6 +16,7 @@ use crate::dto::writer_work::{
     UpdateWriterWorkInputDto, WriterImportAppendResultDto, WriterImportChapterPreviewDto,
     WriterImportPreviewDto, WriterImportResultDto, WriterWorkDto,
 };
+use crate::events::emit_writer_import_progress;
 
 #[tauri::command]
 pub async fn writer_works_list(
@@ -186,25 +187,30 @@ pub async fn writer_import_prepare(
 
 #[tauri::command]
 pub async fn writer_import_commit(
+    app: AppHandle,
     state: State<'_, AppState>,
     input: CommitWriterImportInputDto,
 ) -> Result<WriterImportResultDto, crate::error::AppError> {
+    let progress = |processed, total| emit_writer_import_progress(&app, processed, total);
     let result = WriterImportService::new(&state.pool, &state.storage)
-        .commit(WriterImportCommitInput {
-            title: input.title,
-            author: input.author,
-            description: input.description,
-            chapters: input
-                .chapters
-                .into_iter()
-                .map(|chapter| WriterImportCommitChapter {
-                    title: chapter.title,
-                    content_json: chapter.content_json,
-                    volume_title: chapter.volume_title,
-                })
-                .collect(),
-            source_path: input.source_path,
-        })
+        .commit_with_progress(
+            WriterImportCommitInput {
+                title: input.title,
+                author: input.author,
+                description: input.description,
+                chapters: input
+                    .chapters
+                    .into_iter()
+                    .map(|chapter| WriterImportCommitChapter {
+                        title: chapter.title,
+                        content_json: chapter.content_json,
+                        volume_title: chapter.volume_title,
+                    })
+                    .collect(),
+                source_path: input.source_path,
+            },
+            Some(&progress),
+        )
         .await?;
 
     Ok(WriterImportResultDto {
@@ -216,23 +222,28 @@ pub async fn writer_import_commit(
 
 #[tauri::command]
 pub async fn writer_import_append(
+    app: AppHandle,
     state: State<'_, AppState>,
     input: AppendWriterImportInputDto,
 ) -> Result<WriterImportAppendResultDto, crate::error::AppError> {
+    let progress = |processed, total| emit_writer_import_progress(&app, processed, total);
     let result = WriterImportService::new(&state.pool, &state.storage)
-        .append(WriterImportAppendInput {
-            work_id: input.work_id,
-            chapters: input
-                .chapters
-                .into_iter()
-                .map(|chapter| WriterImportCommitChapter {
-                    title: chapter.title,
-                    content_json: chapter.content_json,
-                    volume_title: chapter.volume_title,
-                })
-                .collect(),
-            source_path: input.source_path,
-        })
+        .append_with_progress(
+            WriterImportAppendInput {
+                work_id: input.work_id,
+                chapters: input
+                    .chapters
+                    .into_iter()
+                    .map(|chapter| WriterImportCommitChapter {
+                        title: chapter.title,
+                        content_json: chapter.content_json,
+                        volume_title: chapter.volume_title,
+                    })
+                    .collect(),
+                source_path: input.source_path,
+            },
+            Some(&progress),
+        )
         .await?;
 
     Ok(WriterImportAppendResultDto {

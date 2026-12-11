@@ -39,7 +39,7 @@ import {
   setWriterWorkGroupHidden,
 } from '@/features/writer/services/writerWorkGroups'
 import { runBatchSequential } from '@/features/writer/services/batch'
-import { convertWriterImportChapters, WriterImportCancelledError } from '@/features/writer/services/writerImport'
+import { convertWriterImportChapters, subscribeWriterImportProgress, WriterImportCancelledError } from '@/features/writer/services/writerImport'
 import { exportWriterWork, exportWriterWorkDocx, exportWriterWorkFolder } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
@@ -269,13 +269,16 @@ async function importPaths(paths: string[]) {
         }
 
         importStatus.value = '正在创建作品与章节…'
+        const stopProgress = await subscribeWriterImportProgress(({ processed, total }) => {
+          importStatus.value = `正在创建章节 ${processed} / ${total}`
+        })
         const result = await commitWriterImport({
           title: preview.title,
           author: preview.author,
           description: preview.description,
           chapters: converted.chapters,
           sourcePath: path,
-        })
+        }).finally(stopProgress)
 
         if (activeGroupId.value !== 'all') {
           await moveWriterWorkToGroup(result.workId, activeGroupId.value).catch(() => {})
