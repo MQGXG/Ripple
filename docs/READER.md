@@ -145,7 +145,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 
 已落地（P1）：
 
-- 阅读页右上角 `Aa` 面板提供字号、行距、页宽、段间距、字体、对齐、阅读配色与配色模式。
+- 阅读页右上角 `Aa` 面板提供字号、行距、页宽、段间距、字体、对齐、阅读配色与配色模式；面板按「排版 / 字体 / 阅读 / 配色 / 背景」分页，页签使用线性图标，滑杆、开关与分段选项共用统一的小控件样式。
 - 字号 14–30 px，行距 1.4–2.2，页宽 520–920 px，段间距 0–1.6 em；越界值在写入前收敛。
 - 排版补充：首行缩进 0–4 字、词间距 0–8 px、上下边距 0–160 px。首行缩进只作用于正文段落、引用与描述列表；上下边距在顶栏、底栏与正文之间增加留白。
 - 选区工具栏可自定义：复制、搜索、引用、高亮、摘录、批注、笔记、上色可分别显示或隐藏；隐藏项不渲染，分隔线按可见分组出现。
@@ -178,7 +178,10 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 | `src/features/reader/services/readerPreferences.ts`      | 偏好默认值、校验、持久化           |
 | `src/features/reader/services/selectionToolbar.ts`       | 选区工具栏动作清单与归一化         |
 | `src/features/reader/services/readerStyles.ts`           | EPUB 样式生成、字体栈              |
-| `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板                  |
+| `src/features/reader/components/ReaderSettingsPanel.vue` | `Aa` 阅读设置面板与图标分页        |
+| `src/features/reader/components/ReaderSettingsSection.vue` | 阅读设置分组卡片               |
+| `src/features/reader/components/ReaderSettingRange.vue` | 阅读设置统一滑杆                   |
+| `src/features/reader/components/ReaderSettingSwitch.vue` | 阅读设置统一开关                 |
 | `src/features/reader/components/ReaderBackgroundPanel.vue` | 阅读器背景图设置          |
 | `src/features/reader/services/readerBackground.ts`       | 背景图 IPC 与共享状态               |
 | `src/features/reader/services/readerAdapter.ts`          | iframe 主题注入                    |

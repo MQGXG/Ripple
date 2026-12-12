@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Button from '@/components/ui/Button.vue'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
+import ReaderSettingRange from '@/features/reader/components/ReaderSettingRange.vue'
+import ReaderSettingSwitch from '@/features/reader/components/ReaderSettingSwitch.vue'
 import { toIpcError } from '@/services/ipc/invoke'
 import {
   useReaderBackground,
@@ -71,10 +74,6 @@ function persist(patch: Parameters<typeof previewSlot>[2]) {
   if (current) void run(() => save(activeScope.value, current))
 }
 
-function readNumber(event: Event): number {
-  return Number((event.target as HTMLInputElement).value)
-}
-
 function toggleEnabled() {
   const current = pair.value
   if (!current || !hasAnyImage.value) return
@@ -87,12 +86,12 @@ function selectFill(fill: ReaderBackgroundFill) {
   persist({ fill })
 }
 
-function commitOpacity(event: Event) {
-  persist({ opacity: readNumber(event) })
+function commitOpacity(value: number) {
+  persist({ opacity: value })
 }
 
-function commitBlur(event: Event) {
-  persist({ blur: readNumber(event) })
+function commitBlur(value: number) {
+  persist({ blur: value })
 }
 
 function onChoose() {
@@ -110,28 +109,21 @@ function onCustomize() {
 function onResetScope() {
   run(() => reset(activeScope.value))
 }
+
+function segmentClass(active: boolean): string {
+  return active
+    ? 'bg-accent text-on-accent shadow-sm'
+    : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+}
 </script>
 
 <template>
-  <section>
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <p class="text-xs text-ink/50">背景图</p>
-        <p class="mt-1 text-[11px] leading-5 text-ink/30">
-          PNG / JPG / WebP，最大 10 MB；复制到资料库并随备份恢复。
-        </p>
-      </div>
-    </div>
-
-    <div class="mt-2 inline-flex rounded-md border border-line p-1">
+  <div class="space-y-3">
+    <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
       <button
         type="button"
-        class="rounded px-3 py-1 text-xs transition disabled:opacity-40"
-        :class="
-          activeScope === 'book'
-            ? 'bg-accent text-on-accent'
-            : 'text-ink/60 hover:bg-surface-muted'
-        "
+        class="flex-1 rounded-md px-2 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-40"
+        :class="segmentClass(activeScope === 'book')"
         :disabled="!hasBook"
         @click="selectScope('book')"
       >
@@ -139,12 +131,8 @@ function onResetScope() {
       </button>
       <button
         type="button"
-        class="rounded px-3 py-1 text-xs transition"
-        :class="
-          activeScope === 'global'
-            ? 'bg-accent text-on-accent'
-            : 'text-ink/60 hover:bg-surface-muted'
-        "
+        class="flex-1 rounded-md px-2 py-1.5 text-xs transition"
+        :class="segmentClass(activeScope === 'global')"
         @click="selectScope('global')"
       >
         全局
@@ -153,34 +141,31 @@ function onResetScope() {
 
     <div
       v-if="activeScope === 'book' && !hasBookOverride"
-      class="mt-3 rounded border border-dashed border-line px-3 py-3 text-center"
+      class="rounded-lg border border-dashed border-line px-3 py-4 text-center"
     >
-      <p class="text-[11px] leading-5 text-ink/40">本书跟随全局背景图。</p>
+      <ReaderIcon name="image" class="mx-auto h-5 w-5 text-ink/25" />
+      <p class="mt-1.5 text-[11px] leading-5 text-ink/40">本书跟随全局背景图。</p>
       <Button class="mt-2" variant="secondary" size="xs" @click="onCustomize">
         自定义本书
       </Button>
     </div>
 
     <template v-else>
-      <div class="mt-3 flex items-center justify-between gap-2">
-        <span class="text-xs text-ink/50">配色明暗</span>
-        <div class="inline-flex rounded-md border border-line p-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs text-ink/55">配色明暗</span>
+        <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
           <button
             type="button"
-            class="rounded px-2.5 py-1 text-xs transition"
-            :class="
-              side === 'light' ? 'bg-accent text-on-accent' : 'text-ink/60 hover:bg-surface-muted'
-            "
+            class="rounded-md px-2.5 py-1 text-xs transition"
+            :class="segmentClass(side === 'light')"
             @click="side = 'light'"
           >
             亮色
           </button>
           <button
             type="button"
-            class="rounded px-2.5 py-1 text-xs transition"
-            :class="
-              side === 'dark' ? 'bg-accent text-on-accent' : 'text-ink/60 hover:bg-surface-muted'
-            "
+            class="rounded-md px-2.5 py-1 text-xs transition"
+            :class="segmentClass(side === 'dark')"
             @click="side = 'dark'"
           >
             暗色
@@ -188,15 +173,21 @@ function onResetScope() {
         </div>
       </div>
 
-      <div class="mt-3 flex items-center justify-between gap-2">
-        <span class="text-xs text-ink/50">启用背景图</span>
-        <Button variant="secondary" size="xs" :disabled="!hasAnyImage" @click="toggleEnabled">
-          {{ enabled ? '已开启' : '已关闭' }}
-        </Button>
-      </div>
+      <ReaderSettingSwitch
+        label="启用背景图"
+        description="关闭后保留图片，但阅读页不显示。"
+        :model-value="enabled"
+        :disabled="!hasAnyImage"
+        @update:model-value="toggleEnabled"
+      />
 
-      <div class="mt-2 flex items-center justify-between gap-2 rounded border border-line px-2 py-1">
-        <span class="truncate text-[11px] text-ink/40">{{ fileName || '未选择图片' }}</span>
+      <div
+        class="flex items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface/60 px-2.5 py-2"
+      >
+        <span class="flex min-w-0 items-center gap-1.5 text-[11px] text-ink/40">
+          <ReaderIcon name="image" class="h-3.5 w-3.5 shrink-0" />
+          <span class="truncate">{{ fileName || '未选择图片' }}</span>
+        </span>
         <div class="flex shrink-0 items-center gap-1">
           <Button variant="secondary" size="xs" :disabled="busy" @click="onChoose">
             {{ slot?.relativePath ? '更换' : '选择' }}
@@ -214,39 +205,26 @@ function onResetScope() {
       </div>
 
       <template v-if="slot">
-        <div class="mt-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-ink/50">透明度</span>
-            <span class="text-xs tabular-nums text-ink/45">
-              {{ Math.round(slot.opacity * 100) }}%
-            </span>
-          </div>
-          <input
-            :value="slot.opacity"
-            type="range"
-            min="0.05"
-            max="1"
-            step="0.05"
-            class="mt-2 w-full accent-accent"
-            aria-label="背景图透明度"
-            @input="preview({ opacity: readNumber($event) })"
-            @change="commitOpacity"
-          />
-        </div>
+        <ReaderSettingRange
+          label="透明度"
+          :model-value="slot.opacity"
+          :min="0.05"
+          :max="1"
+          :step="0.05"
+          :value-text="`${Math.round(slot.opacity * 100)}%`"
+          @update:model-value="preview({ opacity: $event })"
+          @change="commitOpacity"
+        />
 
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">填充方式</span>
-          <div class="inline-flex rounded-md border border-line p-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-ink/55">填充方式</span>
+          <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
             <button
               v-for="option in fillOptions"
               :key="option.value"
               type="button"
-              class="rounded px-2.5 py-1 text-xs transition"
-              :class="
-                slot.fill === option.value
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink/60 hover:bg-surface-muted'
-              "
+              class="rounded-md px-2 py-1 text-xs transition"
+              :class="segmentClass(slot.fill === option.value)"
               @click="selectFill(option.value)"
             >
               {{ option.label }}
@@ -254,32 +232,26 @@ function onResetScope() {
           </div>
         </div>
 
-        <div class="mt-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-ink/50">模糊</span>
-            <span class="text-xs tabular-nums text-ink/45">{{ slot.blur }} px</span>
-          </div>
-          <input
-            :value="slot.blur"
-            type="range"
-            min="0"
-            max="24"
-            step="2"
-            class="mt-2 w-full accent-accent"
-            aria-label="背景图模糊"
-            @input="preview({ blur: readNumber($event) })"
-            @change="commitBlur"
-          />
-        </div>
+        <ReaderSettingRange
+          label="模糊"
+          :model-value="slot.blur"
+          :min="0"
+          :max="24"
+          :step="2"
+          :value-text="`${slot.blur} px`"
+          @update:model-value="preview({ blur: $event })"
+          @change="commitBlur"
+        />
       </template>
 
-      <div class="mt-3 flex justify-end">
+      <div class="flex justify-end">
         <Button variant="ghost" size="xs" @click="onResetScope">
+          <ReaderIcon name="reset" class="h-3.5 w-3.5" />
           {{ activeScope === 'book' ? '恢复跟随全局' : '恢复默认' }}
         </Button>
       </div>
     </template>
 
-    <p v-if="error" class="mt-2 text-[11px] leading-5 text-danger">{{ error }}</p>
-  </section>
+    <p v-if="error" class="text-[11px] leading-5 text-danger">{{ error }}</p>
+  </div>
 </template>

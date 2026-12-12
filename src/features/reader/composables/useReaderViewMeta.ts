@@ -84,9 +84,13 @@ export function useReaderViewMeta(options: ReaderViewMetaOptions) {
       ]
     }),
   )
+  // 与 ReaderHeader / ReaderFooter 的实际高度对齐，避免面板上下出现额外空隙。
+  const panelInsets = companion
+    ? { top: 41, bottom: 37 }
+    : { top: 45, bottom: 41 }
   const panelInsetStyle = computed(() => ({
-    top: companion || chromeVisible.value ? `${companion ? 36 : 56}px` : '0px',
-    bottom: companion || chromeVisible.value ? `${companion ? 34 : 44}px` : '0px',
+    top: companion || chromeVisible.value ? `${panelInsets.top}px` : '0px',
+    bottom: companion || chromeVisible.value ? `${panelInsets.bottom}px` : '0px',
   }))
   const textWordCount = computed(() => currentTextChapter.value.replace(/\s/g, '').length)
   const modeLabel = computed(() => {

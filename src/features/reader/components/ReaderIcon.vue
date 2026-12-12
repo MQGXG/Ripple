@@ -1,31 +1,8 @@
 <script setup lang="ts">
+import type { ReaderIconName } from './readerIconTypes'
+
 defineProps<{
-  name:
-    | 'close'
-    | 'chevron-down'
-    | 'chevron-left'
-    | 'chevron-right'
-    | 'minus'
-    | 'plus'
-    | 'play'
-    | 'pause'
-    | 'skip-back'
-    | 'skip-forward'
-    | 'settings'
-    | 'list'
-    | 'arrow-left'
-    | 'dock'
-    | 'sidebar'
-    | 'search'
-    | 'palette'
-    | 'more'
-    | 'pin'
-    | 'copy'
-    | 'quote'
-    | 'highlight'
-    | 'excerpt'
-    | 'annotate'
-    | 'note'
+  name: ReaderIconName
 }>()
 </script>
 
@@ -139,6 +116,70 @@ defineProps<{
       <path d="M15 3v4h4" />
       <path d="M9 12h6" />
       <path d="M9 16h4" />
+    </template>
+    <template v-else-if="name === 'layout'">
+      <path d="M4 6h16" />
+      <path d="M4 12h11" />
+      <path d="M4 18h7" />
+      <path d="M18.5 10.5v7" />
+    </template>
+    <template v-else-if="name === 'font'">
+      <path d="M4 6h8" />
+      <path d="M8 6v12" />
+      <path d="m14 18 3.5-8 3.5 8" />
+      <path d="M15.2 15h4.6" />
+    </template>
+    <template v-else-if="name === 'book'">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z" />
+      <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5A2.5 2.5 0 0 1 20 22V5.5Z" />
+    </template>
+    <template v-else-if="name === 'image'">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.4" />
+      <path d="m20.5 15-4.5-4.5L7 20" />
+    </template>
+    <template v-else-if="name === 'reset'">
+      <path d="M4 4v6h6" />
+      <path d="M5 10a8 8 0 1 1 1.6 6.4" />
+    </template>
+    <template v-else-if="name === 'check'">
+      <path d="m5 12 4.5 4.5L19 7" />
+    </template>
+    <template v-else-if="name === 'ruler'">
+      <rect x="3.5" y="8" width="17" height="8" rx="1.5" />
+      <path d="M8 8v3" />
+      <path d="M12 8v4" />
+      <path d="M16 8v3" />
+    </template>
+    <template v-else-if="name === 'eye'">
+      <path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </template>
+    <template v-else-if="name === 'align-left'">
+      <path d="M4 6h16" />
+      <path d="M4 10h10" />
+      <path d="M4 14h16" />
+      <path d="M4 18h8" />
+    </template>
+    <template v-else-if="name === 'align-justify'">
+      <path d="M4 6h16" />
+      <path d="M4 10h16" />
+      <path d="M4 14h16" />
+      <path d="M4 18h16" />
+    </template>
+    <template v-else-if="name === 'sun'">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="M4.9 4.9 6.3 6.3" />
+      <path d="m17.7 17.7 1.4 1.4" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m4.9 19.1 1.4-1.4" />
+      <path d="m17.7 6.3 1.4-1.4" />
+    </template>
+    <template v-else-if="name === 'moon'">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </template>
     <template v-else>
       <path d="M4 6h16M4 12h16M4 18h10" />

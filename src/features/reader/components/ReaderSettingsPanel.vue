@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Button from '@/components/ui/Button.vue'
+import ReaderBackgroundPanel from '@/features/reader/components/ReaderBackgroundPanel.vue'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
+import ReaderSettingRange from '@/features/reader/components/ReaderSettingRange.vue'
+import ReaderSettingSwitch from '@/features/reader/components/ReaderSettingSwitch.vue'
+import ReaderSettingsSection from '@/features/reader/components/ReaderSettingsSection.vue'
+import type { ReaderIconName } from '@/features/reader/components/readerIconTypes'
 import {
   readerPreferenceLimits,
   type ReaderPaletteMode,
@@ -10,7 +16,7 @@ import {
   readerSelectionActions,
   type ReaderSelectionAction,
 } from '@/features/reader/services/selectionToolbar'
-import ReaderBackgroundPanel from '@/features/reader/components/ReaderBackgroundPanel.vue'
+import { readerFontStack } from '@/features/reader/services/readerStyles'
 import {
   readerPalettes,
   resolveReaderPalette,
@@ -30,10 +36,27 @@ const emit = defineEmits<{
   'open-chapter-rules': []
 }>()
 
-const paletteModeOptions: Array<{ value: ReaderPaletteMode; label: string }> = [
-  { value: 'follow', label: '跟随外观' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
+type ReaderSettingsTab = 'typography' | 'font' | 'reading' | 'color' | 'background'
+
+const TABS: Array<{ value: ReaderSettingsTab; label: string; icon: ReaderIconName }> = [
+  { value: 'typography', label: '排版', icon: 'layout' },
+  { value: 'font', label: '字体', icon: 'font' },
+  { value: 'reading', label: '阅读', icon: 'book' },
+  { value: 'color', label: '配色', icon: 'palette' },
+  { value: 'background', label: '背景', icon: 'image' },
+]
+
+const tab = ref<ReaderSettingsTab>('typography')
+const scrollRef = ref<HTMLElement | null>(null)
+
+const paletteModeOptions: Array<{
+  value: ReaderPaletteMode
+  label: string
+  icon: ReaderIconName
+}> = [
+  { value: 'follow', label: '跟随外观', icon: 'settings' },
+  { value: 'light', label: '浅色', icon: 'sun' },
+  { value: 'dark', label: '深色', icon: 'moon' },
 ]
 
 const fontOptions = [
@@ -48,6 +71,15 @@ const fontWeightOptions = [
   { value: 600, label: '半粗' },
 ] as const
 
+const alignOptions: Array<{
+  value: 'left' | 'justify'
+  label: string
+  icon: ReaderIconName
+}> = [
+  { value: 'left', label: '左对齐', icon: 'align-left' },
+  { value: 'justify', label: '两端对齐', icon: 'align-justify' },
+]
+
 const behaviorToggles = [
   { key: 'hideScrollbar', label: '隐藏滚动条' },
   { key: 'autoHideCursor', label: '自动隐藏光标' },
@@ -56,14 +88,35 @@ const behaviorToggles = [
   { key: 'copyWithCitation', label: '复制时附带引用来源' },
 ] as const
 
-const alignOptions = [
-  { value: 'left', label: '左对齐' },
-  { value: 'justify', label: '两端对齐' },
-] as const
+const selectionActionIcons: Record<ReaderSelectionAction, ReaderIconName> = {
+  copy: 'copy',
+  search: 'search',
+  citation: 'quote',
+  highlight: 'highlight',
+  excerpt: 'excerpt',
+  annotate: 'annotate',
+  note: 'note',
+  colorTerm: 'palette',
+}
 
 const currentPaletteName = computed(
   () => readerPalettes.find((palette) => palette.id === props.modelValue.paletteId)?.name ?? '宣纸',
 )
+
+const fontPreviewStyle = computed(() => ({
+  fontFamily: readerFontStack(props.modelValue.fontFamily),
+  fontWeight: String(props.modelValue.fontWeight),
+  fontSize: `${Math.min(props.modelValue.fontSize, 20)}px`,
+  lineHeight: String(Math.min(props.modelValue.lineHeight, 1.9)),
+  letterSpacing: `${props.modelValue.letterSpacing}px`,
+  wordSpacing: `${props.modelValue.wordSpacing}px`,
+}))
+
+watch(tab, () => {
+  void nextTick(() => {
+    if (scrollRef.value) scrollRef.value.scrollTop = 0
+  })
+})
 
 function paletteColors(id: string) {
   return resolveReaderPalette(id, props.themeSide)
@@ -71,28 +124,6 @@ function paletteColors(id: string) {
 
 function update<K extends keyof ReaderPreferences>(key: K, value: ReaderPreferences[K]) {
   emit('update:modelValue', { ...props.modelValue, [key]: value })
-}
-
-function updateNumber(
-  key:
-    | 'fontSize'
-    | 'letterSpacing'
-    | 'lineHeight'
-    | 'pageWidth'
-    | 'horizontalInset'
-    | 'verticalInset'
-    | 'paragraphSpacing'
-    | 'firstLineIndent'
-    | 'wordSpacing'
-    | 'rulerFocusLines'
-    | 'rulerDimOpacity',
-  event: Event,
-) {
-  const value = Number((event.target as HTMLInputElement).value)
-
-  if (Number.isFinite(value)) {
-    update(key, value)
-  }
 }
 
 function paletteStyle(id: string) {
@@ -135,522 +166,470 @@ function toggleBehavior(
 ) {
   emit('update:modelValue', { ...props.modelValue, [key]: !props.modelValue[key] })
 }
+
+function segmentClass(active: boolean): string {
+  return active
+    ? 'bg-accent text-on-accent shadow-sm'
+    : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+}
 </script>
 
 <template>
   <aside
-    class="absolute inset-y-0 right-0 z-20 w-[21rem] overflow-y-auto border-l border-line bg-canvas p-4 shadow-xl"
+    class="absolute inset-y-0 right-0 z-20 flex w-[21rem] flex-col border-l border-line bg-canvas shadow-xl"
+    aria-label="阅读设置"
   >
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <p class="text-[11px] tracking-[0.18em] text-ink/35">READING</p>
-        <h2 class="mt-1 text-sm font-medium">阅读设置</h2>
+    <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-ink/55"
+        >
+          <ReaderIcon name="settings" class="h-4 w-4" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-[10px] tracking-[0.18em] text-ink/35">READING</p>
+          <h2 class="truncate text-sm font-medium leading-5">阅读设置</h2>
+        </div>
       </div>
-      <Button variant="ghost" size="xs" aria-label="关闭阅读设置" @click="emit('close')">
-        ×
-      </Button>
-    </div>
+      <button
+        type="button"
+        class="rounded-md p-1.5 text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        aria-label="关闭阅读设置"
+        @click="emit('close')"
+      >
+        <ReaderIcon name="close" />
+      </button>
+    </header>
 
-    <div class="space-y-5">
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">字号</span>
-          <span class="text-xs tabular-nums text-ink/45">{{ modelValue.fontSize }} px</span>
-        </div>
-        <input
-          :value="modelValue.fontSize"
-          type="range"
-          :min="readerPreferenceLimits.fontSize.min"
-          :max="readerPreferenceLimits.fontSize.max"
-          :step="readerPreferenceLimits.fontSize.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="字号"
-          @input="updateNumber('fontSize', $event)"
-        />
-      </section>
+    <nav
+      class="grid shrink-0 grid-cols-5 gap-1 border-b border-line px-2 py-2"
+      role="tablist"
+      aria-label="阅读设置分类"
+    >
+      <button
+        v-for="item in TABS"
+        :key="item.value"
+        type="button"
+        role="tab"
+        :aria-selected="tab === item.value"
+        :title="item.label"
+        class="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] transition"
+        :class="
+          tab === item.value
+            ? 'bg-surface-muted text-ink'
+            : 'text-ink/40 hover:bg-surface-muted/60 hover:text-ink/70'
+        "
+        @click="tab = item.value"
+      >
+        <ReaderIcon :name="item.icon" class="h-4 w-4" />
+        <span class="leading-none">{{ item.label }}</span>
+      </button>
+    </nav>
 
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">字间距</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.letterSpacing.toFixed(1) }} px
-          </span>
-        </div>
-        <input
-          :value="modelValue.letterSpacing"
-          type="range"
-          :min="readerPreferenceLimits.letterSpacing.min"
-          :max="readerPreferenceLimits.letterSpacing.max"
-          :step="readerPreferenceLimits.letterSpacing.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="字间距"
-          @input="updateNumber('letterSpacing', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">行距</span>
-          <span class="text-xs tabular-nums text-ink/45">{{
-            modelValue.lineHeight.toFixed(1)
-          }}</span>
-        </div>
-        <input
-          :value="modelValue.lineHeight"
-          type="range"
-          :min="readerPreferenceLimits.lineHeight.min"
-          :max="readerPreferenceLimits.lineHeight.max"
-          :step="readerPreferenceLimits.lineHeight.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="行距"
-          @input="updateNumber('lineHeight', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">页宽</span>
-          <span class="text-xs tabular-nums text-ink/45">{{ modelValue.pageWidth }} px</span>
-        </div>
-        <input
-          :value="modelValue.pageWidth"
-          type="range"
-          :min="readerPreferenceLimits.pageWidth.min"
-          :max="readerPreferenceLimits.pageWidth.max"
-          :step="readerPreferenceLimits.pageWidth.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="页宽"
-          @input="updateNumber('pageWidth', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">左右边距</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.horizontalInset }} px
-          </span>
-        </div>
-        <input
-          :value="modelValue.horizontalInset"
-          type="range"
-          :min="readerPreferenceLimits.horizontalInset.min"
-          :max="readerPreferenceLimits.horizontalInset.max"
-          :step="readerPreferenceLimits.horizontalInset.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="左右边距"
-          @input="updateNumber('horizontalInset', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">段间距</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.paragraphSpacing.toFixed(1) }} em
-          </span>
-        </div>
-        <input
-          :value="modelValue.paragraphSpacing"
-          type="range"
-          :min="readerPreferenceLimits.paragraphSpacing.min"
-          :max="readerPreferenceLimits.paragraphSpacing.max"
-          :step="readerPreferenceLimits.paragraphSpacing.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="段间距"
-          @input="updateNumber('paragraphSpacing', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">首行缩进</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.firstLineIndent.toFixed(1) }} 字
-          </span>
-        </div>
-        <input
-          :value="modelValue.firstLineIndent"
-          type="range"
-          :min="readerPreferenceLimits.firstLineIndent.min"
-          :max="readerPreferenceLimits.firstLineIndent.max"
-          :step="readerPreferenceLimits.firstLineIndent.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="首行缩进"
-          @input="updateNumber('firstLineIndent', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">词间距</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.wordSpacing.toFixed(1) }} px
-          </span>
-        </div>
-        <input
-          :value="modelValue.wordSpacing"
-          type="range"
-          :min="readerPreferenceLimits.wordSpacing.min"
-          :max="readerPreferenceLimits.wordSpacing.max"
-          :step="readerPreferenceLimits.wordSpacing.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="词间距"
-          @input="updateNumber('wordSpacing', $event)"
-        />
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-ink/50">上下边距</span>
-          <span class="text-xs tabular-nums text-ink/45">
-            {{ modelValue.verticalInset }} px
-          </span>
-        </div>
-        <input
-          :value="modelValue.verticalInset"
-          type="range"
-          :min="readerPreferenceLimits.verticalInset.min"
-          :max="readerPreferenceLimits.verticalInset.max"
-          :step="readerPreferenceLimits.verticalInset.step"
-          class="mt-2 w-full accent-accent"
-          aria-label="上下边距"
-          @input="updateNumber('verticalInset', $event)"
-        />
-        <p class="mt-1 text-[11px] leading-5 text-ink/30">在顶栏、底栏与正文之间增加留白。</p>
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">中文换行优化</span>
-          <Button
-            variant="secondary"
-            size="xs"
-            @click="update('cjkWrapOptimize', !modelValue.cjkWrapOptimize)"
-          >
-            {{ modelValue.cjkWrapOptimize ? '已开启' : '已关闭' }}
-          </Button>
-        </div>
-        <div class="mt-2 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">粘性章节标题</span>
-          <Button
-            variant="secondary"
-            size="xs"
-            @click="update('stickyChapterTitle', !modelValue.stickyChapterTitle)"
-          >
-            {{ modelValue.stickyChapterTitle ? '已开启' : '已关闭' }}
-          </Button>
-        </div>
-        <div v-if="canEditChapterRules" class="mt-2 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">TXT / Markdown 分章</span>
-          <Button variant="ghost" size="xs" @click="emit('open-chapter-rules')"> 章节规则 </Button>
-        </div>
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <p class="text-xs text-ink/50">阅读尺</p>
-            <p class="mt-1 text-[11px] leading-5 text-ink/35">聚焦当前行，淡化其他行。</p>
-          </div>
-          <Button
-            variant="secondary"
-            size="xs"
-            @click="update('readingRuler', !modelValue.readingRuler)"
-          >
-            {{ modelValue.readingRuler ? '已开启' : '已关闭' }}
-          </Button>
-        </div>
-
-        <template v-if="modelValue.readingRuler">
-          <div class="mt-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-ink/50">聚焦行数</span>
-              <span class="text-xs tabular-nums text-ink/45">{{ modelValue.rulerFocusLines }}</span>
-            </div>
-            <input
-              :value="modelValue.rulerFocusLines"
-              type="range"
-              :min="readerPreferenceLimits.rulerFocusLines.min"
-              :max="readerPreferenceLimits.rulerFocusLines.max"
-              :step="readerPreferenceLimits.rulerFocusLines.step"
-              class="mt-2 w-full accent-accent"
-              aria-label="阅读尺聚焦行数"
-              @input="updateNumber('rulerFocusLines', $event)"
+    <div ref="scrollRef" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      <!-- 排版 -->
+      <template v-if="tab === 'typography'">
+        <ReaderSettingsSection label="正文排版" icon="layout">
+          <div class="space-y-1">
+            <ReaderSettingRange
+              label="字号"
+              :model-value="modelValue.fontSize"
+              :min="readerPreferenceLimits.fontSize.min"
+              :max="readerPreferenceLimits.fontSize.max"
+              :step="readerPreferenceLimits.fontSize.step"
+              :value-text="`${modelValue.fontSize} px`"
+              @update:model-value="update('fontSize', $event)"
+            />
+            <ReaderSettingRange
+              label="行距"
+              :model-value="modelValue.lineHeight"
+              :min="readerPreferenceLimits.lineHeight.min"
+              :max="readerPreferenceLimits.lineHeight.max"
+              :step="readerPreferenceLimits.lineHeight.step"
+              :value-text="modelValue.lineHeight.toFixed(1)"
+              @update:model-value="update('lineHeight', $event)"
+            />
+            <ReaderSettingRange
+              label="字间距"
+              :model-value="modelValue.letterSpacing"
+              :min="readerPreferenceLimits.letterSpacing.min"
+              :max="readerPreferenceLimits.letterSpacing.max"
+              :step="readerPreferenceLimits.letterSpacing.step"
+              :value-text="`${modelValue.letterSpacing.toFixed(1)} px`"
+              @update:model-value="update('letterSpacing', $event)"
+            />
+            <ReaderSettingRange
+              label="词间距"
+              :model-value="modelValue.wordSpacing"
+              :min="readerPreferenceLimits.wordSpacing.min"
+              :max="readerPreferenceLimits.wordSpacing.max"
+              :step="readerPreferenceLimits.wordSpacing.step"
+              :value-text="`${modelValue.wordSpacing.toFixed(1)} px`"
+              @update:model-value="update('wordSpacing', $event)"
+            />
+            <ReaderSettingRange
+              label="段间距"
+              :model-value="modelValue.paragraphSpacing"
+              :min="readerPreferenceLimits.paragraphSpacing.min"
+              :max="readerPreferenceLimits.paragraphSpacing.max"
+              :step="readerPreferenceLimits.paragraphSpacing.step"
+              :value-text="`${modelValue.paragraphSpacing.toFixed(1)} em`"
+              @update:model-value="update('paragraphSpacing', $event)"
+            />
+            <ReaderSettingRange
+              label="首行缩进"
+              :model-value="modelValue.firstLineIndent"
+              :min="readerPreferenceLimits.firstLineIndent.min"
+              :max="readerPreferenceLimits.firstLineIndent.max"
+              :step="readerPreferenceLimits.firstLineIndent.step"
+              :value-text="`${modelValue.firstLineIndent.toFixed(1)} 字`"
+              @update:model-value="update('firstLineIndent', $event)"
             />
           </div>
+        </ReaderSettingsSection>
 
-          <div class="mt-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-ink/50">非聚焦行透明度</span>
-              <span class="text-xs tabular-nums text-ink/45">
-                {{ Math.round(modelValue.rulerDimOpacity * 100) }}%
-              </span>
-            </div>
-            <input
-              :value="modelValue.rulerDimOpacity"
-              type="range"
-              :min="readerPreferenceLimits.rulerDimOpacity.min"
-              :max="readerPreferenceLimits.rulerDimOpacity.max"
-              :step="readerPreferenceLimits.rulerDimOpacity.step"
-              class="mt-2 w-full accent-accent"
-              aria-label="阅读尺非聚焦行透明度"
-              @input="updateNumber('rulerDimOpacity', $event)"
+        <ReaderSettingsSection label="页面与留白" icon="sidebar">
+          <div class="space-y-1">
+            <ReaderSettingRange
+              label="页宽"
+              :model-value="modelValue.pageWidth"
+              :min="readerPreferenceLimits.pageWidth.min"
+              :max="readerPreferenceLimits.pageWidth.max"
+              :step="readerPreferenceLimits.pageWidth.step"
+              :value-text="`${modelValue.pageWidth} px`"
+              @update:model-value="update('pageWidth', $event)"
             />
-            <p class="mt-1 text-[11px] leading-5 text-ink/30">数值越低，其他行越淡。</p>
+            <ReaderSettingRange
+              label="左右边距"
+              :model-value="modelValue.horizontalInset"
+              :min="readerPreferenceLimits.horizontalInset.min"
+              :max="readerPreferenceLimits.horizontalInset.max"
+              :step="readerPreferenceLimits.horizontalInset.step"
+              :value-text="`${modelValue.horizontalInset} px`"
+              @update:model-value="update('horizontalInset', $event)"
+            />
+            <ReaderSettingRange
+              label="上下边距"
+              :model-value="modelValue.verticalInset"
+              :min="readerPreferenceLimits.verticalInset.min"
+              :max="readerPreferenceLimits.verticalInset.max"
+              :step="readerPreferenceLimits.verticalInset.step"
+              :value-text="`${modelValue.verticalInset} px`"
+              hint="在顶栏、底栏与正文之间增加留白。"
+              @update:model-value="update('verticalInset', $event)"
+            />
           </div>
+        </ReaderSettingsSection>
 
-          <div class="mt-3 flex items-center justify-between gap-2">
-            <span class="text-xs text-ink/50">淡化章节标题</span>
-            <Button
-              variant="secondary"
-              size="xs"
-              @click="update('rulerDimStickyTitle', !modelValue.rulerDimStickyTitle)"
+        <ReaderSettingsSection label="分段与标题" icon="list">
+          <div class="space-y-1">
+            <ReaderSettingSwitch
+              label="中文换行优化"
+              description="避免中文标点出现在行首或行尾。"
+              :model-value="modelValue.cjkWrapOptimize"
+              @update:model-value="update('cjkWrapOptimize', $event)"
+            />
+            <ReaderSettingSwitch
+              label="粘性章节标题"
+              description="正文滚动时保持当前章节标题可见。"
+              :model-value="modelValue.stickyChapterTitle"
+              @update:model-value="update('stickyChapterTitle', $event)"
+            />
+            <div
+              v-if="canEditChapterRules"
+              class="flex items-center justify-between gap-3 rounded-lg px-2 py-2"
             >
-              {{ modelValue.rulerDimStickyTitle ? '已开启' : '已关闭' }}
-            </Button>
+              <div class="min-w-0">
+                <p class="text-xs text-ink/70">TXT / Markdown 分章</p>
+                <p class="mt-0.5 text-[11px] leading-5 text-ink/35">调整章节识别规则。</p>
+              </div>
+              <Button variant="secondary" size="xs" @click="emit('open-chapter-rules')">
+                <ReaderIcon name="list" class="h-3.5 w-3.5" />
+                章节规则
+              </Button>
+            </div>
           </div>
+        </ReaderSettingsSection>
+      </template>
 
-          <div class="mt-2 flex items-center justify-between gap-2">
-            <span class="text-xs text-ink/50">切换过渡</span>
-            <Button
-              variant="secondary"
-              size="xs"
-              @click="update('rulerTransitionEnabled', !modelValue.rulerTransitionEnabled)"
-            >
-              {{ modelValue.rulerTransitionEnabled ? '已开启' : '已关闭' }}
-            </Button>
+      <!-- 字体 -->
+      <template v-else-if="tab === 'font'">
+        <ReaderSettingsSection label="预览" icon="font">
+          <div class="rounded-lg bg-surface-muted/60 px-3 py-3">
+            <p class="text-[10px] tracking-[0.18em] text-ink/35">PREVIEW</p>
+            <p class="mt-2 text-ink" :style="fontPreviewStyle">观澜 · 阅读示例</p>
+            <p class="mt-1 text-ink/60" :style="fontPreviewStyle">
+              文字是安静的河，阅读让它在心里起澜。
+            </p>
           </div>
+        </ReaderSettingsSection>
 
-          <p class="mt-3 text-[11px] leading-5 text-ink/35">
-            开启后滚轮与翻页键按内容行移动聚焦带，正文自动跟随；文本选择不受影响。
-          </p>
-        </template>
-      </section>
-
-      <section>
-        <p class="text-xs text-ink/50">选区工具栏</p>
-        <p class="mt-1 text-[11px] leading-5 text-ink/30">选中文字后浮条上显示的操作。</p>
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            v-for="action in readerSelectionActions"
-            :key="action.id"
-            type="button"
-            class="rounded-md border px-2.5 py-1 text-xs transition"
-            :class="
-              modelValue.selectionActions.includes(action.id)
-                ? 'border-accent bg-accent/10 text-accent'
-                : 'border-line text-ink/45 hover:bg-surface-muted'
-            "
-            :aria-pressed="modelValue.selectionActions.includes(action.id)"
-            @click="toggleSelectionAction(action.id)"
-          >
-            {{ action.label }}
-          </button>
-        </div>
-      </section>
-
-      <section>
-        <p class="text-xs text-ink/50">字体</p>
-        <div class="mt-2 inline-flex flex-wrap rounded-md border border-line p-1">
-          <button
-            v-for="option in fontOptions"
-            :key="option.value"
-            type="button"
-            class="rounded px-3 py-1.5 text-xs transition"
-            :class="
-              modelValue.fontFamily === option.value
-                ? 'bg-accent text-on-accent'
-                : 'text-ink/60 hover:bg-surface-muted'
-            "
-            @click="update('fontFamily', option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <span class="text-xs text-ink/50">字重</span>
-          <div class="inline-flex rounded-md border border-line p-1">
+        <ReaderSettingsSection label="字体" icon="font">
+          <div class="space-y-1.5">
             <button
-              v-for="option in fontWeightOptions"
+              v-for="option in fontOptions"
               :key="option.value"
               type="button"
-              class="rounded px-2.5 py-1 text-xs transition"
+              class="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition"
               :class="
-                modelValue.fontWeight === option.value
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink/60 hover:bg-surface-muted'
+                modelValue.fontFamily === option.value
+                  ? 'border-accent/60 bg-surface-muted text-ink'
+                  : 'border-line/70 text-ink/65 hover:bg-surface-muted/60'
               "
-              @click="update('fontWeight', option.value)"
+              :aria-pressed="modelValue.fontFamily === option.value"
+              @click="update('fontFamily', option.value)"
             >
+              <span :style="{ fontFamily: readerFontStack(option.value) }">{{ option.label }}</span>
+              <ReaderIcon
+                v-if="modelValue.fontFamily === option.value"
+                name="check"
+                class="h-3.5 w-3.5 text-accent"
+              />
+            </button>
+          </div>
+
+          <div class="mt-3">
+            <p class="mb-1.5 text-[11px] text-ink/45">字重</p>
+            <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
+              <button
+                v-for="option in fontWeightOptions"
+                :key="option.value"
+                type="button"
+                class="flex-1 rounded-md px-2 py-1.5 text-xs transition"
+                :class="segmentClass(modelValue.fontWeight === option.value)"
+                :aria-pressed="modelValue.fontWeight === option.value"
+                @click="update('fontWeight', option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
+
+          <ReaderSettingSwitch
+            class="mt-2"
+            label="覆盖书籍字体"
+            description="关闭后 EPUB 使用出版方字体。"
+            :model-value="modelValue.overrideBookFont"
+            @update:model-value="update('overrideBookFont', $event)"
+          />
+        </ReaderSettingsSection>
+
+        <ReaderSettingsSection label="对齐" icon="align-left">
+          <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
+            <button
+              v-for="option in alignOptions"
+              :key="option.value"
+              type="button"
+              class="flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition"
+              :class="segmentClass(modelValue.textAlign === option.value)"
+              :aria-pressed="modelValue.textAlign === option.value"
+              @click="update('textAlign', option.value)"
+            >
+              <ReaderIcon :name="option.icon" class="h-3.5 w-3.5" />
               {{ option.label }}
             </button>
           </div>
-        </div>
+        </ReaderSettingsSection>
+      </template>
 
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <div>
-            <p class="text-xs text-ink/50">覆盖书籍字体</p>
-            <p class="mt-1 text-[11px] leading-5 text-ink/30">关闭后 EPUB 使用出版方字体。</p>
-          </div>
-          <Button
-            variant="secondary"
-            size="xs"
-            @click="update('overrideBookFont', !modelValue.overrideBookFont)"
-          >
-            {{ modelValue.overrideBookFont ? '已开启' : '已关闭' }}
-          </Button>
-        </div>
-      </section>
-
-      <section>
-        <p class="text-xs text-ink/50">对齐</p>
-        <div class="mt-2 inline-flex rounded-md border border-line p-1">
-          <button
-            v-for="option in alignOptions"
-            :key="option.value"
-            type="button"
-            class="rounded px-3 py-1.5 text-xs transition"
-            :class="
-              modelValue.textAlign === option.value
-                ? 'bg-accent text-on-accent'
-                : 'text-ink/60 hover:bg-surface-muted'
-            "
-            @click="update('textAlign', option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs text-ink/50">顶栏与底栏</p>
-            <p class="mt-1 text-[11px] leading-5 text-ink/35">
-              固定显示，或取消固定后移到窗口边缘再出现。
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="xs"
-            @click="update('chromePinned', !modelValue.chromePinned)"
-          >
-            {{ modelValue.chromePinned ? '已固定' : '自动隐藏' }}
-          </Button>
-        </div>
-      </section>
-
-      <section>
-        <p class="text-xs text-ink/50">阅读行为</p>
-        <div class="mt-2 space-y-2">
-          <div
-            v-for="toggle in behaviorToggles"
-            :key="toggle.key"
-            class="flex items-center justify-between gap-2"
-          >
-            <span class="text-xs text-ink/50">{{ toggle.label }}</span>
-            <Button variant="secondary" size="xs" @click="toggleBehavior(toggle.key)">
-              {{ modelValue[toggle.key] ? '已开启' : '已关闭' }}
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <p class="text-xs text-ink/50">阅读配色</p>
-          <span class="text-[11px] text-ink/35">{{ currentPaletteName }}</span>
-        </div>
-        <div class="mt-2 grid grid-cols-2 gap-2">
-          <button
-            v-for="palette in readerPalettes"
-            :key="palette.id"
-            type="button"
-            class="rounded-md border p-2 text-left transition hover:opacity-90"
-            :style="paletteStyle(palette.id)"
-            :class="palette.id === modelValue.paletteId ? 'ring-1 ring-accent' : ''"
-            :aria-pressed="palette.id === modelValue.paletteId"
-            @click="selectPalette(palette.id)"
-          >
-            <span class="block text-xs font-medium">{{ palette.name }}</span>
-            <span class="mt-1 flex gap-1">
-              <span
-                class="h-1.5 w-4 rounded-full"
-                :style="{ backgroundColor: paletteColors(palette.id).text }"
-              ></span>
-              <span
-                class="h-1.5 w-4 rounded-full"
-                :style="{ backgroundColor: paletteColors(palette.id).accent }"
-              ></span>
-              <span
-                class="h-1.5 w-4 rounded-full"
-                :style="{ backgroundColor: paletteColors(palette.id).border }"
-              ></span>
-            </span>
-          </button>
-        </div>
-      </section>
-
-      <section>
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <p class="text-xs text-ink/50">自定义背景色</p>
-            <p class="mt-1 text-[11px] leading-5 text-ink/35">
-              只覆盖阅读页背景，正文颜色会自动适配；关闭后恢复配色背景。
-            </p>
-          </div>
-          <Button variant="secondary" size="xs" @click="toggleCustomBackground">
-            {{ modelValue.customBackgroundEnabled ? '已开启' : '已关闭' }}
-          </Button>
-        </div>
-
-        <div v-if="modelValue.customBackgroundEnabled" class="mt-3 flex items-center gap-3">
-          <input
-            :value="modelValue.customBackgroundColor"
-            type="color"
-            aria-label="自定义阅读背景色"
-            class="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5"
-            @input="updateCustomBackgroundColor"
+      <!-- 阅读 -->
+      <template v-else-if="tab === 'reading'">
+        <ReaderSettingsSection label="阅读尺" icon="ruler">
+          <ReaderSettingSwitch
+            label="启用阅读尺"
+            description="聚焦当前行，淡化其他行。"
+            :model-value="modelValue.readingRuler"
+            @update:model-value="update('readingRuler', $event)"
           />
-          <span class="rounded border border-line bg-surface/60 px-2 py-1 font-mono text-[11px] text-ink/55">
-            {{ modelValue.customBackgroundColor }}
-          </span>
-          <span class="text-[11px] text-ink/30">背景已覆盖当前配色</span>
-        </div>
-      </section>
+          <div v-if="modelValue.readingRuler" class="mt-1 space-y-1 border-t border-line/60 pt-2">
+            <ReaderSettingRange
+              label="聚焦行数"
+              :model-value="modelValue.rulerFocusLines"
+              :min="readerPreferenceLimits.rulerFocusLines.min"
+              :max="readerPreferenceLimits.rulerFocusLines.max"
+              :step="readerPreferenceLimits.rulerFocusLines.step"
+              :value-text="String(modelValue.rulerFocusLines)"
+              @update:model-value="update('rulerFocusLines', $event)"
+            />
+            <ReaderSettingRange
+              label="非聚焦行透明度"
+              :model-value="modelValue.rulerDimOpacity"
+              :min="readerPreferenceLimits.rulerDimOpacity.min"
+              :max="readerPreferenceLimits.rulerDimOpacity.max"
+              :step="readerPreferenceLimits.rulerDimOpacity.step"
+              :value-text="`${Math.round(modelValue.rulerDimOpacity * 100)}%`"
+              hint="数值越低，其他行越淡。"
+              @update:model-value="update('rulerDimOpacity', $event)"
+            />
+            <ReaderSettingSwitch
+              label="淡化章节标题"
+              :model-value="modelValue.rulerDimStickyTitle"
+              @update:model-value="update('rulerDimStickyTitle', $event)"
+            />
+            <ReaderSettingSwitch
+              label="切换过渡"
+              :model-value="modelValue.rulerTransitionEnabled"
+              @update:model-value="update('rulerTransitionEnabled', $event)"
+            />
+            <p class="px-2 pt-1 text-[11px] leading-5 text-ink/35">
+              开启后滚轮与翻页键按内容行移动聚焦带，正文自动跟随；文本选择不受影响。
+            </p>
+          </div>
+        </ReaderSettingsSection>
 
-      <ReaderBackgroundPanel />
+        <ReaderSettingsSection label="阅读行为" icon="eye">
+          <div class="space-y-1">
+            <ReaderSettingSwitch
+              v-for="toggle in behaviorToggles"
+              :key="toggle.key"
+              :label="toggle.label"
+              :model-value="modelValue[toggle.key]"
+              @update:model-value="toggleBehavior(toggle.key)"
+            />
+          </div>
+        </ReaderSettingsSection>
 
-      <section>
-        <p class="text-xs text-ink/50">配色模式</p>
-        <div class="mt-2 inline-flex rounded-md border border-line p-1">
-          <button
-            v-for="option in paletteModeOptions"
-            :key="option.value"
-            type="button"
-            class="rounded px-2.5 py-1.5 text-xs transition"
-            :class="
-              modelValue.paletteMode === option.value
-                ? 'bg-accent text-on-accent'
-                : 'text-ink/60 hover:bg-surface-muted'
-            "
-            @click="update('paletteMode', option.value)"
+        <ReaderSettingsSection label="顶栏与底栏" icon="pin">
+          <ReaderSettingSwitch
+            label="固定显示"
+            description="关闭后移入窗口顶部或底部边缘再出现。"
+            :model-value="modelValue.chromePinned"
+            @update:model-value="update('chromePinned', $event)"
+          />
+        </ReaderSettingsSection>
+
+        <ReaderSettingsSection
+          label="选区工具栏"
+          icon="highlight"
+          description="选中文字后浮条上显示的操作。"
+        >
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="action in readerSelectionActions"
+              :key="action.id"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition"
+              :class="
+                modelValue.selectionActions.includes(action.id)
+                  ? 'border-accent/50 bg-accent/10 text-accent'
+                  : 'border-line/70 text-ink/45 hover:border-accent/30 hover:bg-surface-muted hover:text-ink/70'
+              "
+              :aria-pressed="modelValue.selectionActions.includes(action.id)"
+              @click="toggleSelectionAction(action.id)"
+            >
+              <ReaderIcon :name="selectionActionIcons[action.id]" class="h-3 w-3" />
+              {{ action.label }}
+            </button>
+          </div>
+        </ReaderSettingsSection>
+      </template>
+
+      <!-- 配色 -->
+      <template v-else-if="tab === 'color'">
+        <ReaderSettingsSection label="阅读配色" icon="palette">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="palette in readerPalettes"
+              :key="palette.id"
+              type="button"
+              class="rounded-lg border p-2.5 text-left transition hover:opacity-95"
+              :style="paletteStyle(palette.id)"
+              :class="palette.id === modelValue.paletteId ? 'ring-2 ring-accent' : ''"
+              :aria-pressed="palette.id === modelValue.paletteId"
+              @click="selectPalette(palette.id)"
+            >
+              <span class="flex items-center justify-between gap-1 text-xs font-medium">
+                {{ palette.name }}
+                <ReaderIcon
+                  v-if="palette.id === modelValue.paletteId"
+                  name="check"
+                  class="h-3.5 w-3.5"
+                />
+              </span>
+              <span class="mt-2 flex items-center gap-1">
+                <span
+                  class="h-1.5 flex-1 rounded-full"
+                  :style="{ backgroundColor: paletteColors(palette.id).text }"
+                ></span>
+                <span
+                  class="h-1.5 flex-1 rounded-full"
+                  :style="{ backgroundColor: paletteColors(palette.id).accent }"
+                ></span>
+                <span
+                  class="h-1.5 flex-1 rounded-full"
+                  :style="{ backgroundColor: paletteColors(palette.id).border }"
+                ></span>
+              </span>
+            </button>
+          </div>
+          <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
+            当前：{{ currentPaletteName }}
+          </p>
+        </ReaderSettingsSection>
+
+        <ReaderSettingsSection label="配色模式" icon="sun">
+          <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
+            <button
+              v-for="option in paletteModeOptions"
+              :key="option.value"
+              type="button"
+              class="flex flex-1 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition"
+              :class="segmentClass(modelValue.paletteMode === option.value)"
+              :aria-pressed="modelValue.paletteMode === option.value"
+              @click="update('paletteMode', option.value)"
+            >
+              <ReaderIcon :name="option.icon" class="h-3.5 w-3.5" />
+              {{ option.label }}
+            </button>
+          </div>
+          <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
+            「跟随外观」随应用的浅色 / 深色切换；选择浅色或深色可让阅读页保持固定配色。
+          </p>
+        </ReaderSettingsSection>
+
+        <ReaderSettingsSection label="自定义背景色" icon="image">
+          <ReaderSettingSwitch
+            label="启用自定义背景"
+            description="只覆盖阅读页背景，正文颜色会自动适配。"
+            :model-value="modelValue.customBackgroundEnabled"
+            @update:model-value="toggleCustomBackground"
+          />
+          <div
+            v-if="modelValue.customBackgroundEnabled"
+            class="mt-2 flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2"
           >
-            {{ option.label }}
-          </button>
-        </div>
-        <p class="mt-2 text-[11px] leading-5 text-ink/35">
-          「跟随外观」会随应用的浅色 / 深色切换；选择浅色或深色可让阅读页保持固定配色。
-        </p>
-      </section>
+            <input
+              :value="modelValue.customBackgroundColor"
+              type="color"
+              aria-label="自定义阅读背景色"
+              class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
+              @input="updateCustomBackgroundColor"
+            />
+            <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
+              {{ modelValue.customBackgroundColor }}
+            </span>
+            <span class="ml-auto text-[10px] text-ink/35">背景已覆盖</span>
+          </div>
+        </ReaderSettingsSection>
+      </template>
 
-      <div class="border-t border-line pt-3">
-        <Button variant="ghost" size="sm" class="w-full" @click="emit('reset')">
-          恢复阅读默认设置
-        </Button>
-      </div>
+      <!-- 背景 -->
+      <template v-else>
+        <ReaderSettingsSection
+          label="背景图"
+          icon="image"
+          description="PNG / JPG / WebP，最大 10 MB；复制到资料库并随备份恢复。"
+        >
+          <ReaderBackgroundPanel />
+        </ReaderSettingsSection>
+      </template>
     </div>
+
+    <footer class="shrink-0 border-t border-line px-3 py-2.5">
+      <Button variant="ghost" size="sm" class="w-full" @click="emit('reset')">
+        <ReaderIcon name="reset" class="h-3.5 w-3.5" />
+        恢复默认设置
+      </Button>
+    </footer>
   </aside>
 </template>
