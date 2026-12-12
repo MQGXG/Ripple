@@ -90,6 +90,27 @@ for (const rule of rustRules) {
   scanRust(rule)
 }
 
+// 5. SQL 只允许出现在 infrastructure/database/repositories。
+// application 中的内联测试会直接写 SQL，因此跳过 `_tests.rs` 与 `#[cfg(test)]` 之后的内容。
+const applicationRoot = path.join(rustRoot, 'application')
+
+walk(applicationRoot, (full) => {
+  if (!full.endsWith('.rs')) return
+  if (full.endsWith('_tests.rs') || path.basename(full) === 'tests.rs') return
+
+  const lines = fs.readFileSync(full, 'utf8').split('\n')
+  const testStart = lines.findIndex((line) => /^\s*#\[cfg\(test\)\]/.test(line))
+  const end = testStart === -1 ? lines.length : testStart
+
+  for (let index = 0; index < end; index += 1) {
+    if (/\bsqlx::query/.test(lines[index])) {
+      errors.push(
+        `${relative(full)}:${index + 1} application 层不得直接编写 SQL，请下沉到 infrastructure/database/repositories`,
+      )
+    }
+  }
+})
+
 // 前端平台适配提示：目前只报告，不阻断。
 const frontendAllow = ['src/services/ipc/', 'src/app/composables/', 'src/platform/']
 

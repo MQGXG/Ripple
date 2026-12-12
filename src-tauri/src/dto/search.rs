@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::application::search::SearchResult;
+use crate::domain::search::SearchResult;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

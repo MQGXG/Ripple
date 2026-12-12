@@ -1,0 +1,369 @@
+use std::collections::HashSet;
+
+use serde_json::Value;
+
+use crate::application::tags::normalize_tag_names;
+use crate::domain::character::{CharacterAlias, CharacterAttribute, CharacterStatus};
+use crate::domain::document::{document_text, EMPTY_DOCUMENT_JSON};
+use crate::error::AppError;
+
+pub(crate) const MAX_NAME_CHARS: usize = 80;
+pub(crate) const MAX_TAGLINE_CHARS: usize = 200;
+pub(crate) const MAX_GROUP_NAME_CHARS: usize = 40;
+pub(crate) const MAX_ALIASES: usize = 20;
+pub(crate) const MAX_ALIAS_CHARS: usize = 40;
+pub(crate) const MAX_ATTRIBUTES: usize = 30;
+pub(crate) const MAX_ATTRIBUTE_KEY_CHARS: usize = 40;
+pub(crate) const MAX_ATTRIBUTE_VALUE_CHARS: usize = 500;
+pub(crate) const MAX_JSON_BYTES: usize = 10 * 1024 * 1024;
+pub(crate) const MAX_TEXT_CHARS: usize = 200_000;
+pub(crate) const MAX_ORDER_ITEMS: usize = 2_000;
+
+pub struct CharacterAliasInput {
+    pub name: String,
+    pub recognize: bool,
+}
+
+pub struct CharacterAttributeInput {
+    pub key: String,
+    pub value: String,
+}
+
+pub struct CreateCharacterInput {
+    pub work_id: String,
+    pub group_id: Option<String>,
+    pub name: String,
+    pub tagline: String,
+    pub aliases: Vec<CharacterAliasInput>,
+    pub intro_json: Option<Value>,
+    pub attributes: Vec<CharacterAttributeInput>,
+    pub profile_document_id: Option<String>,
+    pub color: String,
+    pub tags: Vec<String>,
+}
+
+pub struct UpdateCharacterInput {
+    pub id: String,
+    pub base_revision: i64,
+    pub group_id: Option<String>,
+    pub name: String,
+    pub tagline: String,
+    pub aliases: Vec<CharacterAliasInput>,
+    pub intro_json: Option<Value>,
+    pub attributes: Vec<CharacterAttributeInput>,
+    pub profile_document_id: Option<String>,
+    pub color: String,
+    pub tags: Vec<String>,
+}
+
+pub struct ReorderCharactersInput {
+    pub work_id: String,
+    pub group_id: Option<String>,
+    pub ordered_ids: Vec<String>,
+}
+
+pub struct ReorderCharacterGroupsInput {
+    pub work_id: String,
+    pub ordered_ids: Vec<String>,
+}
+
+pub(crate) fn normalize_character_name(name: &str) -> Result<String, AppError> {
+    normalize_required_text(name, MAX_NAME_CHARS, "角色名称")
+}
+
+pub(crate) fn normalize_group_name(name: &str) -> Result<String, AppError> {
+    normalize_required_text(name, MAX_GROUP_NAME_CHARS, "分组名称")
+}
+
+fn normalize_required_text(value: &str, max_chars: usize, field: &str) -> Result<String, AppError> {
+    let value = value.trim();
+
+    if value.is_empty() {
+        return Err(invalid(format!("{field}不能为空")));
+    }
+
+    if value.chars().count() > max_chars {
+        return Err(invalid(format!("{field}不能超过 {max_chars} 个字符")));
+    }
+
+    if value.chars().any(char::is_control) {
+        return Err(invalid(format!("{field}包含控制字符")));
+    }
+
+    Ok(value.to_string())
+}
+
+pub(crate) fn normalize_aliases(
+    aliases: Vec<CharacterAliasInput>,
+) -> Result<(String, String), AppError> {
+    let mut result: Vec<CharacterAlias> = Vec::new();
+
+    for raw in aliases {
+        let alias = raw.name.trim();
+
+        if alias.is_empty() {
+            continue;
+        }
+
+        if alias.chars().count() > MAX_ALIAS_CHARS {
+            return Err(invalid(format!("别名不能超过 {MAX_ALIAS_CHARS} 个字符")));
+        }
+
+        if alias.chars().any(char::is_control) {
+            return Err(invalid("别名包含控制字符"));
+        }
+
+        if result
+            .iter()
+            .any(|existing| existing.name.to_lowercase() == alias.to_lowercase())
+        {
+            continue;
+        }
+
+        result.push(CharacterAlias {
+            name: alias.to_string(),
+            recognize: raw.recognize,
+        });
+    }
+
+    if result.len() > MAX_ALIASES {
+        return Err(invalid(format!("最多 {MAX_ALIASES} 个别名")));
+    }
+
+    let aliases_text = result
+        .iter()
+        .map(|alias| alias.name.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let aliases_json = serde_json::to_string(&result).map_err(|_| invalid("别名序列化失败"))?;
+
+    Ok((aliases_json, aliases_text))
+}
+
+pub(crate) fn normalize_tagline(tagline: &str) -> Result<String, AppError> {
+    let tagline = tagline.trim();
+
+    if tagline.chars().count() > MAX_TAGLINE_CHARS {
+        return Err(invalid(format!(
+            "一句话简介不能超过 {MAX_TAGLINE_CHARS} 个字符"
+        )));
+    }
+
+    if tagline.chars().any(|ch| ch.is_control() && ch != '\n') {
+        return Err(invalid("一句话简介包含控制字符"));
+    }
+
+    Ok(tagline.to_string())
+}
+
+pub(crate) fn normalize_attributes(
+    attributes: Vec<CharacterAttributeInput>,
+) -> Result<String, AppError> {
+    let mut result: Vec<CharacterAttribute> = Vec::new();
+
+    for raw in attributes {
+        let key = raw.key.trim();
+        let value = raw.value.trim();
+
+        if key.is_empty() && value.is_empty() {
+            continue;
+        }
+
+        if key.is_empty() {
+            return Err(invalid("属性名不能为空"));
+        }
+
+        if key.chars().count() > MAX_ATTRIBUTE_KEY_CHARS {
+            return Err(invalid(format!(
+                "属性名不能超过 {MAX_ATTRIBUTE_KEY_CHARS} 个字符"
+            )));
+        }
+
+        if key.chars().any(char::is_control) {
+            return Err(invalid("属性名包含控制字符"));
+        }
+
+        if value.chars().count() > MAX_ATTRIBUTE_VALUE_CHARS {
+            return Err(invalid(format!(
+                "属性值不能超过 {MAX_ATTRIBUTE_VALUE_CHARS} 个字符"
+            )));
+        }
+
+        if value.chars().any(|ch| ch.is_control() && ch != '\n') {
+            return Err(invalid("属性值包含控制字符"));
+        }
+
+        if result
+            .iter()
+            .any(|existing| existing.key.to_lowercase() == key.to_lowercase())
+        {
+            return Err(invalid("属性名不能重复"));
+        }
+
+        result.push(CharacterAttribute {
+            key: key.to_string(),
+            value: value.to_string(),
+        });
+    }
+
+    if result.len() > MAX_ATTRIBUTES {
+        return Err(invalid(format!("最多 {MAX_ATTRIBUTES} 个自定义属性")));
+    }
+
+    serde_json::to_string(&result).map_err(|_| invalid("自定义属性序列化失败"))
+}
+
+pub(crate) fn normalize_color(color: &str) -> Result<String, AppError> {
+    let color = color.trim();
+
+    if color.is_empty() {
+        return Ok(String::new());
+    }
+
+    let valid = color.len() == 7
+        && color.starts_with('#')
+        && color.chars().skip(1).all(|ch| ch.is_ascii_hexdigit());
+
+    if !valid {
+        return Err(invalid("角色颜色必须是 #RRGGBB 格式"));
+    }
+
+    Ok(color.to_ascii_lowercase())
+}
+
+pub(crate) fn normalize_intro(value: Option<Value>) -> Result<(String, String), AppError> {
+    let value = match value {
+        Some(value) => value,
+        None => {
+            serde_json::from_str(EMPTY_DOCUMENT_JSON).map_err(|_| invalid("默认角色简介非法"))?
+        }
+    };
+
+    let object = value
+        .as_object()
+        .ok_or_else(|| invalid("角色简介必须是 JSON 对象"))?;
+
+    if object.get("type").and_then(Value::as_str) != Some("doc") {
+        return Err(invalid("角色简介根节点必须是 doc"));
+    }
+
+    if let Some(content) = object.get("content") {
+        if !content.is_array() {
+            return Err(invalid("角色简介 content 必须是数组"));
+        }
+    }
+
+    let intro_json = serde_json::to_string(&value).map_err(|_| invalid("角色简介不是合法 JSON"))?;
+
+    if intro_json.len() > MAX_JSON_BYTES {
+        return Err(invalid(format!(
+            "角色简介超过 {} MB",
+            MAX_JSON_BYTES / 1024 / 1024
+        )));
+    }
+
+    let intro_text = document_text(&value);
+
+    if intro_text.chars().count() > MAX_TEXT_CHARS {
+        return Err(invalid(format!("角色简介文本超过 {MAX_TEXT_CHARS} 个字符")));
+    }
+
+    Ok((intro_json, intro_text))
+}
+
+pub(crate) fn normalize_tags(tags: Vec<String>) -> Result<Vec<String>, AppError> {
+    normalize_tag_names(tags).map_err(invalid)
+}
+
+pub(crate) fn normalize_id(id: &str, field: &str) -> Result<String, AppError> {
+    let id = id.trim();
+
+    if id.is_empty() || id.chars().count() > 64 {
+        return Err(invalid(format!("{field}非法")));
+    }
+
+    Ok(id.to_string())
+}
+
+pub(crate) fn normalize_optional_id(
+    id: Option<String>,
+    field: &str,
+) -> Result<Option<String>, AppError> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+
+    let id = id.trim();
+
+    if id.is_empty() {
+        return Ok(None);
+    }
+
+    if id.chars().count() > 64 {
+        return Err(invalid(format!("{field}非法")));
+    }
+
+    Ok(Some(id.to_string()))
+}
+
+pub(crate) fn normalize_ordered_ids(ids: Vec<String>) -> Result<Vec<String>, AppError> {
+    if ids.len() > MAX_ORDER_ITEMS {
+        return Err(invalid(format!("单次最多排序 {MAX_ORDER_ITEMS} 项")));
+    }
+
+    let mut seen = HashSet::new();
+    let mut ordered = Vec::with_capacity(ids.len());
+
+    for id in ids {
+        let id = normalize_id(&id, "排序项 ID")?;
+
+        if !seen.insert(id.clone()) {
+            return Err(invalid("排序顺序包含重复项"));
+        }
+
+        ordered.push(id);
+    }
+
+    Ok(ordered)
+}
+
+pub(crate) fn same_id_set(current: &[String], ordered: &[String]) -> bool {
+    if current.len() != ordered.len() {
+        return false;
+    }
+
+    let current: HashSet<&str> = current.iter().map(String::as_str).collect();
+    ordered.iter().all(|id| current.contains(id.as_str()))
+}
+
+pub(crate) fn parse_status(status: Option<&str>) -> Result<CharacterStatus, AppError> {
+    match status.map(str::trim).filter(|value| !value.is_empty()) {
+        None | Some("active") => Ok(CharacterStatus::Active),
+        Some("deleted") => Ok(CharacterStatus::Deleted),
+        Some(_) => Err(invalid("角色状态非法")),
+    }
+}
+
+pub(crate) fn character_not_found() -> AppError {
+    AppError::business("CHARACTER_NOT_FOUND", "角色不存在或已删除")
+}
+
+pub(crate) fn group_not_found() -> AppError {
+    AppError::business("CHARACTER_GROUP_NOT_FOUND", "角色分组不存在")
+}
+
+pub(crate) fn group_name_conflict() -> AppError {
+    AppError::business("CHARACTER_GROUP_NAME_CONFLICT", "已存在同名角色分组")
+}
+
+pub(crate) fn revision_conflict(current_revision: i64) -> AppError {
+    AppError::business_with_details(
+        "CHARACTER_REVISION_CONFLICT",
+        "角色已被其他窗口修改，请重新加载",
+        serde_json::json!({ "currentRevision": current_revision }),
+    )
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> AppError {
+    AppError::business("CHARACTER_INVALID_INPUT", message)
+}

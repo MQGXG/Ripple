@@ -1,5 +1,6 @@
 pub mod annotation_repository;
 pub mod app_settings_repository;
+pub mod backup_repository;
 pub mod book_chapter_repository;
 pub mod book_file_repository;
 pub mod book_group_repository;
@@ -24,6 +25,7 @@ pub mod pending_cleanup_repository;
 pub mod reader_note_repository;
 pub mod reading_progress_repository;
 pub mod reading_stats_repository;
+pub mod search_repository;
 pub mod tag_repository;
 pub mod term_highlight_repository;
 pub mod writer_font_repository;

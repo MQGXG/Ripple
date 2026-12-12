@@ -7,7 +7,7 @@
 
 ## 1. 前端
 
-> 现状：前端已有 46 个测试文件、269 个用例，覆盖 IPC schema、阅读器 composable / service、写作 Markdown 转换、EditorAdapter 与自动保存；组件测试、Store 测试与 E2E 仍未系统落地，以下为目标要求。准确基线见 [CURRENT_STATE.md](CURRENT_STATE.md)。
+> 现状：前端已有 118 个测试文件、640 个用例，覆盖 IPC schema、阅读器 composable / service、写作 Markdown 转换、EditorAdapter 与自动保存；E2E 仍未落地，以下为目标要求。准确基线见 [CURRENT_STATE.md](CURRENT_STATE.md)。
 
 - **组件测试**：列表、搜索框、编辑器工具栏、阅读控制。
 - **Store 测试**：加载、筛选、保存状态。

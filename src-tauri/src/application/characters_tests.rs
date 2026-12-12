@@ -1,7 +1,8 @@
 use super::*;
+use crate::application::character_inputs::MAX_ALIASES;
 use crate::application::writer_works::{CreateWriterWorkInput, WriterWorkService};
-use crate::domain::character::parse_aliases_json;
-use serde_json::json;
+use crate::domain::character::{parse_aliases_json, CharacterAlias};
+use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn test_pool() -> SqlitePool {

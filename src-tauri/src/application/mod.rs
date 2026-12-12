@@ -7,6 +7,7 @@ pub mod book_groups;
 pub mod bookmarks;
 pub mod books;
 pub mod character_appearances;
+pub mod character_inputs;
 pub mod character_relations;
 pub mod characters;
 pub mod document_assets;

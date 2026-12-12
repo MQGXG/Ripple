@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
-> 更新时间：2026-12-11
-> 基线提交：`dc29ce1`
-> 当前阶段：Windows V1；M3 与 M4 主链路（W1–W2c-1、W1-D 备忘录、W1-E 角色、W1-F 伏笔、W3 分类大纲第一期）已完成，M5 搜索与备份恢复已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包，以及 M5 的加密 / 增量备份、单章快照恢复 UI 与 Windows 安装包
-> 工作区状态：W1-F 伏笔切片已实现并提交（`dc29ce1`，含 `0026_writer_foreshadows.sql`、伏笔 commands、侧栏面板、正文右键菜单与统一回收站第四分区）；W1-D 备忘录（`0017`–`0018`）、W1-E 角色切片（`0019`–`0024`）、ADR 0009 与 W3 分类大纲（`0025`）均已提交，工作区干净，系统手动冒烟仍未完成
+> 更新时间：2026-12-12
+> 基线提交：`bfd83d9`
+> 当前阶段：Windows V1 发布准备（0.1.0）；M2 / M3 完成，M4 主链路与 W1–W3 第一期完成，M5 搜索、完整备份恢复、自动备份与章节快照已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包、M5 加密 / 增量备份与单章快照恢复 UI，以及安装包安装 / 升级 / 卸载验证
+> 工作区状态：2026-12-12 完成 DOCX / EPUB 导出、分批导入、首页继续写作与 UI 缩放调整，基线 `bfd83d9`；本轮发布准备改动（搜索 / 备份 SQL 下沉、字符模块与 ReaderPage 拆分、文档与版本更新）尚未提交，待提交后工作区恢复干净；系统手动冒烟仍未完成
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -17,7 +17,7 @@
 | M2 导入与阅读       | 完成              | EPUB / PDF / TXT / Markdown 导入、去重、进度保存与恢复、最近阅读、书签、书籍详情、元数据编辑、删除、封面、分组、任务中心、首页总览                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | M3 标注与知识整理   | 完成              | 高亮、批注、摘录、摘录标签、摘录搜索、独立笔记、笔记标签、笔记引用摘录、来源回溯、阅读笔记、知微页                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | M4 写作系统         | W1–W2c-1（含 W1-D、W1-E）与 W3 分类大纲第一期已实现，待冒烟 | 已接入 document repository / application / DTO / command、前端 service / Zod、TipTap 3、Writer 页面、自动保存与 revision 冲突、文件夹、文档 CRUD、版本、图片、回收站、Markdown 导入导出。W1-A 完成切换 / 关窗 / 失焦保存保护；W1-B 已加状态栏、章节 / 回收站标签、排版设置（字体 / 稿纸横线）、三栏写作台、专注 / 打字机；W1-C 已加 `writer_works` 作品表、`writer_work_groups` 作品分组、码字台作品卡片墙、新建 / 编辑作品、封面、悬停统计、隐藏、排序页拖拽、批量操作、单文件 Markdown / Word（.docx）、分章导出、彻底删除、TXT / MD / EPUB 整书导入、作品回收与按作品统计。写作页为隐藏全局导航的全屏工作台，左栏含章节 / 大纲 / 角色 / 伏笔标签，顶部支持目录折叠；「更多」抽屉提供系统时间、底部信息栏、码字速度、目录自动定位与稿纸线条设置；默认行宽升级为 1400。写作设置已合并为单抽屉分页（字体 / 光标 / 排版 / 稿纸 / 显示），支持 TTF / OTF 本地字体导入（最多 5 个，存于资料库 fonts/）、字体加粗、字间距、光标颜色、四种线条类型、自定义线条颜色与透明度。W2a 已实现版本全文预览、与当前正文对比和安全恢复（恢复前自动保存当前正文快照）；W2b 已实现历史设置、占用统计与自动版本清理，W2c-1 已实现帧回放（时间轴、播放、跳转、只读可复制预览），W2c-2 / W2c-3 逐字回放暂缓，大纲属 W3，剧本与增强包属 W4 / W5，W1-D 备忘录已实现独立 `memos` 表、`/writer/memos` 瀑布流卡片墙与页码分页、大尺寸弹窗编辑（含不含图片的富文本工具栏）、单条 Markdown / TXT 导出、单文件导入、回收站与自动保存，待真机冒烟。W1-E 角色切片已实现 `writer_character_groups` / `writer_characters` 独立表、分组 CRUD、角色 CRUD 与乐观锁、组内排序、回收站、标签关联、FTS 接入与写作页「角色」侧栏面板，待真机冒烟。W1 收尾 P0 已修复：隐藏作品可从码字台进入写作页；章节目录按 `documents.sort_order` 稳定排序并支持侧栏拖拽，作品导出复用同一顺序；删除章节前先提交标题并 `flush` 正文。P1 已接入共享右键菜单、章节菜单与单章导出 TXT / MD / DOCX。P2 已抽出共享 `useDragSort`，章节侧栏与作品排序页复用同一套拖拽逻辑。P3 已新增 `documents_tree` 轻量目录、侧栏虚拟滚动与本地搜索，整本导出改用目录接口并取消 500 章硬拒绝。P4a 已将码字台导入改为 Rust 解析 TXT / MD、按章节拆分，并在事务内创建作品、章节与初始版本；P4b 已补 EPUB spine 正文提取，图片与复杂样式降级为 warning；DOCX 导入已按 Heading 1 拆章，并支持 Title 标题、前言保留、列表编号与外部链接；写作页已支持把整本追加到现有作品末尾，排序从末尾继续。当前写作缺口见第 4 节技术债。 |
-| M5 搜索、备份与发布 | 部分完成          | 备份恢复已实现：完整 ZIP（SQLite 快照 + `library/` + SHA-256 清单）、恢复前校验、暂存后重启应用、当前数据安全副本；自动备份支持目录、频率、保留份数与最近备份时间，按 `ripple-auto-*.zip` 轮转；章节级 `.txt + .json` 快照支持开关、频率、保留与关闭/离开/删除前强制快照。全局搜索已实现：FTS5 trigram + 触发器、书名/章节/写作正文/备忘录/角色/摘录/笔记，1–2 字回退 LIKE；写作页已提供按作品的全文搜索面板。加密/增量备份、单章快照恢复 UI、`backup_records` 与 Windows 安装包仍待完成                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| M5 搜索、备份与发布 | 部分完成          | 备份恢复已实现：完整 ZIP（SQLite 快照 + `library/` + SHA-256 清单）、恢复前校验、暂存后重启应用、当前数据安全副本；自动备份支持目录、频率、保留份数与最近备份时间，按 `ripple-auto-*.zip` 轮转；章节级 `.txt + .json` 快照支持开关、频率、保留与关闭/离开/删除前强制快照。全局搜索已实现：FTS5 trigram + 触发器、书名/章节/写作正文/备忘录/角色/摘录/笔记，1–2 字回退 LIKE；写作页已提供按作品的全文搜索面板。加密/增量备份、单章快照恢复 UI、`backup_records` 与 Windows 安装包已进入 0.1.0 发布准备（见 [RELEASE.md](RELEASE.md)），待干净环境安装验证                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## 2. 路线图之外的已完成能力
 
@@ -37,7 +37,7 @@
 ## 3. 未完成或尚未使用的数据能力
 
 - `documents`、`document_folders`、`document_versions`、`document_assets`：M4 已接入，仍有手动冒烟与边缘用例待补。
-- `knowledge_cards`、`relations`：知识卡片与关系尚未实现。
+- `knowledge_cards`、`relations`：V1 不开放（见 [ADR 0012](ADR/0012-knowledge-cards-deferred.md)），表结构保留为后续扩展点，当前无读写代码。
 - `attachments`：通用附件仅建表，暂无读写代码。
 - `search_history`：表已建，全局搜索已实现但暂不写入搜索历史。
 - `backup_records`：表已建，备份恢复已实现但暂不写入备份记录。
@@ -49,8 +49,10 @@
 - `docs/validation/reader-refactor/smoke.md` 中大量手动冒烟项仍为“未测”。
 - 平台适配已集中到 `src/platform/`，页面不再直接调用 `invokeCommand`；`check:layers` 无提示。
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
-- `ReaderPage.vue` 当前 **1400 行**、`WriterPage.vue` 当前 **1303 行**，均低于 1500 行阈值；`check:structure` 无 Vue 提示。后续若继续加阅读器或写作功能，建议先抽出 locator 桥接或页面编排 composable。
-- `application/characters.rs` 当前 **818 行**，超过 Rust 800 行阈值，是 `check:structure` 唯一提示；后续扩展角色能力前建议按分组 / 档案 / 出场 / 关系拆分。
+- `ReaderPage.vue` 当前 **1433 行**，已抽出 `useReaderLocatorBridge`、`useReaderStoreSync`、`useReaderPdfEffects`；`WriterPage.vue` 当前 **1463 行**，均低于 1500 行阈值。后续若继续加阅读器或写作功能，建议继续拆分页面编排 composable。
+- `application/characters.rs` 已拆出 `character_inputs.rs`（输入校验与错误构造），当前 **468 行**；`check:structure` 现为 0 错误、0 提示。
+- 搜索与备份的 SQL 已从 application 下沉到 `search_repository.rs` / `backup_repository.rs`；`check:layers` 新增“application 不得直接编写 SQL”规则，CI 已启用 `STRICT_STRUCTURE=1` 与 `STRICT_LAYERS=1`。
+- 备份恢复的目录重命名重试从 10 次 × 50ms 提升到 40 次 × 100ms，修复 Windows 全量测试中 `os error 5` 的偶发失败。
 - 写作目录已按 `documents.sort_order` 稳定排序，并支持侧栏拖拽重排（`documents_reorder`）；作品导出复用同一顺序。排序字段由 `0014_document_sort_order.sql` 增加并回填。
 - 活动章节目录已改用 `documents_tree` 轻量接口，侧栏虚拟滚动 + 本地搜索，单作品上限 10000 章；统一回收站浮层通过 `documents_list` 按章节 / 大纲分别请求，每类单次最多 500 条。
 - 版本历史已支持全文预览、与当前正文的行级对比与安全恢复；恢复前会自动保存当前正文快照。仍缺版本全文搜索与容量超限的自动清理。
@@ -66,6 +68,16 @@
 - DOCX 导出已覆盖单章、多章合并与整本作品，但格式 warning 只能在 Rust 渲染后、文件写出时汇总，界面在导出完成后提示，无法像 Markdown 一样在导出前确认；Microsoft Word 已实际打开验证通过，WPS 未安装、尚未验证。页眉页脚、页码、目录域、脚注、批注、公式、文本框与分栏不在 V1 范围。
 
 ## 5. 验证基线
+
+2026-12-12 全量基线（发布准备 0.1.0，基线 `bfd83d9` + 本轮治理）：
+
+- 前端：118 个测试文件，640 个用例通过。
+- Rust：325 个测试通过，1 个手工冒烟用例默认忽略；全量 `cargo test` 不再复现备份恢复 `os error 5`。
+- `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`：通过。
+- `pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`：全部通过，0 错误 0 提示。
+- `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`：通过。
+- 构建告警：`ReaderPage`、`documentMarkdown`、`pdf.worker` 产物超过 500 kB，仅告警，不阻塞构建。
+- 本轮完成：备份重命名重试、搜索 / 备份 SQL 下沉 repository、`check:layers` SQL 规则、CI 严格模式、`ReaderPage` 拆分、`characters.rs` 拆分、版本号 0.1.0 与 `docs/RELEASE.md`。
 
 2026-12-10 全量基线（W1 P0–P4b、DOCX/追加导入、M5 备份与搜索、W1-D 备忘录、W1-E 角色、W3 分类大纲第一期）：
 
@@ -200,6 +212,8 @@
 
 ## 6. 文档漂移提醒
 
+- 2026-12-12 许可证决策：项目自身代码采用 **MIT OR Apache-2.0** 双许可，新增 `LICENSE-MIT` / `LICENSE-APACHE`，撤销 PolyForm Noncommercial 方案；详见 [ADR 0013](ADR/0013-license-policy.md)。
+- 2026-12-12 已校正：基线更新为 `bfd83d9`，发布准备版本 `0.1.0`；同步 `CURRENT_STATE.md`、`ROADMAP.md`、`ACCEPTANCE.md`、`TESTING.md`（118 文件 / 640 用例）与 `DEPENDENCIES.md`（移除未安装依赖、更新 vitest / eslint / jsdom 等版本）；知识卡片与通用关系按 ADR 0012 移出 V1 范围；新增 `RELEASE.md`；`THIRD_PARTY_NOTICES.md` 已改为 0.1.0 直接依赖清单，传递依赖仍需在正式发版前用 `license-checker` / `cargo-about` 生成。
 - 2026-12-11 已校正：基线提交更新为 `dc29ce1`，工作区标注为干净，W1-F 伏笔标注为已提交；同步 `README.md` 的 V1 范围与「当前进度」、`ROADMAP.md` 的 M4 基线与 W1-F 阶段行、`ACCEPTANCE.md` 的验收状态日期、`IPC_API.md` 的 `tags_list` 实体类型（补充 `character`）。`THIRD_PARTY_NOTICES.md` 仍是占位模板，发布前需用 `license-checker` / `cargo-about` 生成真实清单。
 - 2026-12-10 已校正：基线提交更新为 `8ab5ba9`，工作区标注为干净；W1-D / W1-E / W3 分类大纲均已提交，M4 状态改为待真机冒烟；角色条目统一按 ROADMAP 的 W1-E 编号表述。`ROADMAP.md` 同步更新基线与 migration 范围，`ACCEPTANCE.md` 补充复选框语义与当前验收状态。
 - 此前已修正：基线提交、工作区状态、M4 / W1 状态、写作技术债、定向测试结果；并同步 `WRITER.md`、`FRONTEND.md`、`ROADMAP.md`、`ADR/0008-writer-works-and-memos.md` 与 `DATABASE.md` 的写作现状。

@@ -35,97 +35,82 @@
 
 | 包 | 主版本 | 用途 | 许可证 | 商用 | 选型结论 |
 |---|---|---|---|---|---|
-| `vue` | ^3.5 | 框架 | MIT | ✅ | 保留 |
-| `vue-router` | ^4 | 路由 | MIT | ✅ | 保留 |
-| `pinia` | ^3 | 状态管理 | MIT | ✅ | 保留 |
-| `@tauri-apps/api` | ^2 | IPC、事件、路径 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `@tauri-apps/plugin-dialog` | ^2 | 选择导入文件 | MIT OR Apache-2.0 | ✅ | 保留，M2.1 导入使用 |
-| `@tauri-apps/plugin-global-shortcut` | ^2 | 伴读窗全局热键 | MIT OR Apache-2.0 | ✅ | 保留，`Ctrl+Alt+R` 显示 / 隐藏伴读窗 |
-| `tailwindcss` | ^4 | 样式 | MIT | ✅ | 保留（见 5.2） |
-| `@tailwindcss/vite` | ^4 | Tailwind v4 Vite 插件 | MIT | ✅ | 保留 |
-| `reka-ui` | ^2 | 无样式可访问组件 | MIT | ✅ | 保留 |
-| `lucide-vue-next` | 最新 | 线性图标 | ISC | ✅ | 保留 |
-| `@vueuse/core` | ^13 | 组合式工具 | MIT | ✅ | 可选 |
-| `zod` | ^4 | IPC 与表单校验 | MIT | ✅ | 保留 |
-| `@tiptap/vue-3` | ^3.35 | 富文本编辑器 | MIT | ✅ | 已安装 3.35.2，M4 接入 |
-| `@tiptap/starter-kit` | ^3.35 | 基础节点，已含 Link / Underline / UndoRedo | MIT | ✅ | 已安装 3.35.2 |
-| `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | ✅ | 已安装 3.35.2 |
-| `@tiptap/extension-image` | ^3.35 | 图片 | MIT | ✅ | 已安装 3.35.2 |
-| `@tiptap/extension-table` | ^3.35 | 基础表格（含行列 / 表头与 GFM Markdown 支持） | MIT | ✅ | 已安装 3.35.2 |
-| `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | ✅ | 已安装 3.35.2 |
-| `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | ✅ | 已安装 3.35.2；Beta，S0-2 正式样本验证待做 |
-| `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | ✅ | 保留，S1-1 验证、S1-3 协议加载、M2.2 阅读器接入，包 `ReaderAdapter` |
-| `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | ✅ | 保留，S1-3 协议验证、M2.4 阅读器接入，保留 NOTICE |
-| `codemirror` | ^6 | Markdown 源码模式 | MIT | ✅ | V1 不安装；源码模式延后 |
-| `@codemirror/lang-markdown` | ^6 | Markdown 语法 | MIT | ✅ | V1 不安装；源码模式延后 |
-| `@codemirror/language-data` | ^6 | 代码块语言高亮 | MIT | ✅ | 可选；V1 不安装 |
-
-M4 依赖结论：
-
-- TipTap 3 `StarterKit` 已包含 Link、Underline、UndoRedo，**不单独安装** `@tiptap/extension-link`、`@tiptap/extension-underline`。
-- V1 不启用 `@tiptap/extension-text-align`、`@tiptap/extension-highlight`、`@tiptap/extension-character-count`。
-- `@tiptap/markdown` 是 Beta；基础转换与测试已接入，但 S0-2 的 20 个真实样本尚未完成，不能把 Markdown 往返写成完全无损。若不达标，回退 `tiptap-markdown`（MIT）或自写 serializer。
-- `@tiptap/markdown` 使用 MarkedJS（MIT）作为解析器；发版前用 `license-checker` 核对传递依赖，并更新 `THIRD_PARTY_NOTICES`。
-- TipTap 包已安装；CodeMirror 仍未安装，源码模式延后。
+| `vue` | ^3.5 | 框架 | MIT | 可 | 保留 |
+| `vue-router` | ^4.5 | 路由 | MIT | 可 | 保留 |
+| `pinia` | ^3 | 状态管理 | MIT | 可 | 保留 |
+| `@tauri-apps/api` | ^2 | IPC、事件、路径 | MIT OR Apache-2.0 | 可 | 保留 |
+| `@tauri-apps/plugin-dialog` | ^2.9 | 选择导入 / 导出文件 | MIT OR Apache-2.0 | 可 | 保留 |
+| `@tauri-apps/plugin-global-shortcut` | ^2.4 | 伴读窗全局热键 | MIT OR Apache-2.0 | 可 | 保留，`Ctrl+Alt+R` |
+| `zod` | ^4.6 | IPC 与表单校验 | MIT | 可 | 保留 |
+| `@tiptap/vue-3` | ^3.35 | 富文本编辑器 | MIT | 可 | 保留，经 `EditorAdapter` 隔离 |
+| `@tiptap/starter-kit` | ^3.35 | 基础节点（含 Link / Underline / UndoRedo） | MIT | 可 | 保留，不单独安装上述扩展 |
+| `@tiptap/pm` | ^3.35 | ProseMirror 依赖 | MIT | 可 | 保留 |
+| `@tiptap/extension-image` | ^3.35 | 文档图片 | MIT | 可 | 保留 |
+| `@tiptap/extension-table` | ^3.35 | 基础表格（含 GFM Markdown） | MIT | 可 | 保留 |
+| `@tiptap/extension-placeholder` | ^3.35 | 空文档占位 | MIT | 可 | 保留 |
+| `@tiptap/markdown` | ^3.35 | Markdown ↔ TipTap JSON | MIT | 可 | 保留；Beta，S0-2 正式样本验证仍待补 |
+| `epubjs` | 0.3.93 | EPUB 渲染 | BSD-2-Clause | 可 | 保留，经 `ReaderAdapter` 隔离 |
+| `pdfjs-dist` | ^5.7 | PDF 渲染 | Apache-2.0 | 可 | 保留，保留 NOTICE |
+| `tailwindcss` | ^4 | 样式 | MIT | 可 | 保留（devDependency） |
+| `@tailwindcss/vite` | ^4 | Tailwind v4 Vite 插件 | MIT | 可 | 保留（devDependency） |
 
 ### 前端开发依赖
 
 | 包 | 主版本 | 用途 | 许可证 | 商用 |
 |---|---|---|---|---|
-| `vite` | ^7 | 构建 | MIT | ✅ |
-| `@vitejs/plugin-vue` | ^6 | Vue 支持 | MIT | ✅ |
-| `typescript` | ~5.9 | 类型 | Apache-2.0 | ✅ |
-| `vue-tsc` | ^3 | 类型检查 | MIT | ✅ |
-| `@tauri-apps/cli` | ^2 | Tauri CLI | MIT OR Apache-2.0 | ✅ |
-| `vitest` | ^3 | 单元测试 | MIT | ✅ |
-| `@vue/test-utils` | ^2 | 组件测试 | MIT | ✅ |
-| `happy-dom` | 最新 | 测试 DOM | MIT | ✅ |
-| `eslint` | ^9 | 代码检查 | MIT | ✅ |
-| `eslint-plugin-vue` | ^9 | Vue 规则 | MIT | ✅ |
-| `typescript-eslint` | ^8 | TS 规则 | MIT | ✅ |
-| `prettier` | ^3 | 格式化 | MIT | ✅ |
-| `@types/node` | 最新 | Node 类型 | MIT | ✅ |
+| `vite` | ^7 | 构建 | MIT | 可 |
+| `@vitejs/plugin-vue` | ^6 | Vue 支持 | MIT | 可 |
+| `typescript` | ~5.9 | 类型 | Apache-2.0 | 可 |
+| `vue-tsc` | ^3 | 类型检查 | MIT | 可 |
+| `@tauri-apps/cli` | ^2 | Tauri CLI | MIT OR Apache-2.0 | 可 |
+| `vitest` | ^5.1 | 单元测试 | MIT | 可 |
+| `@vue/test-utils` | ^2.6 | 组件测试 | MIT | 可 |
+| `jsdom` | ^31 | 测试 DOM | MIT | 可 |
+| `eslint` | ^10.16 | 代码检查 | MIT | 可 |
+| `@eslint/js` | ^10.0.1 | ESLint 官方配置 | MIT | 可 |
+| `eslint-config-prettier` | ^10.1 | 关闭与 Prettier 冲突的规则 | MIT | 可 |
+| `eslint-plugin-vue` | ^10.13 | Vue 规则 | MIT | 可 |
+| `typescript-eslint` | ^8.74 | TS 规则 | MIT | 可 |
+| `prettier` | ^3.10 | 格式化 | MIT | 可 |
+| `@types/node` | ^26.6 | Node 类型 | MIT | 可 |
+
+### 仅评估、未安装
+
+以下包曾在设计阶段评估，但不在当前 `package.json` 中，不能计入实际依赖或发布清单：
+
+- `reka-ui`、`lucide-vue-next`、`@vueuse/core`：当前 UI 使用共享组件与内联 SVG，不需要引入。
+- `codemirror`、`@codemirror/*`：源码模式延后，V1 不安装。
 
 ## 4. 后端依赖
 
 | crate | 版本 | 用途 | 许可证 | 商用 | 选型结论 |
 |---|---|---|---|---|---|
-| `tauri` | 2 | 桌面容器 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `tauri-build` | 2 | 构建脚本 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `serde` | 1 | 序列化 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `serde_json` | 1 | JSON | MIT OR Apache-2.0 | ✅ | 保留 |
-| `sqlx` | 0.8 | 数据库访问 | MIT OR Apache-2.0 | ✅ | 保留，精确锁版本（见 5.3） |
-| `tokio` | 1 | 异步运行时 | MIT | ✅ | 保留 |
-| `uuid` | 1 | 主键 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `chrono` | 0.4 | 时间 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `sha2` | 0.10 | 文件哈希 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `hex` | 0.4 | 哈希编码 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `thiserror` | 2 | 领域错误 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `anyhow` | 1 | 边界错误聚合 | MIT OR Apache-2.0 | ✅ | 保留，不进 domain |
-| `tracing` | 0.1 | 结构化日志 | MIT | ✅ | 保留 |
-| `tracing-subscriber` | 0.3 | 日志输出 | MIT | ✅ | 保留 |
-| `zip` | 4.6 | EPUB 解包 | MIT | ✅ | 保留，仅启用 `deflate`；S1-1 / M2.1 验证 |
-| `quick-xml` | 0.39 | OPF / NCX / NAV 解析 | MIT | ✅ | 保留，M2.1 导入使用 |
-| `encoding_rs` | 0.8 | TXT 编码转换 | Apache-2.0 OR MIT | ✅ | 保留，M2.3 文本导入使用 |
-| `chardetng` | 0.1 | 编码检测 | Apache-2.0 OR MIT | ✅ | 保留 |
-| `walkdir` | 2 | 目录遍历 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `tempfile` | 3 | 临时文件与测试 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `regex` | 1 | 文本处理 | MIT OR Apache-2.0 | ✅ | 保留 |
-| `mime_guess` | 2 | MIME 推断 | MIT | ✅ | 可选 |
+| `tauri` | 2 | 桌面容器 | MIT OR Apache-2.0 | 可 | 保留 |
+| `tauri-build` | 2 | 构建脚本 | MIT OR Apache-2.0 | 可 | 保留（build-dependency） |
+| `serde` | 1 | 序列化 | MIT OR Apache-2.0 | 可 | 保留 |
+| `serde_json` | 1 | JSON | MIT OR Apache-2.0 | 可 | 保留 |
+| `sqlx` | 0.8 | 数据库访问 | MIT OR Apache-2.0 | 可 | 保留，精确锁版本 |
+| `tokio` | 1 | 异步运行时 | MIT | 可 | 保留 |
+| `uuid` | 1 | 主键 | MIT OR Apache-2.0 | 可 | 保留 |
+| `chrono` | 0.4 | 时间 | MIT OR Apache-2.0 | 可 | 保留 |
+| `sha2` | 0.10 | 文件哈希 | MIT OR Apache-2.0 | 可 | 保留 |
+| `hex` | 0.4 | 哈希编码 | MIT OR Apache-2.0 | 可 | 保留 |
+| `thiserror` | 2 | 错误类型 | MIT OR Apache-2.0 | 可 | 保留 |
+| `tracing` | 0.1 | 结构化日志 | MIT | 可 | 保留 |
+| `tracing-subscriber` | 0.3 | 日志输出 | MIT | 可 | 保留 |
+| `zip` | 4.6 | EPUB / 备份打包 | MIT | 可 | 保留，仅启用 `deflate` |
+| `quick-xml` | 0.39 | OPF / NCX / NAV / DOCX 解析 | MIT | 可 | 保留 |
+| `encoding_rs` | 0.8 | TXT 编码转换 | Apache-2.0 OR MIT | 可 | 保留 |
+| `tauri-plugin-dialog` | 2 | 文件对话框 | MIT OR Apache-2.0 | 可 | 保留 |
+| `tauri-plugin-global-shortcut` | 2 | 全局快捷键 | MIT OR Apache-2.0 | 可 | 保留 |
 
 ### Tauri 插件
 
-| 插件 | 用途 | 许可证 | 商用 | V1 |
-|---|---|---|---|---|
-| `tauri-plugin-dialog` | 文件对话框 | MIT OR Apache-2.0 | ✅ | 已接入，capability 仅开放 `dialog:allow-open` |
-| `tauri-plugin-global-shortcut` | 全局快捷键 | MIT OR Apache-2.0 | ✅ | 已接入，capability 仅开放 register / unregister / is-registered |
-| `tauri-plugin-fs` | 受控文件读取 | MIT OR Apache-2.0 | ✅ | 必需 |
-| `tauri-plugin-opener` | 打开外部链接 | MIT OR Apache-2.0 | ✅ | 必需 |
-| `tauri-plugin-log` | 统一日志 | MIT OR Apache-2.0 | ✅ | 必需 |
-| `tauri-plugin-single-instance` | 单实例 | MIT OR Apache-2.0 | ✅ | 推荐 |
-| `tauri-plugin-window-state` | 记住窗口状态 | MIT OR Apache-2.0 | ✅ | 推荐 |
-| `tauri-plugin-store` | 轻量设置存储 | MIT OR Apache-2.0 | ✅ | 可选 |
-| `tauri-plugin-updater` | 自动更新 | MIT OR Apache-2.0 | ✅ | V1 不做 |
+当前只接入 `tauri-plugin-dialog` 与 `tauri-plugin-global-shortcut`。`tauri-plugin-fs`、`tauri-plugin-opener`、`tauri-plugin-log`、`tauri-plugin-single-instance`、`tauri-plugin-window-state`、`tauri-plugin-store`、`tauri-plugin-updater` 均**未安装**；如需引入，先按 [ADR 0005](ADR/0005-dependency-policy.md) 更新本文与 capability。
+
+### 曾评估、未作为直接依赖
+
+`anyhow`、`chardetng`、`walkdir`、`tempfile`、`regex`、`mime_guess` 不在 `Cargo.toml` 中；其中部分能力由标准库、现有 crate 或测试依赖承担。不要把传递依赖或历史评估写成直接依赖。
 
 ## 5. 选型评估
 
@@ -253,6 +238,7 @@ M4 依赖结论：
 
 ## 9. 发布合规
 
+- 项目自身代码采用 **MIT OR Apache-2.0** 双许可，见根目录 `LICENSE-MIT` / `LICENSE-APACHE`。
 - 用 `license-checker`（前端）与 `cargo-about`（Rust）生成许可证清单。
 - 产出 `THIRD_PARTY_NOTICES.txt`，随安装包或 About 页提供。
 - 扫描传递依赖，发现 GPL / AGPL 立即处理。

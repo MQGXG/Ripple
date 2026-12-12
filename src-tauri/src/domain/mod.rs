@@ -16,6 +16,7 @@ pub mod note;
 pub mod reader_background;
 pub mod reader_note;
 pub mod reading;
+pub mod search;
 pub mod stats;
 pub mod tag;
 pub mod term_highlight;

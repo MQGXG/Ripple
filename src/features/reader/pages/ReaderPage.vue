@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, watchEffect } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
-import { useReaderStore } from '@/features/reader/stores/readerStore'
+import { useReaderLocatorBridge } from '@/features/reader/composables/useReaderLocatorBridge'
+import { useReaderStoreSync } from '@/features/reader/composables/useReaderStoreSync'
+import { useReaderPdfEffects } from '@/features/reader/composables/useReaderPdfEffects'
 import { useReaderDocument } from '@/features/reader/composables/useReaderDocument'
 import { useReaderExcerpts } from '@/features/reader/composables/useReaderExcerpts'
 import { useReaderProgress } from '@/features/reader/composables/useReaderProgress'
@@ -96,6 +98,24 @@ const pdfPageInput = ref('1')
 const pdfMetadata = ref<PdfMetadata | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
 const { notice, showNotice, cleanup: cleanupNotice } = useReaderNotice()
+
+let locatorBridge: ReturnType<typeof useReaderLocatorBridge> | null = null
+
+async function applyLocator(locator: ReaderLocator) {
+  await locatorBridge?.applyLocator(locator)
+}
+
+function handleEpubLocation(location: ReaderLocation) {
+  locatorBridge?.handleEpubLocation(location)
+}
+
+function handlePdfLocation(location: ReaderLocation) {
+  locatorBridge?.handlePdfLocation(location)
+}
+
+function highlightFill(name: string | null): string {
+  return locatorBridge?.highlightFill(name) ?? ''
+}
 
 const { effectiveTheme } = useAppearance()
 const { effective: backgroundEffective, load: loadBackground } = useReaderBackground()
@@ -384,6 +404,24 @@ const {
     next: () => pdfAdapter.next(),
     prev: () => pdfAdapter.prev(),
   },
+})
+
+locatorBridge = useReaderLocatorBridge({
+  mode,
+  textViewer,
+  pdfPage,
+  pdfPageCount,
+  pdfPageInput,
+  percentage,
+  currentHref,
+  selection,
+  getAdapter: () => adapter,
+  getPdfAdapter: () => pdfAdapter,
+  getPalette: () => readerPalette.value,
+  setTextChapter: (chapter, offset) => setTextChapter(chapter, offset),
+  updateTextProgress: () => updateTextProgress(),
+  scheduleSave: (location) => scheduleSave(location),
+  routeQueryLocator: () => route.query.locator,
 })
 
 const {
@@ -765,18 +803,14 @@ const {
   highlightFill,
 })
 
-const readerStore = useReaderStore()
-
-watchEffect(() => {
-  readerStore.sync({
-    bookId: bookId.value,
-    bookTitle: detail.value?.title ?? '',
-    mode: mode.value,
-    percentage: displayPercent.value,
-    label: currentLabel.value,
-    loading: loading.value,
-    error: error.value,
-  })
+const { resetReaderStore } = useReaderStoreSync({
+  bookId,
+  bookTitle: () => detail.value?.title ?? '',
+  mode,
+  percentage: displayPercent,
+  label: currentLabel,
+  loading,
+  error,
 })
 
 const { locatorLabel, highlightGroups, excerptItems, readerNoteGroups } = useReaderLists({
@@ -856,94 +890,6 @@ const {
   markPointerActive,
   resetCursorIdle,
 })
-
-async function applyLocator(locator: ReaderLocator) {
-  if (mode.value === 'epub' && locator.type === 'epub') {
-    try {
-      await adapter.display(locator)
-    } catch {
-      // 旧定位失效时从当前页继续，不阻断阅读。
-    }
-    return
-  }
-
-  if (mode.value === 'pdf' && locator.type === 'pdf') {
-    await pdfAdapter.goToPage(locator.page)
-    pdfPageCount.value = pdfAdapter.getPageCount()
-
-    if (locator.start !== undefined) {
-      pdfAdapter.scrollToOffset(locator.start)
-    }
-
-    return
-  }
-
-  if (mode.value === 'text' && locator.type === 'text') {
-    await setTextChapter(locator.chapter, 0)
-    await nextTick()
-    scrollTextToOffset(locator.offset)
-  }
-}
-
-watch(
-  () => route.query.locator,
-  (value) => {
-    if (typeof value !== 'string' || !value) return
-
-    const locator = parseReaderLocator(value)
-
-    if (locator) void applyLocator(locator)
-  },
-)
-
-function scrollTextToOffset(offset: number) {
-  const container = textViewer.value
-
-  if (!container) return
-
-  let target: HTMLElement | null = null
-
-  for (const paragraph of container.querySelectorAll<HTMLElement>('p[data-text-start]')) {
-    const start = Number(paragraph.dataset.textStart ?? 0)
-
-    if (start <= offset) {
-      target = paragraph
-    } else {
-      break
-    }
-  }
-
-  if (!target) return
-
-  const containerRect = container.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
-  container.scrollTop += targetRect.top - containerRect.top - 24
-  updateTextProgress()
-}
-
-function handleEpubLocation(location: ReaderLocation) {
-  percentage.value = location.percentage
-  currentHref.value = location.locator.type === 'epub' ? (location.locator.href ?? null) : null
-  scheduleSave(location)
-}
-
-function handlePdfLocation(location: ReaderLocation) {
-  const nextPage = location.locator.type === 'pdf' ? location.locator.page : 1
-
-  if (nextPage !== pdfPage.value && selection.value?.locator?.type === 'pdf') {
-    selection.value = null
-  }
-
-  pdfPage.value = nextPage
-  pdfPageInput.value = String(pdfPage.value)
-  percentage.value = location.percentage
-  scheduleSave(location)
-}
-
-function highlightFill(name: string | null): string {
-  const fallback = readerPalette.value.highlight.yellow
-  return readerPalette.value.highlight[name as HighlightColorName] ?? fallback
-}
 
 async function highlightSelection() {
   await addHighlight(selectionColor.value)
@@ -1049,22 +995,12 @@ const { moreMenuItems, onMoreSelect } = useReaderCommandBridge({
   },
 })
 
-watch(
+useReaderPdfEffects({
   pdfHighlightOverlays,
-  (items) => {
-    pdfAdapter.setHighlights(items)
-  },
-  { deep: true },
-)
-
-watch(
-  () => preferences.value.pdfZoom,
-  (zoom) => {
-    if (mode.value === 'pdf') {
-      pdfAdapter.setZoom(zoom)
-    }
-  },
-)
+  preferences,
+  mode,
+  getPdfAdapter: () => pdfAdapter,
+})
 
 useReaderEffects({
   state: {
@@ -1132,7 +1068,7 @@ useReaderLifecycle({
     cleanupWindow()
     cleanupNotice()
   },
-  resetReaderStore: () => readerStore.reset(),
+  resetReaderStore,
   stopReadingSession,
   resetRulerWheelState,
   resetTextWheel: resetTextWheelAccumulator,

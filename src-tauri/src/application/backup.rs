@@ -11,6 +11,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::AppError;
+use crate::infrastructure::database::repositories::backup_repository::BackupRepository;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 
 const BACKUP_FORMAT: &str = "ripple-backup";
@@ -204,10 +205,8 @@ impl<'a> BackupService<'a> {
             fs::remove_file(target)?;
         }
 
-        let target_text = target.to_string_lossy().into_owned();
-        sqlx::query("VACUUM INTO ?")
-            .bind(target_text)
-            .execute(self.pool)
+        BackupRepository::new(self.pool)
+            .snapshot_into(target)
             .await
             .map_err(|error| backup_error(format!("数据库快照失败：{error}")))?;
 
@@ -219,13 +218,9 @@ impl<'a> BackupService<'a> {
     }
 
     async fn schema_version(&self) -> Result<String, AppError> {
-        let row: Option<(String,)> =
-            sqlx::query_as("SELECT value FROM schema_metadata WHERE key = 'schema_version'")
-                .fetch_optional(self.pool)
-                .await?;
-
-        Ok(row
-            .map(|(value,)| value)
+        Ok(BackupRepository::new(self.pool)
+            .schema_version()
+            .await?
             .unwrap_or_else(|| "unknown".to_string()))
     }
 
@@ -699,16 +694,21 @@ fn safe_relative_path(value: &str) -> Result<PathBuf, AppError> {
 }
 
 fn rename_with_retry(source: &Path, target: &Path) -> std::io::Result<()> {
+    // Windows 上数据库 / 资料库目录可能仍被连接池、索引服务或杀毒软件短暂占用。
+    // 恢复发生在应用启动阶段，给文件句柄留出足够的释放时间，避免偶发 os error 5。
+    const ATTEMPTS: usize = 40;
+    const DELAY_MS: u64 = 100;
+
     let mut last_error = None;
 
-    for attempt in 0..10 {
+    for attempt in 0..ATTEMPTS {
         match fs::rename(source, target) {
             Ok(()) => return Ok(()),
             Err(error) => {
                 last_error = Some(error);
 
-                if attempt < 9 {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
+                if attempt + 1 < ATTEMPTS {
+                    std::thread::sleep(std::time::Duration::from_millis(DELAY_MS));
                 }
             }
         }

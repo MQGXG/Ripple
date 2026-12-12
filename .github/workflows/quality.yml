@@ -13,6 +13,9 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    env:
+      STRICT_STRUCTURE: '1'
+      STRICT_LAYERS: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +34,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm check:theme
-      # 结构守卫当前只输出报告、不阻断，阶段 F 再切换为严格模式。
+      # STRUCTURE / LAYERS 通过 job env 启用严格模式：出现结构错误或层错误时阻断 CI。
       - run: pnpm check:structure
       - run: pnpm check:layers
       - run: pnpm build
