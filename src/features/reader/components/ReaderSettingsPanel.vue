@@ -20,7 +20,6 @@ import {
 const props = defineProps<{
   modelValue: ReaderPreferences
   themeSide: ReaderPaletteThemeSide
-  fullscreen: boolean
   canEditChapterRules?: boolean
 }>()
 
@@ -29,7 +28,6 @@ const emit = defineEmits<{
   close: []
   reset: []
   'open-chapter-rules': []
-  'toggle-fullscreen': []
 }>()
 
 const paletteModeOptions: Array<{ value: ReaderPaletteMode; label: string }> = [
@@ -148,19 +146,9 @@ function toggleBehavior(
         <p class="text-[11px] tracking-[0.18em] text-ink/35">READING</p>
         <h2 class="mt-1 text-sm font-medium">阅读设置</h2>
       </div>
-      <div class="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="xs"
-          :aria-label="fullscreen ? '退出全屏' : '进入全屏'"
-          @click="emit('toggle-fullscreen')"
-        >
-          {{ fullscreen ? '退出全屏' : '全屏' }}
-        </Button>
-        <Button variant="ghost" size="xs" aria-label="关闭阅读设置" @click="emit('close')">
-          ×
-        </Button>
-      </div>
+      <Button variant="ghost" size="xs" aria-label="关闭阅读设置" @click="emit('close')">
+        ×
+      </Button>
     </div>
 
     <div class="space-y-5">

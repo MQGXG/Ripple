@@ -33,8 +33,8 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 进度定位 `{ type: 'pdf', page }`，页码百分比为 `(page - 1) / (pageCount - 1)`。
 - 翻页先渲染目标页再上报位置；页脚显示可编辑页码与总页数。
 - 页码输入支持 Enter / 失焦跳转，越界自动夹到 `1..pageCount`。
-- 缩放以「适应宽度」为 100%，底栏提供 `−` / `+`，More 菜单提供放大、缩小和适应宽度；缩放偏好持久化到 `ripple.reader.preferences` 的 `pdfZoom`。
-- 旋转以 90° 为步进循环，More 菜单提供「旋转 PDF 90°」；偏好持久化到 `ripple.reader.preferences` 的 `pdfRotation`，渲染、文本层与高亮覆盖层共用同一 viewport。
+- 缩放以「适应宽度」为 100%，底栏提供 `−` / `+`，More 菜单提供「PDF 适应宽度」；缩放偏好持久化到 `ui.reader.preferences` 的 `pdfZoom`。
+- 旋转以 90° 为步进循环，More 菜单提供「旋转 PDF 90°」；偏好持久化到 `ui.reader.preferences` 的 `pdfRotation`，渲染、文本层与高亮覆盖层共用同一 viewport。
 - More 菜单「PDF 信息」展示书名、文件名、页数、文件大小与 PDF 内嵌标题、作者、主题、关键词、创建者、生成器、创建 / 修改时间；元数据缺失时显示「未提供」。
 - 大纲通过 `getOutline()` 读取，解析目标页并复用阅读侧栏目录页签；无大纲时显示空状态。
 - 文本层使用 PDF.js `TextLayer` 渲染，透明文字与 canvas 对齐，支持选中、复制与定位。
@@ -164,9 +164,10 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - PDF：外围背景跟随阅读配色，页面 canvas 默认保持白底，不强制反色。
 - 高亮色从当前阅读配色的 `highlight` 集合取色；切换配色后重新渲染已有高亮。
 - 阅读页底部状态栏显示当前章节 / 页码、字数（文本）、百分比、格式。
-- 顶栏与底栏是覆盖在正文上的浮层；`chromePinned` 控制固定显示或自动隐藏。取消固定后移到窗口顶部/底部边缘出现，隐藏时保留「工具栏」入口。
+- 顶栏与底栏是覆盖在正文上的浮层；`chromePinned` 控制固定显示或自动隐藏。取消固定后移入窗口顶部/底部边缘即唤出，不再在正文顶部常驻「工具栏」按钮。
+- 主窗口书名显示在自绘窗口标题栏中央，与写作页作品名共用同一位置，阅读器顶栏不再重复；独立阅读窗、伴读窗与浏览器调试模式仍在阅读器顶栏显示书名。
 - 全屏通过 Tauri `setFullscreen` / `isFullscreen`，需要 `core:window:allow-set-fullscreen` 与 `core:window:allow-is-fullscreen`；离开阅读页时退出全屏。
-- 偏好暂存 `localStorage` 的 `ripple.reader.preferences`；后续迁移到 SQLite `app_settings` 时保持字段兼容。
+- 偏好保存在 SQLite `app_settings` 的 `ui.reader.preferences`；旧 `localStorage` 的 `ripple.reader.preferences` 在启动时一次性迁移，字段保持兼容。
 
 相关文件：
 
@@ -274,7 +275,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
   - 自定义正则、启用/停用、上移/下移、示例预览、恢复默认；
   - 保存后按新规则重新分章，滚动回章节顶部。
 - 底部状态栏增加文件大小；TXT / Markdown 显示 `UTF-8`。
-- 章节规则暂存 `localStorage` 的 `ripple.reader.chapterRules`，后续迁移 `app_settings`。
+- 章节规则保存在 SQLite `app_settings` 的 `ui.reader.chapterRules`；旧 `localStorage` 的 `ripple.reader.chapterRules` 在启动时一次性迁移。
 
 当前边界：
 
@@ -306,7 +307,8 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
 - `Mod` 在 Windows 显示为 `Ctrl`，macOS 显示为 `⌘`。
 - 输入框、textarea、select、contenteditable 内不触发阅读命令；`Esc` 例外。
 - EPUB iframe 的 `keydown` 转发到主窗口，阅读 EPUB 时同一套命令仍然生效。
-- `ReaderMoreMenu` 读取同一份命令，显示快捷键、当前状态和禁用条件。
+- `ReaderMoreMenu` 读取同一份命令，但只投影没有常驻入口的阅读工具与窗口操作，按「阅读 / 工具 / 窗口」分组并显示快捷键、当前状态和禁用条件。
+- 侧栏、阅读设置、搜索、阅读尺、章节规则、PDF 加减缩放与固定工具栏只保留顶栏 / 底栏 / 阅读设置面板入口，不再重复出现在「更多」；伴读窗因顶栏精简，额外显示「浏览」分组（侧栏、搜索）。
 - 快捷键自定义、冲突检测和速查表后置。
 
 验证记录见 [命令层验证](validation/reader-commands/README.md)。
@@ -385,7 +387,7 @@ EPUB 与 PDF 的资源和文件访问必须经 Tauri 安全机制：
   - 淡化章节标题：关闭后粘性章节标题保持不透明。
   - 切换过渡：控制章节标题与画布遮罩的 180ms 过渡；文本遮罩即时切换。
 - 切换章节时聚焦带重新居中；切换书籍时复位。
-- 状态保存到 `ripple.reader.preferences`：
+- 状态保存到 `ui.reader.preferences`：
   - `readingRuler`
   - `rulerFocusLines`（1–10）
   - `rulerDimOpacity`（0–1）

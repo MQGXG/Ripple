@@ -8,3 +8,8 @@ export interface ReaderMoreMenuItem {
   disabled?: boolean
   command: ReaderCommand
 }
+
+export interface ReaderMoreMenuSection {
+  label: string
+  items: ReaderMoreMenuItem[]
+}

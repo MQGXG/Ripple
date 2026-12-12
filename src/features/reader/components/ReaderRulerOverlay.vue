@@ -7,7 +7,6 @@ defineProps<{
   dimOpacity: number
   transitionEnabled: boolean
   companion: boolean
-  chromeVisible: boolean
   chromePinned: boolean
 }>()
 
@@ -60,16 +59,4 @@ const emit = defineEmits<{
     aria-hidden="true"
     @mouseenter="emit('reveal', 1200)"
   ></div>
-
-  <div class="absolute left-1/2 top-0 z-40 -translate-x-1/2">
-    <button
-      v-if="!chromeVisible && !chromePinned"
-      data-ruler-reveal
-      type="button"
-      class="rounded-b-md border border-t-0 border-line bg-canvas/90 px-3 py-1 text-[11px] text-ink/60 shadow-sm backdrop-blur transition hover:bg-surface-muted hover:text-ink"
-      @click="emit('reveal', 0)"
-    >
-      工具栏
-    </button>
-  </div>
 </template>

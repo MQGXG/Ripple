@@ -12,7 +12,6 @@ function mountOverlay(overrides: Record<string, unknown> = {}) {
       dimOpacity: 0.2,
       transitionEnabled: true,
       companion: false,
-      chromeVisible: true,
       chromePinned: false,
       ...overrides,
     },
@@ -41,23 +40,18 @@ describe('ReaderRulerOverlay', () => {
     expect(wrapper.findAll('[aria-hidden="true"]')).toHaveLength(4)
   })
 
-  it('reveals the toolbar from the top hotspot and button', async () => {
-    const wrapper = mountOverlay({ chromeVisible: false })
+  it('reveals the toolbar from the top hotspot', async () => {
+    const wrapper = mountOverlay()
 
     await wrapper.find('[data-ruler-hotspot]').trigger('mouseenter')
     expect(wrapper.emitted('reveal')?.[0]).toEqual([1200])
-
-    const button = wrapper.find('[data-ruler-reveal]')
-    await button.trigger('click')
-    expect(wrapper.emitted('reveal')?.[1]).toEqual([0])
   })
 
-  it('hides the hotspot in companion windows and the button when pinned', () => {
-    const companion = mountOverlay({ companion: true, chromeVisible: false })
+  it('hides the hotspot in companion windows and when the toolbar is pinned', () => {
+    const companion = mountOverlay({ companion: true })
     expect(companion.find('[data-ruler-hotspot]').exists()).toBe(false)
 
-    const pinned = mountOverlay({ chromePinned: true, chromeVisible: false })
+    const pinned = mountOverlay({ chromePinned: true })
     expect(pinned.find('[data-ruler-hotspot]').exists()).toBe(false)
-    expect(pinned.find('[data-ruler-reveal]').exists()).toBe(false)
   })
 })

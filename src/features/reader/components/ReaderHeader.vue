@@ -10,6 +10,8 @@ defineProps<{
   loading: boolean
   chromeVisible: boolean
   title: string
+  /** 主窗口的书名显示在自绘标题栏，顶栏不再重复；独立窗 / 伴读窗仍显示在这里。 */
+  showTitle: boolean
   contentColorEnabled: boolean
   chromePinned: boolean
 }>()
@@ -99,9 +101,10 @@ const emit = defineEmits<{
       >
         <ReaderIcon name="dock" />
       </Button>
-      <span class="min-w-0 flex-1 truncate text-sm font-medium">
+      <span v-if="showTitle" class="min-w-0 flex-1 truncate text-sm font-medium">
         {{ title || '阅读' }}
       </span>
+      <span v-else class="min-w-0 flex-1" aria-hidden="true"></span>
       <Button
         variant="ghost"
         size="xs"

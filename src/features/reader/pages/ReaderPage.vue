@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppTitle } from '@/app/composables/useAppTitle'
 import { useReaderWindow } from '@/features/reader/composables/useReaderWindow'
 import { useReaderLocatorBridge } from '@/features/reader/composables/useReaderLocatorBridge'
 import { useReaderStoreSync } from '@/features/reader/composables/useReaderStoreSync'
@@ -57,6 +58,7 @@ import { useReaderNotice } from '@/features/reader/composables/useReaderNotice'
 import {
   isCompanionWindow,
   isDetachedReaderWindow,
+  isTauriRuntime,
 } from '@/features/reader/services/readerWindows'
 import { useReaderChapterRules } from '@/features/reader/composables/useReaderChapterRules'
 import { useReaderCommandBridge } from '@/features/reader/composables/useReaderCommandBridge'
@@ -79,6 +81,9 @@ const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detached = isDetachedReaderWindow()
 const companion = isCompanionWindow()
+// 主窗口有自绘标题栏；独立窗、伴读窗和浏览器调试模式没有，书名仍显示在阅读器顶栏。
+const usesAppTitleBar = !detached && isTauriRuntime()
+const appTitle = useAppTitle()
 const windowBoundsKey = companion ? 'companion' : bookId.value
 
 const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
@@ -600,6 +605,23 @@ const {
   },
 })
 
+// 主窗口沿用写作页的自绘标题栏：书名居中显示，阅读器顶栏不再重复。
+const windowTitle = computed(() =>
+  usesAppTitleBar ? (detail.value?.title ?? '') : '',
+)
+
+watch(
+  windowTitle,
+  (value) => {
+    appTitle.value = value
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  if (appTitle.value === windowTitle.value) appTitle.value = ''
+})
+
 const {
   begin: beginReadingSession,
   stop: stopReadingSession,
@@ -982,14 +1004,12 @@ const { commands: readerCommands } = useReaderCommands({
   },
 })
 
-const { moreMenuItems, onMoreSelect } = useReaderCommandBridge({
+const { moreMenuSections, onMoreSelect } = useReaderCommandBridge({
   commands: readerCommands,
+  companion,
   sidebarOpen,
-  readerSettingsOpen,
   searchOpen,
-  readingRuler: computed(() => preferences.value.readingRuler),
   fullscreen,
-  chromePinned: computed(() => preferences.value.chromePinned),
   closeMenu: () => {
     moreMenuOpen.value = false
   },
@@ -1112,7 +1132,6 @@ useReaderLifecycle({
       :dim-opacity="preferences.rulerDimOpacity"
       :transition-enabled="preferences.rulerTransitionEnabled"
       :companion="companion"
-      :chrome-visible="chromeVisible"
       :chrome-pinned="preferences.chromePinned"
       @reveal="revealChrome"
     />
@@ -1123,6 +1142,7 @@ useReaderLifecycle({
       :loading="loading"
       :chrome-visible="chromeVisible"
       :title="detail?.title ?? ''"
+      :show-title="!usesAppTitleBar"
       :content-color-enabled="contentColorSettings.enabled"
       :chrome-pinned="preferences.chromePinned"
       @chrome-enter="onChromeEnter"
@@ -1140,7 +1160,7 @@ useReaderLifecycle({
 
     <ReaderMoreMenu
       v-if="moreMenuOpen"
-      :items="moreMenuItems"
+      :sections="moreMenuSections"
       @select="onMoreSelect"
       @close="moreMenuOpen = false"
     />
@@ -1264,14 +1284,12 @@ useReaderLifecycle({
         v-if="readerSettingsOpen"
         :model-value="preferences"
         :theme-side="readerThemeSide"
-        :fullscreen="fullscreen"
         :can-edit-chapter-rules="mode === 'text'"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"
         @reset="resetPreferences"
         @open-chapter-rules="chapterRulesOpen = true"
-        @toggle-fullscreen="toggleFullscreen"
       />
 
       <ReaderChapterRulesPanel v-if="chapterRulesOpen" @close="chapterRulesOpen = false" />

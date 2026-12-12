@@ -14,6 +14,7 @@ function mountHeader(overrides: Record<string, unknown> = {}) {
       loading: false,
       chromeVisible: true,
       title: '观澜',
+      showTitle: true,
       contentColorEnabled: false,
       chromePinned: false,
       ...overrides,
@@ -41,6 +42,12 @@ describe('ReaderHeader', () => {
     expect(wrapper.emitted('settings')).toHaveLength(1)
     expect(wrapper.emitted('more')).toHaveLength(1)
     expect(wrapper.emitted('pin')).toHaveLength(1)
+  })
+
+  it('leaves the book title to the window titlebar when showTitle is off', () => {
+    const wrapper = mountHeader({ showTitle: false })
+
+    expect(wrapper.text()).not.toContain('观澜')
   })
 
   it('shows the dock action in detached windows', () => {
