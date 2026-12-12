@@ -9,6 +9,7 @@ import {
 import type { ReaderLocator } from '../services/readerAdapter'
 import type { ReaderPreferences } from '../services/readerPreferences'
 import type { TextChapter } from '../services/textReader'
+import type { ReaderNoticeFn } from './useReaderNotice'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
@@ -37,7 +38,7 @@ interface ReaderRsvpOptions {
   exitParagraphMode: () => void
   engine: RsvpEngine
   epubTocLabel: (sectionIndex: number) => string | undefined
-  showNotice: (message: string) => void
+  showNotice: ReaderNoticeFn
 }
 
 /**
@@ -201,7 +202,7 @@ export function useReaderRsvp(options: ReaderRsvpOptions) {
       if (!paused.value) scheduleNext()
     } catch (cause) {
       paused.value = true
-      showNotice(toIpcError(cause).message)
+      showNotice(toIpcError(cause).message, 'error')
     } finally {
       loading.value = false
     }
@@ -266,7 +267,7 @@ export function useReaderRsvp(options: ReaderRsvpOptions) {
       scheduleNext()
     } catch (cause) {
       exit(false)
-      showNotice(toIpcError(cause).message)
+      showNotice(toIpcError(cause).message, 'error')
     } finally {
       loading.value = false
     }

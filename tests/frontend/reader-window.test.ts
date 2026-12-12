@@ -125,7 +125,7 @@ describe('useReaderWindow', () => {
 
     await bridge.openDetached()
 
-    expect(showNotice).toHaveBeenCalledWith('打开失败')
+    expect(showNotice).toHaveBeenCalledWith('打开失败', 'error')
   })
 
   it('flushes progress before docking', async () => {

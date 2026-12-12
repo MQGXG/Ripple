@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { notify } from '@/composables/useNotice'
 import { open, save } from '@/platform/dialog'
 import BookCover from '@/features/library/components/BookCover.vue'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
@@ -40,7 +41,6 @@ const confirmingDelete = ref(false)
 const deleting = ref(false)
 const coverBusy = ref(false)
 const exporting = ref(false)
-const notice = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 const fileSize = computed(() =>
@@ -97,6 +97,7 @@ async function changeCover() {
 
   try {
     book.value = await setBookCover(props.bookId, path)
+    notify.success('封面已更新')
     emit('changed')
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -113,6 +114,7 @@ async function removeCover() {
 
   try {
     book.value = await clearBookCover(props.bookId)
+    notify.success('封面已移除')
     emit('changed')
   } catch (cause) {
     error.value = toIpcError(cause).message
@@ -142,11 +144,10 @@ async function exportOriginal() {
 
   exporting.value = true
   actionError.value = null
-  notice.value = null
 
   try {
     const result = await exportBookFile(current.id, path)
-    notice.value = `已导出到 ${result.path}`
+    notify.success(`已导出到 ${result.path}`, { duration: 6000 })
   } catch (cause) {
     actionError.value = toIpcError(cause).message
   } finally {
@@ -301,12 +302,6 @@ onMounted(load)
                 </button>
               </div>
 
-              <p
-                v-if="notice"
-                class="mt-3 break-all rounded-md border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60"
-              >
-                {{ notice }}
-              </p>
               <p v-if="actionError" class="mt-3 text-xs text-danger">
                 {{ actionError }}
               </p>

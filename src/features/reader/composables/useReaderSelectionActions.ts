@@ -2,6 +2,7 @@ import type { ReaderSelection } from '../services/readerAdapter'
 import { formatCitation, normalizeSelectedSearchQuery } from '../services/selectionActions'
 import type { ReaderPreferences } from '../services/readerPreferences'
 import type { ReaderLocator } from '../services/readerAdapter'
+import type { ReaderNoticeFn } from './useReaderNotice'
 
 interface ReaderSelectionActionsOptions {
   selection: { readonly value: ReaderSelection | null }
@@ -11,7 +12,7 @@ interface ReaderSelectionActionsOptions {
   currentLabel: () => string
   locatorOf: (selection: ReaderSelection) => ReaderLocator | null
   cancelSelection: () => void
-  showNotice: (message: string) => void
+  showNotice: ReaderNoticeFn
   openSearch: () => void
   setSearchQuery: (query: string) => void
   runSearch: () => Promise<void>
@@ -57,7 +58,7 @@ export function useReaderSelectionActions(options: ReaderSelectionActionsOptions
       return
     }
 
-    showNotice(withCitation ? '已复制引用' : '已复制')
+    showNotice(withCitation ? '已复制引用' : '已复制', 'success')
     cancelSelection()
   }
 
@@ -85,9 +86,9 @@ export function useReaderSelectionActions(options: ReaderSelectionActionsOptions
 
     try {
       await navigator.clipboard.writeText(text)
-      showNotice('已复制引用')
+      showNotice('已复制引用', 'success')
     } catch {
-      showNotice('复制失败')
+      showNotice('复制失败', 'error')
       return
     }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { notify } from '@/composables/useNotice'
 import { useScrollBatch } from '@/composables/useScrollBatch'
 import {
   addTagsMany,
@@ -25,7 +26,6 @@ const books = ref<BookSummary[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
-const actionNotice = ref<string | null>(null)
 const savingId = ref<string | null>(null)
 const tagDrafts = reactive<Record<string, string>>({})
 const filters = reactive({ bookId: '', tagId: '', query: '' })
@@ -173,7 +173,6 @@ async function batchDelete() {
 
   batchBusy.value = true
   actionError.value = null
-  actionNotice.value = null
 
   try {
     const count = await deleteExcerptsMany(refs)
@@ -181,7 +180,7 @@ async function batchDelete() {
     excerpts.value = excerpts.value.filter((excerpt) => !removed.has(excerpt.id))
     clearSelection()
     await refreshTags()
-    actionNotice.value = `已删除 ${count} 条摘录。`
+    notify.success(`已删除 ${count} 条摘录。`)
   } catch (cause) {
     actionError.value = toIpcError(cause).message
   } finally {
@@ -205,14 +204,13 @@ async function batchAddTags() {
 
   batchBusy.value = true
   actionError.value = null
-  actionNotice.value = null
 
   try {
     const count = await addTagsMany(refs, names)
     clearSelection()
     await loadExcerpts()
     await refreshTags()
-    actionNotice.value = `已为 ${count} 条摘录添加标签。`
+    notify.success(`已为 ${count} 条摘录添加标签。`)
   } catch (cause) {
     actionError.value = toIpcError(cause).message
   } finally {
@@ -226,7 +224,6 @@ async function runExport(format: ExcerptExportFormat) {
   exportMenuOpen.value = false
   exportBusy.value = true
   actionError.value = null
-  actionNotice.value = null
 
   try {
     const result = await exportExcerpts(
@@ -239,7 +236,7 @@ async function runExport(format: ExcerptExportFormat) {
     )
 
     if (result) {
-      actionNotice.value = `已导出 ${result.count} 条摘录。`
+      notify.success(`已导出 ${result.count} 条摘录。`, { duration: 6000 })
     }
   } catch (cause) {
     actionError.value = toIpcError(cause).message
@@ -520,7 +517,6 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="actionError" class="text-xs text-danger">{{ actionError }}</p>
-    <p v-if="actionNotice" class="text-xs text-accent">{{ actionNotice }}</p>
     <p v-if="loading" class="py-12 text-center text-sm text-ink/40">正在读取摘录…</p>
     <p v-else-if="error" class="py-12 text-center text-sm text-danger">{{ error }}</p>
 

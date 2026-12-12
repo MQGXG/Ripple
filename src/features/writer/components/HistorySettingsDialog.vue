@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import {
   cleanupDocumentHistory,
@@ -35,7 +36,6 @@ const stats = ref<DocumentHistoryStats | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
 const olderThanDays = ref(30)
 
 const intervalOptions = computed(() =>
@@ -72,7 +72,6 @@ watch(
 
     preferences.value = loadHistoryPreferences()
     error.value = null
-    notice.value = null
     window.addEventListener('keydown', onKeydown)
     void loadStats()
   },
@@ -112,7 +111,6 @@ async function runCleanup(scope: HistoryCleanupScope) {
 
   busy.value = true
   error.value = null
-  notice.value = null
 
   try {
     const result = await cleanupDocumentHistory({
@@ -121,7 +119,9 @@ async function runCleanup(scope: HistoryCleanupScope) {
       olderThanDays: olderThanDays.value,
     })
 
-    notice.value = `已清理 ${result.removed} 条自动快照，释放 ${formatBytes(result.freedBytes)}`
+    notify.success(
+      `已清理 ${result.removed} 条自动快照，释放 ${formatBytes(result.freedBytes)}`,
+    )
     await loadStats()
     emit('updated')
   } catch (cause) {
@@ -297,12 +297,6 @@ function withCurrent(options: readonly number[], current: number): number[] {
               </button>
             </div>
 
-            <p
-              v-if="notice"
-              class="mt-3 rounded bg-surface-muted px-2 py-1.5 text-[11px] text-ink/60"
-            >
-              {{ notice }}
-            </p>
             <div v-if="error" class="mt-3">
               <ErrorBanner :message="error" />
             </div>

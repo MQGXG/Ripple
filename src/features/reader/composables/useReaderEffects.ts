@@ -3,6 +3,7 @@ import { toIpcError } from '@/services/ipc/invoke'
 import type { ReaderContentStyle } from '../services/readerAdapter'
 import type { ReaderPreferences } from '../services/readerPreferences'
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
+import type { ReaderNoticeFn } from './useReaderNotice'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
@@ -42,7 +43,7 @@ interface ReaderEffectsActions {
   revealChrome: (delay?: number) => void
   scheduleChromeHide: (delay?: number) => void
   refreshMask: () => void
-  showNotice: (message: string) => void
+  showNotice: ReaderNoticeFn
 }
 
 interface ReaderEffectsOptions {
@@ -69,7 +70,7 @@ export function useReaderEffects(options: ReaderEffectsOptions) {
         actions.renderHighlights()
         actions.applyTermColoring()
       } catch (cause) {
-        actions.showNotice(toIpcError(cause).message)
+        actions.showNotice(toIpcError(cause).message, 'error')
       }
     },
   )

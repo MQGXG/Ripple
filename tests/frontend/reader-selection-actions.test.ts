@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { noticeFor } from '@/composables/useNotice'
 import { defaultReaderPreferences } from '@/features/reader/services/readerPreferences'
 import { useReaderNotice } from '@/features/reader/composables/useReaderNotice'
 import { useReaderSelectionActions } from '@/features/reader/composables/useReaderSelectionActions'
@@ -27,6 +28,20 @@ describe('useReaderNotice', () => {
 
     expect(notice.value).toBeNull()
     vi.advanceTimersByTime(100)
+    expect(notice.value).toBeNull()
+  })
+
+  it('uses the error role and a longer duration for failures', () => {
+    const { notice, showNotice, cleanup } = useReaderNotice(100)
+
+    showNotice('复制失败', 'error')
+    expect(notice.value).toBe('复制失败')
+    expect(noticeFor('reader')?.kind).toBe('error')
+
+    vi.advanceTimersByTime(100)
+    expect(notice.value).toBe('复制失败')
+
+    cleanup()
     expect(notice.value).toBeNull()
   })
 })
@@ -80,7 +95,7 @@ describe('useReaderSelectionActions', () => {
     await bridge.copySelection()
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('观澜')
-    expect(showNotice).toHaveBeenCalledWith('已复制')
+    expect(showNotice).toHaveBeenCalledWith('已复制', 'success')
     expect(cancelSelection).toHaveBeenCalledOnce()
   })
 
@@ -105,7 +120,7 @@ describe('useReaderSelectionActions', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
       expect.stringContaining('《观澜》'),
     )
-    expect(showNotice).toHaveBeenCalledWith('已复制引用')
+    expect(showNotice).toHaveBeenCalledWith('已复制引用', 'success')
   })
 
   it('opens search with the selected text', () => {
@@ -123,12 +138,12 @@ describe('useReaderSelectionActions', () => {
     const { bridge, showNotice } = setup()
 
     await bridge.copyCitation()
-    expect(showNotice).toHaveBeenCalledWith('已复制引用')
+    expect(showNotice).toHaveBeenCalledWith('已复制引用', 'success')
 
     ;(navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new Error('denied'),
     )
     await bridge.copyCitation()
-    expect(showNotice).toHaveBeenCalledWith('复制失败')
+    expect(showNotice).toHaveBeenCalledWith('复制失败', 'error')
   })
 })

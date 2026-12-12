@@ -102,7 +102,7 @@ const pdfOutline = ref<ReaderTocItem[]>([])
 const pdfPageInput = ref('1')
 const pdfMetadata = ref<PdfMetadata | null>(null)
 const selectionColor = ref<HighlightColorName>('yellow')
-const { notice, showNotice, cleanup: cleanupNotice } = useReaderNotice()
+const { showNotice, cleanup: cleanupNotice } = useReaderNotice()
 
 let locatorBridge: ReturnType<typeof useReaderLocatorBridge> | null = null
 
@@ -512,7 +512,6 @@ const {
   editInitialTerms: termEditInitialTerms,
   busy: termGroupBusy,
   error: termGroupError,
-  notice: termGroupNotice,
   contentColorSettings,
   load: loadTermHighlights,
   loadSettings: loadTermContentSettings,
@@ -1197,7 +1196,6 @@ useReaderLifecycle({
       :content-color-enabled="contentColorSettings.enabled"
       :term-busy="termGroupBusy"
       :term-error="termGroupError"
-      :term-notice="termGroupNotice"
       :highlight-colors="readerHighlights"
       :bookmark-busy="bookmarkBusy"
       :can-bookmark="hasLocation"
@@ -1433,13 +1431,6 @@ useReaderLifecycle({
       @select-chapter="selectRsvpChapter"
     />
 
-    <div
-      v-if="notice"
-      class="pointer-events-none fixed left-1/2 top-14 z-50 -translate-x-1/2 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs text-ink shadow-lg"
-      role="status"
-    >
-      {{ notice }}
-    </div>
   </section>
 </template>
 

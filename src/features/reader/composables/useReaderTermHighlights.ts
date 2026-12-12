@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { notify } from '@/composables/useNotice'
 import { toIpcError } from '@/services/ipc/invoke'
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
 import {
@@ -33,7 +34,6 @@ export function useReaderTermHighlights(options: ReaderTermHighlightsOptions) {
   const editInitialTerms = ref('')
   const busy = ref(false)
   const error = ref<string | null>(null)
-  const notice = ref<string | null>(null)
   const contentColorSettings = ref<ContentColorSettings>({ ...defaultContentColorSettings })
 
   function confirm(message: string): boolean {
@@ -196,13 +196,12 @@ export function useReaderTermHighlights(options: ReaderTermHighlightsOptions) {
 
     busy.value = true
     error.value = null
-    notice.value = null
 
     try {
       const result = await exportTermHighlights()
 
       if (result) {
-        notice.value = `已导出 ${result.count} 组高亮词。`
+        notify.success(`已导出 ${result.count} 组高亮词。`, { key: 'reader-term' })
       }
     } catch (cause) {
       error.value = toIpcError(cause).message
@@ -216,14 +215,13 @@ export function useReaderTermHighlights(options: ReaderTermHighlightsOptions) {
 
     busy.value = true
     error.value = null
-    notice.value = null
 
     try {
       const imported = await importTermHighlights()
 
       if (imported !== null) {
         await reload()
-        notice.value = `已导入 ${imported} 组高亮词。`
+        notify.success(`已导入 ${imported} 组高亮词。`, { key: 'reader-term' })
       }
     } catch (cause) {
       error.value = toIpcError(cause).message
@@ -278,7 +276,6 @@ export function useReaderTermHighlights(options: ReaderTermHighlightsOptions) {
     editInitialTerms,
     busy,
     error,
-    notice,
     contentColorSettings,
     load,
     loadSettings,

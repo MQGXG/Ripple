@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 
+import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import SaveStatus from '@/features/writer/components/SaveStatus.vue'
 import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
@@ -40,7 +41,6 @@ const savedTitle = ref('')
 const titleDirty = ref(false)
 const titleSaving = ref(false)
 const actionError = ref<string | null>(null)
-const actionNotice = ref<string | null>(null)
 const editor = ref<EditorAdapter | null>(null)
 const editorKey = ref(0)
 const editorTick = ref(0)
@@ -424,7 +424,6 @@ async function exportMemo(format: MemoExportFormat) {
 
   if (exportMenu.value) exportMenu.value.open = false
   actionError.value = null
-  actionNotice.value = null
 
   if (!(await commitTitle())) return
   await autoSave.flush()
@@ -450,10 +449,12 @@ async function exportMemo(format: MemoExportFormat) {
         format === 'docx'
           ? await exportMemoDocx(memo.id, path)
           : await exportMemoEpub(memo.id, path)
-      actionNotice.value =
+      notify.success(
         result.warnings.length > 0
           ? `已导出到 ${result.path}；${result.warnings.length} 处格式可能丢失`
-          : `已导出到 ${result.path}`
+          : `已导出到 ${result.path}`,
+        { duration: 6000 },
+      )
       return
     }
 
@@ -820,13 +821,6 @@ function formatUpdatedAt(value: string): string {
         <div v-if="actionError" class="px-6 pt-3">
           <ErrorBanner :message="actionError" />
         </div>
-
-        <p
-          v-if="actionNotice"
-          class="mx-6 mt-3 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60"
-        >
-          {{ actionNotice }}
-        </p>
 
         <WriterEditor
           :key="editorKey"

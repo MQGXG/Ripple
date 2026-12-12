@@ -1,6 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { notices, notify } from '@/composables/useNotice'
+
 const { getDocumentHistoryStats, cleanupDocumentHistory } = vi.hoisted(() => ({
   getDocumentHistoryStats: vi.fn(),
   cleanupDocumentHistory: vi.fn(),
@@ -35,6 +37,7 @@ function mountDialog(documentId: string | null = 'doc-1') {
 
 describe('HistorySettingsDialog', () => {
   beforeEach(() => {
+    notify.clear()
     getDocumentHistoryStats.mockReset().mockResolvedValue(stats)
     cleanupDocumentHistory.mockReset().mockResolvedValue({ removed: 2, freedBytes: 1024 })
   })
@@ -69,7 +72,7 @@ describe('HistorySettingsDialog', () => {
       documentId: 'doc-1',
       olderThanDays: 30,
     })
-    expect(wrapper.text()).toContain('已清理 2 条自动快照')
+    expect(notices.value.map((item) => item.message)).toContain('已清理 2 条自动快照，释放 1.0 KB')
 
     confirm.mockRestore()
   })

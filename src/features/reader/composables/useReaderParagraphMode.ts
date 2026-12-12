@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue'
 import type { ReaderParagraph } from '../services/readerAdapter'
 import type { TextChapter, TextParagraphRange } from '../services/textReader'
+import type { ReaderNoticeFn } from './useReaderNotice'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
@@ -19,7 +20,7 @@ interface ReaderParagraphModeOptions {
   textParagraphs: { readonly value: TextParagraphRange[] }
   engine: ParagraphEngine
   setTextChapter: (index: number, offset: number) => Promise<void>
-  showNotice: (message: string) => void
+  showNotice: ReaderNoticeFn
   autoScrollActive: { readonly value: boolean }
   stopAutoScroll: () => void
 }

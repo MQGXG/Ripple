@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { notify } from '@/composables/useNotice'
 import { toIpcError } from '@/services/ipc/invoke'
 import {
   getAppInfo,
@@ -253,7 +254,6 @@ const storageBusyKind = ref<StorageLocationKind | null>(null)
 const storageError = ref<string | null>(null)
 const copiedPath = ref<string | null>(null)
 const migrationBusy = ref(false)
-const migrationNotice = ref<string | null>(null)
 const migrationError = ref<string | null>(null)
 const LOW_DISK_BYTES = 2 * 1024 * 1024 * 1024
 
@@ -332,7 +332,7 @@ async function migrateStorage() {
   )
 
   migrationBusy.value = true
-  migrationNotice.value = null
+  notify.dismissByKey('settings-migration')
   migrationError.value = null
 
   try {
@@ -340,7 +340,10 @@ async function migrateStorage() {
     const cleanupText = result.sourceRemovalScheduled
       ? '原资料库将在重启后删除。'
       : '原资料库已保留。'
-    migrationNotice.value = `资料库已复制到 ${result.targetPath}（${result.files} 个文件，${formatBytes(result.bytes)}），${cleanupText}正在重启…`
+    notify.success(
+      `资料库已复制到 ${result.targetPath}（${result.files} 个文件，${formatBytes(result.bytes)}），${cleanupText}正在重启…`,
+      { duration: 0, key: 'settings-migration' },
+    )
 
     try {
       await restartApp()
@@ -383,7 +386,7 @@ async function migrateSystemStorage() {
   )
 
   migrationBusy.value = true
-  migrationNotice.value = null
+  notify.dismissByKey('settings-migration')
   migrationError.value = null
 
   try {
@@ -391,10 +394,12 @@ async function migrateSystemStorage() {
     const cleanupText = result.sourceRemovalScheduled
       ? '旧系统数据将在重启后删除。'
       : '旧系统数据已保留。'
-    migrationNotice.value =
+    notify.success(
       `数据库与备份已迁移到 ${result.targetPath}` +
-      `（数据库 ${formatBytes(result.databaseBytes)}，备份 ${result.backupFiles} 个文件 / ${formatBytes(result.backupBytes)}），` +
-      `${cleanupText}正在重启…`
+        `（数据库 ${formatBytes(result.databaseBytes)}，备份 ${result.backupFiles} 个文件 / ${formatBytes(result.backupBytes)}），` +
+        `${cleanupText}正在重启…`,
+      { duration: 0, key: 'settings-migration' },
+    )
 
     try {
       await restartApp()
@@ -411,7 +416,6 @@ async function migrateSystemStorage() {
 const loading = ref(false)
 const error = ref<string | null>(null)
 const backupBusy = ref(false)
-const backupNotice = ref<string | null>(null)
 const backupError = ref<string | null>(null)
 const backupPreferences = ref<BackupPreferences | null>(null)
 const lastBackupLabel = computed(() =>
@@ -462,7 +466,10 @@ async function chooseBackupDirectory() {
 
   backupPreferences.value.directory = directory
   saveBackupSettings()
-  backupNotice.value = `自动备份目录已改为：${directory}`
+  notify.success(`自动备份目录已改为：${directory}`, {
+    duration: 4000,
+    key: 'settings-backup',
+  })
 }
 
 function markBackupCreated(at: string) {
@@ -491,12 +498,15 @@ async function createFullBackup() {
 
   backupBusy.value = true
   backupError.value = null
-  backupNotice.value = null
+  notify.dismissByKey('settings-backup')
 
   try {
     const result = await createBackup(path)
     markBackupCreated(new Date().toISOString())
-    backupNotice.value = `已创建备份：${result.path}（${formatBytes(result.bytes)}，${result.files} 个文件）`
+    notify.success(
+      `已创建备份：${result.path}（${formatBytes(result.bytes)}，${result.files} 个文件）`,
+      { duration: 6000, key: 'settings-backup' },
+    )
   } catch (cause) {
     backupError.value = toIpcError(cause).message
   } finally {
@@ -516,7 +526,7 @@ async function restoreFromBackup() {
 
   backupBusy.value = true
   backupError.value = null
-  backupNotice.value = null
+  notify.dismissByKey('settings-backup')
 
   try {
     const inspection = await inspectBackup(path)
@@ -526,7 +536,10 @@ async function restoreFromBackup() {
     if (!confirmed) return
 
     const preparation = await prepareRestore(path)
-    backupNotice.value = `备份已校验（${preparation.files} 个文件），应用即将重启完成恢复。`
+    notify.success(`备份已校验（${preparation.files} 个文件），应用即将重启完成恢复。`, {
+      duration: 0,
+      key: 'settings-backup',
+    })
     await restartApp()
   } catch (cause) {
     backupError.value = toIpcError(cause).message
@@ -843,12 +856,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <p
-          v-if="backupNotice"
-          class="mt-4 break-all rounded border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent"
-        >
-          {{ backupNotice }}
-        </p>
         <div v-if="backupError" class="mt-3">
           <ErrorBanner :message="backupError" />
         </div>
@@ -974,12 +981,6 @@ onBeforeUnmount(() => {
             {{ lowDiskWarning }}
           </p>
           <p v-if="storageError" class="text-xs leading-5 text-danger">{{ storageError }}</p>
-          <p
-            v-if="migrationNotice"
-            class="rounded-md border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent"
-          >
-            {{ migrationNotice }}
-          </p>
           <p v-if="migrationError" class="text-xs leading-5 text-danger">{{ migrationError }}</p>
 
           <div class="grid gap-5 lg:grid-cols-2">

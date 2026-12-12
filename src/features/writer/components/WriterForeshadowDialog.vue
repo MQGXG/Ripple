@@ -14,6 +14,7 @@ export interface ForeshadowFormValue {
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { notify } from '@/composables/useNotice'
 import type { Foreshadow } from '@/types/app'
 
 const props = defineProps<{
@@ -45,7 +46,6 @@ const description = ref('')
 const status = ref<ForeshadowStatus>('unplanted')
 const plantedLocator = ref<ForeshadowLocator | null>(null)
 const recoveredLocator = ref<ForeshadowLocator | null>(null)
-const notice = ref<string | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 
 const editing = computed(() => props.foreshadow !== null)
@@ -62,7 +62,6 @@ watch(
     status.value = props.presetStatus ?? target?.status ?? 'unplanted'
     plantedLocator.value = target?.plantedLocator ?? props.presetPlantedLocator ?? null
     recoveredLocator.value = target?.recoveredLocator ?? null
-    notice.value = null
     void Promise.resolve().then(() => titleInput.value?.focus())
   },
 )
@@ -71,11 +70,10 @@ function capture(field: 'planted' | 'recovered') {
   const locator = props.captureLocator?.() ?? null
 
   if (!locator) {
-    notice.value = '请先在正文中选中一段文字。'
+    notify.info('请先在正文中选中一段文字。')
     return
   }
 
-  notice.value = null
   if (field === 'planted') {
     plantedLocator.value = locator
     if (status.value === 'unplanted') status.value = 'planted'
@@ -267,9 +265,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </div>
         </section>
 
-        <p v-if="notice" class="mt-3 rounded border border-line bg-surface-muted px-2 py-1.5 text-[11px] text-ink/55">
-          {{ notice }}
-        </p>
         <p v-if="error" class="mt-3 rounded border border-danger/30 bg-danger-soft px-2 py-1.5 text-[11px] text-danger">
           {{ error }}
         </p>

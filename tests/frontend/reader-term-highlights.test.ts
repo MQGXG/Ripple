@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { noticeFor, notify } from '@/composables/useNotice'
 import type { ContentColorSettings, TermHighlight } from '@/types/app'
 
 const mocks = vi.hoisted(() => ({
@@ -167,13 +168,16 @@ describe('useReaderTermHighlights', () => {
   })
 
   it('exports and imports with notices', async () => {
+    notify.clear()
     const { bridge } = setup()
 
     await bridge.exportFile()
-    expect(bridge.notice.value).toBe('已导出 2 组高亮词。')
+    expect(noticeFor('reader-term')?.message).toBe('已导出 2 组高亮词。')
 
     await bridge.importFile()
-    expect(bridge.notice.value).toBe('已导入 3 组高亮词。')
+    expect(noticeFor('reader-term')?.message).toBe('已导入 3 组高亮词。')
+
+    notify.clear()
   })
 
   it('toggles content coloring optimistically then saves', async () => {

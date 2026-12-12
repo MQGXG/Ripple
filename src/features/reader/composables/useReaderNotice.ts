@@ -1,31 +1,29 @@
-import { ref } from 'vue'
+import { computed } from 'vue'
+
+import { noticeFor, notify, type NoticeKind } from '@/composables/useNotice'
+
+const READER_NOTICE_KEY = 'reader'
+
+export type ReaderNoticeFn = (message: string, kind?: NoticeKind) => void
 
 /**
- * 阅读器底部提示条。只负责短暂展示，不承载业务状态。
+ * 阅读器提示条。复用全局提示队列，阅读页只额外决定显示位置与时长，
+ * 不再维护自己的定时器。
  */
 export function useReaderNotice(duration = 1800) {
-  const notice = ref<string | null>(null)
-  let timer: number | null = null
+  const notice = computed(() => noticeFor(READER_NOTICE_KEY)?.message ?? null)
 
-  function showNotice(message: string): void {
-    notice.value = message
-
-    if (timer !== null) {
-      window.clearTimeout(timer)
+  function showNotice(message: string, kind: NoticeKind = 'info'): void {
+    if (kind === 'error') {
+      notify.error(message, { key: READER_NOTICE_KEY })
+      return
     }
 
-    timer = window.setTimeout(() => {
-      notice.value = null
-      timer = null
-    }, duration)
+    notify[kind](message, { duration, key: READER_NOTICE_KEY })
   }
 
   function cleanup(): void {
-    if (timer !== null) {
-      window.clearTimeout(timer)
-      timer = null
-    }
-    notice.value = null
+    notify.dismissByKey(READER_NOTICE_KEY)
   }
 
   return { notice, showNotice, cleanup }

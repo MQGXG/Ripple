@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import { notify } from '@/composables/useNotice'
 import {
   BUILTIN_SENSITIVE_WORDS,
   SENSITIVE_CATEGORIES,
@@ -26,7 +27,6 @@ const customCategory = ref<SensitiveCategory>('other')
 const importOpen = ref(false)
 const search = ref('')
 const error = ref('')
-const notice = ref('')
 
 const settings = computed(() => props.controller.settings.value)
 const activeCount = computed(() => props.controller.activeWords.value.length)
@@ -47,7 +47,6 @@ const filteredBuiltin = computed(() => {
 })
 
 function addWord() {
-  notice.value = ''
   const message = props.controller.addCustomWord(customInput.value, customCategory.value)
 
   if (message) {
@@ -77,12 +76,16 @@ function onColorInput(event: Event) {
 function onImport(words: string[]) {
   const added = props.controller.addCustomWords(words, 'other')
   error.value = ''
-  notice.value = added > 0 ? `已导入 ${added} 条自定义词` : '没有可导入的新词'
+
+  if (added > 0) {
+    notify.success(`已导入 ${added} 条自定义词`)
+  } else {
+    notify.info('没有可导入的新词')
+  }
 }
 
 function close() {
   error.value = ''
-  notice.value = ''
   importOpen.value = false
   emit('close')
 }
@@ -220,8 +223,6 @@ function close() {
             >
               {{ error }}
             </p>
-            <p v-if="notice" class="text-accent">{{ notice }}</p>
-
             <section class="rounded-lg border border-line">
               <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
                 <h3 class="font-medium text-ink">

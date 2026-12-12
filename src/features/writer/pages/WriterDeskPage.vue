@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { useScrollBatch } from '@/composables/useScrollBatch'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
@@ -59,7 +60,6 @@ const deletedWorks = ref<WriterWork[]>([])
 const groups = ref<WriterWorkGroup[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
 const view = ref<'desk' | 'trash'>('desk')
 const showHidden = ref(false)
 const activeGroupId = ref<string | 'all'>('all')
@@ -263,7 +263,6 @@ async function importPaths(paths: string[]) {
   importCancelled.value = false
   importStatus.value = '正在导入作品…'
   error.value = null
-  notice.value = null
   let imported = 0
   let importedChapters = 0
   let warnings = 0
@@ -318,15 +317,17 @@ async function importPaths(paths: string[]) {
     await load()
 
     if (importCancelled.value) {
-      notice.value =
+      notify.info(
         imported > 0
           ? `已取消导入，已完成 ${imported} 个作品、${importedChapters} 章`
-          : '已取消导入'
+          : '已取消导入',
+      )
     } else if (imported > 0) {
-      notice.value = `已导入 ${imported} 个作品，共 ${importedChapters} 章`
+      let message = `已导入 ${imported} 个作品，共 ${importedChapters} 章`
       if (warnings > 0) {
-        notice.value += `；${warnings} 处格式可能丢失`
+        message += `；${warnings} 处格式可能丢失`
       }
+      notify.success(message, { duration: 5000 })
     }
 
     if (failures.length > 0) {
@@ -545,7 +546,6 @@ async function submitExport(payload: {
   exportSaving.value = true
   exportError.value = null
   error.value = null
-  notice.value = null
 
   try {
     if (mode === 'docx') {
@@ -556,11 +556,12 @@ async function submitExport(payload: {
       }
 
       exportDialogOpen.value = false
-      notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+      let message = `已导出 ${result.chapters} 章到 ${result.path}`
 
       if (result.warnings.length > 0) {
-        notice.value += `；${result.warnings.length} 处格式可能丢失`
+        message += `；${result.warnings.length} 处格式可能丢失`
       }
+      notify.success(message, { duration: 6000 })
       return
     }
 
@@ -572,11 +573,12 @@ async function submitExport(payload: {
       }
 
       exportDialogOpen.value = false
-      notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+      let message = `已导出 ${result.chapters} 章到 ${result.path}`
 
       if (result.warnings.length > 0) {
-        notice.value += `；${result.warnings.length} 处格式可能丢失`
+        message += `；${result.warnings.length} 处格式可能丢失`
       }
+      notify.success(message, { duration: 6000 })
       return
     }
 
@@ -588,11 +590,12 @@ async function submitExport(payload: {
       }
 
       exportDialogOpen.value = false
-      notice.value = `已导出 ${result.chapters} 章到 ${result.path}`
+      let message = `已导出 ${result.chapters} 章到 ${result.path}`
 
       if (result.warnings.length > 0) {
-        notice.value += `；${result.warnings.length} 处格式可能丢失`
+        message += `；${result.warnings.length} 处格式可能丢失`
       }
+      notify.success(message, { duration: 6000 })
       return
     }
 
@@ -603,11 +606,12 @@ async function submitExport(payload: {
     }
 
     exportDialogOpen.value = false
-    notice.value = `已导出 ${result.files} 个文件到 ${result.directory}`
+    let message = `已导出 ${result.files} 个文件到 ${result.directory}`
 
     if (result.warnings.length > 0) {
-      notice.value += `；${result.warnings.length} 处格式可能丢失`
+      message += `；${result.warnings.length} 处格式可能丢失`
     }
+    notify.success(message, { duration: 6000 })
   } catch (cause) {
     exportError.value = messageOf(cause)
   } finally {
@@ -915,18 +919,6 @@ function messageOf(cause: unknown): string {
     </header>
 
     <div ref="scrollBody" class="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
-      <div v-if="notice" class="mb-4 flex items-start justify-between gap-3 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60">
-        <span class="break-all">{{ notice }}</span>
-        <button
-          type="button"
-          class="shrink-0 text-ink/35 transition hover:text-ink"
-          title="关闭"
-          @click="notice = null"
-        >
-          ×
-        </button>
-      </div>
-
       <div v-if="error" class="mb-4">
         <ErrorBanner :message="error" />
       </div>

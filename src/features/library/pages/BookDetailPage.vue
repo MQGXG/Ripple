@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { notify } from '@/composables/useNotice'
 import { open, save as saveFile } from '@/platform/dialog'
 import { toIpcError } from '@/services/ipc/invoke'
 import {
@@ -36,7 +37,6 @@ const coverBusy = ref(false)
 const confirmingDelete = ref(false)
 const exporting = ref(false)
 const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
 
 const form = reactive({
   title: '',
@@ -99,7 +99,6 @@ async function save() {
 
   saving.value = true
   error.value = null
-  notice.value = null
 
   try {
     const detail = await updateBook({
@@ -117,7 +116,7 @@ async function save() {
 
     book.value = detail
     resetForm(detail)
-    notice.value = '已保存'
+    notify.success('已保存')
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -139,11 +138,10 @@ async function changeCover() {
 
   coverBusy.value = true
   error.value = null
-  notice.value = null
 
   try {
     book.value = await setBookCover(bookId.value, path)
-    notice.value = '封面已更新'
+    notify.success('封面已更新')
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -156,11 +154,10 @@ async function removeCover() {
 
   coverBusy.value = true
   error.value = null
-  notice.value = null
 
   try {
     book.value = await clearBookCover(bookId.value)
-    notice.value = '封面已移除'
+    notify.success('封面已移除')
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -189,11 +186,10 @@ async function exportOriginal() {
 
   exporting.value = true
   error.value = null
-  notice.value = null
 
   try {
     const result = await exportBookFile(current.id, path)
-    notice.value = `已导出到 ${result.path}`
+    notify.success(`已导出到 ${result.path}`, { duration: 6000 })
   } catch (cause) {
     error.value = toIpcError(cause).message
   } finally {
@@ -250,13 +246,6 @@ onMounted(load)
     </header>
 
     <ErrorBanner :message="error" />
-
-    <p
-      v-if="notice"
-      class="mb-4 rounded-md border border-accent/30 bg-surface-muted/50 px-4 py-3 text-sm text-accent"
-    >
-      {{ notice }}
-    </p>
 
     <div
       v-if="confirmingDelete"

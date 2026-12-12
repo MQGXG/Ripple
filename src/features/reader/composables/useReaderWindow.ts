@@ -10,6 +10,7 @@ import {
   restoreReaderWindowBounds,
   trackReaderWindowBounds,
 } from '../services/readerWindows'
+import type { ReaderNoticeFn } from './useReaderNotice'
 
 interface ReaderWindowOptions {
   companion: boolean
@@ -17,7 +18,7 @@ interface ReaderWindowOptions {
   bookId: { readonly value: string }
   currentLocatorJson: () => string | null
   flushProgress: () => void
-  showNotice: (message: string) => void
+  showNotice: ReaderNoticeFn
   windowBoundsKey: string
 }
 
@@ -76,7 +77,7 @@ export function useReaderWindow(options: ReaderWindowOptions) {
     try {
       await openReaderWindow(bookId.value, currentLocatorJson())
     } catch (cause) {
-      showNotice(toIpcError(cause).message)
+      showNotice(toIpcError(cause).message, 'error')
     }
   }
 
@@ -86,7 +87,7 @@ export function useReaderWindow(options: ReaderWindowOptions) {
     try {
       await openCompanionWindow(bookId.value, currentLocatorJson())
     } catch (cause) {
-      showNotice(toIpcError(cause).message)
+      showNotice(toIpcError(cause).message, 'error')
     }
   }
 
@@ -137,7 +138,7 @@ export function useReaderWindow(options: ReaderWindowOptions) {
     try {
       await dockReaderWindow(bookId.value, currentLocatorJson())
     } catch (cause) {
-      showNotice(toIpcError(cause).message)
+      showNotice(toIpcError(cause).message, 'error')
     }
   }
 

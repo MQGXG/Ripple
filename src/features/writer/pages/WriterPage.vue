@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { useAppTitle } from '@/app/composables/useAppTitle'
+import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import ChapterExportDialog from '@/features/writer/components/ChapterExportDialog.vue'
@@ -114,7 +115,6 @@ const versionRestoring = ref(false)
 const versionError = ref<string | null>(null)
 let versionRequestId = 0
 let wordPreviewTimer: ReturnType<typeof setTimeout> | null = null
-const actionNotice = ref<string | null>(null)
 const {
   open: mergeExportOpen,
   chapters: mergeExportChapters,
@@ -130,7 +130,7 @@ const {
   activeDocument: () => workspace.activeDocument.value,
   ensureSaved: () => ensureSavedBeforeChange(),
   sanitizeFilename: (value) => sanitizeFilename(value),
-  onNotice: (message) => (actionNotice.value = message),
+  onNotice: (message) => notify.success(message),
 })
 const renameDialogOpen = ref(false)
 const renameTarget = ref<DocumentSummary | null>(null)
@@ -147,7 +147,7 @@ const {
   openDocument: (id) => workspace.openDocument(id),
   refreshWords: () => refreshTotalWords(),
   onError: (message) => (actionError.value = message),
-  onNotice: (message) => (actionNotice.value = message),
+  onNotice: (message) => notify.success(message),
 })
 const focusMode = ref(false)
 const sidebarOpen = ref(true)
@@ -284,7 +284,7 @@ const {
   flushBody: () => autoSave.flush(),
   isBodyDirty: () => autoSave.isDirty.value,
   sanitizeFilename: (value) => sanitizeFilename(value),
-  onNotice: (message) => (actionNotice.value = message),
+  onNotice: (message) => notify.success(message),
 })
 
 watch(
@@ -421,7 +421,6 @@ function syncActiveDocument() {
 
   autoSave.resetForDocument()
   actionError.value = null
-  actionNotice.value = null
 
   if (!document) {
     title.value = ''
@@ -707,7 +706,13 @@ function tidyParagraphs() {
   }
 
   const removed = editor.value.tidyParagraphs()
-  actionNotice.value = removed > 0 ? `已整理 ${removed} 处空段落` : '没有需要整理的空白段落'
+
+  if (removed > 0) {
+    notify.success(`已整理 ${removed} 处空段落`)
+    return
+  }
+
+  notify.info('没有需要整理的空白段落')
 }
 
 async function insertImage() {
@@ -787,7 +792,7 @@ const foreshadowMenu = useWriterForeshadowMenu(editor, {
   activeDocument: () => workspace.activeDocument.value,
   currentTitle: () => title.value,
   onForeshadow: (locator) => void openForeshadowFromEditor(locator),
-  onNotice: (message) => (actionNotice.value = message),
+  onNotice: (message) => notify.success(message),
   onError: (message) => (actionError.value = message),
 })
 
@@ -1261,12 +1266,6 @@ function sanitizeFilename(value: string): string {
         <div v-if="actionError" class="px-6 pt-4">
           <ErrorBanner :message="actionError" />
         </div>
-        <div v-if="actionNotice" class="px-6 pt-4">
-          <div class="rounded border border-line bg-surface-muted px-3 py-2 text-xs text-ink/60">
-            {{ actionNotice }}
-          </div>
-        </div>
-
         <template v-if="workspace.activeDocument.value">
           <div class="relative flex min-h-0 flex-1">
             <WriterEditor

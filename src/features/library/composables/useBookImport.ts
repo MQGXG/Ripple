@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue'
+import { notify } from '@/composables/useNotice'
 import { open } from '@/platform/dialog'
 import type { UnlistenFn } from '@/platform/events'
 import { Commands } from '@/services/ipc/commands'
@@ -23,6 +24,7 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
     importStage.value = null
     error.value = null
     let importedAny = false
+    const importedTitles: string[] = []
 
     try {
       for (const [index, path] of paths.entries()) {
@@ -34,11 +36,7 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
         const rawBook = await invokeCommand<unknown>(Commands.booksImport, { path })
         const result = BookImportResultSchema.parse(rawBook)
         importedAny = true
-
-        importStage.value =
-          paths.length > 1
-            ? `已导入 ${index + 1} / ${paths.length}：《${result.book.title}》`
-            : `已导入《${result.book.title}》`
+        importedTitles.push(result.book.title)
       }
     } catch (cause) {
       const ipcError = toIpcError(cause)
@@ -47,8 +45,22 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
           ? ipcError.message
           : `导入失败：${ipcError.message}`
     } finally {
-      if (importedAny) await onImported?.()
-      importing.value = false
+      try {
+        if (importedAny) await onImported?.()
+      } finally {
+        if (importedTitles.length > 0) {
+          const summary =
+            importedTitles.length === 1
+              ? `已导入《${importedTitles[0]}》`
+              : `已导入 ${importedTitles.length} 个文件`
+          notify.success(error.value ? `${summary}，部分文件未导入` : summary, {
+            duration: error.value ? 5000 : undefined,
+          })
+        }
+
+        importStage.value = null
+        importing.value = false
+      }
     }
   }
 
@@ -71,7 +83,7 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
 
   onMounted(() => {
     void onTaskProgress((payload) => {
-      if (payload.kind === 'book_import' && payload.message) {
+      if (importing.value && payload.kind === 'book_import' && payload.message) {
         importStage.value = payload.message
       }
     }).then((unlisten) => {

@@ -8,6 +8,7 @@ import { useCompanionWindow } from '@/app/composables/useCompanionWindow'
 import { useGlobalHotkeys } from '@/app/composables/useGlobalHotkeys'
 import { useAutoBackup } from '@/app/composables/useAutoBackup'
 import WindowTitleBar from '@/app/components/WindowTitleBar.vue'
+import NoticeHost from '@/components/ui/NoticeHost.vue'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 
 const { backgroundStyle, sidebarStyle } = useAppearance()
@@ -17,6 +18,8 @@ const writerSectionActive = computed(() => route.path.startsWith('/writer'))
 const writerEditorActive = computed(
   () => route.name === 'writer-work' || route.name === 'writer-sort',
 )
+// 主窗提示条落在自绘标题栏下方；阅读页顶部有自己的工具栏，再往下让一点。
+const noticeTopOffset = computed(() => (route.name === 'reader' ? 56 : 44))
 const {
   companion,
   detached,
@@ -223,5 +226,7 @@ const utilities = [
         <RouterView />
       </main>
     </div>
+
+    <NoticeHost :top-offset="noticeTopOffset" />
   </div>
 </template>

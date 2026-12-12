@@ -14,6 +14,7 @@ vi.mock('@/services/settings', () => ({
   },
 }))
 
+import { notices, notify } from '@/composables/useNotice'
 import WriterSensitiveWordsDialog from '@/features/writer/components/WriterSensitiveWordsDialog.vue'
 import { useWriterSensitiveWords } from '@/features/writer/composables/useWriterSensitiveWords'
 
@@ -76,6 +77,7 @@ describe('WriterSensitiveWordsDialog', () => {
   })
 
   it('imports multiple words through the import dialog', async () => {
+    notify.clear()
     const { wrapper, controller } = mountDialog()
 
     await wrapper.findAll('button').find((button) => button.text() === '批量导入')?.trigger('click')
@@ -86,7 +88,8 @@ describe('WriterSensitiveWordsDialog', () => {
       ?.trigger('click')
 
     expect(controller.settings.value.customWords.map((item) => item.word)).toEqual(['甲词', '乙词'])
-    expect(wrapper.text()).toContain('已导入 2 条自定义词')
+    expect(notices.value.map((item) => item.message)).toContain('已导入 2 条自定义词')
+    notify.clear()
   })
 
   it('toggles a builtin word and enables or disables the whole library', async () => {

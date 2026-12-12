@@ -34,7 +34,6 @@ const props = defineProps<{
   contentColorEnabled: boolean
   termBusy: boolean
   termError: string | null
-  termNotice: string | null
   highlightColors: Array<{ name: string; hex: string }>
   bookmarkBusy: boolean
   canBookmark: boolean
@@ -395,7 +394,6 @@ watch(
       <template v-else-if="tab === 'terms'">
         <div class="space-y-3">
           <p v-if="termError" class="text-xs text-danger">{{ termError }}</p>
-          <p v-if="termNotice" class="text-xs text-accent">{{ termNotice }}</p>
           <div class="flex items-center justify-between gap-2">
             <button
               type="button"

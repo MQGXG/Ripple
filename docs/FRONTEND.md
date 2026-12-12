@@ -96,6 +96,7 @@ AppShell
 - 颜色只从 `src/styles/tokens.css` 的语义变量取，`src/styles/main.css` 用 `@theme inline` 映射为 Tailwind 工具类。
 - 页面使用 `bg-canvas`、`bg-surface`、`text-ink`、`text-accent`、`border-line`、`text-danger` 等语义类。
 - 按钮、卡片、输入框、错误提示、空状态、页头统一使用 `src/components/ui/` 下的组件。
+- 操作反馈统一走 `src/components/ui/NoticeHost.vue` + `src/composables/useNotice.ts`：主窗标题栏下方居中显示，成功 / 信息 / 错误自动消失，长任务结果可设常驻；页面级错误仍用 `ErrorBanner`，保存状态与任务进度留在状态栏或页面内，不在页面里各自维护 `ref` + `setTimeout`。
 - 高亮名称与兜底色在 `src/theme/highlightColors.ts`；阅读器实际高亮色由当前阅读配色的 `highlight` 集合提供。
 - 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换；偏好经 `settings_set` 写入 `app_settings` 的 `ui.appearance`。外观同时支持一张自定义整体背景图：前端通过 `appearance_background_set_image` / `appearance_background_clear_image` 导入或移除，图片托管在 `library/backgrounds/`，相对路径由后端写入只读键 `ui.appearance.background`，随 `settings_get_all` 一起加载。
 - 设置页按「外观 / 备份与恢复 / 数据与存储 / 关于本机」四个 tab 分类；切换 tab 只切换视图，页内数据在加载时一次读取。

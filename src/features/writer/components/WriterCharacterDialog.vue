@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { notify } from '@/composables/useNotice'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import WriterEditor from '@/features/writer/components/WriterEditor.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
@@ -76,7 +77,6 @@ const documentsLoading = ref(false)
 const documentsLoaded = ref(false)
 const pickerOpen = ref(false)
 const creatingDocument = ref(false)
-const structureNotice = ref('')
 const editor = ref<EditorAdapter | null>(null)
 const editorKey = ref(0)
 const tick = ref(0)
@@ -219,7 +219,6 @@ function resetForm() {
   tags.value = character?.tags.map((tag) => tag.name) ?? []
   tagDraft.value = ''
   tagAdding.value = false
-  structureNotice.value = ''
   pickerOpen.value = false
   groupPickerOpen.value = false
   groupPromptOpen.value = false
@@ -342,12 +341,10 @@ async function copyStructure() {
 
   try {
     await navigator.clipboard.writeText(payload)
-    structureNotice.value = '属性结构已复制'
+    notify.success('属性结构已复制')
   } catch {
-    structureNotice.value = '复制失败，请检查剪贴板权限'
+    notify.error('复制失败，请检查剪贴板权限')
   }
-
-  window.setTimeout(() => (structureNotice.value = ''), 2400)
 }
 
 async function applyStructure() {
@@ -377,12 +374,10 @@ async function applyStructure() {
     if (keys.length === 0) throw new Error('empty')
 
     attributes.value = keys.map((key) => ({ key, value: '' }))
-    structureNotice.value = `已应用 ${keys.length} 个属性`
+    notify.success(`已应用 ${keys.length} 个属性`)
   } catch {
-    structureNotice.value = '结构格式不正确'
+    notify.error('结构格式不正确')
   }
-
-  window.setTimeout(() => (structureNotice.value = ''), 2400)
 }
 
 async function createProfileDocument() {
@@ -413,7 +408,7 @@ async function createProfileDocument() {
     pickerOpen.value = false
     documentQuery.value = ''
   } catch (cause) {
-    structureNotice.value = toIpcError(cause).message
+    notify.error(toIpcError(cause).message)
   } finally {
     creatingDocument.value = false
   }
@@ -751,8 +746,6 @@ function onKeydown(event: KeyboardEvent) {
         >
           <span class="text-sm">⊕</span> 添加属性
         </button>
-        <p v-if="structureNotice" class="mt-1 text-[11px] text-accent">{{ structureNotice }}</p>
-
         <div class="mt-5">
           <div class="text-[11px] font-medium tracking-wide text-ink/40">角色设定大纲</div>
           <p class="mt-1 text-[11px] text-ink/35">可选择绑定；仅作为角色长篇描述或笔记。</p>
