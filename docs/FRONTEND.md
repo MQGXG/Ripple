@@ -101,6 +101,8 @@ AppShell
 - 设置页按「外观 / 备份与恢复 / 数据与存储 / 关于本机」四个 tab 分类；切换 tab 只切换视图，页内数据在加载时一次读取。
 - 「数据与存储」展示数据根目录、数据库、资料库各子目录（书籍 / 附件 / 封面 / 背景 / 字体 / 音效 / 导出）、缓存、备份、日志与导入临时目录；每项显示递归大小，并可打开系统文件管理器或复制路径。
 - 「数据与存储」提供「更改位置」：选择空目录后复制当前资料库，校验通过后写入 `library-root.json` 并重启；数据库、缓存、备份、日志不迁移。迁移前可选择是否删除旧资料库：选择删除时写入 `library-cleanup.json`，重启后后台校验并清理，失败下次启动重试；选择保留则旧资料库作为安全副本。
+- 「系统与临时」提供「更改位置」：数据库使用 `VACUUM INTO` 快照，备份目录整体复制，缓存、日志与导入临时文件在新位置重建；写入 `system-root.json` 并重启。可选择删除旧系统数据（写入 `system-cleanup.json`，重启后清理），资料库不随系统数据迁移。
+- 「数据与存储」同时显示系统数据盘与资料库盘剩余空间，低于 2 GB 时给出迁移或清理提示。
 - 阅读排版与阅读配色在 `src/theme/readerPalettes.ts`、`src/features/reader/services/readerPreferences.ts`，偏好经 `settings_set` 写入 `app_settings` 的 `ui.reader.preferences`；阅读页局部覆盖语义 token，不影响应用皮肤。`chromePinned` 控制阅读页顶栏/底栏固定或自动隐藏。
 - 启动时由 `src/services/settings.ts` 调用 `settings_get_all` 一次性加载 `ui.` 前缀设置，并把旧 `localStorage` 键迁移到数据库；旧键仅在写入成功后删除。
 - 保留在 `localStorage` 的只有 UI 状态：侧栏 `ripple.shell.sidebar`、书库视图/排序/分组、窗口位置、RSVP 面板开关等。

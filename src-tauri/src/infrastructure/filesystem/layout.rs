@@ -95,6 +95,13 @@ impl StorageLayout {
             ));
         }
 
+        if custom_system_root && !system_root.join("database/app.sqlite").is_file() {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_MISSING",
+                "系统数据目录缺少数据库文件，请检查磁盘或恢复原数据",
+            ));
+        }
+
         if custom_library_root && !library_dir.is_dir() {
             return Err(AppError::business(
                 "STORAGE_LIBRARY_ROOT_MISSING",
@@ -247,7 +254,8 @@ mod tests {
     fn uses_custom_system_root_without_moving_library() {
         let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
         let system = root.join("custom-system");
-        std::fs::create_dir_all(&system).expect("system dir");
+        std::fs::create_dir_all(system.join("database")).expect("system dir");
+        std::fs::write(system.join("database/app.sqlite"), b"db").expect("db");
         let layout = StorageLayout::create_with_roots(&root, Some(system.clone()), None)
             .expect("custom system layout");
 

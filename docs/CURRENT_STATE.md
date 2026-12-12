@@ -72,10 +72,10 @@
 
 2026-12-12 外观自定义整体背景：
 
-- 设置页「皮肤」新增「自定义」卡片，可选择 PNG / JPG / WebP（≤ 10 MB）作为整个应用背景，支持更换、移除与恢复默认；图片托管在 `library/backgrounds/`，相对路径由后端写入 `ui.appearance.background`。书库、码字台、备忘录、排序页、写作工作台与标题栏改为透明或半透明表面，背景贯穿主窗口；阅读页保留独立背景。设置页同时拆分为外观 / 备份与恢复 / 数据与存储 / 关于本机四个 tab；「数据与存储」覆盖数据根目录、数据库、资料库全部子目录（书籍 / 附件 / 封面 / 背景 / 字体 / 音效 / 导出）、缓存、备份、日志与导入临时目录，显示递归大小并支持打开系统文件管理器或复制路径，打开位置只接受后端白名单；新增「更改位置」，把资料库复制到空目录并校验后写入 `library-root.json`，重启后生效；可选择保留旧资料库，或写入 `library-cleanup.json` 在重启后后台清理，数据库 / 缓存 / 备份 / 日志不迁移。
-- 前端：128 个测试文件，693 个用例；本次相关 37 个用例通过，全量当前被并行修改中的 `writer-typing-effects` 2 个用例阻断，与本功能无关。新增 `tests/frontend/appearance-background.test.ts`、`tests/frontend/settings-tabs.test.ts`、`tests/frontend/library-migration.test.ts`、`library_migration.json` 与 `appearance_background.json` IPC fixture 契约用例。
-- Rust：348 个测试（347 通过，1 个手工冒烟默认忽略）；新增 `application::system`、`application::storage_migration`、目录大小统计、`library-root.json` / `library-cleanup.json` 读写与 `storage_info` / `library_migration` fixture 契约。
-- `pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 均通过；`pnpm test` 本次相关 37 个用例通过，全量被并行修改中的 `writer-typing-effects` 2 个用例阻断。主题与皮肤真机手动冒烟待补。
+- 设置页「皮肤」新增「自定义」卡片，可选择 PNG / JPG / WebP（≤ 10 MB）作为整个应用背景，支持更换、移除与恢复默认；图片托管在 `library/backgrounds/`，相对路径由后端写入 `ui.appearance.background`。书库、码字台、备忘录、排序页、写作工作台与标题栏改为透明或半透明表面，背景贯穿主窗口；阅读页保留独立背景。设置页同时拆分为外观 / 备份与恢复 / 数据与存储 / 关于本机四个 tab；「数据与存储」覆盖应用数据根、系统数据根、数据库、资料库全部子目录（书籍 / 附件 / 封面 / 背景 / 字体 / 音效 / 导出）、缓存、备份、日志与导入临时目录，显示递归大小、系统盘 / 资料库盘剩余空间和低空间提示，并支持打开系统文件管理器或复制路径，打开位置只接受后端白名单。资料库可复制到空目录并校验后写入 `library-root.json`，重启后生效；可选择保留旧资料库，或写入 `library-cleanup.json` 在重启后后台清理。系统数据根可迁移数据库、缓存、备份与日志：数据库使用 `VACUUM INTO` 快照，备份整体复制，缓存 / 日志 / 导入临时文件重建，写入 `system-root.json` 后重启；可选择保留旧系统数据，或写入 `system-cleanup.json` 在重启后清理，资料库不随系统数据迁移。
+- 前端：128 个测试文件，695 个用例通过；新增 `tests/frontend/appearance-background.test.ts`、`tests/frontend/settings-tabs.test.ts`、`tests/frontend/library-migration.test.ts`、`library_migration.json`、`system_migration.json` 与 `appearance_background.json` IPC fixture 契约用例。
+- Rust：356 个测试（355 通过，1 个手工冒烟默认忽略）；新增 `application::system`、`application::storage_migration`、`application::system_migration`、目录大小统计、`library-root.json` / `library-cleanup.json` / `system-root.json` / `system-cleanup.json` 读写与 `storage_info` / 两类迁移 fixture 契约。
+- `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 均通过；主题与皮肤真机手动冒烟待补。
 
 2026-12-12 全量基线（发布准备 0.1.0，基线 `bfd83d9` + 本轮治理）：
 

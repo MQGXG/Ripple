@@ -13,6 +13,7 @@
 - `system_get_storage_info`
 - `system_open_storage_location`
 - `storage_migrate_library`
+- `storage_migrate_system`
 - `backup_create`
 - `backup_inspect`
 - `backup_prepare_restore`
@@ -21,10 +22,11 @@
 
 系统存储约定：
 
-- `system_get_storage_info`：无入参 → `{ dataRoot, databasePath, databaseSizeBytes, libraryRoot, booksDir, booksSizeBytes, attachmentsDir, attachmentsSizeBytes, coversDir, coversSizeBytes, backgroundsDir, backgroundsSizeBytes, fontsDir, fontsSizeBytes, soundsDir, soundsSizeBytes, exportsDir, exportsSizeBytes, cacheDir, cacheSizeBytes, backupsDir, backupsSizeBytes, logsDir, logsSizeBytes, importSessionsDir, importSessionsSizeBytes, bookCount, diskFreeBytes }`；目录大小递归统计普通文件，`diskFreeBytes` 可能为 `null`。
-- `system_open_storage_location`：`{ location }` → `void`；`location` 只接受白名单：`data-root`、`database`、`library`、`books`、`attachments`、`covers`、`backgrounds`、`fonts`、`sounds`、`exports`、`cache`、`backups`、`logs`、`import-sessions`。`database` 在文件管理器中定位文件，其余打开目录；不接受前端传入任意路径。
+- `system_get_storage_info`：无入参 → `{ dataRoot, systemRoot, databasePath, databaseSizeBytes, libraryRoot, booksDir, booksSizeBytes, attachmentsDir, attachmentsSizeBytes, coversDir, coversSizeBytes, backgroundsDir, backgroundsSizeBytes, fontsDir, fontsSizeBytes, soundsDir, soundsSizeBytes, exportsDir, exportsSizeBytes, cacheDir, cacheSizeBytes, backupsDir, backupsSizeBytes, logsDir, logsSizeBytes, importSessionsDir, importSessionsSizeBytes, bookCount, libraryDiskFreeBytes, systemDiskFreeBytes }`；目录大小递归统计普通文件，磁盘剩余可能为 `null`。
+- `system_open_storage_location`：`{ location }` → `void`；`location` 只接受白名单：`data-root`、`system-root`、`database`、`library`、`books`、`attachments`、`covers`、`backgrounds`、`fonts`、`sounds`、`exports`、`cache`、`backups`、`logs`、`import-sessions`。`database` 在文件管理器中定位文件，其余打开目录；不接受前端传入任意路径。
 - `storage_migrate_library`：`{ targetPath, removeSource }` → `{ targetPath, files, bytes, requiresRestart, sourceRemovalScheduled }`；目标必须是空目录、可写，且不能位于当前资料库内部或与数据库 / 缓存 / 备份 / 日志目录重叠。只迁移资料库文件，成功后写入 `library-root.json` 并要求重启。`removeSource` 为 `true` 时写入 `library-cleanup.json`，在下次启动切换到新资料库后后台删除旧目录；删除失败下次启动重试。
-- 错误码：`SYSTEM_STORAGE_LOCATION_INVALID`、`SYSTEM_STORAGE_PATH_MISSING`、`SYSTEM_OPEN_UNSUPPORTED`、`STORAGE_MIGRATION_INVALID`、`STORAGE_LIBRARY_ROOT_INVALID`。
+- `storage_migrate_system`：`{ targetPath, removeSource }` → `{ targetPath, databaseBytes, backupFiles, backupBytes, requiresRestart, sourceRemovalScheduled }`；目标必须是空目录、可写，且不能与当前系统数据根、资料库目录或应用数据目录互相包含。数据库使用 `VACUUM INTO` 快照，备份目录整体复制；缓存、日志、导入临时文件在新位置重建。成功后写入 `system-root.json` 并要求重启；`removeSource` 为 `true` 时写入 `system-cleanup.json`，重启后删除旧系统数据子目录，旧资料库不删除。
+- 错误码：`SYSTEM_STORAGE_LOCATION_INVALID`、`SYSTEM_STORAGE_PATH_MISSING`、`SYSTEM_OPEN_UNSUPPORTED`、`STORAGE_MIGRATION_INVALID`、`STORAGE_LIBRARY_ROOT_INVALID`、`STORAGE_SYSTEM_ROOT_INVALID`、`STORAGE_SYSTEM_MIGRATION_INVALID`。
 
 备份与恢复约定：
 

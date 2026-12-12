@@ -14,6 +14,8 @@ AppData/
 └─ Ripple/
    ├─ library-root.json      # 可选，指向自定义资料库根目录
    ├─ library-cleanup.json   # 可选，迁移后待删除的旧资料库路径
+   ├─ system-root.json       # 可选，指向自定义系统数据根目录
+   ├─ system-cleanup.json    # 可选，迁移后待删除的旧系统数据路径
    ├─ database/
    │  └─ app.sqlite
    ├─ library/               # 默认位置；自定义后不再使用
@@ -31,7 +33,7 @@ AppData/
    └─ logs/
 ```
 
-实际路径通过 Tauri 应用数据目录 API 获取，不硬编码用户目录。`library-root.json` 只在用户迁移过资料库后存在，启动时先于数据库读取；数据库、缓存、备份与日志始终位于应用数据目录。
+实际路径通过 Tauri 应用数据目录 API 获取，不硬编码用户目录。`library-root.json` 与 `system-root.json` 只在用户迁移后存在，启动时先于数据库读取；未迁移时系统数据与资料库仍在应用数据目录。
 
 ## 1.1 资料库位置迁移
 
@@ -41,6 +43,16 @@ AppData/
 - 旧资料库默认保留；用户选择删除时写入 `library-cleanup.json`，在下次启动、应用已经使用新资料库后后台删除。删除前校验路径与 `books/` 结构，失败保留记录并在下次启动重试。
 - 迁移期间应避免导入、删除书籍或写入图片；资料库变化会导致迁移失败并要求重试。
 - 详见 [ADR 0014](ADR/0014-relocatable-library.md)。
+
+## 1.2 系统数据位置迁移
+
+- 系统数据根包含 `database/`、`cache/`、`backups/`、`logs/`，以及 `database/import-sessions/`。
+- 设置页「数据与存储」的「系统与临时」提供「更改位置」；资料库位置不会随之改变。
+- 目标必须是已存在、可写、空目录，不能与当前系统数据根、资料库目录或应用数据目录互相包含。
+- SQLite 使用 `VACUUM INTO` 生成一致快照；备份目录整体复制并校验文件数与字节数；缓存、日志与导入临时文件在新位置重新创建，不复制。
+- 成功后写入 `system-root.json` 并重启。旧系统数据默认保留；选择删除时写入 `system-cleanup.json`，重启后只删除旧根下的 `database`、`cache`、`backups`、`logs`，旧资料库不删除。
+- `system-root.json` 指向的目录不存在或缺少 `database/app.sqlite` 时启动失败，不创建空数据库。
+- 详见 [ADR 0015](ADR/0015-relocatable-system-data.md)。
 
 ## 2. 文件管理原则
 
@@ -121,7 +133,9 @@ AppData/
 | `application/appearance.rs` | `AppearanceBackgroundService`：校验应用整体背景图、托管到 `library/backgrounds/`、维护 `ui.appearance.background` 并清理旧图 |
 | `application/system.rs` | `SystemService`：汇总数据根目录、数据库、资料库各子目录路径与递归大小，并按白名单打开系统文件管理器 |
 | `application/storage_migration.rs` | `StorageMigrationService`：校验目标目录、检查空间、staging 复制与校验、写入 `library-root.json` |
-| `infrastructure/filesystem/location.rs` | 启动阶段读写 `library-root.json`，解析自定义资料库根目录 |
+| `application/system_migration.rs` | `SystemMigrationService`：`VACUUM INTO` 数据库快照、复制备份、写入 `system-root.json` 与清理队列 |
+| `infrastructure/filesystem/location.rs` | 启动阶段读写 `library-root.json` / `system-root.json` 与清理队列 |
+| `infrastructure/filesystem/tree.rs` | 目录递归统计、复制与清空 |
 | `infrastructure/filesystem/open.rs` | 调用系统文件管理器打开目录或定位文件；不接受任意路径，仅由 `SystemService` 白名单解析 |
 | `infrastructure/filesystem/disk.rs` | 磁盘可用空间检查与目录递归大小统计 |
 | `application/settings.rs` | `SettingsService`：只读写 `ui.` 前缀的前端设置，白名单键 + JSON 校验，值上限 64 KB |
