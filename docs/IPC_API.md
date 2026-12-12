@@ -11,12 +11,20 @@
 
 - `system_get_app_info`
 - `system_get_storage_info`
+- `system_open_storage_location`
+- `storage_migrate_library`
 - `backup_create`
 - `backup_inspect`
 - `backup_prepare_restore`
 - `app_restart`
-- `system_open_path`（规划，未实现）
 - `system_get_capabilities`（规划，未实现）
+
+系统存储约定：
+
+- `system_get_storage_info`：无入参 → `{ dataRoot, databasePath, databaseSizeBytes, libraryRoot, booksDir, booksSizeBytes, attachmentsDir, attachmentsSizeBytes, coversDir, coversSizeBytes, backgroundsDir, backgroundsSizeBytes, fontsDir, fontsSizeBytes, soundsDir, soundsSizeBytes, exportsDir, exportsSizeBytes, cacheDir, cacheSizeBytes, backupsDir, backupsSizeBytes, logsDir, logsSizeBytes, importSessionsDir, importSessionsSizeBytes, bookCount, diskFreeBytes }`；目录大小递归统计普通文件，`diskFreeBytes` 可能为 `null`。
+- `system_open_storage_location`：`{ location }` → `void`；`location` 只接受白名单：`data-root`、`database`、`library`、`books`、`attachments`、`covers`、`backgrounds`、`fonts`、`sounds`、`exports`、`cache`、`backups`、`logs`、`import-sessions`。`database` 在文件管理器中定位文件，其余打开目录；不接受前端传入任意路径。
+- `storage_migrate_library`：`{ targetPath, removeSource }` → `{ targetPath, files, bytes, requiresRestart, sourceRemovalScheduled }`；目标必须是空目录、可写，且不能位于当前资料库内部或与数据库 / 缓存 / 备份 / 日志目录重叠。只迁移资料库文件，成功后写入 `library-root.json` 并要求重启。`removeSource` 为 `true` 时写入 `library-cleanup.json`，在下次启动切换到新资料库后后台删除旧目录；删除失败下次启动重试。
+- 错误码：`SYSTEM_STORAGE_LOCATION_INVALID`、`SYSTEM_STORAGE_PATH_MISSING`、`SYSTEM_OPEN_UNSUPPORTED`、`STORAGE_MIGRATION_INVALID`、`STORAGE_LIBRARY_ROOT_INVALID`。
 
 备份与恢复约定：
 
@@ -31,14 +39,23 @@
 
 - `settings_get_all`
 - `settings_set`
+- `appearance_background_set_image`
+- `appearance_background_clear_image`
 
 设置命令约定：
 
 - `settings_get_all`：无入参 → `{ values: Record<string, string> }`，只返回 `ui.` 前缀的键；值统一为 JSON 文本。
 - `settings_set`：`{ key: string, valueJson: string }` → `void`；键必须在白名单内，值必须为合法 JSON 且不超过 64 KB。
-- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.writer.dailyGoal`、`ui.writer.sensitiveWords`、`ui.backup`、`ui.history`。
+- 允许的键：`ui.appearance`、`ui.reader.preferences`、`ui.reader.chapterRules`、`ui.reader.companion.alwaysOnTop`、`ui.reader.companion.skipTaskbar`、`ui.reader.companion.dimOnLeave`、`ui.writer.typography`、`ui.writer.sidebarFolds`、`ui.writer.view`、`ui.writer.feedback`、`ui.writer.dailyGoal`、`ui.writer.sensitiveWords`、`ui.backup`、`ui.history`。
 - 前端在 `main.ts` 启动时调用一次 `settings_get_all`，之后写入按 250ms 合并；读取失败时不允许回写，避免默认值覆盖用户数据。
 - 错误码：`SETTINGS_INVALID_INPUT`。
+
+整体背景图约定：
+
+- `appearance_background_set_image`：`{ path }` → `{ relativePath }`；只接受 PNG / JPG / WebP（≤ 10 MB），校验文件头后复制到 `library/backgrounds/`，成功后替换旧图。
+- `appearance_background_clear_image`：无入参 → `{ relativePath: null }`；删除当前图片文件和 `ui.appearance.background` 设置。
+- `settings_get_all` 会返回 `ui.appearance.background`，但该键不在 `settings_set` 白名单内，由后端维护。
+- 错误码：`APPEARANCE_BACKGROUND_INVALID`。
 
 ### 搜索
 
@@ -469,6 +486,23 @@
 - `WriterFont` 返回 `id`、`name`、`relativePath`、`format`、`sizeBytes`、`createdAt`；前端用 `relativePath` 通过 `asset://` 协议加载 `FontFace`。
 - 字体文件只保存在本机，不进入文档 JSON、版本或备份；备份会跳过 `library/fonts/`，恢复时保留本机已有字体。字体元数据随数据库快照保存。
 - 错误码：`WRITER_FONT_INVALID`、`WRITER_FONT_NOT_FOUND`。
+
+#### 写作音效
+
+| 命令                  | 入参                               | 返回            |
+| --------------------- | ---------------------------------- | --------------- |
+| `writer_sounds_list`   | 无                                 | `WriterSound[]` |
+| `writer_sounds_import` | `{ input: { sourcePath, name? } }` | `WriterSound`   |
+| `writer_sounds_delete` | `{ id }`                           | `void`          |
+
+约定：
+
+- 只接受文件头为 WAV / OGG / MP3 的音频；单文件 ≤ 20 MB，数量不限，复制前按资料库所在磁盘可用空间校验。
+- 文件复制到资料库 `library/sounds/<sha256>.<ext>`；重复文件按 SHA-256 去重，只更新显示名称。
+- `WriterSound` 返回 `id`、`name`、`relativePath`、`format`、`sizeBytes`、`createdAt`；前端用 `relativePath` 通过 `asset://` 协议交给 Web Audio 解码。
+- 前端导入后会用音频元数据限制单条时长 ≤ 15 秒；超长文件会删除并提示，避免把整首歌设为按键音。
+- 音效文件属于用户数据，位于 `library/sounds/`，随完整备份与恢复保留。
+- 错误码：`WRITER_SOUND_INVALID`、`WRITER_SOUND_NOT_FOUND`。
 
 #### 文件夹
 

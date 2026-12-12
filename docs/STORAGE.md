@@ -12,13 +12,17 @@
 ```text
 AppData/
 └─ Ripple/
+   ├─ library-root.json      # 可选，指向自定义资料库根目录
+   ├─ library-cleanup.json   # 可选，迁移后待删除的旧资料库路径
    ├─ database/
    │  └─ app.sqlite
-   ├─ library/
+   ├─ library/               # 默认位置；自定义后不再使用
    │  ├─ books/
    │  ├─ attachments/
    │  ├─ covers/
    │  ├─ backgrounds/
+   │  ├─ fonts/
+   │  ├─ sounds/
    │  └─ exports/
    ├─ cache/
    │  ├─ thumbnails/
@@ -27,7 +31,16 @@ AppData/
    └─ logs/
 ```
 
-实际路径通过 Tauri 应用数据目录 API 获取，不硬编码用户目录。
+实际路径通过 Tauri 应用数据目录 API 获取，不硬编码用户目录。`library-root.json` 只在用户迁移过资料库后存在，启动时先于数据库读取；数据库、缓存、备份与日志始终位于应用数据目录。
+
+## 1.1 资料库位置迁移
+
+- 设置页「数据与存储」提供「更改位置」；只迁移 `library/`，不迁移数据库、缓存、备份、日志和导入临时文件。
+- 目标必须是已存在、可写、空目录，不能位于当前资料库内部，也不能与保留目录互相包含。
+- 复制使用目标目录内的 staging，先校验文件数与字节数，再移动到目标并写入 `library-root.json`；成功后重启应用。
+- 旧资料库默认保留；用户选择删除时写入 `library-cleanup.json`，在下次启动、应用已经使用新资料库后后台删除。删除前校验路径与 `books/` 结构，失败保留记录并在下次启动重试。
+- 迁移期间应避免导入、删除书籍或写入图片；资料库变化会导致迁移失败并要求重试。
+- 详见 [ADR 0014](ADR/0014-relocatable-library.md)。
 
 ## 2. 文件管理原则
 
@@ -57,8 +70,9 @@ AppData/
 | `library/books/` | 是 | 是 | 书籍原文件 |
 | `library/attachments/` | 是 | 是 | 文档图片与通用附件；文档图片按 SHA-256 命名 |
 | `library/covers/` | 是 | 是 | 持久化封面；作品封面位于 `covers/works/` |
-| `library/backgrounds/` | 是 | 是 | 阅读器背景图 |
+| `library/backgrounds/` | 是 | 是 | 阅读器背景图与应用整体背景图 |
 | `library/fonts/` | 是 | 否 | 写作导入字体；属本机 UI 偏好，不进入备份业务数据 |
+| `library/sounds/` | 是 | 是 | 用户导入的码字音效；按 SHA-256 命名，随备份恢复 |
 | `library/exports/` | 是 | 否 | 用户导出的中间产物 |
 | `cache/` | 否 | 否 | 可重建 |
 | `backups/` | 是 | — | 备份目标 |
@@ -104,6 +118,12 @@ AppData/
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
 | `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
 | `application/reader_background.rs` | `ReaderBackgroundService`：校验图片魔数与大小、托管到 `library/backgrounds/`、读写 `app_settings`、替换与清理旧图 |
+| `application/appearance.rs` | `AppearanceBackgroundService`：校验应用整体背景图、托管到 `library/backgrounds/`、维护 `ui.appearance.background` 并清理旧图 |
+| `application/system.rs` | `SystemService`：汇总数据根目录、数据库、资料库各子目录路径与递归大小，并按白名单打开系统文件管理器 |
+| `application/storage_migration.rs` | `StorageMigrationService`：校验目标目录、检查空间、staging 复制与校验、写入 `library-root.json` |
+| `infrastructure/filesystem/location.rs` | 启动阶段读写 `library-root.json`，解析自定义资料库根目录 |
+| `infrastructure/filesystem/open.rs` | 调用系统文件管理器打开目录或定位文件；不接受任意路径，仅由 `SystemService` 白名单解析 |
+| `infrastructure/filesystem/disk.rs` | 磁盘可用空间检查与目录递归大小统计 |
 | `application/settings.rs` | `SettingsService`：只读写 `ui.` 前缀的前端设置，白名单键 + JSON 校验，值上限 64 KB |
 | `domain/book/mod.rs` | `Book` 领域类型，不依赖 SQLx / Tauri |
 
@@ -126,6 +146,7 @@ AppData/
 ## 8. 设置存储
 
 - 用户设置（外观、阅读排版、章节规则、伴读窗口开关）写入 SQLite `app_settings`，键统一使用 `ui.` 前缀，值为 JSON 文本。
+- 应用整体背景图的相对路径由后端写入 `ui.appearance.background`，不属于 `settings_set` 白名单；前端只读，图片文件位于 `library/backgrounds/`。
 - 前端启动时通过 `settings_get_all` 一次读取，写入经 250ms 合并后调用 `settings_set`；后端只接受白名单键。
 - 旧版 `localStorage` 键（`ripple.appearance`、`ripple.reader.preferences`、`ripple.reader.chapterRules`、`ripple.reader.companion.*`）在首次启动时迁移到数据库，写入成功后才删除旧键；迁移失败保留旧键，下次启动重试。
 - `localStorage` 只保留纯 UI 状态：侧栏、书库视图/排序/分组、窗口位置、临时面板开关。

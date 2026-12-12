@@ -26,6 +26,7 @@
 - 阅读统计：阅读会话、时长、字数、页数、速度、目标、热力图、书籍统计。
 - 码字统计：写作会话、今日 / 近 7 天 / 本月字数、码字时长、速度、连续天数、热力图、日历、时段与作品字数排行。
 - 阅读背景：全局背景与按书覆盖。
+- 应用外观：四种预设皮肤之外，可选择本地图片作为整个应用背景，并可更换或移除。
 - 内容上色：术语组、分类开关、导入导出。
 - 阅读器内搜索。
 - 独立阅读窗、伴读窗、全局快捷键。
@@ -69,6 +70,13 @@
 
 ## 5. 验证基线
 
+2026-12-12 外观自定义整体背景：
+
+- 设置页「皮肤」新增「自定义」卡片，可选择 PNG / JPG / WebP（≤ 10 MB）作为整个应用背景，支持更换、移除与恢复默认；图片托管在 `library/backgrounds/`，相对路径由后端写入 `ui.appearance.background`。书库、码字台、备忘录、排序页、写作工作台与标题栏改为透明或半透明表面，背景贯穿主窗口；阅读页保留独立背景。设置页同时拆分为外观 / 备份与恢复 / 数据与存储 / 关于本机四个 tab；「数据与存储」覆盖数据根目录、数据库、资料库全部子目录（书籍 / 附件 / 封面 / 背景 / 字体 / 音效 / 导出）、缓存、备份、日志与导入临时目录，显示递归大小并支持打开系统文件管理器或复制路径，打开位置只接受后端白名单；新增「更改位置」，把资料库复制到空目录并校验后写入 `library-root.json`，重启后生效；可选择保留旧资料库，或写入 `library-cleanup.json` 在重启后后台清理，数据库 / 缓存 / 备份 / 日志不迁移。
+- 前端：128 个测试文件，693 个用例；本次相关 37 个用例通过，全量当前被并行修改中的 `writer-typing-effects` 2 个用例阻断，与本功能无关。新增 `tests/frontend/appearance-background.test.ts`、`tests/frontend/settings-tabs.test.ts`、`tests/frontend/library-migration.test.ts`、`library_migration.json` 与 `appearance_background.json` IPC fixture 契约用例。
+- Rust：348 个测试（347 通过，1 个手工冒烟默认忽略）；新增 `application::system`、`application::storage_migration`、目录大小统计、`library-root.json` / `library-cleanup.json` 读写与 `storage_info` / `library_migration` fixture 契约。
+- `pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 均通过；`pnpm test` 本次相关 37 个用例通过，全量被并行修改中的 `writer-typing-effects` 2 个用例阻断。主题与皮肤真机手动冒烟待补。
+
 2026-12-12 全量基线（发布准备 0.1.0，基线 `bfd83d9` + 本轮治理）：
 
 - 前端：118 个测试文件，640 个用例通过。
@@ -99,6 +107,10 @@
 2026-12-11 DOCX 导入 P0 修复验证：`parse_docx` 改为只处理 WordprocessingML 命名空间，避免公式、图表等 `m:t` / `a:t` 混入正文；`Title` 样式不再当作章节，而是作为文档标题回退，`Heading 1` 前的内容（作者、简介、序言）保留为「前言」章节。粗体 / 斜体 / 删除线改为读取 `w:val`，`w:val="0"` / `false` / `off` 不再被误判为开启。`word/document.xml` 解析错误与未闭合结构直接返回失败，不再静默截断。新增 `word/numbering.xml` 解析，导入时区分有序 / 无序列表并保留层级；新增 `document.xml.rels` 解析，外部 `http` / `https` / `mailto` 链接输出为 Markdown 链接，自定义协议降级为纯文本并 warning。解析器拆分为 `docx/mod.rs`、`body.rs`、`links.rs`、`numbering.rs`，单文件保持低于 800 行。补充前言、Title、格式开关、命名空间、列表、超链接与损坏 XML 测试。全量验证：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（287 用例通过，1 个手工冒烟用例默认忽略）；前端未改，沿用 113 文件 / 618 用例基线。
 
 2026-12-12 字体导入限制放开：移除 `MAX_IMPORTED_FONTS` / `MAX_FONT_BYTES` 与 `WRITER_FONT_LIMIT` 错误码，导入数量与单文件大小不再设固定上限；新增 `infrastructure/filesystem/disk.rs`（Windows `GetDiskFreeSpaceExW`），复制前按资料库磁盘可用空间校验，并把磁盘满错误映射为友好提示。备份跳过 `library/fonts/`，恢复时保留本机已有字体；写作设置「字体」页的导入字体列表改为限高滚动并新增名称搜索，避免字体过多把后续设置一直往下推。同步更新写作设置文案与文档。全量验证：`cargo test`（326 用例通过，1 个手工冒烟用例默认忽略）、`pnpm test`（120 文件 / 655 用例）、`pnpm typecheck`、`pnpm lint`、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`。
+
+2026-12-12 书库与码字台长列表分批渲染：`books_list` 不再截断 500 本，repository 移除 `LIMIT`，新增 510 本无截断测试；书库与码字台使用共享 `useScrollBatch`，首屏 80 条、滚动接近底部自动追加，搜索 / 分组 / 排序 / 视图切换时回到第一批；卡片加 `content-visibility: auto` 与 `contain-intrinsic-size`，封面 `<img>` 加 `loading="lazy"` / `decoding="async"`，作品排序页同步启用。新增 `useScrollBatch` 单测与仓库无截断测试。全量验证：`pnpm test`（121 文件 / 659 用例）、`pnpm typecheck`、`pnpm lint`、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（327 用例通过，1 个手工冒烟用例默认忽略；`applies_pending_restore_and_keeps_safety_copy` 首轮在 Windows 上出现过一次 `os error 5` 文件占用失败，单独重跑与全量重跑均通过）。真机 `pnpm tauri dev` 尚未冒烟。
+
+2026-12-12 码字音效与特效：写作设置新增「更多」页签中的码字反馈。音效使用 Web Audio 合成钢琴 / 泉水 / 水滴 / 剑气 / 木鱼 / 打字机六种音色，支持音量与播放速度；特效提供彩纸纷飞 / 墨韵涟漪 / 星河流光 / 心意气泡 / 字影回声，使用独立固定覆盖层渲染，不修改正文、版本或导出内容。只对插入文本触发，粘贴、拖拽不触发；输入法拼音阶段也会反馈，避免 compositionend 不再派发事务时整段中文没有反馈。系统减少动态效果时缩短动画时长但不会完全隐藏，避免用户主动开启后误以为失效。新增 `ui.writer.feedback` 设置键、`useWriterFeedbackSettings` / `useWriterTypingFeedback` / `useWriterFeedbackController`、`typingSound` 与 `WriterTypingEffects`。用户可导入 WAV / OGG / MP3 短音效：新增 `0027_writer_sounds.sql`、`writer_sounds` 表、domain / repository / application / command / DTO 与前端 service；按文件头校验、SHA-256 去重、单条 ≤ 15 秒、≤ 20 MB，文件存 `library/sounds/` 并随完整备份保留。未引入新依赖，未接入音效包 / 代码插件。全量验证：`pnpm test`（128 文件 / 693 用例）、`pnpm typecheck`、`pnpm lint`、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（335 用例通过，1 个手工冒烟用例默认忽略）。真机 `pnpm tauri dev` 尚未冒烟，需重点验证实际音量 / 延迟、输入法、导入音频解码与深浅色 / 皮肤下的特效颜色。
 
 2026-12-11 DOCX 导入第二批修复验证：解析 `word/styles.xml`，用样式名与 `outlineLvl` 识别真实 Word 的 Title（styleId 可能是 `a3`）与 Heading 1（styleId 可能是 `1`）；目录单字段 / 复杂字段结果跳过并 warning；文本框内容跳过，避免覆盖外层段落；只有标题、没有正文的章节改为保留；超过 5000 章截断并 warning；有序列表读取 `w:start` / `w:startOverride` 保留起始编号，列表项续段按 `w:ind` 或 List Paragraph 样式保留缩进；表格转为 GFM Markdown 表格，合并单元格与嵌套表格给出 warning；标题支持 `styles.xml` 的 `basedOn` 继承，无 Heading 1 时回退到最浅标题级别；脚注 / 尾注 / 批注 / altChunk / OLE 对象给出 warning；下划线、上标 / 下标、颜色、字号、高亮以及段落对齐、缩进、间距等未支持格式聚合为 warning；新增真实 Word 生成的 `tests/fixtures/docx/word-sample.docx` 回归测试，覆盖 Title、前言、粗体、有序列表与超链接。DOCX 图片通过 `attachments/__docx_import__/` 占位符在提交时提取到资料库 `attachments/<sha256>.<ext>`、登记 `document_assets`，`sourcePath` 由前端传入，失败时清理本次新建附件；同时存在 H1 卷标题与 H2 章节标题时，导入返回每章 `volumeTitle`，commit / append 为卷创建根 `document_folders` 并挂载章节。全量验证：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（303 用例通过，1 个手工冒烟用例默认忽略）、`pnpm test`（114 文件 / 621 用例）；`pnpm check:structure` 为 0 个错误、1 个提示（`application/characters.rs` 818 行）。
 
