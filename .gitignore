@@ -38,3 +38,6 @@ docs/validation/**/*.gif
 # Test output
 coverage/
 *.trx
+
+# Local agent memory
+.workbuddy/
