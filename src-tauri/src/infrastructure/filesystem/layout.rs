@@ -64,24 +64,17 @@ impl StorageLayout {
             ));
         }
 
-        if custom_system_root && !system_root.is_dir() {
-            return Err(AppError::business(
-                "STORAGE_SYSTEM_ROOT_MISSING",
-                "系统数据目录不存在，请检查磁盘是否已连接",
-            ));
-        }
-
-        if custom_library_root && !library_dir.is_dir() {
-            return Err(AppError::business(
-                "STORAGE_LIBRARY_ROOT_MISSING",
-                "资料库目录不存在，请检查磁盘是否已连接",
-            ));
-        }
-
         let database_dir = system_root.join("database");
         let cache_dir = system_root.join("cache");
         let backups_dir = system_root.join("backups");
         let logs_dir = system_root.join("logs");
+
+        if system_root.starts_with(&library_dir) {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_INVALID",
+                "系统数据目录不能位于资料库目录内部",
+            ));
+        }
 
         for reserved in [&database_dir, &cache_dir, &backups_dir, &logs_dir] {
             if library_dir == *reserved
@@ -95,10 +88,17 @@ impl StorageLayout {
             }
         }
 
-        if system_root.starts_with(&library_dir) {
+        if custom_system_root && !system_root.is_dir() {
             return Err(AppError::business(
-                "STORAGE_SYSTEM_ROOT_INVALID",
-                "系统数据目录不能位于资料库目录内部",
+                "STORAGE_SYSTEM_ROOT_MISSING",
+                "系统数据目录不存在，请检查磁盘是否已连接",
+            ));
+        }
+
+        if custom_library_root && !library_dir.is_dir() {
+            return Err(AppError::business(
+                "STORAGE_LIBRARY_ROOT_MISSING",
+                "资料库目录不存在，请检查磁盘是否已连接",
             ));
         }
 
@@ -279,7 +279,7 @@ mod tests {
 
         let error = StorageLayout::create_with_library_root(&root, Some(root.clone()))
             .expect_err("app root should not be library root");
-        assert_eq!(error.code(), "STORAGE_LIBRARY_ROOT_INVALID");
+        assert_eq!(error.code(), "STORAGE_SYSTEM_ROOT_INVALID");
 
         let error = StorageLayout::create_with_library_root(&root, Some(root.join("database")))
             .expect_err("database should not be library root");
