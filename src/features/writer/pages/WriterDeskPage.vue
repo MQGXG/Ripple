@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
 import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
@@ -68,6 +69,8 @@ const importing = ref(false)
 const importCancelled = ref(false)
 const importStatus = ref('正在导入作品…')
 const dragActive = ref(false)
+const scrollBody = ref<HTMLElement | null>(null)
+const batchSentinel = ref<HTMLElement | null>(null)
 let dragUnlisten: UnlistenFn | null = null
 
 const IMPORT_EXTENSIONS = ['.md', '.markdown', '.txt', '.epub', '.docx']
@@ -173,6 +176,21 @@ const deskItems = computed<DeskItem[]>(() => {
       (a.kind === b.kind ? 0 : a.kind === 'group' ? -1 : 1),
   )
 })
+
+const batchTotal = computed(() =>
+  view.value === 'trash' ? displayedWorks.value.length : deskItems.value.length,
+)
+
+const { shownCount, hasMore, loadMore } = useScrollBatch({
+  total: () => batchTotal.value,
+  resetKey: () =>
+    `${view.value}|${activeGroupId.value}|${sortMode.value}|${showHidden.value}|${selectMode.value}`,
+  sentinel: batchSentinel,
+  root: scrollBody,
+})
+
+const visibleDeskItems = computed(() => deskItems.value.slice(0, shownCount.value))
+const visibleTrashWorks = computed(() => displayedWorks.value.slice(0, shownCount.value))
 
 onMounted(() => {
   void load()
@@ -787,7 +805,7 @@ function messageOf(cause: unknown): string {
 </script>
 
 <template>
-  <section class="flex h-full flex-col bg-canvas">
+  <section class="flex h-full flex-col">
     <header class="flex flex-wrap items-center gap-x-6 gap-y-3 px-8 pb-4 pt-6">
       <div class="flex items-baseline gap-6">
         <WriterDeskTabs active="desk" />
@@ -896,7 +914,7 @@ function messageOf(cause: unknown): string {
       </div>
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
+    <div ref="scrollBody" class="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
       <div v-if="notice" class="mb-4 flex items-start justify-between gap-3 rounded border border-line bg-surface px-3 py-2 text-xs text-ink/60">
         <span class="break-all">{{ notice }}</span>
         <button
@@ -1002,7 +1020,7 @@ function messageOf(cause: unknown): string {
 
           <template v-if="view === 'trash'">
             <WriterWorkCard
-              v-for="work in displayedWorks"
+              v-for="work in visibleTrashWorks"
               :key="work.id"
               :work="work"
               deleted
@@ -1012,7 +1030,7 @@ function messageOf(cause: unknown): string {
           </template>
 
           <template v-else>
-            <template v-for="item in deskItems" :key="`${item.kind}:${item.id}`">
+            <template v-for="item in visibleDeskItems" :key="`${item.kind}:${item.id}`">
               <WriterWorkGroupCard
                 v-if="item.kind === 'group' && item.group"
                 :group="item.group"
@@ -1039,6 +1057,16 @@ function messageOf(cause: unknown): string {
               />
             </template>
           </template>
+        </div>
+
+        <div v-if="hasMore" ref="batchSentinel" class="mt-6 flex justify-center">
+          <button
+            type="button"
+            class="rounded-full border border-line bg-surface px-4 py-1.5 text-xs text-ink/45 transition hover:border-accent/40 hover:text-accent"
+            @click="loadMore"
+          >
+            加载更多（{{ shownCount }} / {{ batchTotal }}）
+          </button>
         </div>
       </template>
     </div>

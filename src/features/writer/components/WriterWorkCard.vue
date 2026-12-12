@@ -70,7 +70,7 @@ function formatCount(value: number): string {
 </script>
 
 <template>
-  <article class="relative" @contextmenu.prevent="openMenuAt">
+  <article class="relative [contain-intrinsic-size:auto_340px] [content-visibility:auto]" @contextmenu.prevent="openMenuAt">
     <div
       class="group relative aspect-[3/4] transition"
       :class="selected && selectMode ? 'outline outline-2 outline-offset-4 outline-accent' : ''"

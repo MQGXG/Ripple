@@ -28,7 +28,7 @@ const shortTitle = computed(() => {
 </script>
 
 <template>
-  <article class="select-none">
+  <article class="select-none [contain-intrinsic-size:auto_340px] [content-visibility:auto]">
     <div class="book" :data-tone="clothIndex">
       <div class="book__body">
         <div class="book__spine">
@@ -36,7 +36,15 @@ const shortTitle = computed(() => {
         </div>
 
         <div class="book__face" :class="{ 'book__face--printed': !coverUrl }">
-          <img v-if="coverUrl" :src="coverUrl" alt="" class="book__face-image" draggable="false" />
+          <img
+            v-if="coverUrl"
+            :src="coverUrl"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            class="book__face-image"
+            draggable="false"
+          />
           <template v-else>
             <span class="book__ticket">
               <span class="book__title" :class="{ 'book__title--latin': !vertical }">

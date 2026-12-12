@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCurrentWebview } from '@/platform/window'
 import type { UnlistenFn } from '@/platform/events'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import { toIpcError } from '@/services/ipc/invoke'
 import { deleteBook as deleteBookById, listBooks } from '@/features/library/services/books'
 import { useBookImport } from '@/features/library/composables/useBookImport'
@@ -173,6 +174,16 @@ const ungroupedBooksCount = computed(
   () => books.value.filter((book) => !book.groupId).length,
 )
 
+const batchSentinel = ref<HTMLElement | null>(null)
+
+const { shownCount, hasMore, loadMore } = useScrollBatch({
+  total: () => filteredBooks.value.length,
+  resetKey: () => `${activeGroup.value}|${search.value}|${sort.value}|${view.value}`,
+  sentinel: batchSentinel,
+})
+
+const visibleBooks = computed(() => filteredBooks.value.slice(0, shownCount.value))
+
 function selectGroup(id: string) {
   activeGroup.value = id
   persist(ACTIVE_GROUP_KEY, id)
@@ -289,7 +300,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="flex min-h-full flex-1 flex-col bg-canvas/85 px-6 py-6 lg:px-10 lg:py-8 backdrop-blur-sm">
+  <section class="flex min-h-full flex-1 flex-col px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
       title="书库"
       description="所有导入的书籍都在这里。分组、切换视图，或直接把文件拖进来。"
@@ -438,7 +449,7 @@ onUnmounted(() => {
 
     <div v-else-if="view === 'grid'" class="grid gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       <LibraryBookCard
-        v-for="book in filteredBooks"
+        v-for="book in visibleBooks"
         :key="book.id"
         :book="book"
         :group-name="groupNameForBook(book)"
@@ -460,7 +471,7 @@ onUnmounted(() => {
 
     <div v-else class="space-y-2">
       <LibraryBookRow
-        v-for="book in filteredBooks"
+        v-for="book in visibleBooks"
         :key="book.id"
         :book="book"
         :group-name="groupNameForBook(book)"
@@ -477,6 +488,16 @@ onUnmounted(() => {
       >
         <span class="text-lg leading-none">+</span>
         {{ importing ? '导入中…' : '导入书籍' }}
+      </button>
+    </div>
+
+    <div v-if="!loading && hasMore" ref="batchSentinel" class="mt-6 flex justify-center">
+      <button
+        type="button"
+        class="rounded-full border border-line bg-surface px-4 py-1.5 text-xs text-ink/45 transition hover:border-accent/40 hover:text-accent"
+        @click="loadMore"
+      >
+        加载更多（{{ shownCount }} / {{ filteredBooks.length }}）
       </button>
     </div>
 

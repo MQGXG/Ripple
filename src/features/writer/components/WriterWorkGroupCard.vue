@@ -41,7 +41,7 @@ function onMenuSelect(id: string) {
 </script>
 
 <template>
-  <article class="relative" @contextmenu.prevent="openMenuAt">
+  <article class="relative [contain-intrinsic-size:auto_320px] [content-visibility:auto]" @contextmenu.prevent="openMenuAt">
     <div
       class="group relative aspect-[3/4] overflow-hidden rounded-md border border-line bg-surface"
     >

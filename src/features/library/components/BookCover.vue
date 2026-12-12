@@ -36,7 +36,14 @@ const coverSrc = computed(() => (props.coverPath ? libraryAssetUrl(props.coverPa
         </div>
 
         <div class="book__face" :class="{ 'book__face--printed': !coverSrc }">
-          <img v-if="coverSrc" :src="coverSrc" :alt="title" class="book__face-image" />
+          <img
+            v-if="coverSrc"
+            :src="coverSrc"
+            :alt="title"
+            loading="lazy"
+            decoding="async"
+            class="book__face-image"
+          />
           <span v-else class="book__ticket">
             <span class="book__title" :class="{ 'book__title--latin': !vertical }">
               {{ vertical ? shortTitle : initial }}

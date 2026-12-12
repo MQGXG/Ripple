@@ -29,7 +29,7 @@ function formatDate(value: string | null): string {
 
 <template>
   <article
-    class="group flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm transition hover:border-accent/35 hover:bg-surface-muted/30"
+    class="group flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm transition hover:border-accent/35 hover:bg-surface-muted/30 [contain-intrinsic-size:auto_88px] [content-visibility:auto]"
   >
     <button type="button" class="h-16 w-12 shrink-0" @click="emit('open')">
       <BookCover

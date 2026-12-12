@@ -16,7 +16,7 @@ const emit = defineEmits<{
 
 <template>
   <article
-    class="group relative flex min-w-0 flex-col rounded-xl border border-line bg-surface p-3 shadow-sm transition hover:border-accent/35 hover:shadow-lg"
+    class="group relative flex min-w-0 flex-col rounded-xl border border-line bg-surface p-3 shadow-sm transition hover:border-accent/35 hover:shadow-lg [contain-intrinsic-size:auto_300px] [content-visibility:auto]"
   >
     <button type="button" class="min-w-0 text-left" @click="emit('open')">
       <BookCover

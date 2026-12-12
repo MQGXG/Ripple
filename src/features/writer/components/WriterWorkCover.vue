@@ -41,7 +41,14 @@ const displayTitle = computed(() => {
       </div>
 
       <div class="book__face" :class="{ 'book__face--printed': !coverUrl }">
-        <img v-if="coverUrl" :src="coverUrl" :alt="title" class="book__face-image" />
+        <img
+          v-if="coverUrl"
+          :src="coverUrl"
+          :alt="title"
+          loading="lazy"
+          decoding="async"
+          class="book__face-image"
+        />
         <template v-else>
           <span class="book__ticket">
             <span class="book__title" :class="{ 'book__title--latin': !vertical }">
