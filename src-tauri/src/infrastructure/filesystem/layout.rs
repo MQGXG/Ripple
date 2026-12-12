@@ -30,6 +30,7 @@ impl StorageLayout {
     }
 
     /// 使用自定义资料库根目录创建布局；数据库、缓存、备份与日志仍位于应用数据目录。
+    #[allow(dead_code)]
     pub fn create_with_library_root(
         app_data_dir: &Path,
         library_root: Option<PathBuf>,
@@ -63,13 +64,6 @@ impl StorageLayout {
             ));
         }
 
-        if system_root.starts_with(&library_dir) {
-            return Err(AppError::business(
-                "STORAGE_SYSTEM_ROOT_INVALID",
-                "系统数据目录不能位于资料库目录内部",
-            ));
-        }
-
         if custom_system_root && !system_root.is_dir() {
             return Err(AppError::business(
                 "STORAGE_SYSTEM_ROOT_MISSING",
@@ -99,6 +93,13 @@ impl StorageLayout {
                     "资料库目录不能与数据库、缓存、备份或日志目录互相包含",
                 ));
             }
+        }
+
+        if system_root.starts_with(&library_dir) {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_INVALID",
+                "系统数据目录不能位于资料库目录内部",
+            ));
         }
 
         let books_dir = library_dir.join("books");
