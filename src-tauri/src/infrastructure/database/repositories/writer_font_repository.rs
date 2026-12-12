@@ -68,13 +68,6 @@ impl<'a> WriterFontRepository<'a> {
         Ok(row.map(WriterFont::from))
     }
 
-    pub async fn count(&self) -> Result<i64, AppError> {
-        let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM writer_fonts")
-            .fetch_one(self.pool)
-            .await?;
-        Ok(count)
-    }
-
     pub async fn create_in(conn: &mut SqliteConnection, font: &WriterFont) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO writer_fonts
@@ -164,7 +157,6 @@ mod tests {
         tx.commit().await.expect("commit");
 
         assert_eq!(repo.list().await.expect("list").len(), 2);
-        assert_eq!(repo.count().await.expect("count"), 2);
         assert!(repo.get_by_hash("hash-1").await.expect("by hash").is_some());
 
         let mut tx = pool.begin().await.expect("tx");

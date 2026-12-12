@@ -9,12 +9,12 @@ use uuid::Uuid;
 use crate::domain::writer_font::WriterFont;
 use crate::error::AppError;
 use crate::infrastructure::database::repositories::writer_font_repository::WriterFontRepository;
+use crate::infrastructure::filesystem::disk;
 use crate::infrastructure::filesystem::layout::StorageLayout;
 use crate::infrastructure::filesystem::storage::FileStorageService;
 
-pub const MAX_FONT_BYTES: u64 = 50 * 1024 * 1024;
-pub const MAX_IMPORTED_FONTS: i64 = 5;
 const MAX_NAME_CHARS: usize = 40;
+const DISK_SPACE_MARGIN_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug)]
 pub struct ValidatedFont {
@@ -29,7 +29,6 @@ pub enum FontSourceError {
     Missing,
     Unreadable,
     Empty,
-    TooLarge,
     Unsupported,
 }
 
@@ -40,7 +39,6 @@ impl FontSourceError {
             Self::Missing => "字体文件不存在",
             Self::Unreadable => "无法读取字体文件",
             Self::Empty => "字体文件为空",
-            Self::TooLarge => "字体文件不能超过 50 MB",
             Self::Unsupported => "只支持 TTF、OTF 字体",
         }
     }
@@ -64,10 +62,6 @@ pub fn validate_font_source(path: &str) -> Result<ValidatedFont, FontSourceError
 
     if metadata.len() == 0 {
         return Err(FontSourceError::Empty);
-    }
-
-    if metadata.len() > MAX_FONT_BYTES {
-        return Err(FontSourceError::TooLarge);
     }
 
     let mut header = [0u8; 4];
@@ -146,18 +140,16 @@ impl<'a> WriterFontService<'a> {
             return ok_or_not_found(repository.get(&existing.id).await?);
         }
 
-        if repository.count().await? >= MAX_IMPORTED_FONTS {
-            return Err(AppError::business(
-                "WRITER_FONT_LIMIT",
-                format!("最多只能导入 {MAX_IMPORTED_FONTS} 个字体"),
-            ));
-        }
+        ensure_disk_space(self.layout, &validated.path)?;
 
         let relative = format!("fonts/{}.{}", hash, validated.extension);
         let storage = FileStorageService::new(self.layout.clone());
         let outcome = storage
             .import_into_library(&validated.path, &relative)
-            .map_err(|_| invalid("复制字体文件失败"))?;
+            .map_err(|error| match &error {
+                AppError::Io(io) if disk::is_disk_full(io) => invalid("磁盘空间不足，无法导入字体"),
+                _ => invalid("复制字体文件失败"),
+            })?;
 
         let font = WriterFont {
             id: Uuid::new_v4().to_string(),
@@ -207,6 +199,25 @@ impl<'a> WriterFontService<'a> {
 
         Ok(())
     }
+}
+
+/// 导入字体不设固定大小上限，复制前按资料库所在磁盘的可用空间做预检查。
+/// 拿不到可用空间时跳过（例如非 Windows 平台），由复制阶段的 IO 错误兜底。
+fn ensure_disk_space(layout: &StorageLayout, source: &Path) -> Result<(), AppError> {
+    let size = std::fs::metadata(source)
+        .map(|metadata| metadata.len())
+        .map_err(|_| invalid("读取字体文件失败"))?;
+
+    if let Some(available) = disk::available_bytes(&layout.library_dir) {
+        if size.saturating_add(DISK_SPACE_MARGIN_BYTES) > available {
+            return Err(AppError::business(
+                "WRITER_FONT_INVALID",
+                "磁盘空间不足，无法导入字体",
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 fn normalize_name(raw: &str) -> Result<String, AppError> {
@@ -332,11 +343,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_import_beyond_limit() {
+    async fn has_no_import_count_limit() {
         let (pool, layout) = test_context().await;
         let service = WriterFontService::new(&pool, &layout);
 
-        for index in 0..MAX_IMPORTED_FONTS {
+        for index in 0..8 {
             let source = write_font(
                 &layout.root,
                 &format!("font-{index}.ttf"),
@@ -348,11 +359,6 @@ mod tests {
                 .expect("import");
         }
 
-        let extra = write_font(&layout.root, "extra.ttf", &[0x00, 0x01, 0x00, 0x00, 99]);
-        let error = service
-            .import(&extra.to_string_lossy(), None)
-            .await
-            .expect_err("limit");
-        assert_eq!(error.code(), "WRITER_FONT_LIMIT");
+        assert_eq!(service.list().await.expect("list").len(), 8);
     }
 }

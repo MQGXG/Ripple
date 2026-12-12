@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import WriterColorPicker from '@/features/writer/components/WriterColorPicker.vue'
 import {
@@ -105,6 +105,14 @@ const CARET_TONES: Array<{ value: WriterCaretTone; label: string }> = [
 
 const importedFontCount = computed(() => props.fonts.length)
 
+const fontQuery = ref('')
+
+const filteredFonts = computed(() => {
+  const keyword = fontQuery.value.trim().toLowerCase()
+  if (!keyword) return props.fonts
+  return props.fonts.filter((font) => font.name.toLowerCase().includes(keyword))
+})
+
 function updatePartial(partial: Partial<WriterTypography>) {
   emit('update:typography', { ...props.typography, ...partial })
 }
@@ -206,52 +214,73 @@ function resetAll() {
             <span v-if="typography.fontFamily === font.value" class="text-xs text-accent">✓</span>
           </button>
 
-          <button
-            v-for="font in fonts"
-            :key="font.id"
-            type="button"
-            class="mb-1.5 flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition"
-            :class="
-              typography.fontFamily === `imported:${font.id}`
-                ? 'border-accent/60 bg-surface-muted'
-                : 'border-line hover:bg-surface-muted'
-            "
-            @click="selectFont(`imported:${font.id}`)"
+          <div v-if="fonts.length > 0" class="mb-2">
+            <input
+              v-model="fontQuery"
+              type="search"
+              class="h-8 w-full rounded border border-line bg-surface px-2 text-xs text-ink outline-none placeholder:text-ink/30"
+              placeholder="搜索导入字体"
+              aria-label="搜索导入字体"
+            />
+          </div>
+
+          <div v-if="filteredFonts.length > 0" class="max-h-64 overflow-y-auto pr-1">
+            <button
+              v-for="font in filteredFonts"
+              :key="font.id"
+              type="button"
+              class="mb-1.5 flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition"
+              :class="
+                typography.fontFamily === `imported:${font.id}`
+                  ? 'border-accent/60 bg-surface-muted'
+                  : 'border-line hover:bg-surface-muted'
+              "
+              @click="selectFont(`imported:${font.id}`)"
+            >
+              <span class="min-w-0 truncate" :style="{ fontFamily: fontPreview(font) }">
+                {{ font.name }}
+              </span>
+              <span class="flex shrink-0 items-center gap-1">
+                <span
+                  v-if="typography.fontFamily === `imported:${font.id}`"
+                  class="text-xs text-accent"
+                >
+                  ✓
+                </span>
+                <span
+                  class="rounded px-1 text-xs text-ink/35 transition hover:bg-danger-soft hover:text-danger"
+                  title="删除字体"
+                  role="button"
+                  @click.stop="removeFont(font)"
+                >
+                  ×
+                </span>
+              </span>
+            </button>
+          </div>
+
+          <p
+            v-else-if="fonts.length > 0"
+            class="mb-2 rounded border border-dashed border-line px-3 py-2 text-xs text-ink/40"
           >
-            <span class="min-w-0 truncate" :style="{ fontFamily: fontPreview(font) }">
-              {{ font.name }}
-            </span>
-            <span class="flex shrink-0 items-center gap-1">
-              <span
-                v-if="typography.fontFamily === `imported:${font.id}`"
-                class="text-xs text-accent"
-              >
-                ✓
-              </span>
-              <span
-                class="rounded px-1 text-xs text-ink/35 transition hover:bg-danger-soft hover:text-danger"
-                title="删除字体"
-                role="button"
-                @click.stop="removeFont(font)"
-              >
-                ×
-              </span>
-            </span>
-          </button>
+            没有匹配的字体
+          </p>
 
           <button
             type="button"
             class="mt-1 flex w-full items-center justify-between rounded-md border border-dashed border-line px-3 py-2 text-left text-ink/55 transition hover:border-accent/50 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="fontsLoading || importedFontCount >= 5"
+            :disabled="fontsLoading"
             @click="pickFontFile"
           >
             <span>导入字体</span>
-            <span class="text-xs text-ink/40">{{ importedFontCount }}/5</span>
+            <span v-if="importedFontCount > 0" class="text-xs text-ink/40">
+              已导入 {{ importedFontCount }} 个
+            </span>
           </button>
 
           <p v-if="fontsError" class="mt-2 text-xs text-danger">{{ fontsError }}</p>
           <p class="mt-2 text-[11px] leading-relaxed text-ink/35">
-            支持 TTF / OTF，最多 5 个，单个不超过 50 MB。字体只保存在本机，不会写入文档或备份。
+            支持 TTF / OTF，不限数量和大小（按磁盘可用空间校验）。字体只保存在本机，不会写入文档或备份。
           </p>
         </section>
 

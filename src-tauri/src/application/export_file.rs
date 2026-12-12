@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::AppError;
+use crate::infrastructure::filesystem::disk;
 
 const MAX_PATH_CHARS: usize = 4_096;
 
@@ -135,20 +136,9 @@ fn write_error_with_code(error: std::io::Error, code: &'static str) -> AppError 
             "没有写入权限，或目标文件正被其他程序占用".to_string()
         }
         std::io::ErrorKind::NotFound => "导出目录不存在".to_string(),
-        _ if is_disk_full(&error) => "磁盘空间不足，无法写入文件".to_string(),
+        _ if disk::is_disk_full(&error) => "磁盘空间不足，无法写入文件".to_string(),
         _ => format!("写入文件失败：{error}"),
     };
 
     export_error_with_code(code, message)
-}
-
-fn is_disk_full(error: &std::io::Error) -> bool {
-    #[cfg(windows)]
-    {
-        matches!(error.raw_os_error(), Some(39) | Some(112))
-    }
-    #[cfg(not(windows))]
-    {
-        error.raw_os_error() == Some(28)
-    }
 }

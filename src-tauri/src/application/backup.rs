@@ -154,10 +154,11 @@ impl<'a> BackupService<'a> {
         add_manifest_file(&mut files, &snapshot, DATABASE_ENTRY)?;
 
         let mut library_files = Vec::new();
-        collect_files(
+        collect_files_skipping(
             &self.storage.library_dir,
             &self.storage.library_dir,
             &mut library_files,
+            &["fonts"],
         )?;
 
         for (relative, source) in &library_files {
@@ -365,6 +366,15 @@ pub fn apply_pending_restore(storage: &StorageLayout) -> Result<Option<RestoreAp
         fs::copy(&snapshot, storage.database_dir.join("app.sqlite"))?;
         copy_directory(&staging.join(LIBRARY_ENTRY), &storage.library_dir)?;
 
+        // 字体不进入备份（见 collect_files_skipping 的调用处），但恢复时不能把本机
+        // 已导入的字体一并丢掉：把恢复前移到安全目录的字体复制回资料库。
+        if moved_library {
+            copy_directory(
+                &library_backup.join("fonts"),
+                &storage.library_dir.join("fonts"),
+            )?;
+        }
+
         fs::remove_file(&pending_path)?;
         let _ = fs::remove_dir_all(&staging);
 
@@ -466,6 +476,19 @@ fn collect_files(
     directory: &Path,
     output: &mut Vec<(String, PathBuf)>,
 ) -> Result<(), AppError> {
+    collect_files_skipping(root, directory, output, &[])
+}
+
+/// 收集资料库文件，但跳过指定的一级目录。
+///
+/// 备份时用 `fonts` 跳过用户导入的本地字体：字体是可重新导入的本机资源，
+/// 不进入备份，避免无限导入后备份体积持续膨胀。
+fn collect_files_skipping(
+    root: &Path,
+    directory: &Path,
+    output: &mut Vec<(String, PathBuf)>,
+    skip_top: &[&str],
+) -> Result<(), AppError> {
     if !directory.is_dir() {
         return Ok(());
     }
@@ -483,7 +506,15 @@ fn collect_files(
         let path = entry.path();
 
         if file_type.is_dir() {
-            collect_files(root, &path, output)?;
+            if directory == root
+                && skip_top
+                    .iter()
+                    .any(|name| entry.file_name().to_string_lossy() == *name)
+            {
+                continue;
+            }
+
+            collect_files_skipping(root, &path, output, skip_top)?;
         } else if file_type.is_file() {
             let relative = path
                 .strip_prefix(root)

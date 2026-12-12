@@ -464,11 +464,11 @@
 
 约定：
 
-- 只接受文件头为 TrueType / OpenType 的 `ttf` / `otf`，单文件 ≤ 50 MB，最多 5 个。
+- 只接受文件头为 TrueType / OpenType 的 `ttf` / `otf`；不限数量与单文件大小，复制前按资料库所在磁盘的可用空间校验。
 - 字体文件复制到资料库 `library/fonts/<sha256>.<ext>`；重复文件按 SHA-256 去重，只更新显示名称。
 - `WriterFont` 返回 `id`、`name`、`relativePath`、`format`、`sizeBytes`、`createdAt`；前端用 `relativePath` 通过 `asset://` 协议加载 `FontFace`。
-- 字体只保存在本机，不进入文档 JSON、版本、备份业务数据或跨设备同步。
-- 错误码：`WRITER_FONT_INVALID`、`WRITER_FONT_LIMIT`、`WRITER_FONT_NOT_FOUND`。
+- 字体文件只保存在本机，不进入文档 JSON、版本或备份；备份会跳过 `library/fonts/`，恢复时保留本机已有字体。字体元数据随数据库快照保存。
+- 错误码：`WRITER_FONT_INVALID`、`WRITER_FONT_NOT_FOUND`。
 
 #### 文件夹
 

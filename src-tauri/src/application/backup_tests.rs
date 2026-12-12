@@ -66,6 +66,40 @@ async fn applies_pending_restore_and_keeps_safety_copy() {
 }
 
 #[tokio::test]
+async fn backup_skips_fonts_and_restore_keeps_them() {
+    let (storage, pool) = test_layout().await;
+    let font = storage.library_dir.join("fonts").join("sample.ttf");
+    std::fs::create_dir_all(font.parent().expect("parent")).expect("dir");
+    std::fs::write(&font, b"font-bytes").expect("write font");
+
+    let sample = storage.library_dir.join("attachments").join("sample.txt");
+    std::fs::create_dir_all(sample.parent().expect("parent")).expect("dir");
+    std::fs::write(&sample, "原始正文").expect("write");
+
+    let target = storage.root.join("backup.zip");
+    let service = BackupService::new(&pool, &storage);
+    service.create_backup(&target).await.expect("backup");
+
+    let file = File::open(&target).expect("open backup");
+    let mut archive = ZipArchive::new(file).expect("zip");
+    let names = (0..archive.len())
+        .map(|index| archive.by_index(index).expect("entry").name().to_string())
+        .collect::<Vec<_>>();
+    assert!(names.iter().any(|name| name.starts_with("database/")));
+    assert!(!names.iter().any(|name| name.contains("fonts/")));
+
+    service.prepare_restore(&target).expect("prepare");
+    pool.close().await;
+
+    apply_pending_restore(&storage)
+        .expect("apply")
+        .expect("applied");
+    assert!(font.is_file(), "restore should keep local fonts");
+
+    let _ = std::fs::remove_dir_all(&storage.root);
+}
+
+#[tokio::test]
 async fn auto_backups_rotate_to_retention() {
     let (storage, pool) = test_layout().await;
     let directory = storage.root.join("auto");
