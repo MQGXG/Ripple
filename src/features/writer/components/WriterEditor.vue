@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import type { EditorAdapter, TipTapDoc } from '@/features/writer/services/editor/editorAdapter'
+import type { EditorAdapter, EditorTypingEvent, TipTapDoc } from '@/features/writer/services/editor/editorAdapter'
 import { createTipTapEditorAdapter } from '@/features/writer/services/editor/tiptapAdapter'
 import type { WriterRuleStyle } from '@/features/writer/composables/useWriterTypography'
 
@@ -16,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   ready: [editor: EditorAdapter]
   update: []
+  typing: [event: EditorTypingEvent]
   selectionChange: []
   blur: []
   contextmenu: [event: MouseEvent]
@@ -54,6 +55,9 @@ onMounted(() => {
     onSelectionChange: () => {
       emit('selectionChange')
       keepCursorCentered()
+    },
+    onTyping: (event) => {
+      emit('typing', event)
     },
   })
 

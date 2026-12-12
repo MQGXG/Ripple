@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { TipTapDoc } from '@/features/writer/services/editor/editorAdapter'
+import type { EditorTypingEvent, TipTapDoc } from '@/features/writer/services/editor/editorAdapter'
 import { createTipTapEditorAdapter } from '@/features/writer/services/editor/tiptapAdapter'
 
 const hosts: HTMLElement[] = []
@@ -32,6 +32,29 @@ describe('tiptap editor adapter', () => {
 
     expect(adapter.getText()).toContain('你好 world')
     expect(adapter.getJSON().type).toBe('doc')
+    adapter.destroy()
+  })
+
+  it('emits typing events for inserted text', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const events: EditorTypingEvent[] = []
+    const adapter = createTipTapEditorAdapter({
+      element: host,
+      content: { type: 'doc', content: [] },
+      onTyping: (event) => events.push(event),
+    })
+
+    adapter.insertText('今天写一点')
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      text: '今天写一点',
+      source: 'insert',
+    })
+    expect(typeof events[0].clientX).toBe('number')
+    expect(typeof events[0].clientY).toBe('number')
     adapter.destroy()
   })
 

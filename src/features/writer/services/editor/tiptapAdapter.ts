@@ -4,7 +4,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 import { createSensitiveMatcher } from '@/features/writer/services/sensitiveMatcher'
@@ -47,13 +47,73 @@ export function createTipTapEditorAdapter(options: EditorAdapterOptions): Editor
         class: 'writer-prose focus:outline-none',
       },
     },
-    onUpdate: () => {
-      if (!suppressUpdate) options.onUpdate?.()
+    onUpdate: ({ transaction }) => {
+      if (suppressUpdate) return
+
+      options.onUpdate?.()
+      emitTyping(transaction)
     },
     onSelectionUpdate: () => {
       options.onSelectionChange?.()
     },
   })
+
+  function emitTyping(transaction: Transaction): void {
+    if (!options.onTyping || !transaction.docChanged) return
+    // 中文输入法在拼音阶段也会产生 docChanged 事务；必须在这里反馈。
+    // compositionend 不一定再派发新事务，若跳过 composing，整段中文输入都不会触发。
+    const composing = editor.view.composing
+
+    const inserted: string[] = []
+
+    for (const step of transaction.steps) {
+      const slice = (
+        step as {
+          slice?: {
+            content: {
+              size: number
+              textBetween: (
+                from: number,
+                to: number,
+                blockSeparator?: string,
+                leafText?: string,
+              ) => string
+            }
+          }
+        }
+      ).slice
+
+      if (!slice) continue
+      const text = slice.content.textBetween(0, slice.content.size, '\n', '\n')
+      if (text) inserted.push(text)
+    }
+
+    const text = inserted.join('')
+    const grew = transaction.doc.content.size > transaction.before.content.size
+    if (!text && !grew && !composing) return
+
+    const uiEvent = transaction.getMeta('uiEvent')
+    const source: 'insert' | 'paste' | 'drop' =
+      uiEvent === 'paste' ? 'paste' : uiEvent === 'drop' ? 'drop' : 'insert'
+
+    let clientX = window.innerWidth / 2
+    let clientY = window.innerHeight / 2
+
+    try {
+      const coords = editor.view.coordsAtPos(editor.state.selection.from)
+      clientX = (coords.left + coords.right) / 2
+      clientY = coords.bottom
+    } catch {
+      // 光标坐标读取失败时仍保留音效，特效回退到窗口中心。
+    }
+
+    options.onTyping({
+      text: Array.from(text).slice(-6).join(''),
+      clientX,
+      clientY,
+      source,
+    })
+  }
 
   const findHighlightKey = new PluginKey<DecorationSet>('findHighlight')
   const findHighlightPlugin = new Plugin<DecorationSet>({

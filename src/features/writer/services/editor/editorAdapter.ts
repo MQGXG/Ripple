@@ -5,6 +5,16 @@ export type TipTapDoc = JSONContent
 export interface EditorAdapterCallbacks {
   onUpdate?: () => void
   onSelectionChange?: () => void
+  /** 文档内容因输入发生变化；粘贴 / 拖放会标记来源，便于上层只对逐字输入播放反馈。 */
+  onTyping?: (event: EditorTypingEvent) => void
+}
+
+export interface EditorTypingEvent {
+  /** 本次插入的文本；删除或仅插入节点时可能为空。 */
+  text: string
+  clientX: number
+  clientY: number
+  source: 'insert' | 'paste' | 'drop'
 }
 
 export interface EditorSelection {

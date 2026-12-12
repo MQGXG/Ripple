@@ -88,6 +88,12 @@ vi.mock('@/features/writer/services/writerFonts', () => ({
   deleteWriterFont: vi.fn(),
 }))
 
+vi.mock('@/features/writer/services/writerSounds', () => ({
+  listWriterSounds: vi.fn().mockResolvedValue([]),
+  importWriterSound: vi.fn(),
+  deleteWriterSound: vi.fn(),
+}))
+
 vi.mock('@/services/ipc/assets', () => ({
   libraryAssetUrl: (path: string) => path,
 }))
@@ -105,12 +111,22 @@ vi.mock('@/platform/window', () => ({
 }))
 
 vi.mock('@/services/settings', () => ({
-  getSetting: () => null,
+  getSetting: (key: string) =>
+    key === 'ui.writer.feedback'
+      ? JSON.stringify({
+          soundEnabled: false,
+          soundPreset: 'piano',
+          volume: 0.6,
+          playbackRate: 1,
+          effectPreset: 'confetti',
+        })
+      : null,
   setSetting: vi.fn(),
   SettingsKeys: {
     writerTypography: 'ui.writer.typography',
     writerSidebarFolds: 'ui.writer.sidebarFolds',
     writerView: 'ui.writer.view',
+    writerFeedback: 'ui.writer.feedback',
     writerSensitiveWords: 'ui.writer.sensitiveWords',
   },
 }))
@@ -286,6 +302,21 @@ describe('WriterPage P0 行为', () => {
       title: string
     }>
     expect(documents.find((item) => item.id === 'doc-1')?.title).toBe('即时标题')
+  })
+
+  it('输入正文时按设置生成码字特效', async () => {
+    wrapper = await mountPage()
+    await openChapter(wrapper)
+
+    wrapper.findComponent(WriterEditorStub).vm.$emit('typing', {
+      text: '测',
+      clientX: 120,
+      clientY: 200,
+      source: 'insert',
+    })
+    await flushPromises()
+
+    expect(wrapper.findAll('.writer-typing-anchor').length).toBeGreaterThan(0)
   })
 
   it('右键章节历史直接加载目标章节版本', async () => {

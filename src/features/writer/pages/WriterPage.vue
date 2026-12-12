@@ -29,9 +29,11 @@ import WriterSidebar from '@/features/writer/components/WriterSidebar.vue'
 import WriterStatusBar from '@/features/writer/components/WriterStatusBar.vue'
 import WriterToolbar from '@/features/writer/components/WriterToolbar.vue'
 import WriterTrashDialog from '@/features/writer/components/WriterTrashDialog.vue'
+import WriterTypingEffects from '@/features/writer/components/WriterTypingEffects.vue'
 import { useWriterAutoSave } from '@/features/writer/composables/useWriterAutoSave'
 import { useWriterCharacterHighlights } from '@/features/writer/composables/useWriterCharacterHighlights'
 import { useWriterDailyGoalPanel } from '@/features/writer/composables/useWriterDailyGoalPanel'
+import { useWriterFeedbackController } from '@/features/writer/composables/useWriterFeedbackController'
 import { useWriterFonts } from '@/features/writer/composables/useWriterFonts'
 import { useWriterForeshadowMenu } from '@/features/writer/composables/useWriterForeshadowMenu'
 import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriterSensitiveCheck'
@@ -166,6 +168,9 @@ const settingsTab = ref<WriterSettingsTab>('font')
 const typography = useWriterTypography()
 const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
+const feedback = useWriterFeedbackController()
+const feedbackPanelProps = feedback.panelProps
+const feedbackPanelEvents = feedback.panelEvents
 const writerSessionStats = useWriterSessionStats()
 const dailyGoalPanel = useWriterDailyGoalPanel(writerSessionStats)
 const sensitive = useWriterSensitiveCheck(editor)
@@ -656,6 +661,11 @@ async function deleteFont(id: string) {
   } catch (cause) {
     actionError.value = cause instanceof Error ? cause.message : String(cause)
   }
+}
+
+function resetWriterSettings() {
+  typography.reset()
+  feedback.reset()
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -1176,7 +1186,7 @@ function sanitizeFilename(value: string): string {
     <!-- 没有打开章节时保留同高的简化顶栏，书名显示在窗口标题栏。 -->
     <div
       v-else-if="!focusMode"
-      class="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-canvas px-3 text-xs"
+      class="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-canvas/60 px-3 text-xs"
     >
       <WriterNavButton icon="back" label="码字台" title="返回码字台" @click="goToDesk" />
       <span class="mx-1 h-5 w-px bg-line" />
@@ -1244,7 +1254,7 @@ function sanitizeFilename(value: string): string {
         </template>
       </WriterSidebar>
 
-      <main class="flex min-w-0 flex-1 flex-col bg-canvas">
+      <main class="flex min-w-0 flex-1 flex-col bg-canvas/55">
         <div v-if="workspace.error.value" class="px-6 pt-4">
           <ErrorBanner :message="workspace.error.value" />
         </div>
@@ -1268,6 +1278,7 @@ function sanitizeFilename(value: string): string {
               :rule-style="typography.typography.value.ruleStyle"
               @ready="onEditorReady"
               @update="onEditorUpdate"
+              @typing="feedback.onTyping"
               @selection-change="toolbarTick += 1"
               @blur="onEditorBlur"
               @contextmenu="foreshadowMenu.openAt"
@@ -1295,6 +1306,8 @@ function sanitizeFilename(value: string): string {
               :fonts-error="writerFonts.error.value"
               :typewriter-mode="typewriterMode"
               :focus-mode="focusMode"
+              v-bind="feedbackPanelProps"
+              v-on="feedbackPanelEvents"
               @update:tab="settingsTab = $event"
               @update:view="viewSettings.update"
               @update:typography="typography.update"
@@ -1302,7 +1315,7 @@ function sanitizeFilename(value: string): string {
               @delete-font="deleteFont"
               @toggle-typewriter="toggleTypewriterMode"
               @toggle-focus="toggleFocusMode"
-              @reset="typography.reset"
+              @reset="resetWriterSettings"
               @close="settingsOpen = false"
             />
 
@@ -1391,6 +1404,8 @@ function sanitizeFilename(value: string): string {
             :fonts-error="writerFonts.error.value"
             :typewriter-mode="typewriterMode"
             :focus-mode="focusMode"
+            v-bind="feedbackPanelProps"
+            v-on="feedbackPanelEvents"
             @update:tab="settingsTab = $event"
             @update:view="viewSettings.update"
             @update:typography="typography.update"
@@ -1398,7 +1413,7 @@ function sanitizeFilename(value: string): string {
             @delete-font="deleteFont"
             @toggle-typewriter="toggleTypewriterMode"
             @toggle-focus="toggleFocusMode"
-            @reset="typography.reset"
+            @reset="resetWriterSettings"
             @close="settingsOpen = false"
           />
         </div>
@@ -1475,5 +1490,7 @@ function sanitizeFilename(value: string): string {
       :status="appendImportStatus"
       @cancel="cancelAppendImport"
     />
+
+    <WriterTypingEffects :ref="feedback.setEffects" />
   </section>
 </template>
