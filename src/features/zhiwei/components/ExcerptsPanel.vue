@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import {
   addTagsMany,
   deleteExcerptsMany,
@@ -33,6 +34,18 @@ const batchTagDraft = ref('')
 const batchBusy = ref(false)
 const exportBusy = ref(false)
 const exportMenuOpen = ref(false)
+
+const sentinelRef = ref<HTMLElement | null>(null)
+
+const { visibleCount, hasMore } = useScrollBatch({
+  total: () => excerpts.value.length,
+  resetKey: () => `${filters.bookId}|${filters.tagId}|${filters.query}`,
+  sentinel: sentinelRef,
+  batchSize: typeof IntersectionObserver === 'undefined' ? 200 : 12,
+  rootMargin: '120px',
+})
+
+const visibleExcerpts = computed(() => excerpts.value.slice(0, visibleCount.value))
 
 const hasFilters = computed(() => Boolean(filters.bookId || filters.tagId || filters.query.trim()))
 const selectedExcerpts = computed(() =>
@@ -365,7 +378,9 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-sm text-ink/50">把读到的细节留下来，随时回到原文。</p>
       <div class="flex shrink-0 items-center gap-2">
-        <span class="text-xs text-ink/35">共 {{ excerpts.length }} 条</span>
+        <span class="text-xs text-ink/55">
+          {{ excerpts.length }} 条<span v-if="excerpts.length >= 200"> · 仅显示最近 200 条</span>
+        </span>
         <button
           v-if="excerpts.length > 0"
           type="button"
@@ -535,7 +550,7 @@ onBeforeUnmount(() => {
 
     <ul v-else class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
       <li
-        v-for="excerpt in excerpts"
+        v-for="excerpt in visibleExcerpts"
         :key="excerpt.id"
         class="rounded-lg border bg-surface/60 p-4 shadow-sm"
         :class="selectedIds.has(excerpt.id) ? 'border-accent/40' : 'border-line'"
@@ -626,5 +641,14 @@ onBeforeUnmount(() => {
         </div>
       </li>
     </ul>
+
+    <div
+      v-if="hasMore"
+      ref="sentinelRef"
+      class="py-3 text-center text-xs text-ink/55"
+      aria-live="polite"
+    >
+      向下滚动，继续显示其余 {{ excerpts.length - visibleCount }} 条
+    </div>
   </div>
 </template>

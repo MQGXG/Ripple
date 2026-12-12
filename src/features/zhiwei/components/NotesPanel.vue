@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import {
   createNote,
   deleteNote,
@@ -50,6 +51,18 @@ const hasFilters = computed(() => Boolean(filters.tagId || filters.query.trim())
 const editing = computed(() => Boolean(draft.id))
 const characterCount = computed(() => [...draft.content].length)
 const citedIds = computed(() => new Set(draftCitations.value.map((item) => item.id)))
+
+const sentinelRef = ref<HTMLElement | null>(null)
+
+const { visibleCount, hasMore } = useScrollBatch({
+  total: () => notes.value.length,
+  resetKey: () => `${filters.tagId}|${filters.query}`,
+  sentinel: sentinelRef,
+  batchSize: typeof IntersectionObserver === 'undefined' ? 200 : 12,
+  rootMargin: '120px',
+})
+
+const visibleNotes = computed(() => notes.value.slice(0, visibleCount.value))
 
 let loadToken = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -340,7 +353,9 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-sm text-ink/50">把阅读时的想法写成独立笔记，可打标签、随时检索。</p>
       <div class="flex items-center gap-3">
-        <span class="text-xs text-ink/35">共 {{ notes.length }} 条</span>
+        <span class="text-xs text-ink/55">
+          {{ notes.length }} 条<span v-if="notes.length >= 200"> · 仅显示最近 200 条</span>
+        </span>
         <button
           type="button"
           class="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition hover:opacity-90"
@@ -562,7 +577,7 @@ onBeforeUnmount(() => {
 
     <ul v-else class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
       <li
-        v-for="note in notes"
+        v-for="note in visibleNotes"
         :key="note.id"
         class="rounded-lg border border-line bg-surface/60 p-4 shadow-sm"
       >
@@ -628,5 +643,14 @@ onBeforeUnmount(() => {
         </div>
       </li>
     </ul>
+
+    <div
+      v-if="hasMore"
+      ref="sentinelRef"
+      class="py-3 text-center text-xs text-ink/55"
+      aria-live="polite"
+    >
+      向下滚动，继续显示其余 {{ notes.length - visibleCount }} 条
+    </div>
   </div>
 </template>

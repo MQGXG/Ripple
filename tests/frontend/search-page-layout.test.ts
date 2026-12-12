@@ -9,6 +9,7 @@ const { searchAll, push } = vi.hoisted(() => ({
 vi.mock('@/features/search/services/search', () => ({ searchAll }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 
+import SearchResultIcon from '@/features/search/components/SearchResultIcon.vue'
 import SearchPage from '@/features/search/pages/SearchPage.vue'
 
 function documentResult(index: number) {
@@ -59,11 +60,12 @@ describe('SearchPage 结果分组', () => {
     expect(wrapper.text()).toContain('章节 5')
     expect(wrapper.text()).not.toContain('章节 6')
     expect(wrapper.text()).toContain('书籍一')
-    expect(wrapper.text()).toContain('展开其余 2 条')
+    expect(wrapper.text()).toContain('共 9 条结果')
+    expect(wrapper.text()).toContain('显示全部 8 条')
 
     const expand = wrapper
       .findAll('button')
-      .find((button) => button.text().includes('展开其余 2 条'))
+      .find((button) => button.text().includes('显示全部 8 条'))
     await expand!.trigger('click')
 
     expect(wrapper.text()).toContain('章节 6')
@@ -76,7 +78,33 @@ describe('SearchPage 结果分组', () => {
     await collapse!.trigger('click')
 
     expect(wrapper.text()).not.toContain('章节 6')
-    expect(wrapper.text()).toContain('展开其余 2 条')
+    expect(wrapper.text()).toContain('显示全部 8 条')
+  })
+
+  it('命中片段高亮，并显示命中数与分类图标', async () => {
+    searchAll.mockResolvedValue([
+      { ...documentResult(0), snippet: '夜色里路过旧桥，又路过了巷口', matchCount: 3 },
+    ])
+
+    const wrapper = mount(SearchPage)
+    await wrapper.get('input[type="search"]').setValue('路')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    expect(wrapper.findAll('mark').map((mark) => mark.text())).toEqual(['路', '路'])
+    expect(wrapper.text()).toContain('3 处')
+    expect(wrapper.findAllComponents(SearchResultIcon).length).toBeGreaterThan(0)
+  })
+
+  it('没有结果时用品牌文案', async () => {
+    searchAll.mockResolvedValue([])
+
+    const wrapper = mount(SearchPage)
+    await wrapper.get('input[type="search"]').setValue('未见')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('未见其澜。换个词试试。')
   })
 
   it('更换关键词后重置展开状态', async () => {
@@ -91,7 +119,7 @@ describe('SearchPage 结果分组', () => {
 
     const expand = wrapper
       .findAll('button')
-      .find((button) => button.text().includes('展开其余 2 条'))
+      .find((button) => button.text().includes('显示全部 8 条'))
     await expand!.trigger('click')
     expect(wrapper.text()).toContain('章节 7')
 
@@ -100,6 +128,6 @@ describe('SearchPage 结果分组', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('章节 7')
-    expect(wrapper.text()).toContain('展开其余 2 条')
+    expect(wrapper.text()).toContain('显示全部 8 条')
   })
 })
