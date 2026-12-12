@@ -119,7 +119,11 @@ impl<'a> BookRepository<'a> {
         Ok(rows.into_iter().map(Book::from).collect())
     }
 
-    pub async fn list_entries(&self, limit: i64) -> Result<Vec<BookListEntry>, AppError> {
+    /// 读取全部书库摘要，不设 LIMIT。
+    ///
+    /// 摘要只包含封面路径、进度与文件大小等轻量字段，供书库前端在本地做搜索 / 分组 / 排序；
+    /// 渲染由前端分批完成，避免一次挂载全部卡片。数据量继续增长时再下推 SQL 分页。
+    pub async fn list_entries(&self) -> Result<Vec<BookListEntry>, AppError> {
         let rows: Vec<BookListRow> = sqlx::query_as(
             "SELECT b.id, b.title, b.subtitle, b.authors_json, b.publisher, b.published_at,
                     b.language, b.description, b.cover_path, b.source_format, b.is_favorite,
@@ -134,10 +138,8 @@ impl<'a> BookRepository<'a> {
              FROM books b
              LEFT JOIN reading_progress p ON p.book_id = b.id
              WHERE b.deleted_at IS NULL
-             ORDER BY b.updated_at DESC
-             LIMIT ?",
+             ORDER BY b.updated_at DESC",
         )
-        .bind(limit)
         .fetch_all(self.pool)
         .await?;
 
@@ -381,10 +383,25 @@ mod tests {
             .await
             .expect("book should be created");
 
-        let entries = repo.list_entries(10).await.expect("list entries");
+        let entries = repo.list_entries().await.expect("list entries");
 
         assert_eq!(entries.len(), 1);
         assert!((entries[0].progress_percent - 0.0).abs() < f64::EPSILON);
+    }
+
+    #[tokio::test]
+    async fn list_entries_returns_all_books_without_cap() {
+        let pool = test_pool().await;
+        let repo = BookRepository::new(&pool);
+
+        for index in 0..510 {
+            repo.create(&sample_book(&format!("book-{index}")))
+                .await
+                .expect("create book");
+        }
+
+        let entries = repo.list_entries().await.expect("list entries");
+        assert_eq!(entries.len(), 510);
     }
 
     #[tokio::test]

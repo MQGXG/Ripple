@@ -6,6 +6,7 @@ use crate::error::AppError;
 #[derive(Debug, Clone)]
 pub struct StorageLayout {
     pub root: PathBuf,
+    pub system_root: PathBuf,
     pub database_dir: PathBuf,
     pub library_dir: PathBuf,
     pub books_dir: PathBuf,
@@ -22,20 +23,92 @@ pub struct StorageLayout {
 }
 
 impl StorageLayout {
+    /// 使用默认系统数据目录与资料库目录创建布局；主要供测试与默认路径使用。
+    #[allow(dead_code)]
     pub fn create(app_data_dir: &Path) -> Result<Self, AppError> {
+        Self::create_with_roots(app_data_dir, None, None)
+    }
+
+    /// 使用自定义资料库根目录创建布局；数据库、缓存、备份与日志仍位于应用数据目录。
+    pub fn create_with_library_root(
+        app_data_dir: &Path,
+        library_root: Option<PathBuf>,
+    ) -> Result<Self, AppError> {
+        Self::create_with_roots(app_data_dir, None, library_root)
+    }
+
+    /// 使用自定义系统数据目录与资料库目录创建布局。
+    pub fn create_with_roots(
+        app_data_dir: &Path,
+        system_root: Option<PathBuf>,
+        library_root: Option<PathBuf>,
+    ) -> Result<Self, AppError> {
         let root = app_data_dir.to_path_buf();
-        let database_dir = root.join("database");
-        let library_dir = root.join("library");
+        let custom_system_root = system_root.is_some();
+        let custom_library_root = library_root.is_some();
+        let system_root = system_root.unwrap_or_else(|| root.clone());
+        let library_dir = library_root.unwrap_or_else(|| root.join("library"));
+
+        if !system_root.is_absolute() {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_INVALID",
+                "系统数据目录必须是绝对路径",
+            ));
+        }
+
+        if !library_dir.is_absolute() {
+            return Err(AppError::business(
+                "STORAGE_LIBRARY_ROOT_INVALID",
+                "资料库目录必须是绝对路径",
+            ));
+        }
+
+        if system_root.starts_with(&library_dir) {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_INVALID",
+                "系统数据目录不能位于资料库目录内部",
+            ));
+        }
+
+        if custom_system_root && !system_root.is_dir() {
+            return Err(AppError::business(
+                "STORAGE_SYSTEM_ROOT_MISSING",
+                "系统数据目录不存在，请检查磁盘是否已连接",
+            ));
+        }
+
+        if custom_library_root && !library_dir.is_dir() {
+            return Err(AppError::business(
+                "STORAGE_LIBRARY_ROOT_MISSING",
+                "资料库目录不存在，请检查磁盘是否已连接",
+            ));
+        }
+
+        let database_dir = system_root.join("database");
+        let cache_dir = system_root.join("cache");
+        let backups_dir = system_root.join("backups");
+        let logs_dir = system_root.join("logs");
+
+        for reserved in [&database_dir, &cache_dir, &backups_dir, &logs_dir] {
+            if library_dir == *reserved
+                || library_dir.starts_with(reserved)
+                || reserved.starts_with(&library_dir)
+            {
+                return Err(AppError::business(
+                    "STORAGE_LIBRARY_ROOT_INVALID",
+                    "资料库目录不能与数据库、缓存、备份或日志目录互相包含",
+                ));
+            }
+        }
+
         let books_dir = library_dir.join("books");
         let attachments_dir = library_dir.join("attachments");
         let covers_dir = library_dir.join("covers");
         let backgrounds_dir = library_dir.join("backgrounds");
         let exports_dir = library_dir.join("exports");
-        let cache_dir = root.join("cache");
-        let backups_dir = root.join("backups");
-        let logs_dir = root.join("logs");
 
         for dir in [
+            &system_root,
             &database_dir,
             &library_dir,
             &books_dir,
@@ -52,6 +125,7 @@ impl StorageLayout {
 
         Ok(Self {
             root,
+            system_root,
             database_dir,
             library_dir,
             books_dir,
@@ -150,6 +224,67 @@ mod tests {
     fn temp_layout() -> StorageLayout {
         let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
         StorageLayout::create(&root).expect("layout should be created")
+    }
+
+    #[test]
+    fn uses_custom_library_root() {
+        let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
+        let custom = root.join("custom-library");
+        std::fs::create_dir_all(&custom).expect("custom dir");
+        let layout = StorageLayout::create_with_library_root(&root, Some(custom.clone()))
+            .expect("custom layout");
+
+        assert_eq!(layout.library_dir, custom);
+        assert!(layout.books_dir.starts_with(&layout.library_dir));
+        assert!(layout.database_dir.starts_with(&layout.root));
+        assert!(!layout.database_dir.starts_with(&layout.library_dir));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn uses_custom_system_root_without_moving_library() {
+        let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
+        let system = root.join("custom-system");
+        std::fs::create_dir_all(&system).expect("system dir");
+        let layout = StorageLayout::create_with_roots(&root, Some(system.clone()), None)
+            .expect("custom system layout");
+
+        assert_eq!(layout.system_root, system);
+        assert!(layout.database_dir.starts_with(&layout.system_root));
+        assert!(layout.cache_dir.starts_with(&layout.system_root));
+        assert!(layout.backups_dir.starts_with(&layout.system_root));
+        assert_eq!(layout.library_dir, root.join("library"));
+
+        let _ = std::fs::remove_dir_all(&layout.root);
+    }
+
+    #[test]
+    fn rejects_system_root_inside_library() {
+        let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
+        let library = root.join("library");
+        let system = library.join("system");
+
+        let error = StorageLayout::create_with_roots(&root, Some(system), Some(library))
+            .expect_err("system inside library");
+        assert_eq!(error.code(), "STORAGE_SYSTEM_ROOT_INVALID");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_library_root_overlapping_reserved_dirs() {
+        let root = std::env::temp_dir().join(format!("ripple-layout-{}", Uuid::new_v4()));
+
+        let error = StorageLayout::create_with_library_root(&root, Some(root.clone()))
+            .expect_err("app root should not be library root");
+        assert_eq!(error.code(), "STORAGE_LIBRARY_ROOT_INVALID");
+
+        let error = StorageLayout::create_with_library_root(&root, Some(root.join("database")))
+            .expect_err("database should not be library root");
+        assert_eq!(error.code(), "STORAGE_LIBRARY_ROOT_INVALID");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -305,6 +305,10 @@ fn content_type(path: &Path) -> &'static str {
         "woff2" => "font/woff2",
         "ttf" => "font/ttf",
         "otf" => "font/otf",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "ogg" => "audio/ogg",
+        "opus" => "audio/ogg",
         _ => "application/octet-stream",
     }
 }
@@ -365,6 +369,35 @@ mod tests {
 
     fn body(response: &Response<Vec<u8>>) -> String {
         String::from_utf8(response.body().clone()).expect("utf8 body")
+    }
+
+    #[test]
+    fn serves_audio_content_types() {
+        let root = temp_root();
+        let cases = [
+            ("sounds/click.wav", "audio/wav"),
+            ("sounds/click.mp3", "audio/mpeg"),
+            ("sounds/click.ogg", "audio/ogg"),
+        ];
+
+        for (name, expected) in cases {
+            write_file(&root, name, b"audio");
+            let response = serve_asset(
+                &root,
+                "GET",
+                &format!("/{name}"),
+                None,
+                Some("http://tauri.localhost"),
+            );
+
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(
+                response.headers().get(header::CONTENT_TYPE).unwrap(),
+                expected
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

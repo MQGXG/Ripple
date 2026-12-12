@@ -28,7 +28,7 @@ const MAX_PATH_CHARS: usize = 1024;
 #[tauri::command]
 pub async fn books_list(state: State<'_, AppState>) -> Result<Vec<BookSummaryDto>, AppError> {
     let service = BookService::new(&state.pool);
-    let books = service.list_entries(500).await?;
+    let books = service.list_entries().await?;
 
     Ok(books.into_iter().map(BookSummaryDto::from).collect())
 }

@@ -35,8 +35,8 @@ impl<'a> BookService<'a> {
         BookRepository::new(self.pool).list(limit).await
     }
 
-    pub async fn list_entries(&self, limit: i64) -> Result<Vec<BookListEntry>, AppError> {
-        BookRepository::new(self.pool).list_entries(limit).await
+    pub async fn list_entries(&self) -> Result<Vec<BookListEntry>, AppError> {
+        BookRepository::new(self.pool).list_entries().await
     }
 
     pub async fn count(&self) -> Result<i64, AppError> {

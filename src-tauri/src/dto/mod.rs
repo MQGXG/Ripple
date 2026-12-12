@@ -1,5 +1,6 @@
 pub mod annotation;
 pub mod app;
+pub mod appearance;
 pub mod backup;
 pub mod book;
 pub mod bookmark;
@@ -25,4 +26,5 @@ pub mod system;
 pub mod tag;
 pub mod term_highlight;
 pub mod writer_font;
+pub mod writer_sound;
 pub mod writer_work;

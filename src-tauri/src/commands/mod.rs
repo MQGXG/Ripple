@@ -1,4 +1,5 @@
 pub mod annotations;
+pub mod appearance;
 pub mod backup;
 pub mod book_groups;
 pub mod bookmarks;
@@ -23,5 +24,6 @@ pub mod tags;
 pub mod tasks;
 pub mod term_highlights;
 pub mod writer_fonts;
+pub mod writer_sounds;
 pub mod writer_work_groups;
 pub mod writer_works;

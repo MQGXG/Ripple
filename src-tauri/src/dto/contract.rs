@@ -2,6 +2,7 @@ use serde::de::DeserializeOwned;
 
 use crate::dto::annotation::HighlightDto;
 use crate::dto::app::AppInfoDto;
+use crate::dto::appearance::AppearanceBackgroundDto;
 use crate::dto::book::{BookChapterDto, BookDetailDto, BookFileDto, BookGroupsDto, BookSummaryDto};
 use crate::dto::bookmark::BookmarkDto;
 use crate::dto::document::{
@@ -13,7 +14,7 @@ use crate::dto::memo::{MemoDetailDto, MemoListDto};
 use crate::dto::note::NoteDto;
 use crate::dto::reader_note::ReaderNoteDto;
 use crate::dto::settings::SettingsValuesDto;
-use crate::dto::system::StorageInfoDto;
+use crate::dto::system::{LibraryMigrationDto, StorageInfoDto, SystemMigrationDto};
 use crate::dto::tag::TagUsageDto;
 use crate::dto::term_highlight::{ContentColorSettingsDto, TermHighlightDto};
 
@@ -30,6 +31,20 @@ fn app_info_fixture_matches_dto() {
 fn storage_info_fixture_matches_dto() {
     let _: StorageInfoDto = parse(include_str!(
         "../../../tests/fixtures/ipc/storage_info.json"
+    ));
+}
+
+#[test]
+fn library_migration_fixture_matches_dto() {
+    let _: LibraryMigrationDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/library_migration.json"
+    ));
+}
+
+#[test]
+fn system_migration_fixture_matches_dto() {
+    let _: SystemMigrationDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/system_migration.json"
     ));
 }
 
@@ -122,6 +137,13 @@ fn content_color_settings_fixture_matches_dto() {
 fn settings_values_fixture_matches_dto() {
     let _: SettingsValuesDto = parse(include_str!(
         "../../../tests/fixtures/ipc/settings_values.json"
+    ));
+}
+
+#[test]
+fn appearance_background_fixture_matches_dto() {
+    let _: AppearanceBackgroundDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/appearance_background.json"
     ));
 }
 

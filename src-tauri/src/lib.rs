@@ -13,6 +13,7 @@ use tracing_subscriber::EnvFilter;
 use app::state::AppState;
 use infrastructure::database::pool;
 use infrastructure::filesystem::layout::StorageLayout;
+use infrastructure::filesystem::location;
 use infrastructure::protocol;
 
 fn init_tracing() {
@@ -37,7 +38,10 @@ pub fn run() {
         })
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
-            let storage = StorageLayout::create(&app_data_dir)?;
+            let system_root = location::read_system_root(&app_data_dir);
+            let library_root = location::read_library_root(&app_data_dir);
+            let storage =
+                StorageLayout::create_with_roots(&app_data_dir, system_root, library_root)?;
 
             match application::backup::apply_pending_restore(&storage) {
                 Ok(Some(applied)) => tracing::warn!(
@@ -50,6 +54,10 @@ pub fn run() {
             }
 
             let database_path = storage.database_dir.join("app.sqlite");
+            let cleanup_root = app_data_dir.clone();
+            let cleanup_library = storage.library_dir.clone();
+            let cleanup_system_root = app_data_dir.clone();
+            let cleanup_system = storage.system_root.clone();
 
             let pool = tauri::async_runtime::block_on(pool::init_pool(&database_path))?;
             tracing::info!(
@@ -63,11 +71,29 @@ pub fn run() {
                 .import_sessions
                 .cleanup_stale(std::time::Duration::from_secs(24 * 3600));
             app.manage(state);
+
+            std::thread::spawn(move || {
+                if let Err(error) = location::run_library_cleanup(&cleanup_root, &cleanup_library) {
+                    tracing::warn!(%error, "library cleanup failed");
+                }
+            });
+
+            std::thread::spawn(move || {
+                if let Err(error) =
+                    location::run_system_cleanup(&cleanup_system_root, &cleanup_system)
+                {
+                    tracing::warn!(%error, "system data cleanup failed");
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::system::system_get_app_info,
             commands::system::system_get_storage_info,
+            commands::system::system_open_storage_location,
+            commands::system::storage_migrate_library,
+            commands::system::storage_migrate_system,
             commands::backup::backup_create,
             commands::backup::backup_create_auto,
             commands::backup::backup_inspect,
@@ -76,6 +102,8 @@ pub fn run() {
             commands::search::search_all,
             commands::settings::settings_get_all,
             commands::settings::settings_set,
+            commands::appearance::appearance_background_set_image,
+            commands::appearance::appearance_background_clear_image,
             commands::books::books_list,
             commands::books::books_import,
             commands::books::books_get,
@@ -143,6 +171,9 @@ pub fn run() {
             commands::writer_fonts::writer_fonts_list,
             commands::writer_fonts::writer_fonts_import,
             commands::writer_fonts::writer_fonts_delete,
+            commands::writer_sounds::writer_sounds_list,
+            commands::writer_sounds::writer_sounds_import,
+            commands::writer_sounds::writer_sounds_delete,
             commands::writer_work_groups::writer_work_groups_list,
             commands::writer_work_groups::writer_work_groups_create,
             commands::writer_work_groups::writer_work_groups_rename,
