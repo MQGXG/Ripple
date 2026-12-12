@@ -300,7 +300,7 @@ function onChapterMenuSelect(id: string) {
 </script>
 
 <template>
-  <aside ref="root" class="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar">
+  <aside ref="root" class="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar/50">
     <div class="relative border-b border-line">
       <div class="flex items-end gap-0.5 px-2 pt-1.5">
         <button

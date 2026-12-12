@@ -4,15 +4,36 @@ export interface AppInfo {
 }
 
 export interface StorageInfo {
+  dataRoot: string
+  systemRoot: string
   databasePath: string
   databaseSizeBytes: number
   libraryRoot: string
   booksDir: string
+  booksSizeBytes: number
   attachmentsDir: string
+  attachmentsSizeBytes: number
   coversDir: string
+  coversSizeBytes: number
+  backgroundsDir: string
+  backgroundsSizeBytes: number
+  fontsDir: string
+  fontsSizeBytes: number
+  soundsDir: string
+  soundsSizeBytes: number
+  exportsDir: string
+  exportsSizeBytes: number
   cacheDir: string
+  cacheSizeBytes: number
   backupsDir: string
+  backupsSizeBytes: number
+  logsDir: string
+  logsSizeBytes: number
+  importSessionsDir: string
+  importSessionsSizeBytes: number
   bookCount: number
+  libraryDiskFreeBytes: number | null
+  systemDiskFreeBytes: number | null
 }
 
 export interface BookSummary {
@@ -316,6 +337,27 @@ export interface ReaderBackground {
 export interface ReaderBackgroundState {
   global: ReaderBackground
   book: ReaderBackground | null
+}
+
+export interface AppearanceBackground {
+  relativePath: string | null
+}
+
+export interface LibraryMigration {
+  targetPath: string
+  files: number
+  bytes: number
+  requiresRestart: boolean
+  sourceRemovalScheduled: boolean
+}
+
+export interface SystemMigration {
+  targetPath: string
+  databaseBytes: number
+  backupFiles: number
+  backupBytes: number
+  requiresRestart: boolean
+  sourceRemovalScheduled: boolean
 }
 
 export interface ContentColorSettings {
@@ -631,6 +673,15 @@ export interface WriterWorkGroup {
 }
 
 export interface WriterFont {
+  id: string
+  name: string
+  relativePath: string
+  format: string
+  sizeBytes: number
+  createdAt: string
+}
+
+export interface WriterSound {
   id: string
   name: string
   relativePath: string

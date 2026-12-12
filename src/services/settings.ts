@@ -15,6 +15,7 @@ export const SettingsKeys = {
   writerTypography: 'ui.writer.typography',
   writerSidebarFolds: 'ui.writer.sidebarFolds',
   writerView: 'ui.writer.view',
+  writerFeedback: 'ui.writer.feedback',
   writerDailyGoal: 'ui.writer.dailyGoal',
   writerSensitiveWords: 'ui.writer.sensitiveWords',
   backup: 'ui.backup',

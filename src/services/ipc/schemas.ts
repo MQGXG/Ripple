@@ -6,19 +6,61 @@ export const AppInfoSchema = z.object({
 })
 
 export const StorageInfoSchema = z.object({
+  dataRoot: z.string(),
+  systemRoot: z.string(),
   databasePath: z.string(),
   databaseSizeBytes: z.number().int().nonnegative(),
   libraryRoot: z.string(),
   booksDir: z.string(),
+  booksSizeBytes: z.number().int().nonnegative(),
   attachmentsDir: z.string(),
+  attachmentsSizeBytes: z.number().int().nonnegative(),
   coversDir: z.string(),
+  coversSizeBytes: z.number().int().nonnegative(),
+  backgroundsDir: z.string(),
+  backgroundsSizeBytes: z.number().int().nonnegative(),
+  fontsDir: z.string(),
+  fontsSizeBytes: z.number().int().nonnegative(),
+  soundsDir: z.string(),
+  soundsSizeBytes: z.number().int().nonnegative(),
+  exportsDir: z.string(),
+  exportsSizeBytes: z.number().int().nonnegative(),
   cacheDir: z.string(),
+  cacheSizeBytes: z.number().int().nonnegative(),
   backupsDir: z.string(),
+  backupsSizeBytes: z.number().int().nonnegative(),
+  logsDir: z.string(),
+  logsSizeBytes: z.number().int().nonnegative(),
+  importSessionsDir: z.string(),
+  importSessionsSizeBytes: z.number().int().nonnegative(),
   bookCount: z.number().int().nonnegative(),
+  libraryDiskFreeBytes: z.number().int().nonnegative().nullable(),
+  systemDiskFreeBytes: z.number().int().nonnegative().nullable(),
 })
 
 export const SettingsValuesSchema = z.object({
   values: z.record(z.string(), z.string()),
+})
+
+export const AppearanceBackgroundSchema = z.object({
+  relativePath: z.string().nullable(),
+})
+
+export const LibraryMigrationSchema = z.object({
+  targetPath: z.string(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  requiresRestart: z.boolean(),
+  sourceRemovalScheduled: z.boolean(),
+})
+
+export const SystemMigrationSchema = z.object({
+  targetPath: z.string(),
+  databaseBytes: z.number().int().nonnegative(),
+  backupFiles: z.number().int().nonnegative(),
+  backupBytes: z.number().int().nonnegative(),
+  requiresRestart: z.boolean(),
+  sourceRemovalScheduled: z.boolean(),
 })
 
 export const BookSummarySchema = z.object({
@@ -281,6 +323,17 @@ export const WriterFontSchema = z.object({
 })
 
 export const WriterFontListSchema = z.array(WriterFontSchema)
+
+export const WriterSoundSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  relativePath: z.string(),
+  format: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+})
+
+export const WriterSoundListSchema = z.array(WriterSoundSchema)
 
 export const DocumentDetailSchema = DocumentSummarySchema.extend({
   contentJson: z.record(z.string(), z.unknown()),

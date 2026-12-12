@@ -120,7 +120,7 @@ function goBack() {
 </script>
 
 <template>
-  <section class="flex h-full flex-col bg-canvas">
+  <section class="flex h-full flex-col">
     <header class="flex flex-wrap items-center gap-4 px-8 pb-4 pt-6">
       <button
         type="button"

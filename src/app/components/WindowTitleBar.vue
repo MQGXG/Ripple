@@ -63,7 +63,7 @@ function close(): void {
 
 <template>
   <header
-    class="app-titlebar relative z-[60] flex h-8 shrink-0 select-none items-center gap-2 border-b border-line bg-canvas pl-3 text-ink"
+    class="app-titlebar relative z-[60] flex h-8 shrink-0 select-none items-center gap-2 border-b border-line bg-canvas/60 pl-3 text-ink"
     data-tauri-drag-region="deep"
   >
     <img :src="logoUrl" alt="" class="h-4 w-4 shrink-0 rounded-sm" draggable="false" />

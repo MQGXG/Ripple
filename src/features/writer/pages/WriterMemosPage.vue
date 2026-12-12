@@ -526,7 +526,7 @@ function formatUpdatedAt(value: string): string {
 </script>
 
 <template>
-  <section class="flex h-full flex-col bg-canvas">
+  <section class="flex h-full flex-col">
     <header class="flex flex-wrap items-center gap-x-6 gap-y-3 px-8 pb-4 pt-6">
       <WriterDeskTabs active="memos" />
 

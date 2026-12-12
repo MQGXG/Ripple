@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toIpcError } from '@/services/ipc/invoke'
-import { getAppInfo, getStorageInfo } from '@/features/settings/services/system'
+import {
+  getAppInfo,
+  getStorageInfo,
+  migrateLibrary,
+  migrateSystem,
+  openStorageLocation,
+  type StorageLocationKind,
+} from '@/features/settings/services/system'
 import {
   createBackup,
   inspectBackup,
@@ -21,10 +28,21 @@ import Button from '@/components/ui/Button.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { useAppearance, type ThemeMode } from '@/theme/useAppearance'
-import type { Skin } from '@/theme/skins'
+import { CUSTOM_SKIN_ID, type Skin } from '@/theme/skins'
 import type { AppInfo, StorageInfo, TaskSnapshot } from '@/types/app'
 
-const { theme, skinId, skins, setTheme, setSkin, resetAppearance } = useAppearance()
+const {
+  theme,
+  skinId,
+  skins,
+  customBackgroundPath,
+  customBackgroundUrl,
+  setTheme,
+  setSkin,
+  chooseCustomBackground,
+  clearCustomBackground,
+  resetAppearance,
+} = useAppearance()
 
 const themeOptions: Array<{ value: ThemeMode; label: string }> = [
   { value: 'light', label: '浅色' },
@@ -32,19 +50,371 @@ const themeOptions: Array<{ value: ThemeMode; label: string }> = [
   { value: 'auto', label: '跟随系统' },
 ]
 
+type SettingsTab = 'appearance' | 'data' | 'backup' | 'about'
+
+const tabs: Array<{ value: SettingsTab; label: string; description: string }> = [
+  { value: 'appearance', label: '外观', description: '主题、皮肤与整体背景。' },
+  { value: 'backup', label: '备份与恢复', description: '整包备份、自动备份与章节快照。' },
+  { value: 'data', label: '数据与存储', description: '数据库、资料库目录与占用。' },
+  { value: 'about', label: '关于本机', description: '版本、任务与本地数据说明。' },
+]
+
+const tab = ref<SettingsTab>('appearance')
+
 function skinThumbStyle(skin: Skin) {
   return skin.image ? { backgroundImage: `url("${skin.image}")` } : {}
+}
+
+function backgroundThumbStyle() {
+  return customBackgroundUrl.value
+    ? { backgroundImage: `url("${customBackgroundUrl.value}")` }
+    : {}
+}
+
+const appearanceBusy = ref(false)
+const appearanceError = ref<string | null>(null)
+
+function runAppearance(action: () => Promise<unknown>) {
+  appearanceError.value = null
+  appearanceBusy.value = true
+  void action()
+    .catch((cause) => {
+      appearanceError.value = toIpcError(cause).message
+    })
+    .finally(() => {
+      appearanceBusy.value = false
+    })
+}
+
+function selectSkin(skin: Skin) {
+  if (skin.id === CUSTOM_SKIN_ID && !customBackgroundPath.value) {
+    chooseBackground()
+    return
+  }
+
+  setSkin(skin.id)
+}
+
+function chooseBackground() {
+  runAppearance(chooseCustomBackground)
+}
+
+function removeBackground() {
+  runAppearance(clearCustomBackground)
+}
+
+function resetAllAppearance() {
+  runAppearance(resetAppearance)
 }
 
 const appInfo = ref<AppInfo | null>(null)
 const storage = ref<StorageInfo | null>(null)
 const tasks = ref<TaskSnapshot[]>([])
+
+interface StoragePathEntry {
+  kind: StorageLocationKind
+  label: string
+  description: string
+  path: string
+  sizeBytes?: number
+}
+
+const librarySizeBytes = computed(() => {
+  const value = storage.value
+
+  if (!value) return 0
+
+  return (
+    value.booksSizeBytes +
+    value.attachmentsSizeBytes +
+    value.coversSizeBytes +
+    value.backgroundsSizeBytes +
+    value.fontsSizeBytes +
+    value.soundsSizeBytes +
+    value.exportsSizeBytes
+  )
+})
+
+const libraryPaths = computed<StoragePathEntry[]>(() => {
+  const value = storage.value
+
+  if (!value) return []
+
+  return [
+    {
+      kind: 'books',
+      label: '书籍原文',
+      description: 'EPUB / PDF / TXT / Markdown 托管文件',
+      path: value.booksDir,
+      sizeBytes: value.booksSizeBytes,
+    },
+    {
+      kind: 'attachments',
+      label: '附件与正文图片',
+      description: '文档图片、导入图片与通用附件',
+      path: value.attachmentsDir,
+      sizeBytes: value.attachmentsSizeBytes,
+    },
+    {
+      kind: 'covers',
+      label: '封面',
+      description: '书籍封面与作品封面',
+      path: value.coversDir,
+      sizeBytes: value.coversSizeBytes,
+    },
+    {
+      kind: 'backgrounds',
+      label: '背景图',
+      description: '阅读背景与应用整体背景',
+      path: value.backgroundsDir,
+      sizeBytes: value.backgroundsSizeBytes,
+    },
+    {
+      kind: 'fonts',
+      label: '导入字体',
+      description: '写作设置中导入的 TTF / OTF 字体',
+      path: value.fontsDir,
+      sizeBytes: value.fontsSizeBytes,
+    },
+    {
+      kind: 'sounds',
+      label: '导入音效',
+      description: '码字音效与本地音频',
+      path: value.soundsDir,
+      sizeBytes: value.soundsSizeBytes,
+    },
+    {
+      kind: 'exports',
+      label: '导出中间文件',
+      description: '导出过程产生的临时文件',
+      path: value.exportsDir,
+      sizeBytes: value.exportsSizeBytes,
+    },
+  ]
+})
+
+const systemPaths = computed<StoragePathEntry[]>(() => {
+  const value = storage.value
+
+  if (!value) return []
+
+  return [
+    {
+      kind: 'system-root',
+      label: '系统数据根目录',
+      description: '数据库、缓存、备份与日志的父目录',
+      path: value.systemRoot,
+    },
+    {
+      kind: 'data-root',
+      label: '应用数据根目录',
+      description: '启动指针与资料库默认位置所在目录',
+      path: value.dataRoot,
+    },
+    {
+      kind: 'database',
+      label: '数据库',
+      description: 'SQLite 主数据库文件',
+      path: value.databasePath,
+      sizeBytes: value.databaseSizeBytes,
+    },
+    {
+      kind: 'cache',
+      label: '缓存',
+      description: '缩略图与阅读缓存，可安全重建',
+      path: value.cacheDir,
+      sizeBytes: value.cacheSizeBytes,
+    },
+    {
+      kind: 'backups',
+      label: '备份',
+      description: '完整备份、自动备份与章节快照',
+      path: value.backupsDir,
+      sizeBytes: value.backupsSizeBytes,
+    },
+    {
+      kind: 'logs',
+      label: '日志',
+      description: '运行日志与错误诊断',
+      path: value.logsDir,
+      sizeBytes: value.logsSizeBytes,
+    },
+    {
+      kind: 'import-sessions',
+      label: '导入临时文件',
+      description: '写作导入会话，启动时会清理过期目录',
+      path: value.importSessionsDir,
+      sizeBytes: value.importSessionsSizeBytes,
+    },
+  ]
+})
+
+const storageBusyKind = ref<StorageLocationKind | null>(null)
+const storageError = ref<string | null>(null)
+const copiedPath = ref<string | null>(null)
+const migrationBusy = ref(false)
+const migrationNotice = ref<string | null>(null)
+const migrationError = ref<string | null>(null)
+const LOW_DISK_BYTES = 2 * 1024 * 1024 * 1024
+
+const lowDiskWarning = computed(() => {
+  const value = storage.value
+
+  if (!value) return null
+
+  const warnings: string[] = []
+
+  if (value.systemDiskFreeBytes !== null && value.systemDiskFreeBytes < LOW_DISK_BYTES) {
+    warnings.push(
+      `系统数据盘仅剩 ${formatBytes(value.systemDiskFreeBytes)}，建议迁移系统数据位置或清理缓存、日志。`,
+    )
+  }
+
+  if (value.libraryDiskFreeBytes !== null && value.libraryDiskFreeBytes < LOW_DISK_BYTES) {
+    warnings.push(
+      `资料库盘仅剩 ${formatBytes(value.libraryDiskFreeBytes)}，建议迁移资料库或清理导出文件。`,
+    )
+  }
+
+  return warnings.length > 0 ? warnings.join(' ') : null
+})
+
+async function openPath(kind: StorageLocationKind) {
+  storageError.value = null
+  storageBusyKind.value = kind
+
+  try {
+    await openStorageLocation(kind)
+  } catch (cause) {
+    storageError.value = toIpcError(cause).message
+  } finally {
+    storageBusyKind.value = null
+  }
+}
+
+async function copyPath(path: string) {
+  try {
+    await navigator.clipboard.writeText(path)
+    copiedPath.value = path
+    window.setTimeout(() => {
+      if (copiedPath.value === path) copiedPath.value = null
+    }, 1500)
+  } catch {
+    storageError.value = '复制失败，请手动选择路径文本。'
+  }
+}
+
+async function migrateStorage() {
+  if (!storage.value || migrationBusy.value) return
+
+  const target = await open({
+    directory: true,
+    multiple: false,
+    title: '选择新的资料库目录',
+  })
+
+  if (!target || Array.isArray(target)) return
+
+  const confirmed = window.confirm(
+    `将把当前资料库复制到：\n\n${target}\n\n` +
+      '目标目录必须为空。\n' +
+      '数据库、缓存、备份、日志与导入临时文件不会移动。\n' +
+      '迁移完成后应用会重启。\n\n继续？',
+  )
+
+  if (!confirmed) return
+
+  const removeSource = window.confirm(
+    '迁移成功后是否删除原资料库？\n\n' +
+      '确定：应用重启后自动删除旧资料库，原路径不再保留副本。\n' +
+      '取消：保留旧资料库作为安全副本。',
+  )
+
+  migrationBusy.value = true
+  migrationNotice.value = null
+  migrationError.value = null
+
+  try {
+    const result = await migrateLibrary(target, removeSource)
+    const cleanupText = result.sourceRemovalScheduled
+      ? '原资料库将在重启后删除。'
+      : '原资料库已保留。'
+    migrationNotice.value = `资料库已复制到 ${result.targetPath}（${result.files} 个文件，${formatBytes(result.bytes)}），${cleanupText}正在重启…`
+
+    try {
+      await restartApp()
+    } catch {
+      migrationError.value = '资料库已复制完成，请手动重启应用以使用新位置。'
+    }
+  } catch (cause) {
+    migrationError.value = toIpcError(cause).message
+  } finally {
+    migrationBusy.value = false
+  }
+}
+
+async function migrateSystemStorage() {
+  if (!storage.value || migrationBusy.value) return
+
+  const target = await open({
+    directory: true,
+    multiple: false,
+    title: '选择新的系统数据目录',
+  })
+
+  if (!target || Array.isArray(target)) return
+
+  const confirmed = window.confirm(
+    `将把 SQLite 数据库与备份迁移到：\n\n${target}\n\n` +
+      '目标目录必须为空。\n' +
+      '缓存、日志与导入临时文件不会复制，会在新位置重新创建。\n' +
+      '资料库位置不会改变。\n' +
+      '迁移完成后应用会重启。\n\n继续？',
+  )
+
+  if (!confirmed) return
+
+  const removeSource = window.confirm(
+    '迁移成功后是否删除旧的系统数据？\n\n' +
+      '确定：应用重启后自动删除旧数据库、缓存、备份与日志，旧资料库不会删除。\n' +
+      '取消：保留旧系统数据作为安全副本。',
+  )
+
+  migrationBusy.value = true
+  migrationNotice.value = null
+  migrationError.value = null
+
+  try {
+    const result = await migrateSystem(target, removeSource)
+    const cleanupText = result.sourceRemovalScheduled
+      ? '旧系统数据将在重启后删除。'
+      : '旧系统数据已保留。'
+    migrationNotice.value =
+      `数据库与备份已迁移到 ${result.targetPath}` +
+      `（数据库 ${formatBytes(result.databaseBytes)}，备份 ${result.backupFiles} 个文件 / ${formatBytes(result.backupBytes)}），` +
+      `${cleanupText}正在重启…`
+
+    try {
+      await restartApp()
+    } catch {
+      migrationError.value = '系统数据已迁移完成，请手动重启应用以使用新位置。'
+    }
+  } catch (cause) {
+    migrationError.value = toIpcError(cause).message
+  } finally {
+    migrationBusy.value = false
+  }
+}
+
 const loading = ref(false)
 const error = ref<string | null>(null)
 const backupBusy = ref(false)
 const backupNotice = ref<string | null>(null)
 const backupError = ref<string | null>(null)
 const backupPreferences = ref<BackupPreferences | null>(null)
+const lastBackupLabel = computed(() =>
+  formatBackupTime(backupPreferences.value?.lastBackupAt),
+)
 const backupIntervals = [
   { value: 5, label: '每 5 分钟' },
   { value: 10, label: '每 10 分钟' },
@@ -197,19 +567,50 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="px-6 py-6 lg:px-10 lg:py-8">
-    <PageHeader title="设置" description="外观、备份，以及这台设备上的资料库。" />
+    <PageHeader title="设置" description="外观、数据、备份，以及这台设备上的资料库。" />
+
+    <nav
+      class="flex flex-wrap items-center border-b border-line"
+      role="tablist"
+      aria-label="设置分类"
+    >
+      <button
+        v-for="item in tabs"
+        :id="`settings-tab-${item.value}`"
+        :key="item.value"
+        type="button"
+        role="tab"
+        :aria-selected="tab === item.value"
+        :aria-controls="`settings-panel-${item.value}`"
+        :title="item.description"
+        class="relative px-4 py-2.5 text-sm transition"
+        :class="tab === item.value ? 'text-ink' : 'text-ink/45 hover:text-ink/75'"
+        @click="tab = item.value"
+      >
+        {{ item.label }}
+        <span
+          v-if="tab === item.value"
+          class="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent"
+        />
+      </button>
+    </nav>
 
     <ErrorBanner :message="error" />
     <p v-if="loading" class="py-10 text-center text-sm text-ink/55">读取中…</p>
 
-    <div v-else class="max-w-5xl space-y-10">
-      <section>
+    <div v-else class="max-w-5xl pt-6">
+      <section
+        v-show="tab === 'appearance'"
+        id="settings-panel-appearance"
+        role="tabpanel"
+        aria-labelledby="settings-tab-appearance"
+      >
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div>
             <h2 class="text-base font-medium">外观</h2>
             <p class="mt-1 text-xs text-ink/55">选一套顺眼的纸色，读起来更安静。</p>
           </div>
-          <Button variant="ghost" size="sm" @click="resetAppearance">恢复默认</Button>
+          <Button variant="ghost" size="sm" @click="resetAllAppearance">恢复默认</Button>
         </div>
 
         <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
@@ -235,13 +636,13 @@ onBeforeUnmount(() => {
 
           <div class="min-w-0">
             <p class="text-xs text-ink/55">皮肤</p>
-            <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
               <button
                 v-for="skin in skins"
                 :key="skin.id"
                 type="button"
-                class="min-w-0 text-left"
-                @click="setSkin(skin.id)"
+                class="flex min-w-0 flex-col text-left"
+                @click="selectSkin(skin)"
               >
                 <div
                   class="relative aspect-[4/3] overflow-hidden rounded-md border bg-surface-muted bg-cover bg-center transition"
@@ -253,6 +654,12 @@ onBeforeUnmount(() => {
                   :style="skinThumbStyle(skin)"
                 >
                   <span
+                    v-if="skin.id === CUSTOM_SKIN_ID && !skin.image"
+                    class="absolute inset-0 flex items-center justify-center text-[11px] text-ink/45"
+                  >
+                    ＋ 选择图片
+                  </span>
+                  <span
                     v-if="skinId === skin.id"
                     class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] text-on-accent"
                   >
@@ -260,21 +667,74 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
                 <p class="mt-2 truncate text-xs font-medium text-ink/70">{{ skin.name }}</p>
-                <p class="mt-0.5 line-clamp-2 text-[11px] leading-4 text-ink/55">
+                <p class="mt-0.5 line-clamp-2 min-h-8 text-[11px] leading-4 text-ink/55">
                   {{ skin.description }}
                 </p>
               </button>
             </div>
+
+            <div
+              v-if="customBackgroundPath"
+              class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line/70 bg-surface/60 px-3 py-2"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="h-9 w-12 shrink-0 rounded border border-line bg-surface-muted bg-cover bg-center"
+                  :style="backgroundThumbStyle()"
+                ></span>
+                <div class="min-w-0">
+                  <p class="text-xs text-ink/70">自定义背景</p>
+                  <p class="truncate text-[11px] text-ink/45">
+                    已应用到整个应用，浅色 / 深色自动叠加遮罩。
+                  </p>
+                </div>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                <Button
+                  v-if="skinId !== CUSTOM_SKIN_ID"
+                  variant="secondary"
+                  size="xs"
+                  :disabled="appearanceBusy"
+                  @click="setSkin(CUSTOM_SKIN_ID)"
+                >
+                  使用
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :disabled="appearanceBusy"
+                  @click="chooseBackground"
+                >
+                  更换
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :disabled="appearanceBusy"
+                  @click="removeBackground"
+                >
+                  移除
+                </Button>
+              </div>
+            </div>
+            <p v-if="appearanceError" class="mt-2 text-[11px] leading-5 text-danger">
+              {{ appearanceError }}
+            </p>
           </div>
         </div>
       </section>
 
-      <section>
+      <section
+        v-show="tab === 'backup'"
+        id="settings-panel-backup"
+        role="tabpanel"
+        aria-labelledby="settings-tab-backup"
+      >
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div class="min-w-0">
             <h2 class="text-base font-medium">备份与恢复</h2>
             <p class="mt-1 text-xs leading-relaxed text-ink/55">
-              完整备份包含数据库与资料库文件，恢复前会为当前数据留一份副本。
+              完整备份包含数据库与资料库文件（不含导入字体），恢复前会为当前数据留一份副本。
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -392,49 +852,305 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section>
+      <section
+        v-show="tab === 'data'"
+        id="settings-panel-data"
+        role="tabpanel"
+        aria-labelledby="settings-tab-data"
+      >
         <div class="border-b border-line pb-3">
-          <h2 class="text-base font-medium">这台设备</h2>
-          <p class="mt-1 text-xs text-ink/55">应用与资料库都保存在本机。</p>
+          <h2 class="text-base font-medium">数据与存储</h2>
+          <p class="mt-1 text-xs text-ink/55">
+            数据库与资料库都保存在本机，所有托管路径都限制在资料库根目录内。
+          </p>
         </div>
 
-        <div class="mt-5 grid gap-x-10 gap-y-6 lg:grid-cols-2">
-          <dl v-if="appInfo" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt class="text-ink/55">名称</dt>
-            <dd>{{ appInfo.name }}</dd>
-            <dt class="text-ink/55">版本</dt>
-            <dd>{{ appInfo.version }}</dd>
-            <dt class="text-ink/55">任务</dt>
-            <dd>
-              {{ tasks.length }} 个
-              <RouterLink to="/tasks" class="ml-2 text-accent underline">任务中心</RouterLink>
-            </dd>
-            <dt class="text-ink/55">书籍</dt>
-            <dd v-if="storage">{{ storage.bookCount }} 本</dd>
-            <dt class="text-ink/55">数据库</dt>
-            <dd v-if="storage">{{ formatBytes(storage.databaseSizeBytes) }}</dd>
-          </dl>
+        <div v-if="storage" class="mt-5 space-y-5">
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="rounded-xl border border-line/70 bg-surface/60 p-4">
+              <p class="text-[11px] tracking-wide text-ink/45">资料库</p>
+              <p class="ui-numeric mt-1 text-xl font-medium text-ink/80">
+                {{ formatBytes(librarySizeBytes) }}
+              </p>
+              <p class="mt-1 text-[11px] text-ink/45">
+                {{ storage.bookCount }} 本书 · 不含数据库与备份
+              </p>
+              <div class="mt-3 flex flex-wrap items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :disabled="storageBusyKind === 'library'"
+                  @click="openPath('library')"
+                >
+                  打开资料库
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :disabled="migrationBusy"
+                  @click="migrateStorage"
+                >
+                  {{ migrationBusy ? '迁移中…' : '更改位置' }}
+                </Button>
+              </div>
+            </div>
 
-          <dl v-if="storage" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt class="text-ink/55">根目录</dt>
-            <dd class="break-all">{{ storage.libraryRoot }}</dd>
-            <dt class="text-ink/55">书籍</dt>
-            <dd class="break-all">{{ storage.booksDir }}</dd>
-            <dt class="text-ink/55">附件</dt>
-            <dd class="break-all">{{ storage.attachmentsDir }}</dd>
-            <dt class="text-ink/55">封面</dt>
-            <dd class="break-all">{{ storage.coversDir }}</dd>
-            <dt class="text-ink/55">缓存</dt>
-            <dd class="break-all">{{ storage.cacheDir }}</dd>
-            <dt class="text-ink/55">备份</dt>
-            <dd class="break-all">{{ storage.backupsDir }}</dd>
-          </dl>
+            <div class="rounded-xl border border-line/70 bg-surface/60 p-4">
+              <p class="text-[11px] tracking-wide text-ink/45">数据库</p>
+              <p class="ui-numeric mt-1 text-xl font-medium text-ink/80">
+                {{ formatBytes(storage.databaseSizeBytes) }}
+              </p>
+              <p class="mt-1 text-[11px] text-ink/45">SQLite 主数据库</p>
+              <Button
+                class="mt-3"
+                variant="ghost"
+                size="xs"
+                :disabled="storageBusyKind === 'database'"
+                @click="openPath('database')"
+              >
+                打开位置
+              </Button>
+            </div>
+
+            <div class="rounded-xl border border-line/70 bg-surface/60 p-4">
+              <p class="text-[11px] tracking-wide text-ink/45">备份</p>
+              <p class="ui-numeric mt-1 text-xl font-medium text-ink/80">
+                {{ formatBytes(storage.backupsSizeBytes) }}
+              </p>
+              <p class="mt-1 text-[11px] text-ink/45">{{ lastBackupLabel }}</p>
+              <Button
+                class="mt-3"
+                variant="ghost"
+                size="xs"
+                :disabled="storageBusyKind === 'backups'"
+                @click="openPath('backups')"
+              >
+                打开备份目录
+              </Button>
+            </div>
+
+            <div class="rounded-xl border border-line/70 bg-surface/60 p-4">
+              <p class="text-[11px] tracking-wide text-ink/45">磁盘空间</p>
+              <div class="mt-1 space-y-1 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-ink/45">系统数据盘</span>
+                  <span class="ui-numeric text-ink/75">
+                    {{
+                      storage.systemDiskFreeBytes === null
+                        ? '未知'
+                        : `${formatBytes(storage.systemDiskFreeBytes)} 可用`
+                    }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-ink/45">资料库盘</span>
+                  <span class="ui-numeric text-ink/75">
+                    {{
+                      storage.libraryDiskFreeBytes === null
+                        ? '未知'
+                        : `${formatBytes(storage.libraryDiskFreeBytes)} 可用`
+                    }}
+                  </span>
+                </div>
+              </div>
+              <Button
+                class="mt-3"
+                variant="ghost"
+                size="xs"
+                :disabled="storageBusyKind === 'system-root'"
+                @click="openPath('system-root')"
+              >
+                打开系统数据
+              </Button>
+            </div>
+          </div>
+
+          <p
+            v-if="lowDiskWarning"
+            class="rounded-md border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger"
+          >
+            {{ lowDiskWarning }}
+          </p>
+          <p v-if="storageError" class="text-xs leading-5 text-danger">{{ storageError }}</p>
+          <p
+            v-if="migrationNotice"
+            class="rounded-md border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent"
+          >
+            {{ migrationNotice }}
+          </p>
+          <p v-if="migrationError" class="text-xs leading-5 text-danger">{{ migrationError }}</p>
+
+          <div class="grid gap-5 lg:grid-cols-2">
+            <div class="overflow-hidden rounded-xl border border-line/70 bg-surface/60">
+              <div class="flex items-start justify-between gap-3 border-b border-line/60 px-4 py-3">
+                <div class="min-w-0">
+                  <h3 class="text-sm font-medium text-ink/75">资料库内容</h3>
+                  <p
+                    class="mt-0.5 truncate font-mono text-[10px] text-ink/35"
+                    :title="storage.libraryRoot"
+                  >
+                    {{ storage.libraryRoot }}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :disabled="storageBusyKind === 'library'"
+                  @click="openPath('library')"
+                >
+                  打开根目录
+                </Button>
+              </div>
+              <div class="divide-y divide-line/60">
+                <div
+                  v-for="entry in libraryPaths"
+                  :key="entry.kind"
+                  class="flex flex-wrap items-start gap-2 px-4 py-3"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm text-ink/75">{{ entry.label }}</span>
+                      <span
+                        class="rounded-full border border-line/60 bg-surface-muted/60 px-1.5 py-0.5 text-[10px] text-ink/45"
+                      >
+                        {{ formatBytes(entry.sizeBytes ?? 0) }}
+                      </span>
+                    </div>
+                    <p
+                      class="mt-1 truncate font-mono text-[11px] text-ink/45"
+                      :title="entry.path"
+                    >
+                      {{ entry.path }}
+                    </p>
+                    <p class="mt-0.5 truncate text-[10px] text-ink/35">
+                      {{ entry.description }}
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      :disabled="storageBusyKind === entry.kind"
+                      @click="openPath(entry.kind)"
+                    >
+                      打开
+                    </Button>
+                    <Button size="xs" variant="ghost" @click="copyPath(entry.path)">
+                      {{ copiedPath === entry.path ? '已复制' : '复制' }}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-line/70 bg-surface/60">
+              <div class="flex items-start justify-between gap-3 border-b border-line/60 px-4 py-3">
+                <div class="min-w-0">
+                  <h3 class="text-sm font-medium text-ink/75">系统与临时</h3>
+                  <p
+                    class="mt-0.5 truncate font-mono text-[10px] text-ink/35"
+                    :title="storage.systemRoot"
+                  >
+                    {{ storage.systemRoot }}
+                  </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    :disabled="storageBusyKind === 'system-root'"
+                    @click="openPath('system-root')"
+                  >
+                    打开
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    :disabled="migrationBusy"
+                    @click="migrateSystemStorage"
+                  >
+                    {{ migrationBusy ? '迁移中…' : '更改位置' }}
+                  </Button>
+                </div>
+              </div>
+              <div class="divide-y divide-line/60">
+                <div
+                  v-for="entry in systemPaths"
+                  :key="entry.kind"
+                  class="flex flex-wrap items-start gap-2 px-4 py-3"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm text-ink/75">{{ entry.label }}</span>
+                      <span
+                        v-if="entry.sizeBytes !== undefined"
+                        class="rounded-full border border-line/60 bg-surface-muted/60 px-1.5 py-0.5 text-[10px] text-ink/45"
+                      >
+                        {{ formatBytes(entry.sizeBytes) }}
+                      </span>
+                    </div>
+                    <p
+                      class="mt-1 truncate font-mono text-[11px] text-ink/45"
+                      :title="entry.path"
+                    >
+                      {{ entry.path }}
+                    </p>
+                    <p class="mt-0.5 truncate text-[10px] text-ink/35">
+                      {{ entry.description }}
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      :disabled="storageBusyKind === entry.kind"
+                      @click="openPath(entry.kind)"
+                    >
+                      打开
+                    </Button>
+                    <Button size="xs" variant="ghost" @click="copyPath(entry.path)">
+                      {{ copiedPath === entry.path ? '已复制' : '复制' }}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-[11px] leading-5 text-ink/40">
+            资料库内的目录都位于当前资料库根目录下；缓存与导入临时文件可以安全重建，备份目录由「备份与恢复」管理。
+          </p>
         </div>
+        <p v-else class="mt-5 text-sm text-ink/45">资料库信息读取中…</p>
       </section>
 
-      <p class="text-xs leading-relaxed text-ink/55">
-        云同步、AI 与插件市场尚未接入，当前版本只在本机保存书籍与文档。
-      </p>
+      <section
+        v-show="tab === 'about'"
+        id="settings-panel-about"
+        role="tabpanel"
+        aria-labelledby="settings-tab-about"
+      >
+        <div class="border-b border-line pb-3">
+          <h2 class="text-base font-medium">关于本机</h2>
+          <p class="mt-1 text-xs text-ink/55">应用版本与本机运行状态。</p>
+        </div>
+
+        <dl v-if="appInfo" class="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt class="text-ink/55">名称</dt>
+          <dd>{{ appInfo.name }}</dd>
+          <dt class="text-ink/55">版本</dt>
+          <dd>{{ appInfo.version }}</dd>
+          <dt class="text-ink/55">任务</dt>
+          <dd>
+            {{ tasks.length }} 个
+            <RouterLink to="/tasks" class="ml-2 text-accent underline">任务中心</RouterLink>
+          </dd>
+        </dl>
+
+        <p class="mt-6 text-xs leading-relaxed text-ink/55">
+          云同步、AI 与插件市场尚未接入，当前版本只在本机保存书籍与文档。
+        </p>
+      </section>
     </div>
   </section>
 </template>

@@ -1,7 +1,13 @@
 import { computed, ref, watchEffect } from 'vue'
 import { getCurrentWindow } from '@/platform/window'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
-import { findSkin, skins, type Skin } from './skins'
+import {
+  chooseCustomBackground as chooseBackgroundImage,
+  clearCustomBackground as clearBackgroundImage,
+  customBackgroundPath,
+  customBackgroundUrl,
+} from './appearanceBackground'
+import { CUSTOM_SKIN_ID, findSkin, skins as presetSkins, type Skin } from './skins'
 
 export type ThemeMode = 'light' | 'dark' | 'auto'
 
@@ -31,7 +37,9 @@ if (stored.theme === 'light' || stored.theme === 'dark' || stored.theme === 'aut
   theme.value = stored.theme
 }
 
-if (stored.skin && skins.some((skin) => skin.id === stored.skin)) {
+if (stored.skin === CUSTOM_SKIN_ID) {
+  if (customBackgroundPath.value) skinId.value = CUSTOM_SKIN_ID
+} else if (stored.skin && presetSkins.some((skin) => skin.id === stored.skin)) {
   skinId.value = stored.skin
 }
 
@@ -46,15 +54,35 @@ if (typeof window !== 'undefined' && window.matchMedia) {
 const effectiveTheme = computed<'light' | 'dark'>(() =>
   theme.value === 'auto' ? (systemDark.value ? 'dark' : 'light') : theme.value,
 )
-const currentSkin = computed<Skin>(() => findSkin(skinId.value))
+
+const customSkin = computed<Skin>(() => ({
+  id: CUSTOM_SKIN_ID,
+  name: '自定义',
+  description: customBackgroundUrl.value
+    ? '使用本地图片作为整个应用背景。'
+    : '选择一张本地图片作为背景。',
+  image: customBackgroundUrl.value ?? undefined,
+}))
+
+const skinOptions = computed<Skin[]>(() => [...presetSkins, customSkin.value])
+
+const currentSkin = computed<Skin>(() =>
+  skinId.value === CUSTOM_SKIN_ID ? customSkin.value : findSkin(skinId.value),
+)
 
 const backgroundStyle = computed(() => {
   const skin = currentSkin.value
 
   if (!skin.image) return {}
 
-  const overlay =
-    effectiveTheme.value === 'dark' ? 'rgba(10, 12, 14, 0.38)' : 'rgba(247, 244, 236, 0.18)'
+  const isCustom = skin.id === CUSTOM_SKIN_ID
+  const overlay = isCustom
+    ? effectiveTheme.value === 'dark'
+      ? 'rgba(10, 12, 14, 0.6)'
+      : 'rgba(247, 244, 236, 0.52)'
+    : effectiveTheme.value === 'dark'
+      ? 'rgba(10, 12, 14, 0.38)'
+      : 'rgba(247, 244, 236, 0.18)'
 
   return {
     backgroundImage: `linear-gradient(${overlay}, ${overlay}), url("${skin.image}")`,
@@ -66,7 +94,7 @@ const backgroundStyle = computed(() => {
 
 const sidebarStyle = computed(() =>
   currentSkin.value.image
-    ? { backgroundColor: 'color-mix(in srgb, var(--ripple-sidebar) 74%, transparent)' }
+    ? { backgroundColor: 'color-mix(in srgb, var(--ripple-sidebar) 50%, transparent)' }
     : {},
 )
 
@@ -97,14 +125,41 @@ function setTheme(value: ThemeMode) {
 }
 
 function setSkin(id: string) {
-  if (skins.some((skin) => skin.id === id)) {
+  if (id === CUSTOM_SKIN_ID) {
+    if (customBackgroundPath.value) {
+      skinId.value = CUSTOM_SKIN_ID
+    }
+    return
+  }
+
+  if (presetSkins.some((skin) => skin.id === id)) {
     skinId.value = id
   }
 }
 
-function resetAppearance() {
+async function chooseCustomBackground(): Promise<void> {
+  const path = await chooseBackgroundImage()
+
+  if (path) {
+    skinId.value = CUSTOM_SKIN_ID
+  }
+}
+
+async function clearCustomBackground(): Promise<void> {
+  if (skinId.value === CUSTOM_SKIN_ID) {
+    skinId.value = 'default'
+  }
+
+  await clearBackgroundImage()
+}
+
+async function resetAppearance(): Promise<void> {
   theme.value = 'light'
   skinId.value = 'default'
+
+  if (customBackgroundPath.value) {
+    await clearBackgroundImage()
+  }
 }
 
 export function useAppearance() {
@@ -113,11 +168,15 @@ export function useAppearance() {
     skinId,
     effectiveTheme,
     currentSkin,
-    skins,
+    skins: skinOptions,
     backgroundStyle,
     sidebarStyle,
+    customBackgroundPath,
+    customBackgroundUrl,
     setTheme,
     setSkin,
+    chooseCustomBackground,
+    clearCustomBackground,
     resetAppearance,
   }
 }

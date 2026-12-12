@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative border-b border-line bg-canvas">
+  <div ref="root" class="relative border-b border-line bg-canvas/60">
     <div class="flex items-center">
       <div
         class="reader-hide-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-3 py-1.5"

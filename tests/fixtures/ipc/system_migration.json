@@ -1,0 +1,8 @@
+{
+  "targetPath": "D:/RippleSystem",
+  "databaseBytes": 1048576,
+  "backupFiles": 12,
+  "backupBytes": 4194304,
+  "requiresRestart": true,
+  "sourceRemovalScheduled": true
+}

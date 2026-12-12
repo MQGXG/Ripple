@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { ZodType } from 'zod'
 import {
   AppInfoSchema,
+  AppearanceBackgroundSchema,
   BookChapterListSchema,
   BookDetailSchema,
   BookFileListSchema,
@@ -21,12 +22,14 @@ import {
   HighlightListSchema,
   MarkdownExportResultSchema,
   MarkdownFileSchema,
+  LibraryMigrationSchema,
   MemoDetailSchema,
   MemoListSchema,
   NoteListSchema,
   ReaderNoteListSchema,
   SettingsValuesSchema,
   StorageInfoSchema,
+  SystemMigrationSchema,
   TagUsageListSchema,
   TermHighlightListSchema,
   WriterWorkGroupListSchema,
@@ -64,6 +67,9 @@ const CONTRACTS: Array<{ file: string; schema: ZodType }> = [
   { file: 'term_highlight_list.json', schema: TermHighlightListSchema },
   { file: 'content_color_settings.json', schema: ContentColorSettingsSchema },
   { file: 'settings_values.json', schema: SettingsValuesSchema },
+  { file: 'appearance_background.json', schema: AppearanceBackgroundSchema },
+  { file: 'library_migration.json', schema: LibraryMigrationSchema },
+  { file: 'system_migration.json', schema: SystemMigrationSchema },
 ]
 
 describe('IPC response fixtures', () => {

@@ -54,7 +54,7 @@ function formatCount(value: number): string {
 
 <template>
   <footer
-    class="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-sidebar px-4 py-1 text-[11px] text-ink/55"
+    class="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-sidebar/50 px-4 py-1 text-[11px] text-ink/55"
   >
     <div class="flex min-w-0 flex-wrap items-center gap-3">
       <SaveStatus

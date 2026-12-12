@@ -5,6 +5,8 @@ export interface Skin {
   image?: string
 }
 
+export const CUSTOM_SKIN_ID = 'custom'
+
 const images = import.meta.glob('../assets/skins/*.{png,jpg,jpeg,webp,svg}', {
   eager: true,
   query: '?url',
