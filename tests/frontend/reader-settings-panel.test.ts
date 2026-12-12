@@ -88,9 +88,7 @@ describe('ReaderSettingsPanel', () => {
       hideScrollbar: true,
     })
 
-    const copyChip = wrapper
-      .findAll('button')
-      .find((button) => button.text().trim() === '复制')
+    const copyChip = wrapper.findAll('button').find((button) => button.text().trim() === '复制')
     await copyChip!.trigger('click')
     const updated = wrapper.emitted('update:modelValue')?.at(-1)?.[0] as {
       selectionActions: string[]
@@ -111,6 +109,24 @@ describe('ReaderSettingsPanel', () => {
     })
   })
 
+  it('adjusts the custom background opacity', async () => {
+    const wrapper = mountPanel({
+      modelValue: preferences({
+        customBackgroundEnabled: true,
+        customBackgroundOpacity: 1,
+      }),
+    })
+    await openTab(wrapper, '配色')
+
+    const opacity = wrapper.find('input[aria-label="自定义阅读背景色不透明度"]')
+    expect(opacity.exists()).toBe(true)
+    await opacity.setValue('0.5')
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      customBackgroundOpacity: 0.5,
+    })
+  })
+
   it('opens chapter rules only for text documents', async () => {
     const wrapper = mountPanel({ canEditChapterRules: true })
 
@@ -119,6 +135,34 @@ describe('ReaderSettingsPanel', () => {
 
     const disabled = mountPanel()
     expect(disabled.text()).not.toContain('章节规则')
+  })
+
+  it('offers the appearance background only when the app has a custom image', async () => {
+    const hidden = mountPanel()
+    await openTab(hidden, '背景')
+    expect(hidden.text()).not.toContain('使用应用外观背景')
+
+    const wrapper = mountPanel({
+      appearanceBackgroundUrl: 'http://asset.localhost/backgrounds/appearance.png',
+    })
+    await openTab(wrapper, '背景')
+
+    const toggle = wrapper
+      .findAll('[role="switch"]')
+      .find((button) => button.text().includes('使用应用外观背景'))
+    expect(toggle).toBeTruthy()
+    await toggle!.trigger('click')
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      inheritAppearanceBackground: false,
+    })
+
+    const fixed = mountPanel({
+      appearanceBackgroundUrl: 'http://asset.localhost/backgrounds/appearance.png',
+      modelValue: preferences({ paletteMode: 'light' }),
+    })
+    await openTab(fixed, '背景')
+    expect(fixed.text()).not.toContain('使用应用外观背景')
   })
 
   it('emits reset and close', async () => {

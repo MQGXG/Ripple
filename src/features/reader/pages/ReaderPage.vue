@@ -122,7 +122,8 @@ function highlightFill(name: string | null): string {
   return locatorBridge?.highlightFill(name) ?? ''
 }
 
-const { effectiveTheme } = useAppearance()
+const { effectiveTheme, currentSkin } = useAppearance()
+const appearanceBackgroundUrl = computed(() => currentSkin.value.image ?? null)
 const { effective: backgroundEffective, load: loadBackground } = useReaderBackground()
 
 const {
@@ -145,6 +146,7 @@ const {
   companion,
   effectiveTheme,
   backgroundEffective,
+  appearanceBackgroundUrl: appearanceBackgroundUrl,
 })
 
 const {
@@ -1283,6 +1285,7 @@ useReaderLifecycle({
         :model-value="preferences"
         :theme-side="readerThemeSide"
         :can-edit-chapter-rules="mode === 'text'"
+        :appearance-background-url="appearanceBackgroundUrl"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"

@@ -647,6 +647,24 @@ describe('reader helpers', () => {
     expect(
       normalizeReaderPreferences({ customBackgroundColor: 'not-a-color' }).customBackgroundColor,
     ).toBe(defaultReaderPreferences.customBackgroundColor)
+    expect(normalizeReaderPreferences({ customBackgroundOpacity: 0 }).customBackgroundOpacity).toBe(
+      0.05,
+    )
+    expect(normalizeReaderPreferences({ customBackgroundOpacity: 2 }).customBackgroundOpacity).toBe(
+      1,
+    )
+    expect(
+      normalizeReaderPreferences({ customBackgroundOpacity: 'clear' }).customBackgroundOpacity,
+    ).toBe(defaultReaderPreferences.customBackgroundOpacity)
+    expect(
+      normalizeReaderPreferences({ inheritAppearanceBackground: true }).inheritAppearanceBackground,
+    ).toBe(true)
+    expect(
+      normalizeReaderPreferences({ inheritAppearanceBackground: false }).inheritAppearanceBackground,
+    ).toBe(false)
+    expect(
+      normalizeReaderPreferences({ inheritAppearanceBackground: 'yes' }).inheritAppearanceBackground,
+    ).toBe(defaultReaderPreferences.inheritAppearanceBackground)
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
     expect(normalizeReaderPreferences({ readerFlow: 'scrolled' }).readerFlow).toBe('scrolled')

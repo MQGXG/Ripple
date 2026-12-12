@@ -27,6 +27,7 @@ const props = defineProps<{
   modelValue: ReaderPreferences
   themeSide: ReaderPaletteThemeSide
   canEditChapterRules?: boolean
+  appearanceBackgroundUrl?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -562,9 +563,7 @@ function segmentClass(active: boolean): string {
               </span>
             </button>
           </div>
-          <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
-            当前：{{ currentPaletteName }}
-          </p>
+          <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">当前：{{ currentPaletteName }}</p>
         </ReaderSettingsSection>
 
         <ReaderSettingsSection label="配色模式" icon="sun">
@@ -583,14 +582,14 @@ function segmentClass(active: boolean): string {
             </button>
           </div>
           <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
-            「跟随外观」随应用的浅色 / 深色切换；选择浅色或深色可让阅读页保持固定配色。
+            「跟随外观」随应用的浅色 / 深色切换，并在「背景」页开启「使用应用外观背景」时跟随应用背景图；选择浅色或深色可让阅读页保持独立配色。
           </p>
         </ReaderSettingsSection>
 
         <ReaderSettingsSection label="自定义背景色" icon="image">
           <ReaderSettingSwitch
             label="启用自定义背景"
-            description="只覆盖阅读页背景，正文颜色会自动适配。"
+            description="只覆盖阅读页背景，正文颜色会自动适配；支持透明度。"
             :model-value="modelValue.customBackgroundEnabled"
             @update:model-value="toggleCustomBackground"
           />
@@ -610,11 +609,36 @@ function segmentClass(active: boolean): string {
             </span>
             <span class="ml-auto text-[10px] text-ink/35">背景已覆盖</span>
           </div>
+          <ReaderSettingRange
+            v-if="modelValue.customBackgroundEnabled"
+            label="背景色不透明度"
+            :model-value="modelValue.customBackgroundOpacity"
+            :min="readerPreferenceLimits.customBackgroundOpacity.min"
+            :max="readerPreferenceLimits.customBackgroundOpacity.max"
+            :step="readerPreferenceLimits.customBackgroundOpacity.step"
+            :value-text="`${Math.round(modelValue.customBackgroundOpacity * 100)}%`"
+            aria-label="自定义阅读背景色不透明度"
+            hint="降低后可以看到应用外观背景图；正文颜色按合成后的背景自动推导。"
+            @update:model-value="update('customBackgroundOpacity', $event)"
+          />
         </ReaderSettingsSection>
       </template>
 
       <!-- 背景 -->
       <template v-else>
+        <ReaderSettingsSection
+          v-if="appearanceBackgroundUrl && modelValue.paletteMode === 'follow'"
+          label="应用外观背景"
+          icon="image"
+        >
+          <ReaderSettingSwitch
+            label="使用应用外观背景"
+            description="开启后跟随应用外观的背景图；阅读器自己的背景图和自定义背景色优先。"
+            :model-value="modelValue.inheritAppearanceBackground"
+            @update:model-value="update('inheritAppearanceBackground', $event)"
+          />
+        </ReaderSettingsSection>
+
         <ReaderSettingsSection
           label="背景图"
           icon="image"

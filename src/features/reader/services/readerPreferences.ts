@@ -59,6 +59,8 @@ export interface ReaderPreferences {
   pdfRotation: number
   customBackgroundEnabled: boolean
   customBackgroundColor: string
+  customBackgroundOpacity: number
+  inheritAppearanceBackground: boolean
   selectionActions: ReaderSelectionAction[]
 }
 
@@ -79,6 +81,7 @@ export const readerPreferenceLimits = {
   rsvpFontSize: { min: 2, max: 6, step: 0.25 },
   rsvpPunctuationPause: { min: 0, max: 200, step: 20 },
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
+  customBackgroundOpacity: { min: 0.05, max: 1, step: 0.05 },
 } as const
 
 export const defaultReaderPreferences: ReaderPreferences = {
@@ -120,6 +123,8 @@ export const defaultReaderPreferences: ReaderPreferences = {
   pdfRotation: 0,
   customBackgroundEnabled: false,
   customBackgroundColor: defaultCustomBackgroundColor,
+  customBackgroundOpacity: 1,
+  inheritAppearanceBackground: true,
   selectionActions: [...defaultSelectionActions],
 }
 
@@ -156,7 +161,7 @@ function isReaderFlow(value: unknown): value is ReaderFlow {
 
 function normalizePdfRotation(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0
-  const normalized = ((Math.round(value / 90) * 90) % 360 + 360) % 360
+  const normalized = (((Math.round(value / 90) * 90) % 360) + 360) % 360
   return normalized
 }
 
@@ -381,6 +386,20 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       source.customBackgroundColor,
       defaultReaderPreferences.customBackgroundColor,
     ),
+    customBackgroundOpacity: round(
+      clamp(
+        typeof source.customBackgroundOpacity === 'number'
+          ? source.customBackgroundOpacity
+          : defaultReaderPreferences.customBackgroundOpacity,
+        readerPreferenceLimits.customBackgroundOpacity.min,
+        readerPreferenceLimits.customBackgroundOpacity.max,
+      ),
+      readerPreferenceLimits.customBackgroundOpacity.step,
+    ),
+    inheritAppearanceBackground:
+      typeof source.inheritAppearanceBackground === 'boolean'
+        ? source.inheritAppearanceBackground
+        : defaultReaderPreferences.inheritAppearanceBackground,
     selectionActions: normalizeSelectionActions(source.selectionActions),
   }
 }
@@ -388,9 +407,7 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
 export function loadReaderPreferences(): ReaderPreferences {
   try {
     const raw = getSetting(STORAGE_KEY)
-    return raw
-      ? normalizeReaderPreferences(JSON.parse(raw))
-      : { ...defaultReaderPreferences }
+    return raw ? normalizeReaderPreferences(JSON.parse(raw)) : { ...defaultReaderPreferences }
   } catch {
     return { ...defaultReaderPreferences }
   }
