@@ -83,4 +83,21 @@ describe('useBookImport', () => {
     expect(notices.value.map((item) => item.message)).toContain('已导入《甲》，部分文件未导入')
     expect(api.importStage.value).toBeNull()
   })
+
+  it('releases a progress listener that resolves after the page unmounts', async () => {
+    let resolveListener: ((unlisten: () => void) => void) | undefined
+    mocks.onTaskProgress.mockReturnValueOnce(
+      new Promise<() => void>((resolve) => {
+        resolveListener = resolve
+      }),
+    )
+    const unlisten = vi.fn()
+    const { wrapper } = setup()
+
+    wrapper.unmount()
+    resolveListener?.(unlisten)
+    await Promise.resolve()
+
+    expect(unlisten).toHaveBeenCalledTimes(1)
+  })
 })

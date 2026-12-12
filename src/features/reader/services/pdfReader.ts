@@ -1,6 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import type { ReaderLocation, ReaderTocItem, ReaderSearchMatch } from './readerTypes'
 import { pdfProgress } from './readerUtils'
 import { rangeFromTextOffsets } from './pdfText'
@@ -50,6 +50,8 @@ export class PdfReaderAdapter {
   private outlinePromise: Promise<ReaderTocItem[]> | null = null
   private pageShell: HTMLElement | null = null
   private textLayer: HTMLElement | null = null
+  private canvas: HTMLCanvasElement | null = null
+  private renderTask: RenderTask | null = null
   private textTask: { cancel: () => void } | null = null
   private highlightItems: PdfHighlightOverlay[] = []
   private pageTextCache = new Map<number, string>()
@@ -276,6 +278,8 @@ export class PdfReaderAdapter {
     this.renderToken += 1
     this.outline = null
     this.outlinePromise = null
+    this.renderTask?.cancel()
+    this.renderTask = null
     this.textTask?.cancel()
     this.textTask = null
     this.pageShell = null
@@ -288,6 +292,7 @@ export class PdfReaderAdapter {
     this.doc = null
     this.container?.replaceChildren()
     this.container = null
+    this.canvas = null
 
     if (doc) {
       void doc.destroy()
@@ -366,6 +371,10 @@ export class PdfReaderAdapter {
 
     if (!doc || !container) return
 
+    // 新的翻页 / 缩放会取代旧渲染；先取消旧任务，避免多个整页渲染同时占用内存。
+    this.renderTask?.cancel()
+    this.renderTask = null
+
     const token = ++this.renderToken
     this.textTask?.cancel()
     this.textTask = null
@@ -383,7 +392,9 @@ export class PdfReaderAdapter {
       rotation: page.rotate + this.rotation,
     })
     const ratio = window.devicePixelRatio || 1
-    const canvas = document.createElement('canvas')
+    // 复用同一个 canvas，避免每次翻页都分配一块新的整页位图。
+    const canvas = this.canvas ?? document.createElement('canvas')
+    this.canvas = canvas
 
     canvas.width = Math.floor(viewport.width * ratio)
     canvas.height = Math.floor(viewport.height * ratio)
@@ -414,7 +425,23 @@ export class PdfReaderAdapter {
       params.transform = [ratio, 0, 0, ratio, 0, 0]
     }
 
-    await page.render(params).promise
+    const renderTask = page.render(params)
+    this.renderTask = renderTask
+
+    try {
+      await renderTask.promise
+    } catch (error) {
+      // 被下一次渲染取消属于正常流程，不再更新页面状态。
+      if (error instanceof pdfjsLib.RenderingCancelledException) {
+        return
+      }
+
+      throw error
+    } finally {
+      if (this.renderTask === renderTask) {
+        this.renderTask = null
+      }
+    }
 
     if (token !== this.renderToken || this.doc !== doc) return
 

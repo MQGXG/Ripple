@@ -16,6 +16,7 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
   const importStage = ref<string | null>(null)
   const error = ref<string | null>(null)
   let unlistenProgress: UnlistenFn | null = null
+  let disposed = false
 
   async function importPaths(paths: string[]) {
     if (importing.value || paths.length === 0) return
@@ -87,12 +88,20 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
         importStage.value = payload.message
       }
     }).then((unlisten) => {
+      // 订阅建立前组件已卸载时立即解绑，避免遗留事件监听。
+      if (disposed) {
+        unlisten()
+        return
+      }
+
       unlistenProgress = unlisten
     })
   })
 
   onUnmounted(() => {
+    disposed = true
     unlistenProgress?.()
+    unlistenProgress = null
   })
 
   return { importing, importStage, error, importBook, importPaths }

@@ -305,6 +305,12 @@ export function preloadTypingSound(url: string | null): void {
   void loadSample(ctx, url)
 }
 
+/** 删除自定义音效后释放已解码的 PCM，避免缓存继续持有已删除文件。 */
+export function forgetTypingSound(url: string | null): void {
+  if (!url) return
+  sampleCache.delete(url)
+}
+
 export function playTypingSound(
   preset: string,
   options: TypingSoundOptions,

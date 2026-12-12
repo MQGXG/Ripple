@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 
+import { forgetTypingSound } from '@/features/writer/services/feedback/typingSound'
 import {
   deleteWriterSound,
   importWriterSound,
@@ -25,6 +26,15 @@ function readDuration(url: string): Promise<number | null> {
       window.clearTimeout(timer)
       audio.removeEventListener('loadedmetadata', onLoaded)
       audio.removeEventListener('error', onError)
+
+      // 只读取元数据，结束后主动释放临时 audio，避免继续占用媒体资源。
+      try {
+        audio.src = ''
+        audio.load()
+      } catch {
+        // 释放失败不影响时长判断。
+      }
+
       resolve(value)
     }
 
@@ -96,9 +106,11 @@ export function useWriterSounds() {
 
   async function removeSound(id: string): Promise<void> {
     error.value = null
+    const removed = sounds.value.find((sound) => sound.id === id)
 
     try {
       await deleteWriterSound(id)
+      if (removed) forgetTypingSound(libraryAssetUrl(removed.relativePath))
       await load()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
