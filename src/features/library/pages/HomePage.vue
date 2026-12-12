@@ -186,11 +186,10 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="px-10 py-8">
-    <header class="mb-8 flex items-start justify-between gap-6">
-      <div>
-        <p class="text-xs tracking-[0.24em] text-accent/80">OVERVIEW</p>
-        <h1 class="font-display mt-2 text-3xl font-medium tracking-[0.02em]">
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
+    <header class="mb-6 flex flex-wrap items-start justify-between gap-4 lg:mb-8">
+      <div class="min-w-0">
+        <h1 class="font-display text-3xl font-medium tracking-[0.02em]">
           {{ greeting }}。观其澜，起于微。
         </h1>
         <p class="ui-numeric mt-2 text-sm text-ink/50">{{ dateLabel }}</p>
@@ -205,10 +204,7 @@ onMounted(load)
 
     <div class="grid gap-4 lg:grid-cols-2">
       <Card>
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-medium">继续阅读</h2>
-          <span class="text-[11px] tracking-[0.2em] text-ink/30">READING</span>
-        </div>
+        <h2 class="text-sm font-medium">继续阅读</h2>
 
         <div v-if="continueReading" class="mt-4 flex gap-4">
           <div class="w-24 shrink-0">
@@ -259,10 +255,7 @@ onMounted(load)
       </Card>
 
       <Card>
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-medium">继续写作</h2>
-          <span class="text-[11px] tracking-[0.2em] text-ink/30">WRITING</span>
-        </div>
+        <h2 class="text-sm font-medium">继续写作</h2>
 
         <div v-if="continueWriting" class="mt-4 flex gap-4">
           <div class="w-24 shrink-0">

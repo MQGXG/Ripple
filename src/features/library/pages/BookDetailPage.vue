@@ -221,7 +221,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="px-10 py-8">
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
     <header class="mb-6 flex items-start justify-between gap-6">
       <div class="min-w-0">
         <RouterLink to="/library" class="text-sm text-ink/50 transition hover:text-accent">

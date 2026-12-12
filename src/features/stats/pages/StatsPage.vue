@@ -433,9 +433,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="px-10 py-8">
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
-      eyebrow="统计"
       title="数据统计"
       description="记录阅读与写作数据：时长、字数、速度、连续天数与内容积累。数据只保存在本地资料库。"
     >
@@ -668,11 +667,11 @@ onMounted(() => {
           <span class="text-[11px] text-ink/35">近一年共 {{ formatReadingDuration(heatmapTotal) }}</span>
         </div>
 
-        <div class="mt-4 overflow-x-auto pb-1">
-          <div class="mx-auto w-fit min-w-[760px]">
+        <div class="mt-4 pb-1">
+          <div class="mx-auto w-full max-w-4xl">
             <div
-              class="mb-1 grid gap-[2px] text-[9px] text-ink/35"
-              :style="{ gridTemplateColumns: `repeat(${heatmap.length}, 10px)` }"
+              class="mb-1 ml-[18px] grid gap-[2px] text-[9px] text-ink/35"
+              :style="{ gridTemplateColumns: `repeat(${heatmap.length}, minmax(0, 1fr))` }"
             >
               <span
                 v-for="month in heatmapMonths"
@@ -683,15 +682,18 @@ onMounted(() => {
               </span>
             </div>
             <div class="flex gap-[2px]">
-              <div class="mr-1 flex flex-col gap-[2px] text-[9px] leading-[10px] text-ink/30">
+              <div class="mr-1 flex w-4 shrink-0 flex-col justify-between text-[9px] text-ink/30">
                 <span v-for="day in ['一', '二', '三', '四', '五', '六', '日']" :key="day">{{ day }}</span>
               </div>
-              <div class="flex gap-[2px]">
+              <div
+                class="grid min-w-0 flex-1 gap-[2px]"
+                :style="{ gridTemplateColumns: `repeat(${heatmap.length}, minmax(0, 1fr))` }"
+              >
                 <div v-for="(week, index) in heatmap" :key="index" class="flex flex-col gap-[2px]">
                   <span
                     v-for="day in week"
                     :key="day.date"
-                    class="h-[10px] w-[10px] rounded-[2px]"
+                    class="aspect-square w-full rounded-[2px]"
                     :class="heatClass(day.seconds)"
                     :title="`${day.date} ${formatReadingDuration(day.seconds)}`"
                   ></span>

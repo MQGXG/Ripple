@@ -1,12 +1,11 @@
 <script setup lang="ts">
-defineProps<{ eyebrow: string; title: string; description?: string }>()
+defineProps<{ title: string; description?: string }>()
 </script>
 
 <template>
-  <header class="mb-8 flex items-start justify-between gap-6">
-    <div>
-      <p class="text-xs tracking-[0.2em] text-accent/80">{{ eyebrow }}</p>
-      <h1 class="mt-2 text-3xl font-semibold">{{ title }}</h1>
+  <header class="mb-6 flex flex-wrap items-start justify-between gap-4 lg:mb-8 lg:gap-6">
+    <div class="min-w-0">
+      <h1 class="text-3xl font-semibold">{{ title }}</h1>
       <p v-if="description" class="mt-2 max-w-xl text-sm text-ink/60">{{ description }}</p>
       <slot name="meta" />
     </div>

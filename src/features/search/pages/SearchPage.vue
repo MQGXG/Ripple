@@ -155,9 +155,8 @@ function clearQuery() {
 </script>
 
 <template>
-  <section class="px-10 py-8">
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
-      eyebrow="SEARCH"
       title="搜索"
       description="在书库、写作章节、备忘录、角色、摘录与笔记中查找内容。"
     />

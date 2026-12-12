@@ -23,11 +23,10 @@ watch(tab, (value) => {
 </script>
 
 <template>
-  <section class="flex h-full w-full flex-col gap-5 overflow-y-auto px-10 py-8">
+  <section class="flex h-full w-full flex-col gap-5 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
     <header class="space-y-4">
       <div>
-        <p class="text-xs uppercase tracking-widest text-ink/35">知微</p>
-        <h1 class="mt-1 text-2xl font-semibold">精读与笔记</h1>
+        <h1 class="text-2xl font-semibold">精读与笔记</h1>
         <p class="mt-2 text-sm text-ink/50">把读到的细节留下来，写成自己的理解。</p>
       </div>
 

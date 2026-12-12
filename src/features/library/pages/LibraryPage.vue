@@ -289,9 +289,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="flex min-h-full flex-1 flex-col bg-canvas/85 px-10 py-8 backdrop-blur-sm">
+  <section class="flex min-h-full flex-1 flex-col bg-canvas/85 px-6 py-6 lg:px-10 lg:py-8 backdrop-blur-sm">
     <PageHeader
-      eyebrow="LIBRARY"
       title="书库"
       description="所有导入的书籍都在这里。分组、切换视图，或直接把文件拖进来。"
     >

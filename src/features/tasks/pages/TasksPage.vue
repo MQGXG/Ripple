@@ -104,9 +104,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="px-10 py-8">
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
-      eyebrow="TASKS"
       title="任务"
       description="导入等长任务的当前进度。任务只存在于本次运行中，重启后清空。"
     >

@@ -17,7 +17,6 @@ import {
 import { open, save } from '@/platform/dialog'
 import { listTasks } from '@/features/tasks/services/tasks'
 import { formatBytes } from '@/utils/format'
-import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -197,135 +196,88 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="px-10 py-8">
-    <PageHeader
-      eyebrow="SETTINGS"
-      title="设置"
-      description="外观、应用信息、资料库位置与本地存储状态。"
-    />
-
-    <Card class="mb-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-medium">外观</h2>
-        <Button variant="ghost" size="sm" @click="resetAppearance">恢复默认</Button>
-      </div>
-
-      <div class="mt-4">
-        <p class="text-xs text-ink/50">主题</p>
-        <div class="mt-2 inline-flex rounded-md border border-line p-1">
-          <button
-            v-for="option in themeOptions"
-            :key="option.value"
-            type="button"
-            class="rounded px-3 py-1.5 text-xs transition"
-            :class="
-              theme === option.value
-                ? 'bg-accent text-on-accent'
-                : 'text-ink/60 hover:bg-surface-muted'
-            "
-            @click="setTheme(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mt-5">
-        <p class="text-xs text-ink/50">皮肤</p>
-        <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <button
-            v-for="skin in skins"
-            :key="skin.id"
-            type="button"
-            class="text-left"
-            @click="setSkin(skin.id)"
-          >
-            <div
-              class="relative h-24 overflow-hidden rounded-md border bg-surface-muted bg-cover bg-center transition"
-              :class="
-                skinId === skin.id
-                  ? 'border-accent ring-1 ring-accent'
-                  : 'border-line hover:border-accent/50'
-              "
-              :style="skinThumbStyle(skin)"
-            >
-              <span
-                v-if="skinId === skin.id"
-                class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] text-on-accent"
-              >
-                ✓
-              </span>
-            </div>
-            <p class="mt-2 text-xs font-medium text-ink/70">{{ skin.name }}</p>
-            <p class="mt-0.5 text-[11px] leading-4 text-ink/40">{{ skin.description }}</p>
-          </button>
-        </div>
-      </div>
-
-      <p class="mt-4 text-[11px] text-ink/35">自定义背景图将在后续接入；当前提供原创水墨底纹。</p>
-    </Card>
+  <section class="px-6 py-6 lg:px-10 lg:py-8">
+    <PageHeader title="设置" description="外观、备份，以及这台设备上的资料库。" />
 
     <ErrorBanner :message="error" />
+    <p v-if="loading" class="py-10 text-center text-sm text-ink/55">读取中…</p>
 
-    <p v-if="loading" class="py-10 text-center text-sm text-ink/45">读取中…</p>
-
-    <div v-else class="space-y-4">
-      <div class="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 class="text-sm font-medium">应用</h2>
-          <dl v-if="appInfo" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt class="text-ink/50">名称</dt>
-            <dd>{{ appInfo.name }}</dd>
-            <dt class="text-ink/50">版本</dt>
-            <dd>{{ appInfo.version }}</dd>
-            <dt class="text-ink/50">任务</dt>
-            <dd>
-              {{ tasks.length }} 个
-              <RouterLink to="/tasks" class="ml-2 text-accent underline">任务中心</RouterLink>
-            </dd>
-          </dl>
-        </Card>
-
-        <Card>
-          <h2 class="text-sm font-medium">资料库</h2>
-          <dl v-if="storage" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt class="text-ink/50">根目录</dt>
-            <dd class="break-all">{{ storage.libraryRoot }}</dd>
-            <dt class="text-ink/50">数据库</dt>
-            <dd class="break-all">{{ storage.databasePath }}</dd>
-            <dt class="text-ink/50">大小</dt>
-            <dd>{{ formatBytes(storage.databaseSizeBytes) }}</dd>
-            <dt class="text-ink/50">书籍</dt>
-            <dd>{{ storage.bookCount }} 本</dd>
-          </dl>
-        </Card>
-      </div>
-
-      <Card>
-        <h2 class="text-sm font-medium">目录结构</h2>
-        <dl v-if="storage" class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt class="text-ink/50">书籍</dt>
-          <dd class="break-all">{{ storage.booksDir }}</dd>
-          <dt class="text-ink/50">附件</dt>
-          <dd class="break-all">{{ storage.attachmentsDir }}</dd>
-          <dt class="text-ink/50">封面</dt>
-          <dd class="break-all">{{ storage.coversDir }}</dd>
-          <dt class="text-ink/50">缓存</dt>
-          <dd class="break-all">{{ storage.cacheDir }}</dd>
-          <dt class="text-ink/50">备份</dt>
-          <dd class="break-all">{{ storage.backupsDir }}</dd>
-        </dl>
-      </Card>
-
-      <Card>
-        <div class="flex flex-wrap items-center justify-between gap-3">
+    <div v-else class="max-w-5xl space-y-10">
+      <section>
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h2 class="text-sm font-medium">备份与恢复</h2>
-            <p class="mt-1 text-xs leading-relaxed text-ink/45">
-              完整备份包含 SQLite 数据库与资料库文件，并生成 SHA-256 清单。恢复前会校验全部文件，并为当前数据创建安全副本。
+            <h2 class="text-base font-medium">外观</h2>
+            <p class="mt-1 text-xs text-ink/55">选一套顺眼的纸色，读起来更安静。</p>
+          </div>
+          <Button variant="ghost" size="sm" @click="resetAppearance">恢复默认</Button>
+        </div>
+
+        <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
+          <div>
+            <p class="text-xs text-ink/55">主题</p>
+            <div class="mt-2 inline-flex flex-wrap rounded-md border border-line p-1">
+              <button
+                v-for="option in themeOptions"
+                :key="option.value"
+                type="button"
+                class="rounded px-3 py-1.5 text-xs transition"
+                :class="
+                  theme === option.value
+                    ? 'bg-accent text-on-accent'
+                    : 'text-ink/60 hover:bg-surface-muted'
+                "
+                @click="setTheme(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="min-w-0">
+            <p class="text-xs text-ink/55">皮肤</p>
+            <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <button
+                v-for="skin in skins"
+                :key="skin.id"
+                type="button"
+                class="min-w-0 text-left"
+                @click="setSkin(skin.id)"
+              >
+                <div
+                  class="relative aspect-[4/3] overflow-hidden rounded-md border bg-surface-muted bg-cover bg-center transition"
+                  :class="
+                    skinId === skin.id
+                      ? 'border-accent ring-1 ring-accent'
+                      : 'border-line hover:border-accent/50'
+                  "
+                  :style="skinThumbStyle(skin)"
+                >
+                  <span
+                    v-if="skinId === skin.id"
+                    class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] text-on-accent"
+                  >
+                    ✓
+                  </span>
+                </div>
+                <p class="mt-2 truncate text-xs font-medium text-ink/70">{{ skin.name }}</p>
+                <p class="mt-0.5 line-clamp-2 text-[11px] leading-4 text-ink/55">
+                  {{ skin.description }}
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
+          <div class="min-w-0">
+            <h2 class="text-base font-medium">备份与恢复</h2>
+            <p class="mt-1 text-xs leading-relaxed text-ink/55">
+              完整备份包含数据库与资料库文件，恢复前会为当前数据留一份副本。
             </p>
           </div>
-          <div class="flex shrink-0 gap-2">
+          <div class="flex flex-wrap gap-2">
             <Button :disabled="backupBusy || !storage" @click="createFullBackup">
               {{ backupBusy ? '处理中…' : '立即备份' }}
             </Button>
@@ -335,8 +287,9 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-if="backupPreferences" class="mt-5 grid gap-4 border-t border-line pt-4 md:grid-cols-2">
-          <div class="space-y-3">
+        <div v-if="backupPreferences" class="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">
+          <div class="space-y-4">
+            <p class="text-xs text-ink/55">自动备份</p>
             <label class="flex items-center gap-2 text-sm text-ink/70">
               <input
                 v-model="backupPreferences.enabled"
@@ -344,14 +297,13 @@ onBeforeUnmount(() => {
                 class="accent-[var(--ripple-accent)]"
                 @change="saveBackupSettings"
               />
-              自动备份
+              开启自动备份
             </label>
-
             <label class="block">
-              <span class="text-xs text-ink/45">备份频率</span>
+              <span class="text-xs text-ink/55">备份频率</span>
               <select
                 v-model.number="backupPreferences.intervalMinutes"
-                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                class="ui-field mt-1 w-full border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none"
                 @change="saveBackupSettings"
               >
                 <option v-for="item in backupIntervals" :key="item.value" :value="item.value">
@@ -359,19 +311,21 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-
             <label class="block">
-              <span class="text-xs text-ink/45">保留份数</span>
+              <span class="text-xs text-ink/55">保留份数</span>
               <input
                 v-model.number="backupPreferences.retention"
                 type="number"
                 min="1"
                 max="100"
-                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                class="ui-field mt-1 w-full border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none"
                 @change="saveBackupSettings"
               />
             </label>
+          </div>
 
+          <div class="space-y-4">
+            <p class="text-xs text-ink/55">章节快照</p>
             <label class="flex items-center gap-2 text-sm text-ink/70">
               <input
                 v-model="backupPreferences.chapterSnapshotsEnabled"
@@ -379,14 +333,13 @@ onBeforeUnmount(() => {
                 class="accent-[var(--ripple-accent)]"
                 @change="saveBackupSettings"
               />
-              章节快照
+              开启章节快照
             </label>
-
             <label class="block">
-              <span class="text-xs text-ink/45">章节快照频率</span>
+              <span class="text-xs text-ink/55">快照频率</span>
               <select
                 v-model.number="backupPreferences.chapterSnapshotIntervalMinutes"
-                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                class="ui-field mt-1 w-full border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none"
                 @change="saveBackupSettings"
               >
                 <option v-for="item in backupIntervals" :key="item.value" :value="item.value">
@@ -394,58 +347,93 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-
             <label class="block">
-              <span class="text-xs text-ink/45">章节快照保留</span>
+              <span class="text-xs text-ink/55">快照保留</span>
               <input
                 v-model.number="backupPreferences.chapterSnapshotRetention"
                 type="number"
                 min="1"
                 max="100"
-                class="mt-1 w-full rounded border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                class="ui-field mt-1 w-full border border-line bg-canvas px-2 py-1.5 text-sm text-ink outline-none"
                 @change="saveBackupSettings"
               />
             </label>
           </div>
 
-          <div class="space-y-3">
-            <div>
-              <p class="text-xs text-ink/45">备份目录</p>
-              <div class="mt-1 flex gap-2">
-                <input
-                  :value="backupPreferences.directory"
-                  type="text"
-                  readonly
-                  class="min-w-0 flex-1 rounded border border-line bg-canvas px-2 py-1.5 text-xs text-ink/70 outline-none"
-                />
-                <Button variant="ghost" size="sm" :disabled="backupBusy" @click="chooseBackupDirectory">
-                  修改目录
-                </Button>
+          <div class="space-y-3 border-t border-line pt-4 md:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink/55">备份目录</p>
+                <p class="mt-1 break-all text-sm text-ink/75">
+                  {{ backupPreferences.directory || '未设置' }}
+                </p>
               </div>
+              <Button variant="ghost" size="sm" :disabled="backupBusy" @click="chooseBackupDirectory">
+                修改目录
+              </Button>
             </div>
-
-            <div>
-              <p class="text-xs text-ink/45">最近备份</p>
-              <p class="mt-1 text-sm text-ink/75">{{ formatBackupTime(backupPreferences.lastBackupAt) }}</p>
-            </div>
-
-            <p class="text-[11px] leading-relaxed text-ink/35">
-              自动备份只在应用打开时运行；关闭期间错过的备份会在下次打开后补跑。
-              章节快照写入资料库 `backups/chapters/`，用于找回单章，不替代完整备份。
+            <p class="text-xs text-ink/55">
+              最近备份：{{ formatBackupTime(backupPreferences.lastBackupAt) }}
+            </p>
+            <p class="text-xs leading-relaxed text-ink/55">
+              自动备份只在应用打开时运行，关闭期间错过的会在下次打开后补跑；章节快照用于找回单章，不替代完整备份。
             </p>
           </div>
         </div>
 
-        <p v-if="backupNotice" class="mt-3 break-all rounded border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent">
+        <p
+          v-if="backupNotice"
+          class="mt-4 break-all rounded border border-accent/30 bg-surface-muted px-3 py-2 text-xs text-accent"
+        >
           {{ backupNotice }}
         </p>
         <div v-if="backupError" class="mt-3">
           <ErrorBanner :message="backupError" />
         </div>
-      </Card>
+      </section>
 
-      <p class="px-1 text-xs leading-relaxed text-ink/35">
-        V1 为纯本地应用，书籍与文档保存在本机资料库中。云同步、AI 与插件市场仅预留接口。
+      <section>
+        <div class="border-b border-line pb-3">
+          <h2 class="text-base font-medium">这台设备</h2>
+          <p class="mt-1 text-xs text-ink/55">应用与资料库都保存在本机。</p>
+        </div>
+
+        <div class="mt-5 grid gap-x-10 gap-y-6 lg:grid-cols-2">
+          <dl v-if="appInfo" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt class="text-ink/55">名称</dt>
+            <dd>{{ appInfo.name }}</dd>
+            <dt class="text-ink/55">版本</dt>
+            <dd>{{ appInfo.version }}</dd>
+            <dt class="text-ink/55">任务</dt>
+            <dd>
+              {{ tasks.length }} 个
+              <RouterLink to="/tasks" class="ml-2 text-accent underline">任务中心</RouterLink>
+            </dd>
+            <dt class="text-ink/55">书籍</dt>
+            <dd v-if="storage">{{ storage.bookCount }} 本</dd>
+            <dt class="text-ink/55">数据库</dt>
+            <dd v-if="storage">{{ formatBytes(storage.databaseSizeBytes) }}</dd>
+          </dl>
+
+          <dl v-if="storage" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt class="text-ink/55">根目录</dt>
+            <dd class="break-all">{{ storage.libraryRoot }}</dd>
+            <dt class="text-ink/55">书籍</dt>
+            <dd class="break-all">{{ storage.booksDir }}</dd>
+            <dt class="text-ink/55">附件</dt>
+            <dd class="break-all">{{ storage.attachmentsDir }}</dd>
+            <dt class="text-ink/55">封面</dt>
+            <dd class="break-all">{{ storage.coversDir }}</dd>
+            <dt class="text-ink/55">缓存</dt>
+            <dd class="break-all">{{ storage.cacheDir }}</dd>
+            <dt class="text-ink/55">备份</dt>
+            <dd class="break-all">{{ storage.backupsDir }}</dd>
+          </dl>
+        </div>
+      </section>
+
+      <p class="text-xs leading-relaxed text-ink/55">
+        云同步、AI 与插件市场尚未接入，当前版本只在本机保存书籍与文档。
       </p>
     </div>
   </section>
