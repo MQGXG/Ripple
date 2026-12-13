@@ -81,7 +81,7 @@ function replaceAll() {
 <template>
   <aside
     v-if="open"
-    class="flex w-80 shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+    class="chrome-scope flex w-80 shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
     role="complementary"
     aria-label="查找替换"
   >

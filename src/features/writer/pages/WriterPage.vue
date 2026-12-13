@@ -41,6 +41,8 @@ import { useWriterSensitiveCheck } from '@/features/writer/composables/useWriter
 import { useWriterTrash } from '@/features/writer/composables/useWriterTrash'
 import { useWriterTypography } from '@/features/writer/composables/useWriterTypography'
 import { useWriterViewSettings } from '@/features/writer/composables/useWriterViewSettings'
+import WriterBackgroundLayer from '@/features/writer/components/WriterBackgroundLayer.vue'
+import { useWriterAppearance } from '@/features/writer/composables/useWriterAppearance'
 import { useWriterSessionStats } from '@/features/writer/composables/useWriterSessionStats'
 import {
   useWriterWorkspace,
@@ -168,6 +170,7 @@ const settingsTab = ref<WriterSettingsTab>('font')
 const typography = useWriterTypography()
 const writerFonts = useWriterFonts()
 const viewSettings = useWriterViewSettings()
+const writerAppearance = useWriterAppearance(viewSettings.settings)
 const feedback = useWriterFeedbackController()
 const feedbackPanelProps = feedback.panelProps
 const feedbackPanelEvents = feedback.panelEvents
@@ -1112,7 +1115,8 @@ function sanitizeFilename(value: string): string {
 </script>
 
 <template>
-  <section class="flex h-full min-h-0 flex-col" :class="{ 'writer-focus-mode': focusMode }">
+  <section class="relative flex h-full min-h-0 flex-col overflow-hidden" :class="{ 'writer-focus-mode': focusMode }" :style="writerAppearance.style.value" :data-writer-theme="writerAppearance.themeSide.value">
+    <WriterBackgroundLayer :layer-style="writerAppearance.backgroundLayerStyle.value" />
     <!-- 顶部工具栏通栏：目录与正文从它下方开始。 -->
     <WriterToolbar
       v-if="!focusMode && workspace.activeDocument.value"
@@ -1191,7 +1195,7 @@ function sanitizeFilename(value: string): string {
     <!-- 没有打开章节时保留同高的简化顶栏，书名显示在窗口标题栏。 -->
     <div
       v-else-if="!focusMode"
-      class="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-canvas/60 px-3 text-xs"
+      class="chrome-scope relative flex h-12 shrink-0 items-center gap-1 border-b border-line bg-canvas/60 px-3 text-xs"
     >
       <WriterNavButton icon="back" label="码字台" title="返回码字台" @click="goToDesk" />
       <span class="mx-1 h-5 w-px bg-line" />
@@ -1204,7 +1208,7 @@ function sanitizeFilename(value: string): string {
       />
     </div>
 
-    <div class="flex min-h-0 flex-1">
+    <div class="relative flex min-h-0 flex-1">
       <WriterSidebar
         v-if="!focusMode && sidebarOpen"
         :folders="workspace.folders.value"
@@ -1259,7 +1263,7 @@ function sanitizeFilename(value: string): string {
         </template>
       </WriterSidebar>
 
-      <main class="flex min-w-0 flex-1 flex-col bg-canvas/55">
+      <main class="flex min-w-0 flex-1 flex-col">
         <div v-if="workspace.error.value" class="px-6 pt-4">
           <ErrorBanner :message="workspace.error.value" />
         </div>
@@ -1305,7 +1309,7 @@ function sanitizeFilename(value: string): string {
               :fonts-error="writerFonts.error.value"
               :typewriter-mode="typewriterMode"
               :focus-mode="focusMode"
-              v-bind="feedbackPanelProps"
+              v-bind="{ ...feedbackPanelProps, appearanceSummary: writerAppearance.appearanceSummary.value }"
               v-on="feedbackPanelEvents"
               @update:tab="settingsTab = $event"
               @update:view="viewSettings.update"
@@ -1403,7 +1407,7 @@ function sanitizeFilename(value: string): string {
             :fonts-error="writerFonts.error.value"
             :typewriter-mode="typewriterMode"
             :focus-mode="focusMode"
-            v-bind="feedbackPanelProps"
+            v-bind="{ ...feedbackPanelProps, appearanceSummary: writerAppearance.appearanceSummary.value }"
             v-on="feedbackPanelEvents"
             @update:tab="settingsTab = $event"
             @update:view="viewSettings.update"

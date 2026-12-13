@@ -6,7 +6,10 @@ import {
   DEFAULT_WRITER_TYPOGRAPHY,
   type WriterTypography,
 } from '@/features/writer/composables/useWriterTypography'
-import { DEFAULT_WRITER_VIEW_SETTINGS } from '@/features/writer/composables/useWriterViewSettings'
+import {
+  DEFAULT_WRITER_VIEW_SETTINGS,
+  type WriterViewSettings,
+} from '@/features/writer/composables/useWriterViewSettings'
 import { DEFAULT_WRITER_FEEDBACK_SETTINGS } from '@/features/writer/composables/useWriterFeedbackSettings'
 import type { WriterFont, WriterSound } from '@/types/app'
 
@@ -68,6 +71,93 @@ function mountFeedbackPanel(
   })
 }
 
+function mountAppearancePanel(
+  view: WriterViewSettings = DEFAULT_WRITER_VIEW_SETTINGS,
+  appearanceSummary = '浅色 · 宣纸',
+) {
+  return mount(WriterSettingsPanel, {
+    props: {
+      tab: 'display',
+      view,
+      typography: DEFAULT_WRITER_TYPOGRAPHY,
+      fonts: [],
+      fontsLoading: false,
+      fontsError: null,
+      feedback: DEFAULT_WRITER_FEEDBACK_SETTINGS,
+      sounds: [],
+      soundsLoading: false,
+      soundsImporting: false,
+      soundsError: null,
+      typewriterMode: false,
+      focusMode: false,
+      appearanceSummary,
+    },
+  })
+}
+
+describe('WriterSettingsPanel 外观跟随', () => {
+  it('跟随外观时显示当前外观，不显示本页配色与背景开关', () => {
+    const wrapper = mountAppearancePanel()
+
+    expect(wrapper.text()).toContain('浅色 · 宣纸')
+    expect(wrapper.text()).toContain('主题色、浮层、侧边栏与背景图都取这一套')
+    expect(wrapper.text()).not.toContain('夜墨')
+    expect(
+      wrapper
+        .findAll('[role="switch"]')
+        .some((button) => button.text().includes('显示应用背景图')),
+    ).toBe(false)
+    expect(wrapper.text()).toContain('背景图取设置 · 外观')
+    wrapper.unmount()
+  })
+
+  it('切换到独立配色后可选稿纸配色与自定义颜色', async () => {
+    const wrapper = mountAppearancePanel()
+
+    const mode = wrapper.findAll('button').find((button) => button.text().includes('独立配色'))
+    await mode!.trigger('click')
+
+    const modeUpdate = wrapper.emitted('update:view')?.at(-1)?.[0] as WriterViewSettings | undefined
+    expect(modeUpdate?.appearanceMode).toBe('independent')
+
+    const independent = mountAppearancePanel({
+      ...DEFAULT_WRITER_VIEW_SETTINGS,
+      appearanceMode: 'independent',
+    })
+    expect(independent.text()).toContain('宣纸')
+    expect(independent.text()).toContain('夜墨')
+    expect(independent.text()).not.toContain('背景图取设置 · 外观')
+
+    const night = independent.findAll('button').find((button) => button.text().includes('夜墨'))
+    await night!.trigger('click')
+    const paletteUpdate = independent.emitted('update:view')?.at(-1)?.[0] as
+      | WriterViewSettings
+      | undefined
+    expect(paletteUpdate?.paletteId).toBe('night')
+
+    independent.unmount()
+    wrapper.unmount()
+  })
+
+  it('独立配色可打开自定义底色与正文色取色器', () => {
+    const wrapper = mountAppearancePanel({
+      ...DEFAULT_WRITER_VIEW_SETTINGS,
+      appearanceMode: 'independent',
+      customPaperEnabled: true,
+      customTextEnabled: true,
+    })
+
+    expect(wrapper.find('input[aria-label="自定义稿纸底色"]').exists()).toBe(true)
+    expect(wrapper.find('input[aria-label="自定义正文色"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('纸色浓度')
+
+    const toggles = wrapper.findAll('[role="switch"]')
+    expect(toggles.some((button) => button.text().includes('自定义稿纸底色'))).toBe(true)
+    expect(toggles.some((button) => button.text().includes('自定义正文色'))).toBe(true)
+    wrapper.unmount()
+  })
+})
+
 describe('WriterSettingsPanel 字体列表', () => {
   it('字体很多时列表限高滚动，不把后面的设置一直往下推', () => {
     const wrapper = mountPanel(Array.from({ length: 12 }, (_, index) => makeFont(index + 1)))
@@ -122,6 +212,53 @@ describe('WriterSettingsPanel 码字反馈', () => {
       | undefined
     expect(update?.soundEnabled).toBe(true)
     wrapper.unmount()
+  })
+
+  it('独立配色时可分别设置浮层与侧边栏颜色和透明度', async () => {
+    const wrapper = mount(WriterSettingsPanel, {
+      props: {
+        tab: 'display',
+        view: { ...DEFAULT_WRITER_VIEW_SETTINGS, appearanceMode: 'independent' },
+        typography: DEFAULT_WRITER_TYPOGRAPHY,
+        fonts: [],
+        fontsLoading: false,
+        fontsError: null,
+        feedback: DEFAULT_WRITER_FEEDBACK_SETTINGS,
+        sounds: [],
+        soundsLoading: false,
+        soundsImporting: false,
+        soundsError: null,
+        typewriterMode: false,
+        focusMode: false,
+      },
+    })
+
+    expect(wrapper.text()).toContain('浮层与侧栏')
+
+    const emittedView = () =>
+      wrapper.emitted('update:view')?.at(-1)?.[0] as WriterViewSettings | undefined
+
+    await wrapper.find('input[aria-label="浮层颜色"]').setValue('#112233')
+    expect(emittedView()?.chromeColor).toBe('#112233')
+
+    const chromeSlider = wrapper.find('input[aria-label="浮层不透明度"]')
+    expect(chromeSlider.exists()).toBe(true)
+    expect(chromeSlider.attributes('min')).toBe('0')
+    await chromeSlider.setValue('80')
+    expect(emittedView()?.chromeOpacity).toBe(0.8)
+
+    await wrapper.find('input[aria-label="侧边栏颜色"]').setValue('#445566')
+    expect(emittedView()?.sidebarColor).toBe('#445566')
+
+    const sidebarSlider = wrapper.find('input[aria-label="侧边栏不透明度"]')
+    await sidebarSlider.setValue('30')
+    expect(emittedView()?.sidebarOpacity).toBe(0.3)
+
+    await wrapper.setProps({ view: DEFAULT_WRITER_VIEW_SETTINGS })
+    // 跟随外观时四项都取设置 · 外观，本页不再显示颜色与透明度控件。
+    expect(wrapper.find('input[aria-label="浮层不透明度"]').exists()).toBe(false)
+    expect(wrapper.find('input[aria-label="侧边栏不透明度"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('背景图取设置 · 外观')
   })
 
   it('开启音效后显示内置音色、导入音效与音量速度', () => {

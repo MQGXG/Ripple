@@ -32,11 +32,73 @@ describe('normalizeWriterViewSettings', () => {
         autoLocateDocument: 'no',
       }),
     ).toEqual({
+      ...DEFAULT_WRITER_VIEW_SETTINGS,
       showSystemTime: true,
-      hideStatusBar: false,
       showWordSpeed: true,
-      autoLocateDocument: DEFAULT_WRITER_VIEW_SETTINGS.autoLocateDocument,
     })
+  })
+
+  it('keeps an independent palette and clamps invalid custom colors', () => {
+    expect(
+      normalizeWriterViewSettings({
+        appearanceMode: 'independent',
+        paletteId: 'night',
+        customPaperEnabled: true,
+        customPaperColor: '#123456',
+        customPaperOpacity: 0.62,
+        customTextEnabled: true,
+        customTextColor: '#abcdef',
+      }),
+    ).toEqual({
+      ...DEFAULT_WRITER_VIEW_SETTINGS,
+      appearanceMode: 'independent',
+      paletteId: 'night',
+      customPaperEnabled: true,
+      customPaperColor: '#123456',
+      customPaperOpacity: 0.6,
+      customTextEnabled: true,
+      customTextColor: '#abcdef',
+    })
+
+    expect(
+      normalizeWriterViewSettings({
+        appearanceMode: 'unknown',
+        paletteId: 'missing',
+        customPaperColor: 'not-a-color',
+        customPaperOpacity: 9,
+        customTextColor: 42,
+      }),
+    ).toEqual({
+      ...DEFAULT_WRITER_VIEW_SETTINGS,
+      customPaperOpacity: 1,
+    })
+  })
+
+  it('normalizes chrome and sidebar color overrides', () => {
+    expect(
+      normalizeWriterViewSettings({ chromeColor: '#123456', sidebarColor: '#ABCDEF' }),
+    ).toMatchObject({ chromeColor: '#123456', sidebarColor: '#abcdef' })
+    expect(
+      normalizeWriterViewSettings({ chromeColor: 'bad', sidebarColor: 42 }),
+    ).toMatchObject({ chromeColor: null, sidebarColor: null })
+    expect(normalizeWriterViewSettings({}).chromeColor).toBeNull()
+    expect(normalizeWriterViewSettings({}).sidebarColor).toBeNull()
+  })
+
+  it('clamps chrome and sidebar opacity', () => {
+    expect(
+      normalizeWriterViewSettings({ chromeOpacity: 0.72, sidebarOpacity: 0.42 }),
+    ).toMatchObject({ chromeOpacity: 0.7, sidebarOpacity: 0.4 })
+    expect(normalizeWriterViewSettings({ chromeOpacity: -1 }).chromeOpacity).toBe(0)
+    expect(normalizeWriterViewSettings({ sidebarOpacity: -1 }).sidebarOpacity).toBe(0)
+    expect(normalizeWriterViewSettings({ sidebarOpacity: 9 }).sidebarOpacity).toBe(1)
+    expect(normalizeWriterViewSettings({}).chromeOpacity).toBe(1)
+    expect(normalizeWriterViewSettings({}).sidebarOpacity).toBe(1)
+  })
+
+  it('clamps the paper opacity range', () => {
+    expect(normalizeWriterViewSettings({ customPaperOpacity: 0 }).customPaperOpacity).toBe(0.2)
+    expect(normalizeWriterViewSettings({ customPaperOpacity: 2 }).customPaperOpacity).toBe(1)
   })
 })
 
@@ -62,9 +124,6 @@ describe('useWriterViewSettings', () => {
       showSystemTime: true,
     })
 
-    expect(setSetting).toHaveBeenCalledWith(
-      'ui.writer.view',
-      JSON.stringify(view.settings.value),
-    )
+    expect(setSetting).toHaveBeenCalledWith('ui.writer.view', JSON.stringify(view.settings.value))
   })
 })

@@ -114,7 +114,7 @@ function insertTable(rows: number, cols: number) {
 
 <template>
   <div
-    class="reader-hide-scrollbar absolute left-3 top-full z-30 mt-1 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-line bg-canvas/95 px-2 py-1.5 shadow-md backdrop-blur"
+    class="chrome-scope reader-hide-scrollbar absolute left-3 top-full z-30 mt-1 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-line bg-canvas/95 px-2 py-1.5 shadow-md backdrop-blur"
     role="toolbar"
     aria-label="正文格式"
   >

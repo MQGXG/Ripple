@@ -28,7 +28,7 @@ function formatTime(value: string): string {
 </script>
 
 <template>
-  <aside class="flex w-72 shrink-0 flex-col border-l border-line bg-canvas">
+  <aside class="chrome-scope flex w-72 shrink-0 flex-col border-l border-line bg-canvas">
     <div class="flex items-center justify-between border-b border-line px-4 py-3">
       <div>
         <div class="text-sm font-medium">版本历史</div>
