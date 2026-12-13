@@ -10,6 +10,7 @@ const { getAppInfo, getStorageInfo, listTasks, loadBackupPreferences, appearance
     appearance: {
       setTheme: vi.fn(),
       setSkin: vi.fn(),
+      setBackgroundStrength: vi.fn(),
       chooseCustomBackground: vi.fn(),
       clearCustomBackground: vi.fn(),
       resetAppearance: vi.fn(),
@@ -49,9 +50,11 @@ vi.mock('@/theme/useAppearance', async () => {
   const { ref } = await import('vue')
 
   return {
+    BACKGROUND_STRENGTH_RANGE: { min: 10, max: 90, step: 5 },
     useAppearance: () => ({
       theme: ref('light'),
       skinId: ref('default'),
+      backgroundStrength: ref(50),
       skins: ref([
         { id: 'default', name: '宣纸', description: '默认暖白纸面，最克制。' },
         { id: 'custom', name: '自定义', description: '选择一张本地图片作为背景。' },
@@ -60,6 +63,7 @@ vi.mock('@/theme/useAppearance', async () => {
       customBackgroundUrl: ref(null),
       setTheme: appearance.setTheme,
       setSkin: appearance.setSkin,
+      setBackgroundStrength: appearance.setBackgroundStrength,
       chooseCustomBackground: appearance.chooseCustomBackground,
       clearCustomBackground: appearance.clearCustomBackground,
       resetAppearance: appearance.resetAppearance,
@@ -129,6 +133,7 @@ describe('SettingsPage 分类标签', () => {
 
     expect(wrapper.get('#settings-tab-appearance').attributes('aria-selected')).toBe('true')
     expect(hidden('settings-panel-appearance')).toBe(false)
+    expect(wrapper.text()).toContain('跟随与独立')
     expect(hidden('settings-panel-backup')).toBe(true)
 
     await wrapper.get('#settings-tab-backup').trigger('click')

@@ -9,29 +9,30 @@
 
 ```text
 AppShell
-├─ Sidebar
-│  ├─ Home（观澜 · 总览）
-│  ├─ Library（阅读 · 无邪）
-│  ├─ Writer（写作 · 游艺）
-│  ├─ Search（搜索，二级入口）
-│  ├─ Stats（统计，二级入口）
-│  ├─ Tasks（任务）
-│  └─ Settings（设置 / 关于）
-├─ Topbar
-│  ├─ Breadcrumb
-│  └─ WindowControls
-└─ MainView
-   ├─ HomePage
-   ├─ LibraryPage
-   ├─ BookDetailPage
-   ├─ ReaderPage
-   ├─ WriterPage
-   ├─ ZhiweiPage（知微摘录 / 笔记，二级入口）
-   ├─ TasksPage
-   ├─ SettingsPage
-   ├─ KnowledgePage（后续）
-   └─ SearchPage（全局搜索）
+├─ WindowTitleBar（32px 自绘：品牌 / 当前页面标题 / 窗口控制）
+├─ Sidebar（展开 224px / 收起 64px / 隐藏）
+│  ├─ 一级：观澜 / 阅读 / 写作
+│  ├─ 二级：搜索 / 统计 / 任务 / 设置
+│  └─ 底部：知微
+├─ MainView
+│  ├─ HomePage            /
+│  ├─ LibraryPage         /library
+│  ├─ BookDetailPage      /books/:id
+│  ├─ ReaderPage          /read/:id
+│  ├─ WriterDeskPage      /writer
+│  ├─ WriterMemosPage     /writer/memos
+│  ├─ WriterSortPage      /writer/sort
+│  ├─ WriterPage          /writer/works/:workId
+│  ├─ ZhiweiPage          /zhiwei
+│  ├─ SearchPage          /search
+│  ├─ StatsPage           /stats
+│  ├─ TasksPage           /tasks
+│  ├─ SettingsPage        /settings
+│  └─ NotFoundPage        *
+└─ NoticeHost（全局提示层）
 ```
+
+共 14 个页面，与 14 条路由一一对应；`WriterPage` 与 `WriterSortPage` 为隐藏侧栏与自绘标题栏的全屏页，`/writer/memos` 仍保留侧栏。
 
 当前一级导航收敛为「观澜 / 阅读 / 写作」，「搜索 / 统计 / 任务 / 设置」作为二级入口。**知微 · 精读**作为阅读器内的标注、摘录工具层，不单独占一级入口；`/zhiwei` 作为最近摘录的二级页面，从左侧栏底部和阅读侧栏进入，支持按书名 / 标签筛选与关键词搜索。运行环境与资料库路径移到设置页，不再占用首页。知微页与主内容同宽，摘录 / 笔记在宽屏下按 2–3 列排列，笔记编辑区限制在可读宽度内。
 
@@ -82,7 +83,7 @@ AppShell
 - 没有选中章节时，显示淡化的文档图标和「请新建或选择目录中的章节进行编辑」，不显示大块空状态卡片。
 - 底部状态栏右侧显示「今日已写 / 每日目标」进度入口，点击在状态栏上方浮出「码字记录」卡片：进度环、今日已写与完成百分比、超额 / 剩余提示、本次码字、码字速率、专注时间、空闲时间与连续天数，卡片内可修改每日目标；卡片可拖动标题栏移动并限制在主窗口内，双击复位，打开时每秒刷新本次会话数据，点击外部、Esc 或再次点击入口收起。
 - 底部状态栏另设「敏感词 N 个」入口，点击打开本地敏感词库：两栏布局，左侧为实时检测开关、词库来源与标记颜色调色板，右侧为自定义词与内置词面板；支持单条添加、txt 批量导入、逐词停用；开启后正文命中词显示可自定义颜色的半透明底色高亮，检测不离开本机。
-- 右侧：统一的「写作设置」抽屉（字体 / 光标 / 排版 / 稿纸 / 更多分页），按需显示；排版页签包含字号、行高、行宽、段间距、首行缩进、稿纸线条，更多页签包含系统时间、底部信息栏、码字速度、目录自动定位、码字音效与码字特效、打字机 / 专注。码字音效支持内置合成音色与本地导入短音效，码字特效通过独立覆盖层渲染，不修改正文。
+- 右侧：统一的「写作设置」抽屉（字体 / 光标 / 排版 / 稿纸 / 更多分页），按需显示；排版页签包含字号、行高、行宽、段间距、首行缩进、稿纸线条，更多页签包含系统时间、底部信息栏、码字速度、目录自动定位、码字音效与码字特效、打字机 / 专注，以及外观分类（跟随设置 · 外观 / 独立配色）与独立模式下的稿纸配色、自定义纸色、纸色浓度、自定义正文色、浮层与侧边栏颜色 / 不透明度。跟随时四项纯镜像应用外观，不显示本页颜色控件。码字音效支持内置合成音色与本地导入短音效，码字特效通过独立覆盖层渲染，不修改正文。
 - 版本历史使用浮层对话框：左侧版本列表，右侧全文预览，底部「与当前正文对比」；新增、删除用语义色高亮，恢复前强制章节快照。顶部「设置」再开历史设置浮层，可查看占用、配置间隔与保留数量、按范围清理自动版本。浮层顶部另有「写作回放」标签，基于版本帧提供时间分组列表、播放/暂停、上一/下一、速度与拖动刻度，预览只读可复制。
 - 顶部「搜索」打开右侧全文搜索面板，按当前作品过滤章节；结果显示每章命中次数，片段高亮命中词；点击后打开对应章节并定位首个匹配，不离开写作页。
 - 行宽可在 520–4000px 之间调整，默认 1400px；设置值超过窗口可用宽度时自动铺满，左右保留 24px 最小边距。旧 760px 默认值会自动升级。
@@ -99,6 +100,7 @@ AppShell
 - 操作反馈统一走 `src/components/ui/NoticeHost.vue` + `src/composables/useNotice.ts`：主窗标题栏下方居中显示，成功 / 信息 / 错误自动消失，长任务结果可设常驻；页面级错误仍用 `ErrorBanner`，保存状态与任务进度留在状态栏或页面内，不在页面里各自维护 `ref` + `setTimeout`。
 - 高亮名称与兜底色在 `src/theme/highlightColors.ts`；阅读器实际高亮色由当前阅读配色的 `highlight` 集合提供。
 - 主题与预设皮肤在 `src/theme/useAppearance.ts`、`src/theme/skins.ts`，设置页「外观」切换；偏好经 `settings_set` 写入 `app_settings` 的 `ui.appearance`。外观同时支持一张自定义整体背景图：前端通过 `appearance_background_set_image` / `appearance_background_clear_image` 导入或移除，图片托管在 `library/backgrounds/`，相对路径由后端写入只读键 `ui.appearance.background`，随 `settings_get_all` 一起加载。
+- 「外观」还提供自定义背景图的「背景浓度」（10%–90%，默认 50%），与主题、皮肤同写在 `ui.appearance`；遮罩强度落到语义变量 `--appearance-scrim`，预设皮肤沿用固定纸纹浓度。设置页同时说明三处作用域：设置·外观只管应用外壳；码字台与阅读器各有一个二选一的「外观分类」，统管主题色、浮层、侧边栏与背景图四项。`ui.writer.view.appearanceMode` 与 `ui.reader.preferences.appearanceMode` 取 `follow` 时四项纯镜像应用外观，本页不注入颜色、不显示逐项覆盖；取 `independent` 时四项都归本页：码字台用 `src/theme/writerPalettes.ts` 的稿纸配色、自定义底色 / 浓度 / 正文色与自己的 `ui.writer.background`，阅读器用 `appearanceSide` 选浅 / 深侧、4 套阅读配色、自定义背景色 / 正文色与阅读器背景图。两侧独立时各有 `chromeColor` / `sidebarColor`（空值从本页纸色派生）与 `chromeOpacity` / `sidebarOpacity`（0%–100%，默认 100%）控制浮层与侧栏颜色和浓度；浮层容器统一带 `chrome-scope`，把语义 token 重映射到 `--ripple-chrome*`，正文 token 留在页面根节点。跟随时不注入本页 token，浮层与正文直接继承应用外观；独立时由 `chromePaletteVars()` 从本页纸色派生。0% 时浮层只剩文字与边框，背景图可完全透出。浮层派生值统一由 `src/theme/chromeVars.ts` 生成。码字台背景图另由 `src/features/writer/services/writerBackground.ts` 通过 `writer_background_*` 命令读写 `ui.writer.background`，与 `ui.writer.view` 分开；`useWriterAppearance` 按明暗侧选出 slot，`backgroundSlotStyle()`（`src/theme/backgroundLayer.ts`）生成写作页根节点的背景层，阅读器背景服务复用同一函数。
 - 设置页按「外观 / 备份与恢复 / 数据与存储 / 关于本机」四个 tab 分类；切换 tab 只切换视图，页内数据在加载时一次读取。
 - 「数据与存储」展示数据根目录、数据库、资料库各子目录（书籍 / 附件 / 封面 / 背景 / 字体 / 音效 / 导出）、缓存、备份、日志与导入临时目录；每项显示递归大小，并可打开系统文件管理器或复制路径。
 - 「数据与存储」提供「更改位置」：选择空目录后复制当前资料库，校验通过后写入 `library-root.json` 并重启；数据库、缓存、备份、日志不迁移。迁移前可选择是否删除旧资料库：选择删除时写入 `library-cleanup.json`，重启后后台校验并清理，失败下次启动重试；选择保留则旧资料库作为安全副本。

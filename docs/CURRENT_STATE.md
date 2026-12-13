@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
-> 更新时间：2026-12-12
-> 基线提交：`bfd83d9`
+> 更新时间：2026-12-13
+> 基线提交：`f15db73`
 > 当前阶段：Windows V1 发布准备（0.1.0）；M2 / M3 完成，M4 主链路与 W1–W3 第一期完成，M5 搜索、完整备份恢复、自动备份与章节快照已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包、M5 加密 / 增量备份与单章快照恢复 UI，以及安装包安装 / 升级 / 卸载验证
-> 工作区状态：2026-12-12 完成 DOCX / EPUB 导出、分批导入、首页继续写作与 UI 缩放调整，基线 `bfd83d9`；本轮发布准备改动（搜索 / 备份 SQL 下沉、字符模块与 ReaderPage 拆分、文档与版本更新）尚未提交，待提交后工作区恢复干净；系统手动冒烟仍未完成
+> 工作区状态：2026-12-13 存在未提交改动（页面清单文档校正 + 外观跟随关系清晰化 + 码字台独立配色与阅读器自定义正文色 + 浮层配色统一与独立跟随 + 码字台独立背景图 + 浮层与侧栏透明度 0–100% + 外观大类收敛与浮层 / 侧栏自定义），HEAD `f15db73`（2026-12-12）；阅读器按需继承应用外观背景、自定义背景色不透明度与相关文档已提交；系统手动冒烟仍未完成
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -50,7 +50,7 @@
 - `docs/validation/reader-refactor/smoke.md` 中大量手动冒烟项仍为“未测”。
 - 平台适配已集中到 `src/platform/`，页面不再直接调用 `invokeCommand`；`check:layers` 无提示。
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
-- `ReaderPage.vue` 当前 **1433 行**，已抽出 `useReaderLocatorBridge`、`useReaderStoreSync`、`useReaderPdfEffects`；`WriterPage.vue` 当前 **1463 行**，均低于 1500 行阈值。后续若继续加阅读器或写作功能，建议继续拆分页面编排 composable。
+- `ReaderPage.vue` 当前 **1451 行**，已抽出 `useReaderLocatorBridge`、`useReaderStoreSync`、`useReaderPdfEffects`；`WriterPage.vue` 当前 **1499 行**，均低于 1500 行阈值。写作页表面样式已收到 `useWriterAppearance`，后续若继续加阅读器或写作功能，建议继续拆分页面编排 composable。
 - `application/characters.rs` 已拆出 `character_inputs.rs`（输入校验与错误构造），当前 **468 行**；`check:structure` 现为 0 错误、0 提示。
 - 搜索与备份的 SQL 已从 application 下沉到 `search_repository.rs` / `backup_repository.rs`；`check:layers` 新增“application 不得直接编写 SQL”规则，CI 已启用 `STRICT_STRUCTURE=1` 与 `STRICT_LAYERS=1`。
 - 备份恢复的目录重命名重试从 10 次 × 50ms 提升到 40 次 × 100ms，修复 Windows 全量测试中 `os error 5` 的偶发失败。
@@ -69,6 +69,69 @@
 - DOCX 导出已覆盖单章、多章合并与整本作品，但格式 warning 只能在 Rust 渲染后、文件写出时汇总，界面在导出完成后提示，无法像 Markdown 一样在导出前确认；Microsoft Word 已实际打开验证通过，WPS 未安装、尚未验证。页眉页脚、页码、目录域、脚注、批注、公式、文本框与分栏不在 V1 范围。
 
 ## 5. 验证基线
+
+2026-12-14 侧栏取色与跟随浓度对齐（阶段 2f：纯前端 + 文档，未改 IPC 契约）：
+
+- 根因：`ReaderSidebar.vue` 根节点用 `bg-canvas`，在 `.chrome-scope` 下取 `--ripple-chrome`（浮层色），导致阅读设置「侧边栏颜色 / 不透明度」对目录侧栏完全无效，反而由「浮层颜色」控制侧栏；`WriterSidebar.vue` 用 `bg-sidebar/50`，Tailwind 二次透明度使 100% 实际只有 50%，与 UI 标称 0%–100% 不符。
+- 跟随浓度：删除 `useReaderPreferencesBridge.ts` 的 `MIN_READER_SCRIM_ALPHA = 0.72` 与 `scrimColor()`，跟随外观时遮罩直接用 `rgbaColor(应用纸色, appearanceScrim)`，与设置页「背景浓度」同源，与码字台跟随模式（应用外壳背景直接透出）口径一致。
+- 修改：`ReaderSidebar.vue`、`WriterSidebar.vue` 根节点统一为 `bg-sidebar`；`useReaderPreferencesBridge.ts`；`SettingsPage.vue` 说明文案；`docs/READER.md`、`docs/UI_GUIDELINES.md`、`docs/validation/chrome-opacity/README.md` 去掉 72% 下限表述；`tests/frontend/reader-preferences-bridge.test.ts` 改遮罩断言。
+- 防回归：新增 `tests/frontend/chrome-scope-mapping.test.ts`，源码级校验 `.chrome-scope` 的 token 映射、两侧栏根节点 `bg-sidebar` 且不含 `bg-sidebar/50` / `bg-canvas`、桥接层不含遮罩下限。
+- 验证：139 个测试文件 / 769 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`（仅既有 >500 kB 分包告警）、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（360 通过，1 个手工冒烟默认忽略）通过。真机 `pnpm tauri dev` 冒烟待补，清单见 [验证计划](validation/chrome-opacity/README.md)：两种大类 × 浅 / 深 / 皮肤 × 浮层与侧栏不透明度 100% / 50% / 0% × 背景浓度 10% / 50% / 90% × 100–175% 缩放，重点看阅读器侧栏是否响应侧栏颜色、码字台侧栏 100% 是否实心、跟随模式两页背景浓度是否一致。
+
+2026-12-13 外观大类收敛 + 浮层 / 侧栏自定义（阶段 2e：纯前端，未改 IPC 契约）：
+
+- 收敛根因：阶段 2c / 2d 留下 `chromeTone`（浮层单独跟随应用）与 `inheritAppearanceBackground` / `followAppearanceBackground`（背景单独开关）两个分维度开关，与「一个大类统管四项」冲突，也允许出现跟随外观却混用本页背景的组合。本轮删除这些字段，只保留 `appearanceMode` 一类二选一。
+- 偏好层：阅读器删除 `paletteMode`、`chromeTone`、`inheritAppearanceBackground`，改为 `appearanceMode: 'follow' | 'independent'` + `appearanceSide: 'light' | 'dark'`，新增 `chromeColor` / `sidebarColor`（`string | null`，空值从本页配色派生）与 `chromeOpacity` / `sidebarOpacity`（0–1）；写作页删除 `followAppearanceBackground`、`chromeTone`，同样保留 `appearanceMode` 与浮层 / 侧栏字段。旧 `paletteMode: 'light' | 'dark'` 迁移为 `independent` + 对应侧，`'follow'` 保持跟随。
+- 跟随语义：纯镜像且不可逐项覆盖。阅读器 `readerThemeVars` 只返回正文底色，正文色板改用新增 `src/theme/appPalette.ts` 的 `resolveAppReaderPalette()` 对齐应用语义 token，背景取应用背景图并叠加 `max(appearanceScrim, 0.72)` 遮罩；写作页根节点样式为空，应用外壳背景直接透出。
+- 独立语义：四项都归本页。阅读器用 `appearanceSide` + 4 套阅读配色 + 自定义背景色 / 正文色 + 阅读器背景图；写作页用稿纸色推导明暗侧 + 自定义稿纸底色 / 浓度 / 正文色 + `ui.writer.background`。两侧浮层 / 侧栏各有颜色与不透明度，`chromePaletteVars()` 在独立时才注入 `--ripple-chrome*`。
+- token：删除 `tokens.css` 的 `--ripple-app-*` 段与 `appChromeVars()`，保留 `--ripple-chrome*` 与 `.chrome-scope`；`appPalette.ts` 加入 `check-theme.mjs` 白名单。
+- UI：阅读设置「配色」新增「外观分类」与独立时的「明暗侧」，独立才显示阅读配色 / 自定义背景色 / 自定义正文色 / 浮层 / 侧栏控件；「背景」页跟随时显示「跟随设置 · 外观」说明，独立才显示 `ReaderBackgroundPanel`。写作设置「更多 → 外观」同步为一个大类，独立才显示两项颜色与两项不透明度，跟随时背景图分区显示说明。
+- 前端：改 `chromeVars.ts`、新增 `appPalette.ts`、`tokens.css`、`readerPreferences.ts`、`useReaderPreferencesBridge.ts`、`readerPalettes.ts`、`writerPalettes.ts`、`useWriterViewSettings.ts`、`useWriterAppearance.ts`、`ReaderPage.vue`、`WriterPage.vue`、`ReaderSettingsPanel.vue`、`WriterSettingsPanel.vue`、`colorMath.ts`、`check-theme.mjs`；同步 `chrome-vars.test.ts`、`reader-preferences-bridge.test.ts`、`reader-settings-panel.test.ts`、`reader.test.ts`、`writer-appearance.test.ts`、`writer-view-settings.test.ts`、`writer-settings-panel.test.ts`。
+- 验证：138 个测试文件 / 766 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`（仅既有 >500 kB 分包告警）、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（360 通过，1 个手工冒烟默认忽略）通过。真机 `pnpm tauri dev` 冒烟待补，清单见 [验证计划](validation/chrome-opacity/README.md)：两种大类 × 浅 / 深 / 皮肤 × 浮层与侧栏不透明度 100% / 50% / 0% × 应用背景与本页背景 × 100–175% 缩放，重点看跟随时四项是否纯镜像、独立时四项是否完全不受应用外观影响。
+
+2026-12-13 码字台独立背景图（阶段 2b：**改公开 IPC 契约**）：
+
+- 新增 5 条 `writer_background_*` 命令与 `ui.writer.background` 设置键（后者与 `ui.appearance.background` 同属专用命令维护，被 `settings_get_all` 返回但不在 `settings_set` 白名单内）。Rust 侧新增 `domain/writer_background.rs`、`application/writer_background.rs`、`dto/writer_background.rs`、`commands/writer_background.rs` 并在 `lib.rs` 注册；复用 `application/image_upload.rs` 的 `validate_image_source` 做魔数校验，图片托管 `library/backgrounds/writer-<uuid>.<ext>`，更换 / 移除 / reset 走 `remove_or_queue` 清理。
+- 领域模型与阅读器对称但只有应用级一套：`enabled` + `light` / `dark` 两侧 slot（`relativePath`、`opacity` 0.05–1、`fill`、`blur` 0–24）；`save` 归一化、`get` 裁剪丢失文件并把 `enabled` 收敛为「确实有图」。错误码 `WRITER_BACKGROUND_INVALID`。
+- 前端契约层：`Commands` 5 条、新增 `WriterBackgroundSchema` 与 `WriterBackground` 类型、IPC fixture `writer_background.json`（`dto/contract.rs` 与 `ipc-fixtures.test.ts` 双向校验）；`ipc.test.ts` 自动比对 `lib.rs` 注册与前端命令集。
+- 前端装配：新增 `src/theme/backgroundLayer.ts`（阅读器与码字台共用 `backgroundSlotStyle()`，`readerBackground.ts` 改为 re-export）、`src/features/writer/services/writerBackground.ts`（单例状态、load/save/chooseImage/clearImage/reset/preview）、`WriterBackgroundPanel.vue`、`WriterBackgroundLayer.vue`；`useWriterAppearance` 负责加载背景状态并按明暗侧选图，写作页根节点加 `relative overflow-hidden` 与背景层组件，写作设置「更多 → 显示 → 背景图」提供亮 / 暗侧、启用开关、透明度、填充、模糊与恢复默认。设置页「跟随与独立」补上三处背景图各自独立。
+- 结构约束：`WriterPage.vue` 保持 **1499 行**（低于 1500 阈值），背景层渲染收进薄组件、装配逻辑收进 composable。
+- 验证：137 个测试文件 / 764 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（360 通过，1 个手工冒烟默认忽略）通过。构建仅有既有的 >500 kB 分包告警。真机 `pnpm tauri dev` 冒烟待补：选图 / 更换 / 移除 / 恢复默认、亮暗侧切换、透明度与模糊观感、与设置 · 外观背景图叠加时的正文对比度，以及浅 / 深 / 皮肤 + 100–175% 缩放。
+
+2026-12-13 浮层与侧栏透明度（阶段 2d：纯前端，未改 IPC 契约）：
+
+- 根因：`chromeOpacity` 只派生 `--ripple-surface` / `--ripple-muted`，而阅读器顶栏、底栏、侧栏、设置 / 搜索 / 更多菜单与写作页工具栏、目录、状态栏直接用 `bg-canvas` / `bg-sidebar`，所以滑杆对实际浮层无效；`chromeTone = 'app'` 时还移除 `data-reader-theme` / `data-writer-theme`，导致 TXT / Markdown 与编辑器正文失去 `--ripple-text`。
+- token 分层：`tokens.css` 新增 `--ripple-surface-base` / `--ripple-muted-base` / `--ripple-sidebar-base` 与浮层专用 `--ripple-chrome*`；`main.css` 新增 `.chrome-scope`，把语义 token 重映射到浮层值并映射 `--color-chrome`；`:root` 新增 `--ripple-app-*` 应用外壳基准色，供 `appChromeVars()` 在页面内引用而不被局部 token 覆盖。
+- 派生：`chromePaletteVars()` 改为输出 `--ripple-chrome*`（含侧栏、文字、边框、强调色），正文 `--ripple-canvas` / `--ripple-surface` / `--ripple-text` 保持不透明；新增 `appChromeVars()` 生成「浮层跟随应用外观」的 token。`readerPaletteCssVars()` / `writerPaletteCssVars()` 传入本页边框与 on-accent。
+- 装配：21 个常驻浮层容器加 `chrome-scope`（阅读器顶栏 / 底栏 / 侧栏 / 设置 / 搜索 / 更多 / 选区浮条 / 段落浮条 / 自动滚动条；写作页工具栏 / 格式浮条 / 目录 / 设置抽屉 / 状态栏 / 版本历史 / 全文搜索 / 查找替换 / 空章节顶栏）。模态对话框、全屏快读与加载遮罩不接 `chrome-scope`，保持不透明。`chromeOpacity` 范围放宽到 0%–100%，两种浮层来源下都可调；阅读设置的滑杆不再只在「跟随本页」显示，写作页跟随外观模式下也显示。
+- 修正：浮层切「跟随应用外观」不再移除 `data-*-theme`，正文与术语色保持本页配色；写作页背景侧别只按纸面明暗推导，不再被浮层开关带偏；写作页背景层不再盖住目录侧栏与状态栏（中部容器与工具栏 / 状态栏补 `relative`）。
+- 前端：改 `tokens.css`、`main.css`、`chromeVars.ts`、`readerPalettes.ts`、`writerPalettes.ts`、`useReaderPreferencesBridge.ts`、`useWriterAppearance.ts`、`ReaderPage.vue`、`ReaderHeader.vue`、`ReaderFooter.vue`、`ReaderSidebar.vue`、`ReaderSettingsPanel.vue`、`ReaderSearchPanel.vue`、`ReaderMoreMenu.vue`、`ReaderSelectionToolbar.vue`、`ReaderParagraphBar.vue`、`ReaderAutoScrollBar.vue`、`WriterPage.vue`、`WriterToolbar.vue`、`WriterFormatBar.vue`、`WriterSidebar.vue`、`WriterStatusBar.vue`、`WriterSettingsPanel.vue`、`FindReplacePanel.vue`、`VersionHistoryPanel.vue`、`WorkSearchPanel.vue`；同步 `chrome-vars.test.ts`、`writer-appearance.test.ts`、`reader-settings-panel.test.ts`、`writer-settings-panel.test.ts`、`writer-view-settings.test.ts`、`reader-preferences-bridge.test.ts`。
+- 验证：137 个测试文件 / 765 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`（仅既有 >500 kB 分包告警）、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（首轮 359 通过 / 1 失败，复跑 360 通过；失败用例属既有 Windows 文件占用抖动）通过。真机 `pnpm tauri dev` 冒烟待补，清单见 [验证计划](validation/chrome-opacity/README.md)：浮层与侧栏不透明度 100% / 50% / 0% 三档，浅 / 深 / 皮肤，应用背景图与码字台背景图两种来源下背景是否透出，正文与术语色是否仍跟随本页配色。
+
+2026-12-13 浮层配色统一与独立跟随（阶段 2c：纯前端，未改 IPC 契约）：
+
+- 根因核实：阅读器 20 多个浮层全在 `<section>` 根节点内且只用语义 token，机制上已统一；码字台独立配色原先只注入 `<main>`（1266 行），`WriterToolbar`、`WriterSidebar`、各类对话框在其外，`WriterSettingsPanel` / `WriterStatusBar` 用未被覆盖的 `--ripple-sidebar`，且 `writerPaletteCssVars()` 只覆盖 7 个变量，导致浮层仍取全局主题色。应用外壳 `<aside>` 是第三套作用域，只跟随设置·外观。
+- A 补齐：`tokens.css` 的 `:root` / dark 共用选择器扩展到 `[data-writer-theme]`；新增 `src/theme/chromeVars.ts` 的 `chromePaletteVars()` 从本页纸色派生 `--ripple-sidebar`、`--ripple-ink`、危险色、选区与浮层次级表面；`readerPaletteCssVars()` / `writerPaletteCssVars()` 接收 `chromeOpacity` 并合并派生值。码字台注入点上移到写作页 `<section>` 根节点，`useWriterAppearance()` 增加 `themeSide`。
+- B 独立跟随：两侧偏好新增 `chromeTone`（跟随本页 / 跟随应用外观）与 `chromeOpacity`（60%–100%），写在已有 `ui.reader.preferences` / `ui.writer.view` JSON 内，Rust 白名单与命令未动。跟随本页时根节点带 `data-reader-theme` / `data-writer-theme` 重放全套 token；跟随应用外观时 `chromeThemeSide` / `themeSide` 置空、根节点只保留内联纸面底色，浮层回到全局主题，正文仍由 `readerContentStyle` 与排版样式的具体色值控制。阅读设置「配色」与写作设置「更多 → 显示」各加分段开关与浓度滑块；跟随外观模式下的码字台不显示无效开关。
+- 前端：改 `tokens.css`、`chromeVars.ts`（新增）、`readerPalettes.ts`、`writerPalettes.ts`、`readerPreferences.ts`、`useReaderPreferencesBridge.ts`、`ReaderPage.vue`、`useWriterAppearance.ts`、`WriterPage.vue`、`ReaderSettingsPanel.vue`、`WriterSettingsPanel.vue`、`SettingsPage.vue`、`scripts/check-theme.mjs`；新增 `tests/frontend/chrome-vars.test.ts`，并给 5 个既有测试文件补归一化、桥接、面板交互用例。
+- 验证：135 个测试文件 / 751 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（355 通过，1 个手工冒烟默认忽略）通过。构建仅有既有的 >500 kB 分包告警。真机 `pnpm tauri dev` 冒烟待补：浅 / 深 / 皮肤、100–175% 缩放，重点看浮层跟随应用外观时顶栏 / 抽屉与正文配色的对比、浮层浓度低于 100% 时背景图透出、码字台工具栏与目录侧栏是否与纸面同色。写作台独立背景图（需新增 `writer_background_*` 命令与设置键）仍属阶段 2b，未实施。
+
+2026-12-13 码字台独立配色 + 阅读器自定义正文色（阶段 2a：纯前端，未改 IPC 契约）：
+
+- 两侧能力对等：阅读器原本已有 4 套配色、跟随 / 浅 / 深、自定义背景色与不透明度、独立背景图，本轮补上「自定义正文色」（`customTextEnabled` / `customTextColor`），由 `deriveCustomTextPalette()` 重推次要文字、标题与边框；与自定义背景色可叠加，选择预设配色会同时清掉两项。
+- 码字台新增独立外观：`ui.writer.view` 扩展 `appearanceMode`（跟随 / 独立）、`paletteId`、自定义稿纸底色与浓度（20%–100%）、自定义正文色；预设与派生集中在新增的 `src/theme/writerPalettes.ts`（宣纸 / 青禾 / 夜墨 / 雪白），`useWriterAppearance()` 在写作页 `<main>` 局部覆盖语义 token 并生成纸色层，编辑器、标题、工具栏、状态栏与设置抽屉一起跟随，应用外壳不受影响。`check-theme.mjs` 白名单同步加入该文件。
+- 设置页「跟随与独立」文案改为三处作用域说明；写作设置「更多 → 外观」按模式显示跟随开关或独立配色的卡片 / 取色器 / 浓度滑块；跟随模式才显示「显示应用背景图」。
+- 前端：改 `useWriterViewSettings.ts`、`useWriterAppearance.ts`（新增）、`WriterPage.vue`、`WriterSettingsPanel.vue`、`SettingsPage.vue`、`readerPreferences.ts`、`readerPalettes.ts`、`useReaderPreferencesBridge.ts`、`ReaderSettingsPanel.vue`、`scripts/check-theme.mjs`；新增 `tests/frontend/writer-appearance.test.ts`，同步 4 个既有测试文件（归一化断言、模式切换、取色器、桥接正文色）。
+- 验证：134 个测试文件 / 737 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（355 通过，1 个手工冒烟默认忽略）通过。构建仅有既有的 >500 kB 分包告警。
+- 真机 `pnpm tauri dev` 冒烟待补：浅 / 深 / 皮肤、100–175% 缩放，重点看独立配色下正文对比度、纸色浓度低于 100% 时背景图透出、写作抽屉与工具栏的局部 token 是否一致。写作台独立背景图（需新增 `writer_background_*` 命令与设置键）仍属阶段 2b，未实施。
+
+2026-12-13 外观跟随关系清晰化（阶段 1：纯前端 + token + 已有设置项，未改 IPC 契约）：
+
+- 三处作用域显式化：设置·外观仍是唯一色值来源；阅读页根节点新增 `data-reader-theme`，由 `tokens.css` 的 `:root, [data-reader-theme='light']` / `[data-theme='dark'], [data-reader-theme='dark']` 重放全套语义 token、术语色、书册材质、阴影与 `color-scheme`，再由 `readerPaletteCssVars()` 覆盖阅读配色；术语高亮色改从阅读页根节点取（TXT、EPUB iframe、PDF 文本层三个入口同步），修掉「深色主题 + 阅读器独立浅色」时术语色 / 书册 / 原生控件混搭。
+- 遮罩语义化：删除 `useAppearance.ts` 里 4 个硬编码 rgba，改为 `color-mix(in srgb, var(--ripple-canvas) var(--appearance-scrim), transparent)`；`--appearance-scrim` 单独定义在 `:root` 并由 `watchEffect` 写 html 内联值，预设皮肤保持 18% / 38% 原浓度，自定义背景由新设置「背景浓度」（10%–90%，默认 50%，写在同一 `ui.appearance` JSON）决定。写作台 `<main>` 去掉 `bg-canvas/55` 第二层遮罩，自定义背景可见度从约 18%–22% 提升到可调；阅读器继承背景图时遮罩与全局同源但不低于 72% 纸色。
+- 写作台显式化：`ui.writer.view` 新增 `followAppearanceBackground`（默认 true），写作设置「更多 → 外观」提供真实开关与当前外观摘要（主题 / 皮肤 / 浓度）；关掉后码字台只用 token 纸色。设置页「外观」新增浓度滑块与「跟随与独立」说明，区分阅读器可独立、写作台始终跟随主题与配色。
+- 前端：改 `tokens.css`、`useAppearance.ts`、`useReaderPreferencesBridge.ts`、`useReaderTermActions.ts`、`termHighlights.ts`、`readerAdapter.ts`、`pdfReader.ts`、`ReaderPage.vue`、`SettingsPage.vue`、`useWriterViewSettings.ts`、`WriterPage.vue`、`WriterSettingsPanel.vue`；新增 `tests/frontend/appearance-strength.test.ts`、`reader-theme-scope.test.ts`，并同步 5 个既有测试文件（mock、归一化断言、新用例）。
+- 验证：133 个测试文件 / 729 个用例通过；`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（355 通过，1 个手工冒烟默认忽略）通过。真机 `pnpm tauri dev` 冒烟待补：浅 / 深 / 皮肤、100–175% 缩放、背景浓度滑块与阅读器继承背景的对比度。
 
 2026-12-12 阅读器按需继承应用外观背景：
 
@@ -232,6 +295,13 @@
 
 ## 6. 文档漂移提醒
 
+- 2026-12-13 外观大类收敛校正：`READER.md` / `WRITER.md` / `UI_GUIDELINES.md` 5.6–5.9 / `FRONTEND.md` 主题段此前写「浮层配色 `chromeTone` 跟随本页 / 跟随应用外观」「背景图另有 `inheritAppearanceBackground` / `followAppearanceBackground` 开关」「阅读器配色模式为跟随 / 浅色 / 深色」，已改为「一个大类二选一统管主题色、浮层、侧边栏与背景图四项；跟随为纯镜像、不可逐项覆盖；独立才逐项自定义，浮层与侧栏分颜色 + 不透明度」；删除 `--ripple-app-*` 与 `appChromeVars()` 描述，补上 `appPalette.ts` 与旧字段迁移。历史阶段 2c / 2d 记录保留原语义，仅作演进记录。
+- 2026-12-13 浮层透明度文档校正：`UI_GUIDELINES.md` 5.4 / 5.6 / 5.7 / 5.8 / 5.9 与 `FRONTEND.md`、`READER.md`、`WRITER.md` 原写「`chromeOpacity` 只调 `--ripple-surface` / `--ripple-muted` 次级表面」「跟随应用外观时移除 `data-*-theme`」，已改为「`.chrome-scope` 重映射全部浮层 token + 0%–100% 同时作用于侧栏 + 正文 token 留在根节点」；补上 `--ripple-chrome*`、模态对话框不随滑杆变化与码字台背景层不再遮挡侧栏。
+- 2026-12-13 码字台背景图契约校正：`IPC_API.md` 新增「码字台背景图」命令表与约定（含 `ui.writer.background` 会被 `settings_get_all` 返回但不在白名单）、`WRITER.md` / `UI_GUIDELINES.md` / `FRONTEND.md` 补上独立背景图入口、三处背景图作用域与 `backgroundLayer.ts` 共用绘制规则；此前多轮文档写的「写作台独立背景图仍属阶段 2b，未实施」已由本轮验证基线取代。新增 [验证计划](validation/writer-background/README.md)。
+- 2026-12-13 浮层配色文档校正：`UI_GUIDELINES.md` 5.4 / 5.6 / 5.7 / 5.8 / 5.9 与 `FRONTEND.md`、`READER.md` 第 10 节、`WRITER.md` 写作设置段原写「码字台在 `<main>` 局部覆盖 token」「浮层统一随阅读配色切换」，已改为「写作页根节点注入 + `data-writer-theme` 重放 + 浮层 `chromeTone` / `chromeOpacity` 单独控制」，并补上 `chromeVars.ts`、应用外壳侧栏作为第三套作用域、跟随应用外观时正文仍用具体色值；`SettingsPage` 的「跟随与独立」说明同步。
+- 2026-12-13 独立配色文档校正：`UI_GUIDELINES.md` 5.4 / 5.6 / 5.7 / 5.9 与 `FRONTEND.md` 1.0 / 主题段、`READER.md` 第 10 节、`WRITER.md` 写作设置段原写「码字台始终跟随外观主题与配色」，已改为三处作用域各自可跟随或独立，并补上 `writerPalettes.ts`、稿纸预设、自定义正文色、局部 token 覆盖与浓度例外；本文件页行数校正为 `ReaderPage` 1450、`WriterPage` 1499。
+- 2026-12-13 外观文档校正：`UI_GUIDELINES.md` 5.4 的「主题偏好写入 localStorage 的 `ripple.appearance`」已改为 `settings_set` → `app_settings.ui.appearance`（旧键只用于一次性迁移）；5.6 / 5.7 与 `FRONTEND.md`、`READER.md` 补上 `--appearance-scrim`、背景浓度、三处作用域、`data-reader-theme` 局部重放与术语色取色路径；本文件页行数校正为 `ReaderPage` 1450、`WriterPage` 1497。
+- 2026-12-13 页面清单校正：以路由表与 `src/**/pages/` 为准，确认 14 个页面与 14 条路由一一对应，无孤儿页面、无缺失组件；`docs/FRONTEND.md` 结构树已同步为 `WindowTitleBar` + `Sidebar` + `MainView` + `NoticeHost`，补齐 `WriterDeskPage` / `WriterMemosPage` / `WriterSortPage` / `StatsPage` / `NotFoundPage`，删除不存在的 `KnowledgePage` 与旧 `Topbar / Breadcrumb / WindowControls` 画法；`AGENTS.md` 中「M4 / M5 尚未实现」的过时描述改为按 CURRENT_STATE 的已实现范围与剩余项表述；本文件页行数校正为 `ReaderPage` 1445、`WriterPage` 1495。
 - 2026-12-12 提示消息统一：新增 `src/composables/useNotice.ts` 与 `src/components/ui/NoticeHost.vue`，主窗标题栏下方、阅读页顶栏下方显示成功 / 信息 / 错误三类瞬时提示（成功 2.5s、信息 3s、错误 6s；悬停暂停、手动关闭、最多 3 条、同 key 复用，`duration: 0` 常驻）；书库详情、写作、摘录、设置与多个写作弹窗的页面内成功提示迁入统一队列，书籍导入完成后由页面内进度转为一次提示（`useBookImport`，书库首页同步生效），页面级错误仍用 `ErrorBanner`，任务进度留在页面或状态栏；`useReaderNotice` 改为复用全局队列，窗口打开失败、复制失败、快读异常等阅读器错误改用 error 样式（6s）；提示达到上限时优先移除自动消失的条目，全部常驻时才移除最早一条；悬停期间同 key 更新不会重启倒计时。同步 `UI_GUIDELINES.md` / `FRONTEND.md` 的提示分类与层级（全局提示层 80），并标注复制路径、查找替换计数等控件级就地反馈不走全局提示。全量验证：`pnpm test`（131 文件 / 714 用例）、`pnpm typecheck`、`pnpm lint`、`pnpm build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（355 用例通过，1 个手工冒烟用例默认忽略；首轮 `applies_pending_restore_and_keeps_safety_copy` 复现既有 Windows `os error 5` 文件占用抖动，单独重跑通过）。真机 `pnpm tauri dev` 尚未冒烟。
 - 2026-12-12 许可证决策：项目自身代码采用 **MIT OR Apache-2.0** 双许可，新增 `LICENSE-MIT` / `LICENSE-APACHE`，撤销 PolyForm Noncommercial 方案；详见 [ADR 0013](ADR/0013-license-policy.md)。
 - 2026-12-12 已校正：基线更新为 `bfd83d9`，发布准备版本 `0.1.0`；同步 `CURRENT_STATE.md`、`ROADMAP.md`、`ACCEPTANCE.md`、`TESTING.md`（118 文件 / 640 用例）与 `DEPENDENCIES.md`（移除未安装依赖、更新 vitest / eslint / jsdom 等版本）；知识卡片与通用关系按 ADR 0012 移出 V1 范围；新增 `RELEASE.md`；`THIRD_PARTY_NOTICES.md` 已改为 0.1.0 直接依赖清单，传递依赖仍需在正式发版前用 `license-checker` / `cargo-about` 生成。

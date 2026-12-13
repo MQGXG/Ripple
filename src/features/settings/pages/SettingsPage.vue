@@ -28,7 +28,11 @@ import { formatBytes } from '@/utils/format'
 import Button from '@/components/ui/Button.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import { useAppearance, type ThemeMode } from '@/theme/useAppearance'
+import {
+  BACKGROUND_STRENGTH_RANGE,
+  useAppearance,
+  type ThemeMode,
+} from '@/theme/useAppearance'
 import { CUSTOM_SKIN_ID, type Skin } from '@/theme/skins'
 import type { AppInfo, StorageInfo, TaskSnapshot } from '@/types/app'
 
@@ -36,10 +40,12 @@ const {
   theme,
   skinId,
   skins,
+  backgroundStrength,
   customBackgroundPath,
   customBackgroundUrl,
   setTheme,
   setSkin,
+  setBackgroundStrength,
   chooseCustomBackground,
   clearCustomBackground,
   resetAppearance,
@@ -700,7 +706,7 @@ onBeforeUnmount(() => {
                 <div class="min-w-0">
                   <p class="text-xs text-ink/70">自定义背景</p>
                   <p class="truncate text-[11px] text-ink/45">
-                    已应用到整个应用，浅色 / 深色自动叠加遮罩。
+                    已应用到整个应用，浓度可在下方调节。
                   </p>
                 </div>
               </div>
@@ -736,6 +742,35 @@ onBeforeUnmount(() => {
               {{ appearanceError }}
             </p>
           </div>
+        </div>
+
+        <div v-if="skinId === CUSTOM_SKIN_ID && customBackgroundPath" class="mt-6 max-w-md">
+          <div class="mb-1 flex items-center justify-between text-xs">
+            <span class="text-ink/60">背景浓度</span>
+            <span class="text-ink/45">{{ backgroundStrength }}%</span>
+          </div>
+          <input
+            type="range"
+            :min="BACKGROUND_STRENGTH_RANGE.min"
+            :max="BACKGROUND_STRENGTH_RANGE.max"
+            :step="BACKGROUND_STRENGTH_RANGE.step"
+            :value="backgroundStrength"
+            class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent"
+            aria-label="自定义背景浓度"
+            @input="
+              setBackgroundStrength(Number(($event.target as HTMLInputElement).value))
+            "
+          />
+          <p class="mt-2 text-[11px] leading-5 text-ink/45">
+            数值越大，背景图越清晰。只作用于自定义背景图；预设皮肤保持原有纸纹浓度。
+          </p>
+        </div>
+
+        <div class="mt-6 border-t border-line pt-4">
+          <p class="text-xs text-ink/55">跟随与独立</p>
+          <p class="mt-2 max-w-2xl text-[11px] leading-5 text-ink/50">
+            这套主题与背景作用于应用外壳，左侧栏始终跟随它。码字台与阅读器各有自己的外观分类，可在「跟随设置 · 外观」和「独立」之间二选一：跟随时主题色、浮层、侧边栏与背景图四项都取这一套，本页不再单独配色；独立时四项都归本页，可逐项自定义配色、浮层与侧边栏颜色，以及两者的不透明度（0%–100%，0% 时只剩文字与边框）。入口在写作设置「更多 → 外观」与阅读设置「Aa → 配色」。背景图也各自独立：阅读器在「Aa → 背景」选图，码字台在写作设置「更多 → 背景图」按明暗侧选图，都不影响应用外壳；跟随设置 · 外观时两页直接使用应用背景图，遮罩与上方「背景浓度」同源；数值越大图越清晰，正文仍用应用主题色。
+          </p>
         </div>
       </section>
 
