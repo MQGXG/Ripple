@@ -41,6 +41,21 @@ body {
   isolation: isolate;
 }
 
+/* 浮层作用域：把语义 token 重映射到浮层专用值。
+   容器内的 bg-canvas / bg-surface / text-ink / border-line / text-accent
+   都跟着浮层配色与浓度走，正文纸面不受影响。 */
+.chrome-scope {
+  --ripple-canvas: var(--ripple-chrome);
+  --ripple-surface: var(--ripple-chrome-surface);
+  --ripple-muted: var(--ripple-chrome-muted);
+  --ripple-text: var(--ripple-chrome-ink);
+  --ripple-ink: var(--ripple-chrome-ink);
+  --ripple-border: var(--ripple-chrome-border);
+  --ripple-accent: var(--ripple-chrome-accent);
+  --ripple-on-accent: var(--ripple-chrome-on-accent);
+  --ripple-sidebar: var(--ripple-chrome-sidebar);
+}
+
 /* ---------- 交互与排版基础 ---------- */
 ::selection {
   background: var(--ripple-selection);

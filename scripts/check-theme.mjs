@@ -6,8 +6,14 @@ const allowHex = new Set([
   'styles/tokens.css',
   'theme/highlightColors.ts',
   'theme/readerPalettes.ts',
+  // 码字台独立稿纸配色的基准色板，属于 theme 层，不直接用于页面样式。
+  'theme/writerPalettes.ts',
+  // 跟随设置 · 外观时的主题色，与 tokens.css 一一对应，属于 theme 层。
+  'theme/appPalette.ts',
   // 颜色计算模块需要以基准色推导对比度，属于 theme 层，不直接用于页面样式。
   'theme/colorMath.ts',
+  // 浮层派生色的危险色基准，属于 theme 层。
+  'theme/chromeVars.ts',
   // 写作稿纸 / 光标的可选色板，属于 theme 层。
   'theme/writerColors.ts',
 ])

@@ -1,4 +1,5 @@
 import type { HighlightColorName } from './highlightColors'
+import { chromePaletteVars, type ChromeSettings } from './chromeVars'
 import {
   contrastRatio,
   isDarkColor,
@@ -246,9 +247,40 @@ export function deriveCustomBackgroundPalette(
   }
 }
 
-/** 将阅读配色映射到语义 token，只作用于阅读页根节点。 */
-export function readerPaletteCssVars(colors: ReaderPaletteColors): Record<string, string> {
+/** 自定义正文色时，重推次要文字、标题与边框，保留纸面与强调色。 */
+export function deriveCustomTextPalette(
+  base: ReaderPaletteColors,
+  text: string,
+): ReaderPaletteColors {
+  const ink = normalizeHexColor(text, base.text)
+
   return {
+    ...base,
+    text: ink,
+    mutedText: mixHex(ink, base.background, 0.45),
+    heading: mixHex(ink, base.accent, 0.35),
+    border: mixHex(ink, base.background, 0.78),
+  }
+}
+
+/** 将阅读配色与浮层派生值映射到语义 token，只作用于阅读页根节点。 */
+export function readerPaletteCssVars(
+  colors: ReaderPaletteColors,
+  chromeSettings?: ChromeSettings,
+): Record<string, string> {
+  return {
+    ...chromePaletteVars(
+      {
+        canvas: colors.background,
+        surface: colors.surface,
+        surfaceMuted: colors.surfaceMuted,
+        text: colors.text,
+        accent: colors.accent,
+        border: colors.border,
+        onAccent: colors.onAccent,
+      },
+      chromeSettings,
+    ),
     '--ripple-canvas': colors.background,
     '--ripple-surface': colors.surface,
     '--ripple-muted': colors.surfaceMuted,

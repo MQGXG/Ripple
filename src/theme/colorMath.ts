@@ -6,6 +6,11 @@ export interface RgbColor {
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/
 
+/** 是否为可用的 6 位十六进制颜色；颜色覆盖字段用它区分「有值」与「回到派生色」。 */
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_RE.test(value.trim())
+}
+
 /** 推导自定义背景配色时使用的基准墨色、纸色与纯黑纯白。 */
 const INK = '#29241d'
 const PAPER = '#f5efe4'

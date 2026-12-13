@@ -1,4 +1,9 @@
-:root {
+/* 阅读页 / 码字台独立配色时，用 data-reader-theme / data-writer-theme 在页面根节点
+   重放同一批语义值，让术语色、书册材质、阴影与 color-scheme 都跟随本页浅/深侧。
+   浮层容器由 .chrome-scope 把语义 token 重映射到 --ripple-chrome*，正文纸面不变。 */
+:root,
+[data-reader-theme='light'],
+[data-writer-theme='light'] {
   color-scheme: light;
 
   /* 原语 */
@@ -12,15 +17,29 @@
   --ripple-canvas: var(--ripple-ivory);
   --ripple-text: var(--ripple-ink);
   --ripple-accent: var(--ripple-teal);
-  --ripple-muted: var(--ripple-mist);
+  --ripple-muted-base: var(--ripple-mist);
+  --ripple-muted: var(--ripple-muted-base);
   --ripple-border: var(--ripple-stone);
-  --ripple-surface: #ffffff;
+  --ripple-surface-base: #ffffff;
+  --ripple-surface: var(--ripple-surface-base);
   --ripple-on-accent: var(--ripple-ivory);
   --ripple-danger: #b42318;
   --ripple-danger-soft: #fef3f2;
   --ripple-danger-border: #fecdca;
-  --ripple-sidebar: #f0ede4;
+  --ripple-sidebar-base: #f0ede4;
+  --ripple-sidebar: var(--ripple-sidebar-base);
   --ripple-pdf: #d9d5cc;
+
+  /* 浮层专用 token：默认与正文同源；独立配色时由 chromePaletteVars
+     在页面根节点覆盖，跟随设置 · 外观时直接继承这里的值。 */
+  --ripple-chrome: var(--ripple-canvas);
+  --ripple-chrome-surface: var(--ripple-surface);
+  --ripple-chrome-muted: var(--ripple-muted);
+  --ripple-chrome-ink: var(--ripple-text);
+  --ripple-chrome-border: var(--ripple-border);
+  --ripple-chrome-accent: var(--ripple-accent);
+  --ripple-chrome-on-accent: var(--ripple-on-accent);
+  --ripple-chrome-sidebar: var(--ripple-sidebar);
 
   /* 高亮 */
   --ripple-highlight-yellow: #f6d365;
@@ -98,21 +117,35 @@
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 
-[data-theme='dark'] {
+[data-theme='dark'],
+[data-reader-theme='dark'],
+[data-writer-theme='dark'] {
   color-scheme: dark;
 
   --ripple-canvas: #16181b;
   --ripple-text: #e8e6e1;
   --ripple-accent: #7fa0ad;
-  --ripple-muted: #262a2f;
+  --ripple-muted-base: #262a2f;
+  --ripple-muted: var(--ripple-muted-base);
   --ripple-border: #34383e;
-  --ripple-surface: #1e2125;
+  --ripple-surface-base: #1e2125;
+  --ripple-surface: var(--ripple-surface-base);
   --ripple-on-accent: #101214;
   --ripple-danger: #ff8a80;
   --ripple-danger-soft: #3a1f1f;
   --ripple-danger-border: #5c2b2b;
-  --ripple-sidebar: #1a1d21;
+  --ripple-sidebar-base: #1a1d21;
+  --ripple-sidebar: var(--ripple-sidebar-base);
   --ripple-pdf: #2a2d31;
+
+  --ripple-chrome: var(--ripple-canvas);
+  --ripple-chrome-surface: var(--ripple-surface);
+  --ripple-chrome-muted: var(--ripple-muted);
+  --ripple-chrome-ink: var(--ripple-text);
+  --ripple-chrome-border: var(--ripple-border);
+  --ripple-chrome-accent: var(--ripple-accent);
+  --ripple-chrome-on-accent: var(--ripple-on-accent);
+  --ripple-chrome-sidebar: var(--ripple-sidebar);
 
   --ripple-highlight-yellow: #8a6d2f;
   --ripple-highlight-green: #4f7a52;
@@ -152,6 +185,12 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(0 0 0 / 0.34);
   --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+/* 背景图遮罩不透明度（百分比）。由 useAppearance 按皮肤与「背景浓度」写到 html 内联值；
+   单独放在 :root，避免被 [data-reader-theme] 的局部覆盖挡住继承值。 */
+:root {
+  --appearance-scrim: 50%;
 }
 
 ::highlight(ripple-term-cinnabar) {
