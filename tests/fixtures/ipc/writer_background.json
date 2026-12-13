@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "light": {
+    "relativePath": "backgrounds/writer-light.png",
+    "opacity": 0.4,
+    "fill": "cover",
+    "blur": 4
+  },
+  "dark": {
+    "relativePath": null,
+    "opacity": 0.25,
+    "fill": "contain",
+    "blur": 0
+  }
+}

@@ -32,6 +32,7 @@ import {
   SystemMigrationSchema,
   TagUsageListSchema,
   TermHighlightListSchema,
+  WriterBackgroundSchema,
   WriterWorkGroupListSchema,
   WriterWorkListSchema,
 } from '@/services/ipc/schemas'
@@ -68,6 +69,7 @@ const CONTRACTS: Array<{ file: string; schema: ZodType }> = [
   { file: 'content_color_settings.json', schema: ContentColorSettingsSchema },
   { file: 'settings_values.json', schema: SettingsValuesSchema },
   { file: 'appearance_background.json', schema: AppearanceBackgroundSchema },
+  { file: 'writer_background.json', schema: WriterBackgroundSchema },
   { file: 'library_migration.json', schema: LibraryMigrationSchema },
   { file: 'system_migration.json', schema: SystemMigrationSchema },
 ]

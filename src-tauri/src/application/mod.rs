@@ -42,6 +42,7 @@ pub mod system_migration;
 pub mod tags;
 pub mod tasks;
 pub mod term_highlights;
+pub mod writer_background;
 pub mod writer_fonts;
 pub mod writer_import;
 pub mod writer_import_images;

@@ -17,6 +17,7 @@ use crate::dto::settings::SettingsValuesDto;
 use crate::dto::system::{LibraryMigrationDto, StorageInfoDto, SystemMigrationDto};
 use crate::dto::tag::TagUsageDto;
 use crate::dto::term_highlight::{ContentColorSettingsDto, TermHighlightDto};
+use crate::dto::writer_background::WriterBackgroundDto;
 
 fn parse<T: DeserializeOwned>(raw: &str) -> T {
     serde_json::from_str(raw).expect("fixture should deserialize into the DTO")
@@ -144,6 +145,13 @@ fn settings_values_fixture_matches_dto() {
 fn appearance_background_fixture_matches_dto() {
     let _: AppearanceBackgroundDto = parse(include_str!(
         "../../../tests/fixtures/ipc/appearance_background.json"
+    ));
+}
+
+#[test]
+fn writer_background_fixture_matches_dto() {
+    let _: WriterBackgroundDto = parse(include_str!(
+        "../../../tests/fixtures/ipc/writer_background.json"
     ));
 }
 

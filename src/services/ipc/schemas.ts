@@ -522,6 +522,19 @@ export const ReaderBackgroundStateSchema = z.object({
   book: ReaderBackgroundSchema.nullable(),
 })
 
+export const WriterBackgroundSlotSchema = z.object({
+  relativePath: z.string().nullable(),
+  opacity: z.number().min(0).max(1),
+  fill: z.enum(['cover', 'contain', 'tile']),
+  blur: z.number().min(0).max(24),
+})
+
+export const WriterBackgroundSchema = z.object({
+  enabled: z.boolean(),
+  light: WriterBackgroundSlotSchema,
+  dark: WriterBackgroundSlotSchema,
+})
+
 export const DailyReadingSchema = z.object({
   date: z.string(),
   seconds: z.number().int().nonnegative(),

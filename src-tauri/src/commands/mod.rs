@@ -23,6 +23,7 @@ pub mod system;
 pub mod tags;
 pub mod tasks;
 pub mod term_highlights;
+pub mod writer_background;
 pub mod writer_fonts;
 pub mod writer_sounds;
 pub mod writer_work_groups;

@@ -339,6 +339,21 @@ export interface ReaderBackgroundState {
   book: ReaderBackground | null
 }
 
+export type WriterBackgroundFill = 'cover' | 'contain' | 'tile'
+
+export interface WriterBackgroundSlot {
+  relativePath: string | null
+  opacity: number
+  fill: WriterBackgroundFill
+  blur: number
+}
+
+export interface WriterBackground {
+  enabled: boolean
+  light: WriterBackgroundSlot
+  dark: WriterBackgroundSlot
+}
+
 export interface AppearanceBackground {
   relativePath: string | null
 }

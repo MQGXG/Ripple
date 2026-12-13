@@ -56,7 +56,7 @@
 
 - `appearance_background_set_image`：`{ path }` → `{ relativePath }`；只接受 PNG / JPG / WebP（≤ 10 MB），校验文件头后复制到 `library/backgrounds/`，成功后替换旧图。
 - `appearance_background_clear_image`：无入参 → `{ relativePath: null }`；删除当前图片文件和 `ui.appearance.background` 设置。
-- `settings_get_all` 会返回 `ui.appearance.background`，但该键不在 `settings_set` 白名单内，由后端维护。
+- `settings_get_all` 会返回 `ui.appearance.background` 与 `ui.writer.background`，但这两个键不在 `settings_set` 白名单内，由各自的专用命令维护。
 - 错误码：`APPEARANCE_BACKGROUND_INVALID`。
 
 ### 搜索
@@ -472,6 +472,26 @@
 - 分组隐藏只影响分组卡片是否默认展示，不隐藏组内作品。
 - 解散分组时作品 `group_id` 置空，作品保留。
 - 错误码：`WRITER_WORK_GROUP_NOT_FOUND`、`WRITER_WORK_GROUP_INVALID_INPUT`、`WRITER_WORK_GROUP_NAME_CONFLICT`。
+
+#### 码字台背景图
+
+| 命令                            | 入参                            | 返回                  |
+| ------------------------------- | ------------------------------- | --------------------- |
+| `writer_background_get`         | 无                              | `WriterBackground`    |
+| `writer_background_save`       | `{ settings }`                  | `WriterBackground`    |
+| `writer_background_set_image`   | `{ input: { side, path } }`     | `WriterBackground`    |
+| `writer_background_clear_image`| `{ input: { side } }`            | `WriterBackground`    |
+| `writer_background_reset`      | 无                              | `WriterBackground`    |
+
+约定：
+
+- 与阅读器背景图同一范式，但只有**应用级一套设置**，没有按书覆盖；`side` 为 `light` / `dark`，按当前明暗侧选图。
+- `WriterBackground` 含 `enabled`、`light`、`dark`；每个 slot 含 `relativePath`、`opacity`（0.05–1）、`blur`（0–24）、`fill`（`cover` / `contain` / `tile`）。
+- `writer_background_set_image` 只接受 PNG / JPG / WebP（≤ 10 MB，校验文件魔数），复制到 `library/backgrounds/writer-<uuid>.<ext>` 并自动启用；更换、移除与 `reset` 会清理旧文件，删除失败写入 `pending_cleanup`。
+- `save` 会归一化数值并把 `enabled` 收敛为「确实有图」；`get` 会裁剪已丢失的图片路径。
+- 设置存于 `app_settings` 的 `ui.writer.background` 键，随 SQLite 备份恢复；图片位于 `library/`，随资料库备份。该键不在 `settings_set` 白名单内，但会被 `settings_get_all` 返回。
+- 前端 URL 走既有 `asset.localhost` 协议，只允许读取 `library/` 内文件；背景层绘制在写作页根节点，工具栏与抽屉在上层。
+- 错误码：`WRITER_BACKGROUND_INVALID`。
 
 #### 写作字体
 
