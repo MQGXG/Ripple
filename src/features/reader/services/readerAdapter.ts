@@ -78,6 +78,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private searchHighlight: string | null = null
   private termHighlights: TermHighlight[] = []
   private contentColorSettings: ContentColorSettings = defaultContentColorSettings
+  private termColorSource: Element | null = null
   private wheelInterceptor: ((event: WheelEvent) => boolean) | null = null
 
   async open(
@@ -140,7 +141,12 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
   private bindRendition(rendition: Rendition): void {
     rendition.on('rendered', (_section: unknown, view: { document: Document }) => {
-      applyContentColors(view.document, this.termHighlights, this.contentColorSettings)
+      applyContentColors(
+        view.document,
+        this.termHighlights,
+        this.contentColorSettings,
+        this.termColorSource,
+      )
       view.document.addEventListener('contextmenu', (event) => event.preventDefault())
       view.document.addEventListener('keydown', (event) => {
         if (event.isComposing) return
@@ -691,9 +697,14 @@ export class EpubReaderAdapter implements ReaderAdapter {
     }
   }
 
-  setContentColors(groups: TermHighlight[], settings: ContentColorSettings): void {
+  setContentColors(
+    groups: TermHighlight[],
+    settings: ContentColorSettings,
+    colorSource: Element | null = null,
+  ): void {
     this.termHighlights = groups
     this.contentColorSettings = settings
+    this.termColorSource = colorSource
     this.applyContentColorsToContents()
   }
 
@@ -747,7 +758,12 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     for (const item of list) {
       if (item.document) {
-        applyContentColors(item.document, this.termHighlights, this.contentColorSettings)
+        applyContentColors(
+          item.document,
+          this.termHighlights,
+          this.contentColorSettings,
+          this.termColorSource,
+        )
       }
     }
   }

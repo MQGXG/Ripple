@@ -14,7 +14,7 @@ const emit = defineEmits<{
 <template>
   <div class="absolute inset-0 z-30" @click="emit('close')">
     <div
-      class="absolute right-3 top-12 max-h-[calc(100vh-4rem)] w-60 overflow-y-auto rounded-lg border border-line bg-canvas shadow-xl"
+      class="chrome-scope absolute right-3 top-12 max-h-[calc(100vh-4rem)] w-60 overflow-y-auto rounded-lg border border-line bg-canvas shadow-xl"
       role="menu"
       @click.stop
     >

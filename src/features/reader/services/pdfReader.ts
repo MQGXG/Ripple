@@ -58,6 +58,7 @@ export class PdfReaderAdapter {
   private searchHighlight: PdfSearchHighlight | null = null
   private termHighlights: TermHighlight[] = []
   private contentColorSettings: ContentColorSettings = defaultContentColorSettings
+  private termColorSource: Element | null = null
 
   async open(url: string, container: HTMLElement): Promise<void> {
     this.destroy()
@@ -161,16 +162,26 @@ export class PdfReaderAdapter {
     this.paintHighlights()
   }
 
-  setContentColors(groups: TermHighlight[], settings: ContentColorSettings): void {
+  setContentColors(
+    groups: TermHighlight[],
+    settings: ContentColorSettings,
+    colorSource: Element | null = null,
+  ): void {
     this.termHighlights = groups
     this.contentColorSettings = settings
+    this.termColorSource = colorSource
     this.paintTermHighlights()
   }
 
   private paintTermHighlights(): void {
     if (!this.textLayer) return
 
-    applyContentColors(this.textLayer, this.termHighlights, this.contentColorSettings)
+    applyContentColors(
+      this.textLayer,
+      this.termHighlights,
+      this.contentColorSettings,
+      this.termColorSource,
+    )
   }
 
   async search(query: string, limit = 200): Promise<ReaderSearchMatch[]> {

@@ -14,7 +14,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="fixed bottom-14 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-canvas/95 px-2 py-1 text-xs text-ink shadow-lg backdrop-blur"
+    class="chrome-scope fixed bottom-14 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-canvas/95 px-2 py-1 text-xs text-ink shadow-lg backdrop-blur"
     data-auto-scroll-bar
     role="toolbar"
     aria-label="自动滚动控制"

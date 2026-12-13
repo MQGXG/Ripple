@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import type { ReaderBackground } from '@/types/app'
 import { useReaderPreferencesBridge } from '@/features/reader/composables/useReaderPreferencesBridge'
 import { useReaderPreferences } from '@/features/reader/services/readerPreferences'
+import { resolveAppReaderPalette } from '@/theme/appPalette'
+import { resolveReaderPalette } from '@/theme/readerPalettes'
 
 function background(overrides: Partial<ReaderBackground> = {}): ReaderBackground {
   return {
@@ -18,22 +20,32 @@ describe('useReaderPreferencesBridge', () => {
     useReaderPreferences().resetPreferences()
   })
 
-  it('follows app theme and applies chrome insets', () => {
+  it('follows the app theme, app palette and chrome insets', () => {
     const bridge = useReaderPreferencesBridge({
       companion: false,
       effectiveTheme: ref<'light' | 'dark'>('dark'),
       backgroundEffective: ref(background()),
+      appearanceScrim: ref(0.52),
       appearanceBackgroundUrl: ref(null),
     })
 
+    expect(bridge.followAppearance.value).toBe(true)
     expect(bridge.readerThemeSide.value).toBe('dark')
+    expect(bridge.readerPalette.value.background).toBe(resolveAppReaderPalette('dark').background)
+    expect(bridge.readerPalette.value.text).toBe(resolveAppReaderPalette('dark').text)
+    // 跟随外观时不注入本页 token，颜色全部继承应用外观。
+    expect(bridge.readerThemeVars.value['--ripple-text']).toBeUndefined()
+    expect(bridge.readerThemeVars.value['--ripple-chrome']).toBeUndefined()
+    expect(bridge.readerThemeVars.value.backgroundColor).toBe(
+      resolveAppReaderPalette('dark').background,
+    )
     expect(bridge.chromeTopInset.value).toBe(56)
     expect(bridge.chromeBottomInset.value).toBe(44)
     expect(bridge.readerContentStyle.value.transparentBackground).toBe(false)
     expect(bridge.backgroundActive.value).toBe(false)
   })
 
-  it('uses explicit palette side and marks transparent background when an image exists', () => {
+  it('uses the independent palette side and the reader background image', () => {
     const bridge = useReaderPreferencesBridge({
       companion: false,
       effectiveTheme: ref<'light' | 'dark'>('dark'),
@@ -43,29 +55,33 @@ describe('useReaderPreferencesBridge', () => {
           light: { relativePath: 'backgrounds/a.png', opacity: 0.5, fill: 'cover', blur: 2 },
         }),
       ),
+      appearanceScrim: ref(0.52),
       appearanceBackgroundUrl: ref(null),
     })
 
-    bridge.updatePreferences({ paletteMode: 'light' })
+    bridge.updatePreferences({ appearanceMode: 'independent', appearanceSide: 'light' })
 
+    expect(bridge.followAppearance.value).toBe(false)
     expect(bridge.readerThemeSide.value).toBe('light')
+    expect(bridge.readerPalette.value.background).toBe(
+      resolveReaderPalette('paper', 'light').background,
+    )
+    expect(bridge.readerThemeVars.value['--ripple-text']).toBe(
+      resolveReaderPalette('paper', 'light').text,
+    )
     expect(bridge.backgroundActive.value).toBe(true)
     expect(bridge.readerContentStyle.value.transparentBackground).toBe(true)
-    expect(bridge.backgroundLayerStyle.value).toBeTruthy()
+    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain('backgrounds/a.png')
   })
 
-  it('only inherits the appearance background when enabled and no reader image is active', () => {
+  it('uses the appearance background only while following the app', () => {
     const bridge = useReaderPreferencesBridge({
       companion: false,
       effectiveTheme: ref<'light' | 'dark'>('light'),
       backgroundEffective: ref(background()),
+      appearanceScrim: ref(0.52),
       appearanceBackgroundUrl: ref('http://asset.localhost/backgrounds/appearance.png'),
     })
-
-    bridge.updatePreferences({ inheritAppearanceBackground: false })
-    expect(bridge.backgroundActive.value).toBe(false)
-
-    bridge.updatePreferences({ inheritAppearanceBackground: true })
 
     expect(bridge.backgroundActive.value).toBe(true)
     expect(bridge.readerContentStyle.value.transparentBackground).toBe(true)
@@ -73,50 +89,87 @@ describe('useReaderPreferencesBridge', () => {
       'http://asset.localhost/backgrounds/appearance.png',
     )
     expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain('linear-gradient')
+
+    bridge.updatePreferences({ appearanceMode: 'independent' })
+
+    // 独立后完全不受设置 · 外观的背景图影响。
+    expect(bridge.backgroundActive.value).toBe(false)
+    expect(bridge.backgroundLayerStyle.value).toBeNull()
   })
 
-  it('keeps explicit reader palettes independent and composites a translucent custom color', () => {
+  it('ignores local custom colors in follow mode and applies them when independent', () => {
     const bridge = useReaderPreferencesBridge({
       companion: false,
       effectiveTheme: ref<'light' | 'dark'>('light'),
       backgroundEffective: ref(background()),
-      appearanceBackgroundUrl: ref('http://asset.localhost/backgrounds/appearance.png'),
+      appearanceScrim: ref(0.52),
+      appearanceBackgroundUrl: ref(null),
     })
-
-    bridge.updatePreferences({ paletteMode: 'light', customBackgroundEnabled: true })
-    expect(bridge.backgroundActive.value).toBe(false)
 
     bridge.updatePreferences({
-      paletteMode: 'follow',
+      customTextEnabled: true,
+      customTextColor: '#334455',
       customBackgroundEnabled: true,
       customBackgroundColor: '#ffffff',
-      customBackgroundOpacity: 0.5,
     })
-    expect(bridge.backgroundActive.value).toBe(true)
-    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain(
-      'rgba(255, 255, 255, 0.5)',
+
+    expect(bridge.readerPalette.value.text).toBe(resolveAppReaderPalette('light').text)
+
+    bridge.updatePreferences({ appearanceMode: 'independent' })
+
+    expect(bridge.readerPalette.value.text).toBe('#334455')
+    expect(bridge.readerThemeVars.value['--ripple-text']).toBe('#334455')
+    expect(bridge.readerPalette.value.background).not.toBe(
+      resolveAppReaderPalette('light').background,
     )
-    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain('appearance.png')
   })
 
-  it('lets the reader background image win over the inherited appearance background', () => {
+  it('passes chrome and sidebar settings into independent tokens', () => {
     const bridge = useReaderPreferencesBridge({
       companion: false,
       effectiveTheme: ref<'light' | 'dark'>('light'),
-      backgroundEffective: ref(
-        background({
-          enabled: true,
-          light: { relativePath: 'backgrounds/reader.png', opacity: 0.4, fill: 'cover', blur: 0 },
-        }),
-      ),
+      backgroundEffective: ref(background()),
+      appearanceScrim: ref(0.52),
+      appearanceBackgroundUrl: ref(null),
+    })
+
+    bridge.updatePreferences({
+      appearanceMode: 'independent',
+      chromeColor: '#112233',
+      chromeOpacity: 0.7,
+      sidebarColor: '#445566',
+      sidebarOpacity: 0.3,
+    })
+
+    expect(bridge.readerThemeVars.value['--ripple-chrome']).toContain('#112233')
+    expect(bridge.readerThemeVars.value['--ripple-chrome']).toContain('70%')
+    expect(bridge.readerThemeVars.value['--ripple-chrome-sidebar']).toContain('#445566')
+    expect(bridge.readerThemeVars.value['--ripple-chrome-sidebar']).toContain('30%')
+    // 正文纸面不随浮层 / 侧栏变透明。
+    expect(bridge.readerThemeVars.value['--ripple-canvas']).toBe(
+      resolveReaderPalette('paper', 'light').background,
+    )
+  })
+
+  it('follows the app background strength for the reader scrim', () => {
+    const appearanceScrim = ref(0.2)
+    const bridge = useReaderPreferencesBridge({
+      companion: false,
+      effectiveTheme: ref<'light' | 'dark'>('light'),
+      backgroundEffective: ref(background()),
+      appearanceScrim,
       appearanceBackgroundUrl: ref('http://asset.localhost/backgrounds/appearance.png'),
     })
 
-    bridge.updatePreferences({ inheritAppearanceBackground: true })
+    // 跟随外观时遮罩与设置页「背景浓度」同源，不再叠加额外下限。
+    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain(
+      'rgba(247, 244, 236, 0.2)',
+    )
 
-    expect(bridge.backgroundActive.value).toBe(true)
-    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain('backgrounds/reader.png')
-    expect(bridge.backgroundLayerStyle.value?.backgroundImage).not.toContain('appearance.png')
+    appearanceScrim.value = 0.9
+    expect(bridge.backgroundLayerStyle.value?.backgroundImage).toContain(
+      'rgba(247, 244, 236, 0.9)',
+    )
   })
 
   it('uses companion chrome insets', () => {
@@ -124,6 +177,7 @@ describe('useReaderPreferencesBridge', () => {
       companion: true,
       effectiveTheme: ref<'light' | 'dark'>('light'),
       backgroundEffective: ref(background()),
+      appearanceScrim: ref(0.52),
       appearanceBackgroundUrl: ref(null),
     })
 

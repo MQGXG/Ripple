@@ -614,7 +614,7 @@ describe('reader helpers', () => {
       wordSpacing: 99,
       textAlign: 'unknown',
       paletteId: 'missing',
-      paletteMode: 'unknown',
+      appearanceMode: 'unknown',
       pdfZoom: 99,
       pdfRotation: -90,
     })
@@ -656,15 +656,23 @@ describe('reader helpers', () => {
     expect(
       normalizeReaderPreferences({ customBackgroundOpacity: 'clear' }).customBackgroundOpacity,
     ).toBe(defaultReaderPreferences.customBackgroundOpacity)
-    expect(
-      normalizeReaderPreferences({ inheritAppearanceBackground: true }).inheritAppearanceBackground,
-    ).toBe(true)
-    expect(
-      normalizeReaderPreferences({ inheritAppearanceBackground: false }).inheritAppearanceBackground,
-    ).toBe(false)
-    expect(
-      normalizeReaderPreferences({ inheritAppearanceBackground: 'yes' }).inheritAppearanceBackground,
-    ).toBe(defaultReaderPreferences.inheritAppearanceBackground)
+    expect(normalizeReaderPreferences({ appearanceMode: 'independent' }).appearanceMode).toBe(
+      'independent',
+    )
+    expect(normalizeReaderPreferences({ appearanceMode: 'weird' }).appearanceMode).toBe('follow')
+    // 旧 paletteMode 数据迁移：浅 / 深色视为独立配色与对应明暗侧。
+    expect(normalizeReaderPreferences({ paletteMode: 'dark' })).toMatchObject({
+      appearanceMode: 'independent',
+      appearanceSide: 'dark',
+    })
+    expect(normalizeReaderPreferences({ appearanceSide: 'dark' }).appearanceSide).toBe('dark')
+    expect(normalizeReaderPreferences({ appearanceSide: 'weird' }).appearanceSide).toBe('light')
+    expect(normalizeReaderPreferences({ chromeOpacity: 0.72 }).chromeOpacity).toBe(0.7)
+    expect(normalizeReaderPreferences({ sidebarOpacity: -1 }).sidebarOpacity).toBe(0)
+    expect(normalizeReaderPreferences({ chromeColor: '#ABCDEF' }).chromeColor).toBe('#abcdef')
+    expect(normalizeReaderPreferences({ chromeColor: 'bad' }).chromeColor).toBeNull()
+    expect(normalizeReaderPreferences({ sidebarColor: '#123456' }).sidebarColor).toBe('#123456')
+    expect(normalizeReaderPreferences({ sidebarColor: 42 }).sidebarColor).toBeNull()
     expect(normalizeReaderPreferences({ readingRuler: true }).readingRuler).toBe(true)
     expect(normalizeReaderPreferences({ readingRuler: 'yes' }).readingRuler).toBe(false)
     expect(normalizeReaderPreferences({ readerFlow: 'scrolled' }).readerFlow).toBe('scrolled')
@@ -709,7 +717,8 @@ describe('reader helpers', () => {
     expect(normalized.fontFamily).toBe(defaultReaderPreferences.fontFamily)
     expect(normalized.textAlign).toBe(defaultReaderPreferences.textAlign)
     expect(normalized.paletteId).toBe(defaultReaderPreferences.paletteId)
-    expect(normalized.paletteMode).toBe(defaultReaderPreferences.paletteMode)
+    expect(normalized.appearanceMode).toBe(defaultReaderPreferences.appearanceMode)
+    expect(normalized.appearanceSide).toBe(defaultReaderPreferences.appearanceSide)
     expect(normalized.chromePinned).toBe(defaultReaderPreferences.chromePinned)
   })
 

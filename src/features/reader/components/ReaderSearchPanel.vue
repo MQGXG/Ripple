@@ -41,7 +41,7 @@ onMounted(() => {
 
 <template>
   <section
-    class="absolute left-1/2 top-14 z-40 flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-canvas shadow-xl"
+    class="chrome-scope absolute left-1/2 top-14 z-40 flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-canvas shadow-xl"
     aria-label="阅读器搜索"
   >
     <header class="flex items-center gap-2 border-b border-line px-3 py-2">

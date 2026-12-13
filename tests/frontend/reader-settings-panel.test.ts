@@ -98,7 +98,11 @@ describe('ReaderSettingsPanel', () => {
 
   it('selects a reading palette and clears a custom background', async () => {
     const wrapper = mountPanel({
-      modelValue: preferences({ paletteId: 'paper', customBackgroundEnabled: true }),
+      modelValue: preferences({
+        appearanceMode: 'independent',
+        paletteId: 'paper',
+        customBackgroundEnabled: true,
+      }),
     })
     await openTab(wrapper, '配色')
 
@@ -109,9 +113,34 @@ describe('ReaderSettingsPanel', () => {
     })
   })
 
+  it('offers a custom text color and clears it when a palette is picked', async () => {
+    const wrapper = mountPanel({
+      modelValue: preferences({
+        appearanceMode: 'independent',
+        customTextEnabled: true,
+        customTextColor: '#334455',
+      }),
+    })
+    await openTab(wrapper, '配色')
+
+    expect(wrapper.find('input[aria-label="自定义阅读正文色"]').exists()).toBe(true)
+    const color = wrapper.find('input[aria-label="自定义阅读正文色"]')
+    await color.setValue('#556677')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      customTextColor: '#556677',
+    })
+
+    await findButton(wrapper, '青禾')!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      paletteId: 'eye',
+      customTextEnabled: false,
+    })
+  })
+
   it('adjusts the custom background opacity', async () => {
     const wrapper = mountPanel({
       modelValue: preferences({
+        appearanceMode: 'independent',
         customBackgroundEnabled: true,
         customBackgroundOpacity: 1,
       }),
@@ -127,6 +156,76 @@ describe('ReaderSettingsPanel', () => {
     })
   })
 
+  it('switches between follow and independent appearance', async () => {
+    const wrapper = mountPanel()
+    await openTab(wrapper, '配色')
+
+    expect(wrapper.text()).toContain('外观分类')
+    expect(wrapper.text()).toContain('四项都取设置 · 外观')
+    await findButton(wrapper, '独立')!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      appearanceMode: 'independent',
+    })
+  })
+
+  it('adjusts floating surface and sidebar opacity independently', async () => {
+    const wrapper = mountPanel({ modelValue: preferences({ appearanceMode: 'independent' }) })
+    await openTab(wrapper, '配色')
+
+    const chrome = wrapper.find('input[aria-label="浮层不透明度"]')
+    expect(chrome.exists()).toBe(true)
+    expect(chrome.attributes('min')).toBe('0')
+    await chrome.setValue('0.8')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      chromeOpacity: 0.8,
+    })
+
+    const sidebar = wrapper.find('input[aria-label="侧边栏不透明度"]')
+    expect(sidebar.exists()).toBe(true)
+    await sidebar.setValue('0.35')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      sidebarOpacity: 0.35,
+    })
+  })
+
+  it('lets floating surface and sidebar colors be overridden and cleared', async () => {
+    const wrapper = mountPanel({ modelValue: preferences({ appearanceMode: 'independent' }) })
+    await openTab(wrapper, '配色')
+
+    await wrapper.find('input[aria-label="浮层颜色"]').setValue('#112233')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      chromeColor: '#112233',
+    })
+
+    await wrapper.find('input[aria-label="侧边栏颜色"]').setValue('#445566')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      sidebarColor: '#445566',
+    })
+
+    const overridden = mountPanel({
+      modelValue: preferences({
+        appearanceMode: 'independent',
+        chromeColor: '#112233',
+        sidebarColor: '#445566',
+      }),
+    })
+    await openTab(overridden, '配色')
+    const resetButtons = overridden
+      .findAll('button')
+      .filter((button) => button.text() === '恢复派生色')
+    expect(resetButtons).toHaveLength(2)
+
+    await resetButtons[0].trigger('click')
+    expect(overridden.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      chromeColor: null,
+    })
+
+    await resetButtons[1].trigger('click')
+    expect(overridden.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
+      sidebarColor: null,
+    })
+  })
+
   it('opens chapter rules only for text documents', async () => {
     const wrapper = mountPanel({ canEditChapterRules: true })
 
@@ -137,32 +236,18 @@ describe('ReaderSettingsPanel', () => {
     expect(disabled.text()).not.toContain('章节规则')
   })
 
-  it('offers the appearance background only when the app has a custom image', async () => {
-    const hidden = mountPanel()
-    await openTab(hidden, '背景')
-    expect(hidden.text()).not.toContain('使用应用外观背景')
+  it('shows the appearance note while following and the local panel when independent', async () => {
+    const follow = mountPanel()
+    await openTab(follow, '背景')
+    expect(follow.text()).toContain('跟随设置 · 外观')
+    expect(follow.findComponent({ name: 'ReaderBackgroundPanel' }).exists()).toBe(false)
 
-    const wrapper = mountPanel({
-      appearanceBackgroundUrl: 'http://asset.localhost/backgrounds/appearance.png',
+    const independent = mountPanel({
+      modelValue: preferences({ appearanceMode: 'independent' }),
     })
-    await openTab(wrapper, '背景')
-
-    const toggle = wrapper
-      .findAll('[role="switch"]')
-      .find((button) => button.text().includes('使用应用外观背景'))
-    expect(toggle).toBeTruthy()
-    await toggle!.trigger('click')
-
-    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toMatchObject({
-      inheritAppearanceBackground: false,
-    })
-
-    const fixed = mountPanel({
-      appearanceBackgroundUrl: 'http://asset.localhost/backgrounds/appearance.png',
-      modelValue: preferences({ paletteMode: 'light' }),
-    })
-    await openTab(fixed, '背景')
-    expect(fixed.text()).not.toContain('使用应用外观背景')
+    await openTab(independent, '背景')
+    expect(independent.text()).not.toContain('跟随设置 · 外观')
+    expect(independent.findComponent({ name: 'ReaderBackgroundPanel' }).exists()).toBe(true)
   })
 
   it('emits reset and close', async () => {

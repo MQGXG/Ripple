@@ -37,7 +37,7 @@ function updatePageInput(event: Event): void {
 
 <template>
   <footer
-    class="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-line bg-canvas/95 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
+    class="chrome-scope absolute inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-line bg-canvas/95 text-[11px] text-ink/40 shadow-sm backdrop-blur transition-all duration-300"
     :class="[
       companion ? 'gap-2 px-2 py-1' : 'gap-4 px-4 py-1.5',
       companion || chromeVisible

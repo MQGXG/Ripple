@@ -92,7 +92,7 @@ onMounted(() => {
 <template>
   <div
     ref="toolbarRef"
-    class="fixed z-40 flex max-w-[calc(100vw-20px)] flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1.5 shadow-lg"
+    class="chrome-scope fixed z-40 flex max-w-[calc(100vw-20px)] flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1.5 shadow-lg"
     :class="ready ? '' : 'invisible'"
     :style="{ left: `${position.left}px`, top: `${position.top}px` }"
     role="toolbar"

@@ -9,7 +9,8 @@ import ReaderSettingsSection from '@/features/reader/components/ReaderSettingsSe
 import type { ReaderIconName } from '@/features/reader/components/readerIconTypes'
 import {
   readerPreferenceLimits,
-  type ReaderPaletteMode,
+  type ReaderAppearanceMode,
+  type ReaderAppearanceSide,
   type ReaderPreferences,
 } from '@/features/reader/services/readerPreferences'
 import {
@@ -17,6 +18,7 @@ import {
   type ReaderSelectionAction,
 } from '@/features/reader/services/selectionToolbar'
 import { readerFontStack } from '@/features/reader/services/readerStyles'
+import { defaultSidebarColor } from '@/theme/chromeVars'
 import {
   readerPalettes,
   resolveReaderPalette,
@@ -27,7 +29,6 @@ const props = defineProps<{
   modelValue: ReaderPreferences
   themeSide: ReaderPaletteThemeSide
   canEditChapterRules?: boolean
-  appearanceBackgroundUrl?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -50,12 +51,20 @@ const TABS: Array<{ value: ReaderSettingsTab; label: string; icon: ReaderIconNam
 const tab = ref<ReaderSettingsTab>('typography')
 const scrollRef = ref<HTMLElement | null>(null)
 
-const paletteModeOptions: Array<{
-  value: ReaderPaletteMode
+const appearanceModeOptions: Array<{
+  value: ReaderAppearanceMode
   label: string
   icon: ReaderIconName
 }> = [
   { value: 'follow', label: '跟随外观', icon: 'settings' },
+  { value: 'independent', label: '独立', icon: 'palette' },
+]
+
+const appearanceSideOptions: Array<{
+  value: ReaderAppearanceSide
+  label: string
+  icon: ReaderIconName
+}> = [
   { value: 'light', label: '浅色', icon: 'sun' },
   { value: 'dark', label: '深色', icon: 'moon' },
 ]
@@ -142,6 +151,7 @@ function selectPalette(id: string) {
     ...props.modelValue,
     paletteId: id,
     customBackgroundEnabled: false,
+    customTextEnabled: false,
   })
 }
 
@@ -152,6 +162,39 @@ function toggleCustomBackground() {
 function updateCustomBackgroundColor(event: Event) {
   const value = (event.target as HTMLInputElement).value
   update('customBackgroundColor', value)
+}
+
+function toggleCustomText() {
+  update('customTextEnabled', !props.modelValue.customTextEnabled)
+}
+
+function updateCustomTextColor(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  update('customTextColor', value)
+}
+
+const basePalette = computed(() => resolveReaderPalette(props.modelValue.paletteId, props.themeSide))
+const chromeDefaultColor = computed(() => basePalette.value.background)
+const sidebarDefaultColorValue = computed(() => {
+  const palette = basePalette.value
+
+  return defaultSidebarColor({
+    canvas: palette.background,
+    surface: palette.surface,
+    surfaceMuted: palette.surfaceMuted,
+    text: palette.text,
+    accent: palette.accent,
+    border: palette.border,
+    onAccent: palette.onAccent,
+  })
+})
+
+function updateChromeColor(event: Event) {
+  update('chromeColor', (event.target as HTMLInputElement).value)
+}
+
+function updateSidebarColor(event: Event) {
+  update('sidebarColor', (event.target as HTMLInputElement).value)
 }
 
 function toggleSelectionAction(action: ReaderSelectionAction) {
@@ -177,7 +220,7 @@ function segmentClass(active: boolean): string {
 
 <template>
   <aside
-    class="absolute inset-y-0 right-0 z-20 flex w-[21rem] flex-col border-l border-line bg-canvas shadow-xl"
+    class="chrome-scope absolute inset-y-0 right-0 z-20 flex w-[21rem] flex-col border-l border-line bg-canvas shadow-xl"
     aria-label="阅读设置"
   >
     <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -527,119 +570,246 @@ function segmentClass(active: boolean): string {
 
       <!-- 配色 -->
       <template v-else-if="tab === 'color'">
-        <ReaderSettingsSection label="阅读配色" icon="palette">
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="palette in readerPalettes"
-              :key="palette.id"
-              type="button"
-              class="rounded-lg border p-2.5 text-left transition hover:opacity-95"
-              :style="paletteStyle(palette.id)"
-              :class="palette.id === modelValue.paletteId ? 'ring-2 ring-accent' : ''"
-              :aria-pressed="palette.id === modelValue.paletteId"
-              @click="selectPalette(palette.id)"
-            >
-              <span class="flex items-center justify-between gap-1 text-xs font-medium">
-                {{ palette.name }}
-                <ReaderIcon
-                  v-if="palette.id === modelValue.paletteId"
-                  name="check"
-                  class="h-3.5 w-3.5"
-                />
-              </span>
-              <span class="mt-2 flex items-center gap-1">
-                <span
-                  class="h-1.5 flex-1 rounded-full"
-                  :style="{ backgroundColor: paletteColors(palette.id).text }"
-                ></span>
-                <span
-                  class="h-1.5 flex-1 rounded-full"
-                  :style="{ backgroundColor: paletteColors(palette.id).accent }"
-                ></span>
-                <span
-                  class="h-1.5 flex-1 rounded-full"
-                  :style="{ backgroundColor: paletteColors(palette.id).border }"
-                ></span>
-              </span>
-            </button>
-          </div>
-          <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">当前：{{ currentPaletteName }}</p>
-        </ReaderSettingsSection>
-
-        <ReaderSettingsSection label="配色模式" icon="sun">
+        <ReaderSettingsSection
+          label="外观分类"
+          icon="settings"
+          description="主题色、浮层、侧边栏与背景图统一取同一套来源。"
+        >
           <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
             <button
-              v-for="option in paletteModeOptions"
+              v-for="option in appearanceModeOptions"
               :key="option.value"
               type="button"
               class="flex flex-1 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition"
-              :class="segmentClass(modelValue.paletteMode === option.value)"
-              :aria-pressed="modelValue.paletteMode === option.value"
-              @click="update('paletteMode', option.value)"
+              :class="segmentClass(modelValue.appearanceMode === option.value)"
+              :aria-pressed="modelValue.appearanceMode === option.value"
+              @click="update('appearanceMode', option.value)"
             >
               <ReaderIcon :name="option.icon" class="h-3.5 w-3.5" />
               {{ option.label }}
             </button>
           </div>
           <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
-            「跟随外观」随应用的浅色 / 深色切换，并在「背景」页开启「使用应用外观背景」时跟随应用背景图；选择浅色或深色可让阅读页保持独立配色。
+            {{
+              modelValue.appearanceMode === 'follow'
+                ? '四项都取设置 · 外观：主题色、浮层、侧边栏与背景图随应用主题、皮肤和背景图变化，本页不再单独配色。'
+                : '四项都归阅读页自己：主题色、浮层、侧边栏与背景图互不影响应用外观，可逐项自定义颜色与透明度。'
+            }}
           </p>
         </ReaderSettingsSection>
 
-        <ReaderSettingsSection label="自定义背景色" icon="image">
-          <ReaderSettingSwitch
-            label="启用自定义背景"
-            description="只覆盖阅读页背景，正文颜色会自动适配；支持透明度。"
-            :model-value="modelValue.customBackgroundEnabled"
-            @update:model-value="toggleCustomBackground"
-          />
-          <div
-            v-if="modelValue.customBackgroundEnabled"
-            class="mt-2 flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2"
-          >
-            <input
-              :value="modelValue.customBackgroundColor"
-              type="color"
-              aria-label="自定义阅读背景色"
-              class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
-              @input="updateCustomBackgroundColor"
+        <template v-if="modelValue.appearanceMode === 'independent'">
+          <ReaderSettingsSection label="明暗侧" icon="sun">
+            <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
+              <button
+                v-for="option in appearanceSideOptions"
+                :key="option.value"
+                type="button"
+                class="flex flex-1 items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition"
+                :class="segmentClass(modelValue.appearanceSide === option.value)"
+                :aria-pressed="modelValue.appearanceSide === option.value"
+                @click="update('appearanceSide', option.value)"
+              >
+                <ReaderIcon :name="option.icon" class="h-3.5 w-3.5" />
+                {{ option.label }}
+              </button>
+            </div>
+          </ReaderSettingsSection>
+
+          <ReaderSettingsSection label="阅读配色" icon="palette">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                v-for="palette in readerPalettes"
+                :key="palette.id"
+                type="button"
+                class="rounded-lg border p-2.5 text-left transition hover:opacity-95"
+                :style="paletteStyle(palette.id)"
+                :class="palette.id === modelValue.paletteId ? 'ring-2 ring-accent' : ''"
+                :aria-pressed="palette.id === modelValue.paletteId"
+                @click="selectPalette(palette.id)"
+              >
+                <span class="flex items-center justify-between gap-1 text-xs font-medium">
+                  {{ palette.name }}
+                  <ReaderIcon
+                    v-if="palette.id === modelValue.paletteId"
+                    name="check"
+                    class="h-3.5 w-3.5"
+                  />
+                </span>
+                <span class="mt-2 flex items-center gap-1">
+                  <span
+                    class="h-1.5 flex-1 rounded-full"
+                    :style="{ backgroundColor: paletteColors(palette.id).text }"
+                  ></span>
+                  <span
+                    class="h-1.5 flex-1 rounded-full"
+                    :style="{ backgroundColor: paletteColors(palette.id).accent }"
+                  ></span>
+                  <span
+                    class="h-1.5 flex-1 rounded-full"
+                    :style="{ backgroundColor: paletteColors(palette.id).border }"
+                  ></span>
+                </span>
+              </button>
+            </div>
+            <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
+              当前：{{ currentPaletteName }}
+            </p>
+          </ReaderSettingsSection>
+
+          <ReaderSettingsSection label="自定义背景色" icon="image">
+            <ReaderSettingSwitch
+              label="启用自定义背景"
+              description="只覆盖阅读页背景，正文颜色会自动适配；支持透明度。"
+              :model-value="modelValue.customBackgroundEnabled"
+              @update:model-value="toggleCustomBackground"
             />
-            <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
-              {{ modelValue.customBackgroundColor }}
-            </span>
-            <span class="ml-auto text-[10px] text-ink/35">背景已覆盖</span>
-          </div>
-          <ReaderSettingRange
-            v-if="modelValue.customBackgroundEnabled"
-            label="背景色不透明度"
-            :model-value="modelValue.customBackgroundOpacity"
-            :min="readerPreferenceLimits.customBackgroundOpacity.min"
-            :max="readerPreferenceLimits.customBackgroundOpacity.max"
-            :step="readerPreferenceLimits.customBackgroundOpacity.step"
-            :value-text="`${Math.round(modelValue.customBackgroundOpacity * 100)}%`"
-            aria-label="自定义阅读背景色不透明度"
-            hint="降低后可以看到应用外观背景图；正文颜色按合成后的背景自动推导。"
-            @update:model-value="update('customBackgroundOpacity', $event)"
-          />
-        </ReaderSettingsSection>
+            <div
+              v-if="modelValue.customBackgroundEnabled"
+              class="mt-2 flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2"
+            >
+              <input
+                :value="modelValue.customBackgroundColor"
+                type="color"
+                aria-label="自定义阅读背景色"
+                class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
+                @input="updateCustomBackgroundColor"
+              />
+              <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
+                {{ modelValue.customBackgroundColor }}
+              </span>
+              <span class="ml-auto text-[10px] text-ink/35">背景已覆盖</span>
+            </div>
+            <ReaderSettingRange
+              v-if="modelValue.customBackgroundEnabled"
+              label="背景色不透明度"
+              :model-value="modelValue.customBackgroundOpacity"
+              :min="readerPreferenceLimits.customBackgroundOpacity.min"
+              :max="readerPreferenceLimits.customBackgroundOpacity.max"
+              :step="readerPreferenceLimits.customBackgroundOpacity.step"
+              :value-text="`${Math.round(modelValue.customBackgroundOpacity * 100)}%`"
+              aria-label="自定义阅读背景色不透明度"
+              hint="降低后自定义背景色会与阅读配色融合；背景图浓度在「背景」页单独调整。"
+              @update:model-value="update('customBackgroundOpacity', $event)"
+            />
+          </ReaderSettingsSection>
+
+          <ReaderSettingsSection label="自定义正文色" icon="font">
+            <ReaderSettingSwitch
+              label="启用自定义正文色"
+              description="只覆盖阅读页正文，标题与次要文字会按它自动推导。"
+              :model-value="modelValue.customTextEnabled"
+              @update:model-value="toggleCustomText"
+            />
+            <div
+              v-if="modelValue.customTextEnabled"
+              class="mt-2 flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2"
+            >
+              <input
+                :value="modelValue.customTextColor"
+                type="color"
+                aria-label="自定义阅读正文色"
+                class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
+                @input="updateCustomTextColor"
+              />
+              <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
+                {{ modelValue.customTextColor }}
+              </span>
+            </div>
+          </ReaderSettingsSection>
+
+          <ReaderSettingsSection
+            label="浮层"
+            icon="settings"
+            description="顶栏、底栏与设置面板的颜色来源；不透明度调低后背景图会透出。"
+          >
+            <div class="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2">
+              <input
+                :value="modelValue.chromeColor ?? chromeDefaultColor"
+                type="color"
+                aria-label="浮层颜色"
+                class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
+                @input="updateChromeColor"
+              />
+              <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
+                {{ modelValue.chromeColor ?? '跟随本页' }}
+              </span>
+              <button
+                v-if="modelValue.chromeColor"
+                type="button"
+                class="ml-auto rounded-md px-2 py-1 text-[11px] text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+                @click="update('chromeColor', null)"
+              >
+                恢复派生色
+              </button>
+            </div>
+            <ReaderSettingRange
+              label="浮层不透明度"
+              :model-value="modelValue.chromeOpacity"
+              :min="readerPreferenceLimits.chromeOpacity.min"
+              :max="readerPreferenceLimits.chromeOpacity.max"
+              :step="readerPreferenceLimits.chromeOpacity.step"
+              :value-text="`${Math.round(modelValue.chromeOpacity * 100)}%`"
+              aria-label="浮层不透明度"
+              hint="0% 为无颜色，只剩文字与边框，背景图完全透出。"
+              @update:model-value="update('chromeOpacity', $event)"
+            />
+          </ReaderSettingsSection>
+
+          <ReaderSettingsSection
+            label="侧边栏"
+            icon="layout"
+            description="目录侧栏的颜色来源；与浮层分开控制。"
+          >
+            <div class="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2">
+              <input
+                :value="modelValue.sidebarColor ?? sidebarDefaultColorValue"
+                type="color"
+                aria-label="侧边栏颜色"
+                class="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5"
+                @input="updateSidebarColor"
+              />
+              <span class="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink/55">
+                {{ modelValue.sidebarColor ?? '跟随本页' }}
+              </span>
+              <button
+                v-if="modelValue.sidebarColor"
+                type="button"
+                class="ml-auto rounded-md px-2 py-1 text-[11px] text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+                @click="update('sidebarColor', null)"
+              >
+                恢复派生色
+              </button>
+            </div>
+            <ReaderSettingRange
+              label="侧边栏不透明度"
+              :model-value="modelValue.sidebarOpacity"
+              :min="readerPreferenceLimits.sidebarOpacity.min"
+              :max="readerPreferenceLimits.sidebarOpacity.max"
+              :step="readerPreferenceLimits.sidebarOpacity.step"
+              :value-text="`${Math.round(modelValue.sidebarOpacity * 100)}%`"
+              aria-label="侧边栏不透明度"
+              hint="0% 为无颜色，目录侧栏只剩文字与分隔线。"
+              @update:model-value="update('sidebarOpacity', $event)"
+            />
+          </ReaderSettingsSection>
+        </template>
       </template>
 
       <!-- 背景 -->
       <template v-else>
         <ReaderSettingsSection
-          v-if="appearanceBackgroundUrl && modelValue.paletteMode === 'follow'"
-          label="应用外观背景"
+          v-if="modelValue.appearanceMode === 'follow'"
+          label="跟随设置 · 外观"
           icon="image"
         >
-          <ReaderSettingSwitch
-            label="使用应用外观背景"
-            description="开启后跟随应用外观的背景图；阅读器自己的背景图和自定义背景色优先。"
-            :model-value="modelValue.inheritAppearanceBackground"
-            @update:model-value="update('inheritAppearanceBackground', $event)"
-          />
+          <p class="text-[11px] leading-5 text-ink/50">
+            背景图取设置 · 外观。想使用阅读器自己的背景图，请在「配色」页把外观分类切到「独立」。
+          </p>
         </ReaderSettingsSection>
 
         <ReaderSettingsSection
+          v-else
           label="背景图"
           icon="image"
           description="PNG / JPG / WebP，最大 10 MB；复制到资料库并随备份恢复。"

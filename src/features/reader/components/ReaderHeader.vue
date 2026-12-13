@@ -33,7 +33,7 @@ const emit = defineEmits<{
 
 <template>
   <header
-    class="absolute inset-x-0 top-0 z-30 flex items-center border-b border-line bg-canvas/95 shadow-sm backdrop-blur transition-all duration-300"
+    class="chrome-scope absolute inset-x-0 top-0 z-30 flex items-center border-b border-line bg-canvas/95 shadow-sm backdrop-blur transition-all duration-300"
     :class="[
       companion ? 'gap-1 px-2 py-1.5' : 'gap-3 px-4 py-2',
       companion || chromeVisible

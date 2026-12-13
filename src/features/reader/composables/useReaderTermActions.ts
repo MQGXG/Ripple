@@ -2,19 +2,26 @@ import { applyContentColors } from '../services/termHighlights'
 import type { TermHighlight, ContentColorSettings } from '@/types/app'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
+type ContentColorSetter = (
+  groups: TermHighlight[],
+  settings: ContentColorSettings,
+  colorSource: Element | null,
+) => void
 
 interface ReaderTermActionsOptions {
   mode: { readonly value: ReaderMode }
   textViewer: { readonly value: HTMLElement | null }
   termHighlights: { readonly value: TermHighlight[] }
   contentColorSettings: { readonly value: ContentColorSettings }
+  /** 阅读页根节点：术语色从它的局部语义 token 取，而不是 :root。 */
+  colorSource: { readonly value: HTMLElement | null }
   selection: { readonly value: { text: string } | null }
   openPanel: () => void
   openFromSelection: (text: string) => void
   cancelSelection: () => void
   closeMoreMenu: () => void
-  setPdfContentColors: (groups: TermHighlight[], settings: ContentColorSettings) => void
-  setEpubContentColors: (groups: TermHighlight[], settings: ContentColorSettings) => void
+  setPdfContentColors: ContentColorSetter
+  setEpubContentColors: ContentColorSetter
 }
 
 /**
@@ -26,6 +33,7 @@ export function useReaderTermActions(options: ReaderTermActionsOptions) {
     textViewer,
     termHighlights,
     contentColorSettings,
+    colorSource,
     selection,
     openPanel,
     openFromSelection,
@@ -36,18 +44,20 @@ export function useReaderTermActions(options: ReaderTermActionsOptions) {
   } = options
 
   function applyColoring(): void {
+    const source = colorSource.value
+
     if (mode.value === 'text' && textViewer.value) {
-      applyContentColors(textViewer.value, termHighlights.value, contentColorSettings.value)
+      applyContentColors(textViewer.value, termHighlights.value, contentColorSettings.value, source)
       return
     }
 
     if (mode.value === 'pdf') {
-      setPdfContentColors(termHighlights.value, contentColorSettings.value)
+      setPdfContentColors(termHighlights.value, contentColorSettings.value, source)
       return
     }
 
     if (mode.value === 'epub') {
-      setEpubContentColors(termHighlights.value, contentColorSettings.value)
+      setEpubContentColors(termHighlights.value, contentColorSettings.value, source)
     }
   }
 

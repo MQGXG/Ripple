@@ -185,18 +185,4 @@ export function backgroundSlotUrl(slot: ReaderBackgroundSlot | null): string | n
   return slot?.relativePath ? libraryAssetUrl(slot.relativePath) : null
 }
 
-export function backgroundSlotStyle(slot: ReaderBackgroundSlot | null) {
-  if (!slot?.relativePath) return null
-
-  const url = libraryAssetUrl(slot.relativePath)
-
-  return {
-    backgroundImage: `url("${url}")`,
-    backgroundSize: slot.fill === 'tile' ? 'auto' : slot.fill,
-    backgroundRepeat: slot.fill === 'tile' ? 'repeat' : 'no-repeat',
-    backgroundPosition: 'center',
-    opacity: String(slot.opacity),
-    filter: slot.blur > 0 ? `blur(${slot.blur}px)` : undefined,
-    transform: slot.blur > 0 ? 'scale(1.04)' : undefined,
-  }
-}
+export { backgroundSlotStyle } from '@/theme/backgroundLayer'

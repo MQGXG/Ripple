@@ -122,7 +122,7 @@ function highlightFill(name: string | null): string {
   return locatorBridge?.highlightFill(name) ?? ''
 }
 
-const { effectiveTheme, currentSkin } = useAppearance()
+const { effectiveTheme, currentSkin, appearanceScrim } = useAppearance()
 const appearanceBackgroundUrl = computed(() => currentSkin.value.image ?? null)
 const { effective: backgroundEffective, load: loadBackground } = useReaderBackground()
 
@@ -147,6 +147,7 @@ const {
   effectiveTheme,
   backgroundEffective,
   appearanceBackgroundUrl: appearanceBackgroundUrl,
+  appearanceScrim,
 })
 
 const {
@@ -544,6 +545,7 @@ const {
   textViewer,
   termHighlights,
   contentColorSettings,
+  colorSource: pageRef,
   selection,
   openPanel: openTermHighlightsPanel,
   openFromSelection: openTermHighlightsFromSelectionState,
@@ -551,8 +553,10 @@ const {
   closeMoreMenu: () => {
     moreMenuOpen.value = false
   },
-  setPdfContentColors: (groups, settings) => pdfAdapter.setContentColors(groups, settings),
-  setEpubContentColors: (groups, settings) => adapter.setContentColors(groups, settings),
+  setPdfContentColors: (groups, settings, colorSource) =>
+    pdfAdapter.setContentColors(groups, settings, colorSource),
+  setEpubContentColors: (groups, settings, colorSource) =>
+    adapter.setContentColors(groups, settings, colorSource),
 })
 
 const { locate: locateTermGroup } = useReaderTermLocate({
@@ -1105,6 +1109,7 @@ useReaderLifecycle({
     ref="pageRef"
     class="reader-page relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink"
     :class="{ 'cursor-none': preferences.autoHideCursor && cursorIdle }"
+    :data-reader-theme="readerThemeSide"
     :style="readerThemeVars"
     @pointermove="handleReaderPointerMove"
     @pointerenter="handleReaderPointerEnter"
@@ -1285,7 +1290,6 @@ useReaderLifecycle({
         :model-value="preferences"
         :theme-side="readerThemeSide"
         :can-edit-chapter-rules="mode === 'text'"
-        :appearance-background-url="appearanceBackgroundUrl"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"

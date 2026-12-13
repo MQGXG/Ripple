@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import { defaultReaderPaletteId, readerPalettes } from '@/theme/readerPalettes'
-import { normalizeHexColor } from '@/theme/colorMath'
+import { isHexColor, normalizeHexColor } from '@/theme/colorMath'
+import { chromeOpacityLimits } from '@/theme/chromeVars'
 import {
   defaultSelectionActions,
   normalizeSelectionActions,
@@ -12,13 +13,16 @@ import { normalizeRsvpWpm, rsvpLimits } from './rsvp'
 import type { ReaderFontFamily } from './readerStyles'
 import type { ReaderFlow } from './readerTypes'
 
-export type ReaderPaletteMode = 'follow' | 'light' | 'dark'
+export type ReaderAppearanceMode = 'follow' | 'independent'
+/** 独立配色下阅读页的明暗侧。 */
+export type ReaderAppearanceSide = 'light' | 'dark'
 export type ReaderTextAlign = 'left' | 'justify'
 export type ReaderFontWeight = 400 | 500 | 600
 
 const defaultPalette =
   readerPalettes.find((palette) => palette.id === defaultReaderPaletteId) ?? readerPalettes[0]
 export const defaultCustomBackgroundColor = defaultPalette.light.background
+export const defaultCustomTextColor = defaultPalette.light.text
 
 export interface ReaderPreferences {
   version: 1
@@ -53,14 +57,22 @@ export interface ReaderPreferences {
   rulerDimStickyTitle: boolean
   rulerTransitionEnabled: boolean
   paletteId: string
-  paletteMode: ReaderPaletteMode
+  appearanceMode: ReaderAppearanceMode
+  appearanceSide: ReaderAppearanceSide
   chromePinned: boolean
   pdfZoom: number
   pdfRotation: number
   customBackgroundEnabled: boolean
   customBackgroundColor: string
   customBackgroundOpacity: number
-  inheritAppearanceBackground: boolean
+  customTextEnabled: boolean
+  customTextColor: string
+  /** 浮层颜色覆盖；空值表示从本页主题色派生。 */
+  chromeColor: string | null
+  chromeOpacity: number
+  /** 侧边栏颜色覆盖；空值表示从本页主题色派生。 */
+  sidebarColor: string | null
+  sidebarOpacity: number
   selectionActions: ReaderSelectionAction[]
 }
 
@@ -82,6 +94,8 @@ export const readerPreferenceLimits = {
   rsvpPunctuationPause: { min: 0, max: 200, step: 20 },
   pdfZoom: { min: 0.5, max: 3, step: 0.25 },
   customBackgroundOpacity: { min: 0.05, max: 1, step: 0.05 },
+  chromeOpacity: chromeOpacityLimits,
+  sidebarOpacity: chromeOpacityLimits,
 } as const
 
 export const defaultReaderPreferences: ReaderPreferences = {
@@ -117,14 +131,20 @@ export const defaultReaderPreferences: ReaderPreferences = {
   rulerDimStickyTitle: true,
   rulerTransitionEnabled: true,
   paletteId: defaultReaderPaletteId,
-  paletteMode: 'follow',
+  appearanceMode: 'follow',
+  appearanceSide: 'light',
   chromePinned: true,
   pdfZoom: 1,
   pdfRotation: 0,
   customBackgroundEnabled: false,
   customBackgroundColor: defaultCustomBackgroundColor,
   customBackgroundOpacity: 1,
-  inheritAppearanceBackground: true,
+  customTextEnabled: false,
+  customTextColor: defaultCustomTextColor,
+  chromeColor: null,
+  chromeOpacity: 1,
+  sidebarColor: null,
+  sidebarOpacity: 1,
   selectionActions: [...defaultSelectionActions],
 }
 
@@ -147,8 +167,29 @@ function isFontWeight(value: unknown): value is ReaderFontWeight {
   return value === 400 || value === 500 || value === 600
 }
 
-function isPaletteMode(value: unknown): value is ReaderPaletteMode {
-  return value === 'follow' || value === 'light' || value === 'dark'
+function isAppearanceSide(value: unknown): value is ReaderAppearanceSide {
+  return value === 'light' || value === 'dark'
+}
+
+/** 浮层 / 侧边栏颜色覆盖：空值或非法值表示从本页配色派生。 */
+function normalizeColorOverride(value: unknown): string | null {
+  return isHexColor(value)
+    ? normalizeHexColor(value, defaultReaderPreferences.customBackgroundColor)
+    : null
+}
+
+/** 旧 paletteMode 兼容：light / dark 视为独立配色，follow 视为跟随外观。 */
+function resolveAppearanceMode(source: Record<string, unknown>): ReaderAppearanceMode {
+  if (source.appearanceMode === 'independent') return 'independent'
+  if (source.appearanceMode === 'follow') return 'follow'
+  if (source.paletteMode === 'light' || source.paletteMode === 'dark') return 'independent'
+  return defaultReaderPreferences.appearanceMode
+}
+
+function resolveAppearanceSide(source: Record<string, unknown>): ReaderAppearanceSide {
+  if (isAppearanceSide(source.appearanceSide)) return source.appearanceSide
+  if (source.paletteMode === 'light' || source.paletteMode === 'dark') return source.paletteMode
+  return defaultReaderPreferences.appearanceSide
 }
 
 function isTextAlign(value: unknown): value is ReaderTextAlign {
@@ -362,9 +403,8 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
         ? source.rulerTransitionEnabled
         : defaultReaderPreferences.rulerTransitionEnabled,
     paletteId,
-    paletteMode: isPaletteMode(source.paletteMode)
-      ? source.paletteMode
-      : defaultReaderPreferences.paletteMode,
+    appearanceMode: resolveAppearanceMode(source),
+    appearanceSide: resolveAppearanceSide(source),
     chromePinned:
       typeof source.chromePinned === 'boolean'
         ? source.chromePinned
@@ -396,10 +436,36 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       ),
       readerPreferenceLimits.customBackgroundOpacity.step,
     ),
-    inheritAppearanceBackground:
-      typeof source.inheritAppearanceBackground === 'boolean'
-        ? source.inheritAppearanceBackground
-        : defaultReaderPreferences.inheritAppearanceBackground,
+    customTextEnabled:
+      typeof source.customTextEnabled === 'boolean'
+        ? source.customTextEnabled
+        : defaultReaderPreferences.customTextEnabled,
+    customTextColor: normalizeHexColor(
+      source.customTextColor,
+      defaultReaderPreferences.customTextColor,
+    ),
+    chromeColor: normalizeColorOverride(source.chromeColor),
+    chromeOpacity: round(
+      clamp(
+        typeof source.chromeOpacity === 'number'
+          ? source.chromeOpacity
+          : defaultReaderPreferences.chromeOpacity,
+        readerPreferenceLimits.chromeOpacity.min,
+        readerPreferenceLimits.chromeOpacity.max,
+      ),
+      readerPreferenceLimits.chromeOpacity.step,
+    ),
+    sidebarColor: normalizeColorOverride(source.sidebarColor),
+    sidebarOpacity: round(
+      clamp(
+        typeof source.sidebarOpacity === 'number'
+          ? source.sidebarOpacity
+          : defaultReaderPreferences.sidebarOpacity,
+        readerPreferenceLimits.sidebarOpacity.min,
+        readerPreferenceLimits.sidebarOpacity.max,
+      ),
+      readerPreferenceLimits.sidebarOpacity.step,
+    ),
     selectionActions: normalizeSelectionActions(source.selectionActions),
   }
 }

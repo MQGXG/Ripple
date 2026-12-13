@@ -120,8 +120,12 @@ function resolveTerms(groups: TermHighlight[]): Map<string, string> {
   return terms
 }
 
-function termStyleRules(): string {
-  const rootStyle = getComputedStyle(document.documentElement)
+/**
+ * 术语色按「阅读页当前作用域」取，而不是固定读 :root。
+ * 阅读页独立配色时 --ripple-term-* 挂在 [data-reader-theme] 的页面根节点上。
+ */
+function termStyleRules(colorSource: Element | null): string {
+  const rootStyle = getComputedStyle(colorSource ?? document.documentElement)
   const names = new Set<string>()
 
   for (let index = 0; index < rootStyle.length; index += 1) {
@@ -139,9 +143,9 @@ function termStyleRules(): string {
     .join('\n')
 }
 
-function ensureStyle(doc: Document): void {
+function ensureStyle(doc: Document, colorSource: Element | null): void {
   const existing = doc.querySelector<HTMLStyleElement>(`style[${STYLE_ATTR}]`)
-  const rules = termStyleRules()
+  const rules = termStyleRules(colorSource)
 
   if (existing) {
     if (existing.textContent !== rules) existing.textContent = rules
@@ -391,6 +395,7 @@ export function applyContentColors(
   target: Document | HTMLElement,
   groups: TermHighlight[],
   settings: ContentColorSettings = DEFAULT_SETTINGS,
+  colorSource: Element | null = null,
 ): ContentColorApplyResult {
   const doc = resolveDocument(target)
 
@@ -410,7 +415,7 @@ export function applyContentColors(
 
   const terms = resolveTerms(groups)
 
-  ensureStyle(doc)
+  ensureStyle(doc, colorSource)
 
   const orderedTerms = [...terms.entries()].sort(
     ([left], [right]) => right.length - left.length,

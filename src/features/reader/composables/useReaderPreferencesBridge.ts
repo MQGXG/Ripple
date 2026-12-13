@@ -1,10 +1,13 @@
 import { computed } from 'vue'
+import { resolveAppReaderPalette } from '@/theme/appPalette'
 import {
   deriveCustomBackgroundPalette,
+  deriveCustomTextPalette,
   readerPaletteCssVars,
   resolveReaderPalette,
 } from '@/theme/readerPalettes'
 import { highlightColorNames } from '@/theme/highlightColors'
+import type { ChromeSettings } from '@/theme/chromeVars'
 import { hexToRgb, mixHex } from '@/theme/colorMath'
 import type { ReaderBackground } from '@/types/app'
 import { backgroundSlotStyle } from '@/features/reader/services/readerBackground'
@@ -17,58 +20,67 @@ interface ReaderPreferencesBridgeOptions {
   effectiveTheme: { readonly value: 'light' | 'dark' }
   backgroundEffective: { readonly value: ReaderBackground }
   appearanceBackgroundUrl: { readonly value: string | null }
+  /** 应用外观的遮罩不透明度，与设置页「背景浓度」同源。 */
+  appearanceScrim: { readonly value: number }
 }
-
-/** 应用背景图铺在阅读配色下面，叠一层高不透明度纸色，保证正文可读。 */
-const APPEARANCE_BACKGROUND_SCRIM_ALPHA = 0.72
 
 function rgbaColor(hex: string, alpha: number): string {
   const { r, g, b } = hexToRgb(hex)
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
 
-function scrimColor(background: string): string {
-  return rgbaColor(background, APPEARANCE_BACKGROUND_SCRIM_ALPHA)
-}
-
 /**
  * 阅读偏好在页面侧的派生胶水：把偏好、主题与背景合成为阅读器样式。
  * 只做派生，不新增业务逻辑，保持与拆分前的计算口径一致。
+ *
+ * 外观只分一个大类：
+ * - 跟随设置·外观：主题色、浮层、侧边栏与背景图四项都取应用外观，本页不注入颜色。
+ * - 独立：四项都归阅读页自己的配色与背景图，不受应用浅深色与背景影响。
  */
 export function useReaderPreferencesBridge(options: ReaderPreferencesBridgeOptions) {
-  const { companion, effectiveTheme, backgroundEffective, appearanceBackgroundUrl } = options
+  const { companion, effectiveTheme, backgroundEffective, appearanceBackgroundUrl, appearanceScrim } =
+    options
   const { preferences, updatePreferences, resetPreferences } = useReaderPreferences()
 
+  const followAppearance = computed(() => preferences.value.appearanceMode === 'follow')
   const readerThemeSide = computed<'light' | 'dark'>(() =>
-    preferences.value.paletteMode === 'follow'
-      ? effectiveTheme.value
-      : preferences.value.paletteMode,
+    followAppearance.value ? effectiveTheme.value : preferences.value.appearanceSide,
   )
   const backgroundSlot = computed(() =>
-    backgroundEffective.value.enabled ? backgroundEffective.value[readerThemeSide.value] : null,
+    !followAppearance.value && backgroundEffective.value.enabled
+      ? backgroundEffective.value[readerThemeSide.value]
+      : null,
   )
   const readerBackgroundActive = computed(() => Boolean(backgroundSlot.value?.relativePath))
   const baseReaderPalette = computed(() =>
-    resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
+    followAppearance.value
+      ? resolveAppReaderPalette(readerThemeSide.value)
+      : resolveReaderPalette(preferences.value.paletteId, readerThemeSide.value),
   )
-  const readerPalette = computed(() =>
-    preferences.value.customBackgroundEnabled
-      ? deriveCustomBackgroundPalette(
-          baseReaderPalette.value,
-          mixHex(
-            baseReaderPalette.value.background,
-            preferences.value.customBackgroundColor,
-            preferences.value.customBackgroundOpacity,
-          ),
-        )
-      : baseReaderPalette.value,
-  )
+  const readerPalette = computed(() => {
+    let palette = baseReaderPalette.value
+
+    // 跟随外观是纯镜像，本页自定义纸色 / 正文色不参与。
+    if (followAppearance.value) return palette
+
+    if (preferences.value.customBackgroundEnabled) {
+      palette = deriveCustomBackgroundPalette(
+        palette,
+        mixHex(
+          baseReaderPalette.value.background,
+          preferences.value.customBackgroundColor,
+          preferences.value.customBackgroundOpacity,
+        ),
+      )
+    }
+    if (preferences.value.customTextEnabled) {
+      palette = deriveCustomTextPalette(palette, preferences.value.customTextColor)
+    }
+
+    return palette
+  })
   const appearanceBackgroundActive = computed(
-    () =>
-      preferences.value.paletteMode === 'follow' &&
-      preferences.value.inheritAppearanceBackground &&
-      !readerBackgroundActive.value &&
-      Boolean(appearanceBackgroundUrl.value),
+    () => followAppearance.value && Boolean(appearanceBackgroundUrl.value),
   )
   const backgroundActive = computed(
     () => readerBackgroundActive.value || appearanceBackgroundActive.value,
@@ -78,28 +90,34 @@ export function useReaderPreferencesBridge(options: ReaderPreferencesBridgeOptio
 
     if (!appearanceBackgroundActive.value || !appearanceBackgroundUrl.value) return null
 
-    const layers: string[] = []
-
-    if (preferences.value.customBackgroundEnabled) {
-      const overlay = rgbaColor(
-        preferences.value.customBackgroundColor,
-        preferences.value.customBackgroundOpacity,
-      )
-      layers.push(`linear-gradient(${overlay}, ${overlay})`)
-    }
-
-    // 应用背景图垫在阅读配色下面；自定义背景色只作为最上层遮罩，保留可读性。
-    const scrim = scrimColor(baseReaderPalette.value.background)
-    layers.push(`linear-gradient(${scrim}, ${scrim})`, `url("${appearanceBackgroundUrl.value}")`)
+    // 跟随外观时直接使用设置·外观的背景图；遮罩浓度与「背景浓度」同源，不再另设下限。
+    const scrim = rgbaColor(baseReaderPalette.value.background, appearanceScrim.value)
 
     return {
-      backgroundImage: layers.join(', '),
+      backgroundImage: `linear-gradient(${scrim}, ${scrim}), url("${appearanceBackgroundUrl.value}")`,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
     }
   })
-  const readerThemeVars = computed(() => readerPaletteCssVars(readerPalette.value))
+  const chromeSettings = computed<ChromeSettings>(() => ({
+    chrome: { color: preferences.value.chromeColor, opacity: preferences.value.chromeOpacity },
+    sidebar: { color: preferences.value.sidebarColor, opacity: preferences.value.sidebarOpacity },
+  }))
+  /**
+   * 跟随外观时不在页面根节点注入任何颜色，直接继承应用 token；
+   * 独立配置时把本页配色与浮层 / 侧边栏设置写到根节点。
+   */
+  const readerThemeVars = computed<Record<string, string>>(() => {
+    if (followAppearance.value) {
+      return { backgroundColor: readerPalette.value.background }
+    }
+
+    return {
+      ...readerPaletteCssVars(readerPalette.value, chromeSettings.value),
+      backgroundColor: readerPalette.value.background,
+    }
+  })
   const chromeTopInset = computed(() => (companion ? 36 : preferences.value.chromePinned ? 56 : 0))
   const chromeBottomInset = computed(() =>
     companion ? 34 : preferences.value.chromePinned ? 44 : 0,
@@ -161,6 +179,7 @@ export function useReaderPreferencesBridge(options: ReaderPreferencesBridgeOptio
     preferences,
     updatePreferences,
     resetPreferences,
+    followAppearance,
     readerThemeSide,
     backgroundSlot,
     backgroundActive,

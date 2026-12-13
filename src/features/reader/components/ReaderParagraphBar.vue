@@ -17,7 +17,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="fixed bottom-14 left-1/2 z-40 w-[min(680px,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-line bg-canvas/95 shadow-lg backdrop-blur"
+    class="chrome-scope fixed bottom-14 left-1/2 z-40 w-[min(680px,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-line bg-canvas/95 shadow-lg backdrop-blur"
     data-paragraph-bar
     role="dialog"
     aria-label="段落模式"

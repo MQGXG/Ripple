@@ -161,7 +161,7 @@ watch(
 </script>
 
 <template>
-  <aside class="absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-canvas">
+  <aside class="chrome-scope absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-sidebar">
     <header class="flex flex-wrap items-center gap-1 border-b border-line p-2">
       <button
         v-for="item in tabs"
