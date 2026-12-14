@@ -2,7 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { notify } from '@/composables/useNotice'
+import { useFileDropZone } from '@/composables/useFileDropZone'
 import { open, save } from '@/platform/dialog'
+import {
+  COVER_IMAGE_EXTENSIONS,
+  COVER_IMAGE_UNSUPPORTED_MESSAGE,
+  firstCoverImagePath,
+} from '@/utils/coverImage'
 import BookCover from '@/features/library/components/BookCover.vue'
 import { clearBookCover, setBookCover } from '@/features/library/services/bookCovers'
 import {
@@ -40,8 +46,15 @@ const progress = ref<ReadingProgress | null>(null)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const coverBusy = ref(false)
+const coverDropTarget = ref<HTMLElement | null>(null)
 const exporting = ref(false)
 const actionError = ref<string | null>(null)
+
+const { dragOver: coverDragOver } = useFileDropZone({
+  target: coverDropTarget,
+  enabled: () => !coverBusy.value && Boolean(book.value),
+  onDrop: (paths) => void applyDroppedCover(paths),
+})
 
 const fileSize = computed(() =>
   files.value.reduce((total, file) => total + file.fileSize, 0),
@@ -80,44 +93,61 @@ async function load() {
   }
 }
 
-async function changeCover() {
+async function applyCoverPath(path: string) {
   if (coverBusy.value) return
 
-  const selected = await open({
-    multiple: false,
-    directory: false,
-    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
-  })
-  const path = Array.isArray(selected) ? selected[0] : selected
-
-  if (!path) return
-
   coverBusy.value = true
-  error.value = null
 
   try {
     book.value = await setBookCover(props.bookId, path)
     notify.success('封面已更新')
     emit('changed')
   } catch (cause) {
-    error.value = toIpcError(cause).message
+    notify.error(toIpcError(cause).message)
   } finally {
     coverBusy.value = false
   }
+}
+
+async function changeCover() {
+  if (coverBusy.value) return
+
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: '图片', extensions: [...COVER_IMAGE_EXTENSIONS] }],
+  })
+  const path = Array.isArray(selected) ? selected[0] : selected
+
+  if (!path) return
+
+  await applyCoverPath(path)
+}
+
+async function applyDroppedCover(paths: string[]) {
+  if (coverBusy.value) return
+
+  const path = firstCoverImagePath(paths)
+
+  if (!path) {
+    notify.error(COVER_IMAGE_UNSUPPORTED_MESSAGE)
+    return
+  }
+
+  await applyCoverPath(path)
 }
 
 async function removeCover() {
   if (coverBusy.value || !book.value?.coverPath) return
 
   coverBusy.value = true
-  error.value = null
 
   try {
     book.value = await clearBookCover(props.bookId)
     notify.success('封面已移除')
     emit('changed')
   } catch (cause) {
-    error.value = toIpcError(cause).message
+    notify.error(toIpcError(cause).message)
   } finally {
     coverBusy.value = false
   }
@@ -222,7 +252,12 @@ onMounted(load)
 
         <template v-else-if="book">
           <div class="flex flex-col gap-5 sm:flex-row">
-            <div class="w-32 shrink-0 self-center sm:self-start">
+            <div
+              ref="coverDropTarget"
+              data-file-drop-zone="cover"
+              class="relative w-32 shrink-0 self-center rounded-xl p-1 transition sm:self-start"
+              :class="coverDragOver ? 'ring-2 ring-accent' : ''"
+            >
               <BookCover
                 :title="book.title"
                 :format="book.format"
@@ -230,6 +265,12 @@ onMounted(load)
                 :cover-path="book.coverPath"
                 hide-meta
               />
+              <div
+                v-if="coverDragOver"
+                class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-accent bg-accent/10 px-2 text-center text-[11px] font-medium text-accent"
+              >
+                松开设为封面
+              </div>
               <div class="mt-2 flex flex-col gap-1">
                 <button
                   type="button"
@@ -249,6 +290,7 @@ onMounted(load)
                   移除封面
                 </button>
               </div>
+              <p class="mt-1 text-center text-[10px] text-ink/35">可拖入图片设封面</p>
             </div>
 
             <div class="min-w-0 flex-1">

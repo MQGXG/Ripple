@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router'
 
 import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
+import { isOverFileDropZone } from '@/composables/useFileDropZone'
 import { useScrollBatch } from '@/composables/useScrollBatch'
-import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
 import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
 import WriterWorkDialog, {
@@ -48,8 +48,8 @@ import {
   exportWriterWorkFolder,
 } from '@/features/writer/services/workExport'
 import { open as openDialog } from '@/platform/dialog'
+import { onFileDrop } from '@/platform/dragDrop'
 import type { UnlistenFn } from '@/platform/events'
-import { getCurrentWebview } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import type { WriterWork, WriterWorkGroup } from '@/types/app'
 
@@ -203,25 +203,26 @@ onUnmounted(() => {
 })
 
 async function setupDragDrop() {
-  if (!isTauriRuntime()) return
-
   try {
-    dragUnlisten = await getCurrentWebview().onDragDropEvent((event) => {
-      const payload = event.payload
-
-      if (payload.type === 'enter' || payload.type === 'over') {
-        dragActive.value = true
+    dragUnlisten = await onFileDrop((event) => {
+      if (event.type === 'enter' || event.type === 'over') {
+        // 指针位于作品弹窗封面等局部拖放区时，不显示整页“松开导入作品”遮罩。
+        dragActive.value = event.position ? !isOverFileDropZone(event.position) : true
         return
       }
 
-      if (payload.type === 'leave') {
+      if (event.type === 'leave') {
         dragActive.value = false
         return
       }
 
-      if (payload.type === 'drop') {
+      if (event.type === 'drop') {
         dragActive.value = false
-        const paths = payload.paths.filter(isImportFile)
+
+        // 落在局部拖放区的文件由该区域自行处理，不再当作作品导入。
+        if (event.position && isOverFileDropZone(event.position)) return
+
+        const paths = event.paths.filter(isImportFile)
 
         if (paths.length > 0) {
           void importPaths(paths)

@@ -71,6 +71,14 @@
 
 ## 5. 验证基线
 
+2026-12-14 封面拖拽添加（纯前端 + 文档，未改 IPC 契约）：
+
+- 书库书籍详情页、书库书籍详情浮层、码字台作品编辑弹窗的封面区域支持直接拖入图片设为封面；拖入时显示强调色描边与「松开设为封面」提示，仅接受 PNG / JPG / WebP（≤ 10 MB 仍由后端魔数校验），非图片给出提示。
+- 新增 `src/platform/dragDrop.ts`（Tauri 原生文件拖放物理像素 → CSS 像素统一转换）、`src/composables/useFileDropZone.ts`（局部拖放区与悬停状态）、`src/utils/coverImage.ts`（封面扩展名判断）；`LibraryPage.vue` 与 `WriterDeskPage.vue` 同步改为使用平台封装，并在指针位于封面局部拖放区时隐藏整页导入遮罩、跳过书籍/作品导入，避免与封面拖拽冲突。
+- 错误提示统一走 `notify.error`；书籍详情浮层封面操作失败不再覆盖详情内容。
+- 测试：新增 `tests/frontend/cover-drag-drop.test.ts`、`tests/frontend/platform-file-drop.test.ts`，覆盖局部区域命中/离开/禁用/卸载注销、封面浮层拖拽更新、非图片拒绝、作品弹窗拖拽与提交、像素坐标换算；真机 `pnpm tauri dev` 通过 `tauri://drag-*` 事件冒烟验证三处封面拖拽及书库整页导入避让。
+- 验证：前端 144 个测试文件 / 788 个用例通过；`typecheck`、`lint`、`build`、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（372 通过，1 忽略）通过。
+
 2026-12-14 EPUB 滚动阅读向上回章修复（前端 + 文档，未改 IPC 契约）：
 
 - 根因：WebView2 / Chromium 自动滚动锚定与 epub.js continuous manager 的 `counter()` 双倍补偿，向上 `prepend` 章节后 `scrollTop` 被多推一份章节高度，表现为回不到上一章或回弹到当前章末尾。

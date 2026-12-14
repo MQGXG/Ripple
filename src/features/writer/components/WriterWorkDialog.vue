@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { notify } from '@/composables/useNotice'
+import { useFileDropZone } from '@/composables/useFileDropZone'
 import WriterWorkCover from '@/features/writer/components/WriterWorkCover.vue'
 import { open as openFileDialog } from '@/platform/dialog'
+import {
+  COVER_IMAGE_EXTENSIONS,
+  COVER_IMAGE_UNSUPPORTED_MESSAGE,
+  firstCoverImagePath,
+} from '@/utils/coverImage'
 import type { WriterWork } from '@/types/app'
 
 export interface WriterWorkFormValue {
@@ -31,6 +38,13 @@ const author = ref('')
 const description = ref('')
 const coverSourcePath = ref<string | null>(null)
 const clearCover = ref(false)
+const coverDropTarget = ref<HTMLElement | null>(null)
+
+const { dragOver: coverDragOver } = useFileDropZone({
+  target: coverDropTarget,
+  enabled: () => props.open && !props.saving,
+  onDrop: (paths) => applyDroppedCover(paths),
+})
 
 watch(
   () => [props.open, props.work?.id, props.mode] as const,
@@ -58,10 +72,22 @@ const canRemoveCover = computed(
 async function pickCover() {
   const path = await openFileDialog({
     multiple: false,
-    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: '图片', extensions: [...COVER_IMAGE_EXTENSIONS] }],
   })
 
   if (!path || Array.isArray(path)) return
+
+  coverSourcePath.value = path
+  clearCover.value = false
+}
+
+function applyDroppedCover(paths: string[]) {
+  const path = firstCoverImagePath(paths)
+
+  if (!path) {
+    notify.error(COVER_IMAGE_UNSUPPORTED_MESSAGE)
+    return
+  }
 
   coverSourcePath.value = path
   clearCover.value = false
@@ -116,13 +142,24 @@ function undoRemoveCover() {
       </header>
 
       <div class="mt-5 flex gap-6">
-        <div class="w-36 shrink-0">
-          <div class="aspect-[3/4]">
+        <div
+          ref="coverDropTarget"
+          data-file-drop-zone="cover"
+          class="relative w-36 shrink-0 self-start rounded-lg p-1 transition"
+          :class="coverDragOver ? 'ring-2 ring-accent' : ''"
+        >
+          <div class="relative aspect-[3/4]">
             <WriterWorkCover
               :title="trimmedTitle || '作品名称'"
               :author="author.trim() || '未署名'"
               :cover-path="clearCover ? null : (work?.coverPath ?? null)"
             />
+            <div
+              v-if="coverDragOver"
+              class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md border border-dashed border-accent bg-accent/10 px-2 text-center text-[11px] font-medium text-accent"
+            >
+              松开设为封面
+            </div>
           </div>
 
           <button
@@ -161,6 +198,7 @@ function undoRemoveCover() {
             已选择封面，保存后生效
           </p>
           <p v-else-if="clearCover" class="mt-1 text-[10px] text-ink/40">保存后移除封面</p>
+          <p class="mt-1 text-center text-[10px] text-ink/35">可拖入图片设为封面</p>
         </div>
 
         <div class="min-w-0 flex-1 space-y-4">

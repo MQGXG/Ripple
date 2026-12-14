@@ -2,7 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { notify } from '@/composables/useNotice'
+import { useFileDropZone } from '@/composables/useFileDropZone'
 import { open, save as saveFile } from '@/platform/dialog'
+import {
+  COVER_IMAGE_EXTENSIONS,
+  COVER_IMAGE_UNSUPPORTED_MESSAGE,
+  firstCoverImagePath,
+} from '@/utils/coverImage'
 import { toIpcError } from '@/services/ipc/invoke'
 import {
   bookFileFilter,
@@ -34,9 +40,16 @@ const loading = ref(true)
 const saving = ref(false)
 const deleting = ref(false)
 const coverBusy = ref(false)
+const coverDropTarget = ref<HTMLElement | null>(null)
 const confirmingDelete = ref(false)
 const exporting = ref(false)
 const error = ref<string | null>(null)
+
+const { dragOver: coverDragOver } = useFileDropZone({
+  target: coverDropTarget,
+  enabled: () => !coverBusy.value && Boolean(book.value),
+  onDrop: (paths) => void applyDroppedCover(paths),
+})
 
 const form = reactive({
   title: '',
@@ -124,42 +137,59 @@ async function save() {
   }
 }
 
+async function applyCoverPath(path: string) {
+  if (coverBusy.value) return
+
+  coverBusy.value = true
+
+  try {
+    book.value = await setBookCover(bookId.value, path)
+    notify.success('封面已更新')
+  } catch (cause) {
+    notify.error(toIpcError(cause).message)
+  } finally {
+    coverBusy.value = false
+  }
+}
+
 async function changeCover() {
   if (coverBusy.value) return
 
   const selected = await open({
     multiple: false,
     directory: false,
-    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: '图片', extensions: [...COVER_IMAGE_EXTENSIONS] }],
   })
   const path = Array.isArray(selected) ? selected[0] : selected
 
   if (!path) return
 
-  coverBusy.value = true
-  error.value = null
+  await applyCoverPath(path)
+}
 
-  try {
-    book.value = await setBookCover(bookId.value, path)
-    notify.success('封面已更新')
-  } catch (cause) {
-    error.value = toIpcError(cause).message
-  } finally {
-    coverBusy.value = false
+async function applyDroppedCover(paths: string[]) {
+  if (coverBusy.value) return
+
+  const path = firstCoverImagePath(paths)
+
+  if (!path) {
+    notify.error(COVER_IMAGE_UNSUPPORTED_MESSAGE)
+    return
   }
+
+  await applyCoverPath(path)
 }
 
 async function removeCover() {
   if (coverBusy.value || !book.value?.coverPath) return
 
   coverBusy.value = true
-  error.value = null
 
   try {
     book.value = await clearBookCover(bookId.value)
     notify.success('封面已移除')
   } catch (cause) {
-    error.value = toIpcError(cause).message
+    notify.error(toIpcError(cause).message)
   } finally {
     coverBusy.value = false
   }
@@ -272,29 +302,43 @@ onMounted(load)
     <div v-else-if="book" class="space-y-4">
       <div class="grid gap-4 lg:grid-cols-[220px_1fr]">
         <Card>
-          <BookCover
-            :title="book.title"
-            :format="book.format"
-            :cover-path="book.coverPath"
-            hide-meta
-          />
-          <div class="mt-3 flex flex-wrap justify-center gap-2">
-            <Button size="sm" :disabled="coverBusy" @click="changeCover">
-              {{ coverBusy ? '处理中…' : book.coverPath ? '更换封面' : '选择封面' }}
-            </Button>
-            <Button
-              v-if="book.coverPath"
-              variant="secondary"
-              size="sm"
-              :disabled="coverBusy"
-              @click="removeCover"
+          <div
+            ref="coverDropTarget"
+            data-file-drop-zone="cover"
+            class="relative rounded-xl p-1 transition"
+            :class="coverDragOver ? 'ring-2 ring-accent' : ''"
+          >
+            <BookCover
+              :title="book.title"
+              :format="book.format"
+              :cover-path="book.coverPath"
+              hide-meta
+            />
+            <div
+              v-if="coverDragOver"
+              class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-accent bg-accent/10 px-2 text-center text-xs font-medium text-accent"
             >
-              移除
-            </Button>
+              松开设为封面
+            </div>
+            <div class="mt-3 flex flex-wrap justify-center gap-2">
+              <Button size="sm" :disabled="coverBusy" @click="changeCover">
+                {{ coverBusy ? '处理中…' : book.coverPath ? '更换封面' : '选择封面' }}
+              </Button>
+              <Button
+                v-if="book.coverPath"
+                variant="secondary"
+                size="sm"
+                :disabled="coverBusy"
+                @click="removeCover"
+              >
+                移除
+              </Button>
+            </div>
+            <p class="mt-2 text-center text-xs text-ink/40">
+              {{ book.coverPath ? '封面已关联' : '暂无封面' }}
+            </p>
+            <p class="mt-1 text-center text-[10px] text-ink/35">可拖入图片设封面</p>
           </div>
-          <p class="mt-2 text-center text-xs text-ink/40">
-            {{ book.coverPath ? '封面已关联' : '暂无封面' }}
-          </p>
         </Card>
 
         <Card>

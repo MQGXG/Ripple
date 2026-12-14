@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCurrentWebview } from '@/platform/window'
+import { onFileDrop } from '@/platform/dragDrop'
 import type { UnlistenFn } from '@/platform/events'
+import { isOverFileDropZone } from '@/composables/useFileDropZone'
 import { useScrollBatch } from '@/composables/useScrollBatch'
 import { toIpcError } from '@/services/ipc/invoke'
 import { deleteBook as deleteBookById, listBooks } from '@/features/library/services/books'
@@ -20,7 +21,6 @@ import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import { isTauriRuntime } from '@/features/reader/services/readerWindows'
 import type { BookGroup, BookSummary } from '@/types/app'
 
 type LibraryView = 'grid' | 'list'
@@ -263,24 +263,25 @@ function isSupportedFile(path: string): boolean {
 }
 
 async function setupDragDrop() {
-  if (!isTauriRuntime()) return
-
-  dragUnlisten = await getCurrentWebview().onDragDropEvent((event) => {
-    const payload = event.payload
-
-    if (payload.type === 'enter' || payload.type === 'over') {
-      dragActive.value = true
+  dragUnlisten = await onFileDrop((event) => {
+    if (event.type === 'enter' || event.type === 'over') {
+      // 指针位于封面等局部拖放区时，不显示整页“拖放导入书籍”遮罩。
+      dragActive.value = event.position ? !isOverFileDropZone(event.position) : true
       return
     }
 
-    if (payload.type === 'leave') {
+    if (event.type === 'leave') {
       dragActive.value = false
       return
     }
 
-    if (payload.type === 'drop') {
+    if (event.type === 'drop') {
       dragActive.value = false
-      const paths = payload.paths.filter(isSupportedFile)
+
+      // 落在局部拖放区的文件由该区域自行处理，交给书库导入会重复响应。
+      if (event.position && isOverFileDropZone(event.position)) return
+
+      const paths = event.paths.filter(isSupportedFile)
 
       if (paths.length > 0) void importPaths(paths)
     }
