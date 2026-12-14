@@ -13,6 +13,22 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3
 
+/**
+ * pdf.js 按需加载的 CMap / 标准字体 / wasm / ICC 资源。
+ * 中文等 CJK PDF 缺少 CMap 时只能解出零星字符，页面也会渲染成空白。
+ */
+function pdfjsResources() {
+  const base = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href
+
+  return {
+    cMapUrl: `${base}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${base}standard_fonts/`,
+    wasmUrl: `${base}wasm/`,
+    iccUrl: `${base}iccs/`,
+  }
+}
+
 export interface PdfHighlightOverlay {
   page: number
   start: number
@@ -66,7 +82,7 @@ export class PdfReaderAdapter {
     this.outline = null
     this.outlinePromise = null
 
-    const doc = await pdfjsLib.getDocument({ url }).promise
+    const doc = await pdfjsLib.getDocument({ url, ...pdfjsResources() }).promise
 
     if (this.container !== container) {
       void doc.destroy()

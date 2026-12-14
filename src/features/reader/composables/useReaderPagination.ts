@@ -7,6 +7,12 @@ import { textProgress } from '../services/textReader'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
+// PDF 单页模式下滚动到底继续滚动时的翻页阈值与冷却，手感对齐文本自动换章。
+const PDF_PAGE_TURN_WHEEL_THRESHOLD = 120
+const PDF_PAGE_TURN_WHEEL_RESET_MS = 400
+const PDF_PAGE_TURN_COOLDOWN_MS = 450
+const WHEEL_LINE_PIXELS = 40
+
 interface ReaderPaginationOptions {
   mode: { readonly value: ReaderMode }
   preferences: { readonly value: ReaderPreferences }
@@ -55,6 +61,19 @@ export function useReaderPagination(options: ReaderPaginationOptions) {
     pdf,
   } = options
 
+  let pdfWheelAccumulator = 0
+  let pdfWheelResetTimer: number | null = null
+  let pdfPageTurnAt = 0
+
+  function resetPdfWheelAccumulator(): void {
+    pdfWheelAccumulator = 0
+
+    if (pdfWheelResetTimer !== null) {
+      window.clearTimeout(pdfWheelResetTimer)
+      pdfWheelResetTimer = null
+    }
+  }
+
   function updateTextProgress(): void {
     const element = textViewer.value
 
@@ -91,6 +110,66 @@ export function useReaderPagination(options: ReaderPaginationOptions) {
     if (selection.value?.locator?.type === 'pdf') {
       selection.value = null
     }
+  }
+
+  function accumulatePdfWheel(delta: number, direction: 1 | -1): void {
+    pdfWheelAccumulator += delta
+
+    if (pdfWheelAccumulator < PDF_PAGE_TURN_WHEEL_THRESHOLD) {
+      if (pdfWheelResetTimer !== null) window.clearTimeout(pdfWheelResetTimer)
+
+      pdfWheelResetTimer = window.setTimeout(() => {
+        pdfWheelResetTimer = null
+        pdfWheelAccumulator = 0
+      }, PDF_PAGE_TURN_WHEEL_RESET_MS)
+
+      return
+    }
+
+    resetPdfWheelAccumulator()
+
+    // 翻页渲染期间继续滚动时跳过，避免一次惯性滚动连翻多页。
+    if (Date.now() - pdfPageTurnAt < PDF_PAGE_TURN_COOLDOWN_MS) return
+
+    pdfPageTurnAt = Date.now()
+    resetRulerWheelState()
+
+    if (direction > 0) void pdf.next().catch(() => {})
+    else void pdf.prev().catch(() => {})
+  }
+
+  /**
+   * PDF 单页模式的自动衔接：页底继续向下滚翻下一页，页顶继续向上滚翻上一页。
+   * 整页已完整显示（无滚动空间）时同样生效，作为「看完一页接下一张」的入口。
+   */
+  function onPdfWheelPaging(event: WheelEvent): void {
+    if (mode.value !== 'pdf' || event.ctrlKey) return
+
+    const element = pdfViewer.value
+
+    if (!element) return
+
+    const linePixels =
+      event.deltaMode === 1 ? WHEEL_LINE_PIXELS : event.deltaMode === 2 ? element.clientHeight : 1
+    const raw = event.deltaY * linePixels
+    const delta = preferences.value.reverseWheel ? -raw : raw
+
+    if (delta === 0) return
+
+    const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
+    const atTop = element.scrollTop <= 4
+
+    if (delta > 0 && atBottom) {
+      accumulatePdfWheel(delta, 1)
+      return
+    }
+
+    if (delta < 0 && atTop) {
+      accumulatePdfWheel(-delta, -1)
+      return
+    }
+
+    resetPdfWheelAccumulator()
   }
 
   async function setTextChapter(index: number, offset: number): Promise<void> {
@@ -206,6 +285,7 @@ export function useReaderPagination(options: ReaderPaginationOptions) {
     updateTextProgress,
     onTextScroll,
     onPdfScroll,
+    onPdfWheelPaging,
     setTextChapter,
     goTo,
     nextPage,

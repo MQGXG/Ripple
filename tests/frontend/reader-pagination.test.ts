@@ -4,19 +4,26 @@ import { defaultReaderPreferences } from '@/features/reader/services/readerPrefe
 import { useReaderPagination } from '@/features/reader/composables/useReaderPagination'
 import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
 
-function scroller(scrollTop = 50): HTMLElement {
+function scroller(scrollTop = 50, scrollHeight = 500, clientHeight = 100): HTMLElement {
   const element = document.createElement('div')
   Object.defineProperty(element, 'scrollTop', { value: scrollTop, writable: true })
-  Object.defineProperty(element, 'scrollHeight', { value: 500 })
-  Object.defineProperty(element, 'clientHeight', { value: 100 })
+  Object.defineProperty(element, 'scrollHeight', { value: scrollHeight })
+  Object.defineProperty(element, 'clientHeight', { value: clientHeight })
   element.scrollBy = vi.fn()
 
   return element
 }
 
-function setup(mode: 'epub' | 'text' | 'pdf' = 'text') {
+function setup(
+  mode: 'epub' | 'text' | 'pdf' = 'text',
+  pdfMetrics?: { scrollTop?: number; scrollHeight?: number; clientHeight?: number },
+) {
   const textViewer = scroller()
-  const pdfViewer = scroller()
+  const pdfViewer = scroller(
+    pdfMetrics?.scrollTop ?? 50,
+    pdfMetrics?.scrollHeight ?? 500,
+    pdfMetrics?.clientHeight ?? 100,
+  )
   const scheduleSave = vi.fn()
   const selection = ref(null)
   const textPercent = ref(0)
@@ -128,5 +135,71 @@ describe('useReaderPagination', () => {
     bridge.onTextScroll()
 
     expect(selection.value).toBeNull()
+  })
+
+  describe('PDF 自动衔接', () => {
+    function wheel(deltaY: number): WheelEvent {
+      return { deltaY, deltaMode: 0, ctrlKey: false } as unknown as WheelEvent
+    }
+
+    it('在页底继续向下滚动时翻到下一页', () => {
+      const { bridge, pdf } = setup('pdf', { scrollTop: 400 })
+
+      bridge.onPdfWheelPaging(wheel(60))
+      expect(pdf.next).not.toHaveBeenCalled()
+
+      bridge.onPdfWheelPaging(wheel(60))
+      expect(pdf.next).toHaveBeenCalledOnce()
+    })
+
+    it('在页顶继续向上滚动时翻到上一页', () => {
+      const { bridge, pdf } = setup('pdf', { scrollTop: 0 })
+
+      bridge.onPdfWheelPaging(wheel(-60))
+      expect(pdf.prev).not.toHaveBeenCalled()
+
+      bridge.onPdfWheelPaging(wheel(-60))
+      expect(pdf.prev).toHaveBeenCalledOnce()
+    })
+
+    it('页内滚动未到边界时不翻页', () => {
+      const { bridge, pdf } = setup('pdf')
+
+      for (let index = 0; index < 5; index += 1) bridge.onPdfWheelPaging(wheel(200))
+
+      expect(pdf.next).not.toHaveBeenCalled()
+      expect(pdf.prev).not.toHaveBeenCalled()
+    })
+
+    it('整页完整显示时向下滚动同样翻页', () => {
+      const { bridge, pdf } = setup('pdf', {
+        scrollTop: 0,
+        scrollHeight: 400,
+        clientHeight: 400,
+      })
+
+      bridge.onPdfWheelPaging(wheel(120))
+
+      expect(pdf.next).toHaveBeenCalledOnce()
+    })
+
+    it('冷却期内不会连续翻页', () => {
+      const { bridge, pdf } = setup('pdf', { scrollTop: 400 })
+
+      bridge.onPdfWheelPaging(wheel(200))
+      bridge.onPdfWheelPaging(wheel(200))
+
+      expect(pdf.next).toHaveBeenCalledOnce()
+    })
+
+    it('非 PDF 模式或按住 Ctrl 时不参与翻页', () => {
+      const text = setup('text', { scrollTop: 400 })
+      text.bridge.onPdfWheelPaging(wheel(200))
+      expect(text.pdf.next).not.toHaveBeenCalled()
+
+      const pdf = setup('pdf', { scrollTop: 400 })
+      pdf.bridge.onPdfWheelPaging({ ...wheel(200), ctrlKey: true } as unknown as WheelEvent)
+      expect(pdf.pdf.next).not.toHaveBeenCalled()
+    })
   })
 })

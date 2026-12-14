@@ -194,6 +194,7 @@ const {
   textChapterIndex,
   setTextChapter: (index, offset) => setTextChapter(index, offset),
   pauseAutoScroll: () => pauseAutoScrollOnInteraction(),
+  onPdfWheelPaging: (event) => onPdfWheelPaging(event),
 })
 
 const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRules({
@@ -384,6 +385,7 @@ const {
   updateTextProgress,
   onTextScroll,
   onPdfScroll,
+  onPdfWheelPaging,
   setTextChapter,
   goTo,
   nextPage,

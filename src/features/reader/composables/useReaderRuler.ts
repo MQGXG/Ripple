@@ -16,6 +16,8 @@ interface ReaderRulerOptions {
   textChapterIndex: { readonly value: number }
   setTextChapter: (index: number, offset: number) => Promise<void>
   pauseAutoScroll: () => void
+  /** PDF 页底/页顶继续滚动时的自动衔接，由分页逻辑实现。 */
+  onPdfWheelPaging?: (event: WheelEvent) => void
 }
 
 const RULER_WHEEL_PIXELS_PER_LINE = 120
@@ -36,6 +38,7 @@ export function useReaderRuler(options: ReaderRulerOptions) {
     textChapterIndex,
     setTextChapter,
     pauseAutoScroll,
+    onPdfWheelPaging,
   } = options
 
   const rulerTop = ref(0)
@@ -305,6 +308,14 @@ export function useReaderRuler(options: ReaderRulerOptions) {
     }
 
     const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight)
+    // PDF 阅读尺已到页底/页顶，继续同向滚动交给自动翻页；文本仍按行推进。
+    if (mode.value === 'pdf') {
+      const atBottom = element.scrollTop >= maxScroll - 1
+      const atTop = element.scrollTop <= 1
+
+      if ((wheelLines > 0 && atBottom) || (wheelLines < 0 && atTop)) return false
+    }
+
     const base = rulerWheelTarget ?? element.scrollTop
     const desired = base + wheelLines * lineHeight
 
@@ -365,6 +376,15 @@ export function useReaderRuler(options: ReaderRulerOptions) {
 
     const lineHeight = rulerLineHeight.value
     const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight)
+
+    // PDF 已到页底/页顶时不再吸附，交回真实翻页。
+    if (mode.value === 'pdf') {
+      const atBottom = element.scrollTop >= maxScroll - 1
+      const atTop = element.scrollTop <= 1
+
+      if ((lines > 0 && atBottom) || (lines < 0 && atTop)) return false
+    }
+
     const base = rulerWheelTarget ?? element.scrollTop
     const desired = base + lines * lineHeight
 
@@ -432,6 +452,8 @@ export function useReaderRuler(options: ReaderRulerOptions) {
     }
 
     handleReverseWheel(event)
+    // 阅读尺未接管时，页底/页顶的继续滚动交给自动翻页。
+    onPdfWheelPaging?.(event)
   }
 
   function clampRuler() {

@@ -7,6 +7,9 @@ dist/
 build/
 target/
 
+# Generated pdf.js runtime assets (copied by scripts/copy-pdfjs-assets.mjs)
+public/pdfjs/
+
 # Tauri
 src-tauri/target/
 src-tauri/gen/

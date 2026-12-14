@@ -13,7 +13,12 @@ function scroller(scrollHeight = 240, clientHeight = 100, scrollTop = 0): HTMLEl
   return element
 }
 
-function setup(readingRuler = true, autoNextChapter = false) {
+function setup(
+  readingRuler = true,
+  autoNextChapter = false,
+  mode: 'epub' | 'text' | 'pdf' | null = 'text',
+  onPdfWheelPaging?: (event: WheelEvent) => void,
+) {
   const textViewer = scroller()
   const pdfViewer = scroller()
   const pageRef = document.createElement('div')
@@ -29,7 +34,7 @@ function setup(readingRuler = true, autoNextChapter = false) {
       lineHeight: 1.5,
       reverseWheel: false,
     }),
-    mode: ref<'epub' | 'text' | 'pdf' | null>('text'),
+    mode: ref(mode),
     pageRef: ref(pageRef),
     textViewer: ref(textViewer),
     pdfViewer: ref(pdfViewer),
@@ -42,6 +47,7 @@ function setup(readingRuler = true, autoNextChapter = false) {
     textChapterIndex: ref(0),
     setTextChapter,
     pauseAutoScroll,
+    onPdfWheelPaging,
   })
 
   return { bridge, textViewer, pdfViewer, setTextChapter, pauseAutoScroll }
@@ -93,5 +99,22 @@ describe('useReaderRuler', () => {
     const { bridge } = setup(false)
 
     expect(bridge.textRulerMaskStyle.value).toBeUndefined()
+  })
+
+  it('PDF 页底继续滚动时把手势交给自动翻页', () => {
+    const onPdfWheelPaging = vi.fn()
+    const { bridge, pdfViewer } = setup(true, false, 'pdf', onPdfWheelPaging)
+    pdfViewer.scrollTop = 140
+
+    bridge.onPdfViewerWheel(wheelEvent(120))
+
+    expect(onPdfWheelPaging).toHaveBeenCalledOnce()
+  })
+
+  it('PDF 页底按行推进失败时回到真实翻页', () => {
+    const { bridge, pdfViewer } = setup(true, false, 'pdf')
+    pdfViewer.scrollTop = 140
+
+    expect(bridge.stepRulerByLines(pdfViewer, 2)).toBe(false)
   })
 })
