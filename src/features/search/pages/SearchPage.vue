@@ -6,6 +6,7 @@ import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import SearchResultIcon from '@/features/search/components/SearchResultIcon.vue'
 import { searchAll } from '@/features/search/services/search'
 import { toIpcError } from '@/services/ipc/invoke'
@@ -40,50 +41,131 @@ const groupLabels: Record<SearchResultKind, string> = {
   note: '笔记',
 }
 
-const PREVIEW_LIMIT = 6
-const SEARCH_LIMIT = 20
+// 目录按产品语汇的 5 个入口组织；7 个后端 kind 归到这些入口，不动 IPC 与数据库。
+type GroupId = 'all' | 'writing' | 'memo' | 'character' | 'library' | 'collected'
 
-const expandedGroups = ref<Set<SearchResultKind>>(new Set())
+interface GroupDef {
+  id: Exclude<GroupId, 'all'>
+  label: string
+  kinds: SearchResultKind[]
+}
 
-const groups = computed(() =>
-  groupOrder
-    .map((kind) => ({
-      kind,
-      label: groupLabels[kind],
-      items: results.value.filter((item) => item.kind === kind),
-    }))
-    .filter((group) => group.items.length > 0),
+const groupDefs: GroupDef[] = [
+  { id: 'writing', label: '写作章节', kinds: ['document'] },
+  { id: 'memo', label: '备忘录', kinds: ['memo'] },
+  { id: 'character', label: '角色', kinds: ['character'] },
+  { id: 'library', label: '书库', kinds: ['book', 'chapter'] },
+  { id: 'collected', label: '摘录与笔记', kinds: ['excerpt', 'note'] },
+]
+
+// 与 Rust 侧 MAX_LIMIT 对齐：每类最多取这么多条，不放大单次查询成本。
+const SEARCH_LIMIT = 50
+const BATCH_SIZE = 30
+
+const activeGroup = ref<GroupId>('all')
+const activeIndex = ref(-1)
+const batchSentinel = ref<HTMLElement | null>(null)
+
+const rankOf = (kind: SearchResultKind) => groupOrder.indexOf(kind)
+
+// 后端按实体顺序返回，这里按分类优先级做一次稳定排序，保证同一入口的条目连续。
+const orderedResults = computed(() =>
+  [...results.value].sort((a, b) => rankOf(a.kind) - rankOf(b.kind)),
 )
 
-function visibleItems(group: { kind: SearchResultKind; items: SearchResult[] }): SearchResult[] {
-  return expandedGroups.value.has(group.kind) ? group.items : group.items.slice(0, PREVIEW_LIMIT)
+const counts = computed(() => {
+  const map = new Map<SearchResultKind, number>()
+  for (const item of results.value) {
+    map.set(item.kind, (map.get(item.kind) ?? 0) + 1)
+  }
+  return map
+})
+
+const groupCounts = computed(() => {
+  const map = new Map<string, number>()
+  for (const def of groupDefs) {
+    map.set(def.id, results.value.filter((item) => def.kinds.includes(item.kind)).length)
+  }
+  return map
+})
+
+const navEntries = computed(() => [
+  { id: 'all' as const, label: '全部', count: results.value.length },
+  ...groupDefs
+    .filter((def) => (groupCounts.value.get(def.id) ?? 0) > 0)
+    .map((def) => ({ id: def.id, label: def.label, count: groupCounts.value.get(def.id) ?? 0 })),
+])
+
+const truncated = computed(() => [...counts.value.values()].some((count) => count >= SEARCH_LIMIT))
+
+const filtered = computed(() => {
+  const list = orderedResults.value
+  if (activeGroup.value === 'all') return list
+  const def = groupDefs.find((item) => item.id === activeGroup.value)
+  return def ? list.filter((item) => def.kinds.includes(item.kind)) : list
+})
+
+const { shownCount, hasMore, loadMore } = useScrollBatch({
+  total: () => filtered.value.length,
+  resetKey: () => `${query.value}|${activeGroup.value}|${results.value.length}`,
+  sentinel: batchSentinel,
+  batchSize: BATCH_SIZE,
+})
+
+const visibleItems = computed(() => filtered.value.slice(0, shownCount.value))
+
+interface ResultSection {
+  id: string
+  label: string
+  count: number
+  startIndex: number
+  items: SearchResult[]
 }
 
-function toggleGroup(kind: SearchResultKind) {
-  const next = new Set(expandedGroups.value)
+// 分段只切 visibleItems：段头显示该入口的总条数，条目仍受分批渲染约束，DOM 恒定。
+const sections = computed<ResultSection[]>(() => {
+  const list = filtered.value
+  const shown = visibleItems.value
+  const out: ResultSection[] = []
+  let offset = 0
 
-  if (next.has(kind)) next.delete(kind)
-  else next.add(kind)
+  for (const def of groupDefs) {
+    const count = list.filter((item) => def.kinds.includes(item.kind)).length
+    if (count === 0) continue
 
-  expandedGroups.value = next
-}
+    out.push({
+      id: def.id,
+      label: def.label,
+      count,
+      startIndex: offset,
+      items: shown.slice(offset, offset + count),
+    })
+    offset += count
+  }
+
+  return out
+})
 
 watch(query, () => {
   if (timer !== null) window.clearTimeout(timer)
+  activeIndex.value = -1
 
   if (!query.value.trim()) {
     requestId += 1
     results.value = []
     loading.value = false
     error.value = null
-    expandedGroups.value = new Set()
+    activeGroup.value = 'all'
     return
   }
+
+  // 1–2 字会走后端 LIKE 全表扫描，稍长的防抖能减少无效请求。
+  const delay = Array.from(query.value.trim()).length < 3 ? 400 : 250
 
   timer = window.setTimeout(() => {
     timer = null
     void runSearch()
-  }, 250)
+  }, delay)
 })
 
 onMounted(() => {
@@ -106,7 +188,8 @@ async function runSearch() {
     const next = await searchAll(text, SEARCH_LIMIT)
     if (current !== requestId) return
     results.value = next
-    expandedGroups.value = new Set()
+    activeGroup.value = 'all'
+    activeIndex.value = -1
   } catch (cause) {
     if (current !== requestId) return
     error.value = toIpcError(cause).message
@@ -114,6 +197,25 @@ async function runSearch() {
   } finally {
     if (current === requestId) loading.value = false
   }
+}
+
+function selectGroup(id: GroupId) {
+  activeGroup.value = id
+  activeIndex.value = -1
+}
+
+function moveActive(step: number) {
+  if (filtered.value.length === 0) return
+
+  const next = Math.min(Math.max(activeIndex.value + step, 0), filtered.value.length - 1)
+  activeIndex.value = next
+
+  if (next >= shownCount.value) loadMore()
+
+  void nextTick(() => {
+    const element = document.querySelector<HTMLElement>('[data-search-active="true"]')
+    element?.scrollIntoView?.({ block: 'nearest' })
+  })
 }
 
 function openResult(result: SearchResult) {
@@ -148,6 +250,11 @@ function openResult(result: SearchResult) {
   if (result.kind === 'excerpt' || result.kind === 'note') {
     void router.push({ name: 'zhiwei' })
   }
+}
+
+function openActive() {
+  const target = filtered.value[activeIndex.value]
+  if (target) openResult(target)
 }
 
 function clearQuery() {
@@ -189,16 +296,22 @@ function highlightParts(text: string): SnippetPart[] {
 
 <template>
   <section class="px-6 py-6 lg:px-10 lg:py-8">
-    <PageHeader
-      title="搜索"
-      description="在书库、写作章节、备忘录、角色、摘录与笔记中查找内容。"
-    />
+    <PageHeader title="搜索" description="在书库、写作章节、备忘录、角色、摘录与笔记中查找内容。" />
 
-    <Card class="mb-6">
+    <Card class="mb-5">
       <label class="block">
         <span class="sr-only">搜索关键词</span>
-        <span class="flex items-center gap-2.5 rounded-lg border border-line bg-canvas px-3.5 py-2.5 transition focus-within:border-accent">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-4 w-4 shrink-0 text-ink/35" aria-hidden="true">
+        <span
+          class="flex items-center gap-3 rounded-lg border border-line bg-canvas px-4 py-3 transition focus-within:border-accent"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            class="h-4 w-4 shrink-0 text-ink/35"
+            aria-hidden="true"
+          >
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4 4" />
           </svg>
@@ -206,9 +319,13 @@ function highlightParts(text: string): SnippetPart[] {
             ref="inputRef"
             v-model="query"
             type="search"
-            class="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink/30"
-            placeholder="输入书名、章节、正文、摘录或笔记…"
+            class="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink/30"
+            placeholder="输入书名、作者、章节、正文、备忘录、角色、摘录或笔记…"
+            aria-controls="search-results"
             @keydown.esc="clearQuery"
+            @keydown.down.prevent="moveActive(1)"
+            @keydown.up.prevent="moveActive(-1)"
+            @keydown.enter.prevent="openActive"
           />
           <button
             v-if="query"
@@ -221,6 +338,7 @@ function highlightParts(text: string): SnippetPart[] {
           </button>
         </span>
       </label>
+      <p class="mt-2 px-1 text-[11px] text-ink/40">↑ ↓ 选择结果，Enter 打开，Esc 清空</p>
     </Card>
 
     <ErrorBanner :message="error" />
@@ -230,63 +348,107 @@ function highlightParts(text: string): SnippetPart[] {
     <EmptyState
       v-else-if="!query.trim()"
       title="输入关键词开始搜索"
-      description="可以搜索书名、章节标题、写作正文、备忘录、摘录与笔记。"
+      description="可以搜索书名与作者、章节标题、写作正文、备忘录、角色、摘录与笔记。"
     />
 
     <EmptyState
-      v-else-if="groups.length === 0"
+      v-else-if="results.length === 0"
       title="未见其澜。换个词试试。"
       description="试试更短的关键词，或换一个书名、章节名。"
     />
 
-    <div v-else>
-      <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-        <p class="text-sm text-ink/70">共 {{ results.length }} 条结果</p>
-        <p class="text-xs text-ink/55">分 {{ groups.length }} 类，每类先看前 {{ PREVIEW_LIMIT }} 条</p>
+    <div v-else id="search-results">
+      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <p class="text-sm text-ink/70">
+          共 <span class="ui-numeric font-medium text-ink">{{ results.length }}</span> 条结果 ·
+          {{ navEntries.length - 1 }} 类
+        </p>
+        <p v-if="truncated" class="text-xs text-ink/45">
+          每类先看 {{ SEARCH_LIMIT }} 条，换个更具体的词能看到更多
+        </p>
       </div>
 
-      <div class="grid gap-x-6 gap-y-7 lg:grid-cols-2 xl:grid-cols-3">
-        <section v-for="group in groups" :key="group.kind" class="flex min-w-0 flex-col">
-          <div class="mb-3 flex items-center gap-2.5">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-muted text-accent">
-              <SearchResultIcon :name="group.kind" />
-            </span>
-            <h2 class="shrink-0 text-sm font-medium text-ink/80">{{ group.label }}</h2>
-            <span class="h-px flex-1 bg-line"></span>
-            <span class="shrink-0 text-[11px] tabular-nums text-ink/45">{{ group.items.length }}</span>
-          </div>
-
-          <p
-            v-if="group.items.length >= SEARCH_LIMIT"
-            class="-mt-1 mb-2 pl-1 text-[11px] text-ink/45"
+      <div class="grid gap-5 lg:grid-cols-[180px_minmax(0,1fr)]">
+        <div
+          class="flex flex-wrap content-start gap-1.5 lg:sticky lg:top-4 lg:self-start lg:flex-col lg:flex-nowrap"
+          role="group"
+          aria-label="结果分类"
+          data-search-groups
+        >
+          <button
+            v-for="entry in navEntries"
+            :key="entry.id"
+            type="button"
+            class="ui-numeric flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition lg:w-full lg:justify-between lg:rounded-md lg:border-0 lg:px-3 lg:py-2"
+            :class="
+              activeGroup === entry.id
+                ? 'border-accent/40 bg-accent/10 text-accent'
+                : 'border-line text-ink/55 hover:border-accent/30 hover:text-ink'
+            "
+            :aria-pressed="activeGroup === entry.id"
+            @click="selectGroup(entry.id)"
           >
-            只看前 {{ SEARCH_LIMIT }} 条，换个更具体的词
-          </p>
+            {{ entry.label }}
+            <span :class="activeGroup === entry.id ? 'text-accent/70' : 'text-ink/35'">
+              {{ entry.count }}
+            </span>
+          </button>
+        </div>
 
-          <Card :padded="false" class="flex flex-1 flex-col overflow-hidden">
-            <div class="flex-1 divide-y divide-line">
+        <Card :padded="false" class="min-w-0 overflow-hidden">
+          <div v-for="section in sections" :key="section.id">
+            <div
+              class="flex items-baseline justify-between border-b border-line bg-surface-muted px-5 py-2"
+              data-search-section
+            >
+              <span class="text-xs font-medium text-ink/70">{{ section.label }}</span>
+              <span class="ui-numeric text-[11px] text-ink/40">{{ section.count }} 条</span>
+            </div>
+
+            <div class="divide-y divide-line">
               <button
-                v-for="item in visibleItems(group)"
+                v-for="(item, localIndex) in section.items"
                 :key="`${item.kind}:${item.id}`"
                 type="button"
-                class="group flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-surface-muted"
+                class="group flex w-full items-start gap-3.5 px-5 py-3.5 text-left transition [contain-intrinsic-size:auto_88px] [content-visibility:auto]"
+                :class="
+                  activeIndex === section.startIndex + localIndex
+                    ? 'bg-accent/10'
+                    : 'hover:bg-surface-muted'
+                "
+                :data-search-active="
+                  activeIndex === section.startIndex + localIndex ? 'true' : 'false'
+                "
                 @click="openResult(item)"
+                @mouseenter="activeIndex = section.startIndex + localIndex"
               >
+                <span
+                  class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-muted text-accent"
+                >
+                  <SearchResultIcon :name="item.kind" />
+                </span>
+
                 <span class="min-w-0 flex-1">
-                  <span class="flex items-baseline justify-between gap-2">
+                  <span class="flex items-baseline justify-between gap-3">
                     <span class="truncate text-sm font-medium text-ink">{{ item.title }}</span>
-                    <span
-                      v-if="item.matchCount != null"
-                      class="shrink-0 text-[10px] tabular-nums text-ink/40"
-                    >
-                      {{ item.matchCount }} 处
+                    <span class="flex shrink-0 items-center gap-2">
+                      <span
+                        v-if="item.matchCount != null"
+                        class="ui-numeric text-[11px] text-ink/40"
+                      >
+                        {{ item.matchCount }} 处
+                      </span>
+                      <span class="text-[11px] text-ink/40">{{ groupLabels[item.kind] }}</span>
                     </span>
                   </span>
                   <span
                     v-if="item.snippet"
-                    class="mt-1 block line-clamp-2 text-xs leading-relaxed text-ink/55"
+                    class="mt-1 block max-w-[72ch] line-clamp-2 text-xs leading-relaxed text-ink/65"
                   >
-                    <template v-for="(part, index) in highlightParts(item.snippet)" :key="index">
+                    <template
+                      v-for="(part, partIndex) in highlightParts(item.snippet)"
+                      :key="partIndex"
+                    >
                       <mark v-if="part.match" class="rounded-sm bg-accent/15 px-0.5 text-accent">{{
                         part.text
                       }}</mark>
@@ -294,6 +456,7 @@ function highlightParts(text: string): SnippetPart[] {
                     </template>
                   </span>
                 </span>
+
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -302,24 +465,24 @@ function highlightParts(text: string): SnippetPart[] {
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   aria-hidden="true"
-                  class="mt-1 h-3.5 w-3.5 shrink-0 text-ink/25 transition group-hover:translate-x-0.5 group-hover:text-accent"
+                  class="mt-2 h-3.5 w-3.5 shrink-0 text-ink/25 transition group-hover:translate-x-0.5 group-hover:text-accent"
                 >
                   <path d="m9 6 6 6-6 6" />
                 </svg>
               </button>
             </div>
+          </div>
 
+          <div v-if="hasMore" ref="batchSentinel" class="border-t border-line">
             <button
-              v-if="group.items.length > PREVIEW_LIMIT"
               type="button"
-              class="block w-full border-t border-line px-4 py-2.5 text-center text-xs text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-              :aria-expanded="expandedGroups.has(group.kind)"
-              @click="toggleGroup(group.kind)"
+              class="block w-full px-5 py-3 text-center text-xs text-ink/55 transition hover:bg-surface-muted hover:text-ink"
+              @click="loadMore"
             >
-              {{ expandedGroups.has(group.kind) ? '收起' : `显示全部 ${group.items.length} 条` }}
+              继续显示（还有 {{ filtered.length - shownCount }} 条）
             </button>
-          </Card>
-        </section>
+          </div>
+        </Card>
       </div>
     </div>
   </section>

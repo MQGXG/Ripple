@@ -256,6 +256,17 @@ document.documentElement.dataset.theme = 'dark'
 - `.book` 用 `container-type: inline-size` 让题签字号随封面宽度缩放；小于 84px 时由 `@container` 收敛细节。`.book` 是叶子容器，内部没有 `fixed` 浮层，悬浮位移与容器查询不会给阅读器 / 写作页浮层建立新的包含块。
 - 悬浮时书本轻微上浮并加深落地影，只用于解释可点击状态；`prefers-reduced-motion` 由全局规则降级。
 
+### 5.12 搜索结果页
+
+- `/search` 用「左侧目录 + 右侧分段结果流」，`lg:grid-cols-[180px_minmax(0,1fr)]`，**不是三栏等宽 grid，也不做主从预览**。目录 + 正文是书的结构，宽屏留白变成导航；左栏只有短标签，不会把长摘要挤成灰片。
+- 目录按产品语汇的 **5 个入口**（写作章节 / 备忘录 / 角色 / 书库 / 摘录与笔记）+「全部」组织，共 6 个带计数的导航项；选中态用 `border-accent/40` + `bg-accent/10` + `text-accent`，配 `aria-pressed`。不写全大写 eyebrow 或「管理 / 工具」类后台语汇。7 个后端 `kind` 由前端映射归到这些入口，描述、目录、段头口径一致。
+- `sticky` 放在左侧 grid item **自身**并配 `self-start`；放在子元素上会因 item 高度只有内容高度而在滚动一小段后被带走。窄窗口（`< lg`）目录变为横向 chips，仍是同一套 DOM，Tab 顺序与视觉顺序一致。
+- 右侧按入口分段，段头显示入口名与该段总条数；分段只切 `visibleItems`，段头数字不受分批渲染影响。结果行统一为「类别图标 + 标题 + 命中数 + 精确类别名 + 两行摘要 + 箭头」，摘要限宽 `max-w-[72ch]`，命中词用 `<mark>` 与 `bg-accent/15`，按纯文本分片渲染，不用 `v-html`。
+- 键盘 ↑ ↓ 选中、Enter 打开、Esc 清空；选中行用 `bg-accent/10` 与 `data-search-active`，不只靠颜色传达状态（选中项同时是焦点导航目标）。
+- 长列表复用 `useScrollBatch`（首屏 30 条 + 滚动追加 + 显式「继续显示」按钮），行加 `[content-visibility:auto]` 与 `[contain-intrinsic-size:auto_88px]`；不因结果总量增大而一次性挂载全部 DOM。分段是嵌套 `v-for`，`v-memo` 与 `vue/valid-v-memo` 冲突，不在此处使用。
+- 每类结果上限与 Rust `MAX_LIMIT` 对齐（50），触及上限时给出「换个更具体的词能看到更多」的提示，不伪装成已穷尽。
+- 颜色只用语义 token；浅色 / 深色 / 至少一套皮肤与 100%–175% 缩放下检查目录换行、段头与长标题截断。
+
 ## 6. 可访问性
 
 - 正文对比度不低于 4.5:1；大字号不低于 3:1。
