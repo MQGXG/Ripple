@@ -635,6 +635,13 @@ describe('reader helpers', () => {
     expect(normalizeReaderPreferences({ pdfRotation: 180 }).pdfRotation).toBe(180)
     expect(normalizeReaderPreferences({ pdfRotation: 450 }).pdfRotation).toBe(90)
     expect(normalizeReaderPreferences({ pdfRotation: '90' }).pdfRotation).toBe(0)
+    // 首行缩进默认 2 字符，显式 0 保持顶格。
+    expect(normalizeReaderPreferences({}).firstLineIndent).toBe(2)
+    expect(normalizeReaderPreferences({ firstLineIndent: 0 }).firstLineIndent).toBe(0)
+    // 翻页布局默认单页，非法值回退单页。
+    expect(normalizeReaderPreferences(null).readerSpread).toBe('single')
+    expect(normalizeReaderPreferences({ readerSpread: 'double' }).readerSpread).toBe('double')
+    expect(normalizeReaderPreferences({ readerSpread: 'triple' }).readerSpread).toBe('single')
     expect(
       normalizeReaderPreferences({
         customBackgroundEnabled: true,
@@ -660,11 +667,6 @@ describe('reader helpers', () => {
       'independent',
     )
     expect(normalizeReaderPreferences({ appearanceMode: 'weird' }).appearanceMode).toBe('follow')
-    // 旧 paletteMode 数据迁移：浅 / 深色视为独立配色与对应明暗侧。
-    expect(normalizeReaderPreferences({ paletteMode: 'dark' })).toMatchObject({
-      appearanceMode: 'independent',
-      appearanceSide: 'dark',
-    })
     expect(normalizeReaderPreferences({ appearanceSide: 'dark' }).appearanceSide).toBe('dark')
     expect(normalizeReaderPreferences({ appearanceSide: 'weird' }).appearanceSide).toBe('light')
     expect(normalizeReaderPreferences({ chromeOpacity: 0.72 }).chromeOpacity).toBe(0.7)

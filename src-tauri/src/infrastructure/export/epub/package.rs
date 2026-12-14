@@ -143,6 +143,11 @@ td p {
   margin: 0.15em 0;
 }
 
+li p {
+  text-indent: 0;
+  margin: 0.1em 0;
+}
+
 img {
   max-width: 100%;
   height: auto;

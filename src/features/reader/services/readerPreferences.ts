@@ -11,7 +11,7 @@ import {
 import { autoScrollLimits, normalizeAutoScrollSpeed } from './autoScroll'
 import { normalizeRsvpWpm, rsvpLimits } from './rsvp'
 import type { ReaderFontFamily } from './readerStyles'
-import type { ReaderFlow } from './readerTypes'
+import type { ReaderFlow, ReaderSpread } from './readerTypes'
 
 export type ReaderAppearanceMode = 'follow' | 'independent'
 /** 独立配色下阅读页的明暗侧。 */
@@ -25,7 +25,7 @@ export const defaultCustomBackgroundColor = defaultPalette.light.background
 export const defaultCustomTextColor = defaultPalette.light.text
 
 export interface ReaderPreferences {
-  version: 1
+  version: 3
   fontFamily: ReaderFontFamily
   fontSize: number
   fontWeight: ReaderFontWeight
@@ -40,6 +40,8 @@ export interface ReaderPreferences {
   wordSpacing: number
   textAlign: ReaderTextAlign
   readerFlow: ReaderFlow
+  /** 翻页模式的页面布局；滚动模式忽略此项。 */
+  readerSpread: ReaderSpread
   cjkWrapOptimize: boolean
   hideScrollbar: boolean
   autoNextChapter: boolean
@@ -99,7 +101,7 @@ export const readerPreferenceLimits = {
 } as const
 
 export const defaultReaderPreferences: ReaderPreferences = {
-  version: 1,
+  version: 3,
   fontFamily: 'sans',
   fontSize: 17,
   fontWeight: 400,
@@ -110,10 +112,11 @@ export const defaultReaderPreferences: ReaderPreferences = {
   horizontalInset: 24,
   verticalInset: 0,
   paragraphSpacing: 0.8,
-  firstLineIndent: 0,
+  firstLineIndent: 2,
   wordSpacing: 0,
   textAlign: 'left',
   readerFlow: 'paginated',
+  readerSpread: 'single',
   cjkWrapOptimize: true,
   hideScrollbar: false,
   autoNextChapter: true,
@@ -178,17 +181,14 @@ function normalizeColorOverride(value: unknown): string | null {
     : null
 }
 
-/** 旧 paletteMode 兼容：light / dark 视为独立配色，follow 视为跟随外观。 */
 function resolveAppearanceMode(source: Record<string, unknown>): ReaderAppearanceMode {
   if (source.appearanceMode === 'independent') return 'independent'
   if (source.appearanceMode === 'follow') return 'follow'
-  if (source.paletteMode === 'light' || source.paletteMode === 'dark') return 'independent'
   return defaultReaderPreferences.appearanceMode
 }
 
 function resolveAppearanceSide(source: Record<string, unknown>): ReaderAppearanceSide {
   if (isAppearanceSide(source.appearanceSide)) return source.appearanceSide
-  if (source.paletteMode === 'light' || source.paletteMode === 'dark') return source.paletteMode
   return defaultReaderPreferences.appearanceSide
 }
 
@@ -198,6 +198,10 @@ function isTextAlign(value: unknown): value is ReaderTextAlign {
 
 function isReaderFlow(value: unknown): value is ReaderFlow {
   return value === 'paginated' || value === 'scrolled'
+}
+
+function isReaderSpread(value: unknown): value is ReaderSpread {
+  return value === 'single' || value === 'double'
 }
 
 function normalizePdfRotation(value: unknown): number {
@@ -215,7 +219,7 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
       : defaultReaderPreferences.paletteId
 
   return {
-    version: 1,
+    version: 3,
     fontFamily: isFontFamily(source.fontFamily)
       ? source.fontFamily
       : defaultReaderPreferences.fontFamily,
@@ -320,6 +324,9 @@ export function normalizeReaderPreferences(raw: unknown): ReaderPreferences {
     readerFlow: isReaderFlow(source.readerFlow)
       ? source.readerFlow
       : defaultReaderPreferences.readerFlow,
+    readerSpread: isReaderSpread(source.readerSpread)
+      ? source.readerSpread
+      : defaultReaderPreferences.readerSpread,
     cjkWrapOptimize:
       typeof source.cjkWrapOptimize === 'boolean'
         ? source.cjkWrapOptimize

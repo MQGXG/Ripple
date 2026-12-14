@@ -7,8 +7,12 @@ export interface ReaderParagraph {
 
 export type ReaderFlow = 'paginated' | 'scrolled'
 
+/** 翻页模式下的页面布局：单页或双页。 */
+export type ReaderSpread = 'single' | 'double'
+
 export interface ReaderOpenOptions {
   flow?: ReaderFlow
+  spread?: ReaderSpread
 }
 
 export type ReaderLocator =

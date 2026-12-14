@@ -80,7 +80,7 @@ fn maps_nested_lists() {
 }
 
 #[test]
-fn flattens_single_column_tables() {
+fn keeps_single_column_tables() {
     let table = DocxTable {
         rows: vec![
             vec![vec![text_paragraph("说明标题")]],
@@ -94,9 +94,8 @@ fn flattens_single_column_tables() {
 
     let blocks = render::paragraphs_to_blocks(&paragraphs);
 
-    assert_eq!(blocks.len(), 2);
-    assert!(matches!(blocks[0], Block::Paragraph { .. }));
-    assert!(matches!(blocks[1], Block::Paragraph { .. }));
+    assert_eq!(blocks.len(), 1);
+    assert!(matches!(blocks[0], Block::Table { .. }));
 }
 
 #[test]

@@ -5,6 +5,7 @@ import type {
   ReaderAdapter,
   ReaderContentStyle,
   ReaderFlow,
+  ReaderSpread,
   ReaderLocation,
   ReaderLocator,
   ReaderOpenOptions,
@@ -70,6 +71,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private rendition: Rendition | null = null
   private container: HTMLElement | null = null
   private flow: ReaderFlow = 'paginated'
+  private spread: ReaderSpread = 'single'
   private toc: ReaderTocItem[] = []
   private handler: ((location: ReaderLocation) => void) | null = null
   private readerStyle: ReaderContentStyle | null = null
@@ -90,6 +92,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.locationsReady = false
     this.container = container
     this.flow = options?.flow ?? 'paginated'
+    this.spread = options?.spread ?? 'single'
 
     const book = ePub(url)
     this.book = book
@@ -99,6 +102,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
     this.toc = flattenToc(navigation.toc)
     this.createRendition()
     await this.rendition?.display()
+    this.disableScrollAnchoring()
     this.applyReaderStyle()
 
     // locations 用于把 CFI 换算成全书百分比。生成完成后重新上报一次当前位置，
@@ -126,17 +130,36 @@ export class EpubReaderAdapter implements ReaderAdapter {
   private createRendition(): Rendition | null {
     if (!this.book || !this.container) return null
 
+    const spread = this.spread === 'double' ? 'auto' : 'none'
+
     const rendition = this.book.renderTo(this.container, {
       width: '100%',
       height: '100%',
       flow: this.flow === 'scrolled' ? 'scrolled' : 'paginated',
       manager: this.flow === 'scrolled' ? 'continuous' : 'default',
-      spread: 'none',
+      spread,
+      minSpreadWidth: 1000,
     })
     this.rendition = rendition
     this.bindRendition(rendition)
 
     return rendition
+  }
+
+  /**
+   * 连续滚动时禁用浏览器自动滚动锚定（overflow-anchor）。
+   * epub.js 的 continuous manager 在向上 prepend 章节后已经通过 counter()
+   * 手动补偿插入高度；WebView2/Chromium 的滚动锚定会再补偿一次，
+   * 导致滚动位置被双倍偏移、向上跨章时回弹到后面的章节。
+   */
+  private disableScrollAnchoring(): void {
+    if (this.flow !== 'scrolled') return
+
+    const container = this.scrollElement()
+
+    if (container) {
+      container.style.overflowAnchor = 'none'
+    }
   }
 
   private bindRendition(rendition: Rendition): void {
@@ -187,6 +210,7 @@ export class EpubReaderAdapter implements ReaderAdapter {
         (event) => {
           window.dispatchEvent(new CustomEvent('ripple-reader-wheel'))
 
+          // 阅读尺等自定义滚轮逻辑接管时才阻止默认滚动。
           if (this.wheelInterceptor?.(event)) event.preventDefault()
         },
         { passive: false },
@@ -235,6 +259,37 @@ export class EpubReaderAdapter implements ReaderAdapter {
 
     if (cfi) await rendition.display(cfi)
     else await rendition.display()
+    this.disableScrollAnchoring()
+  }
+
+  async setSpread(spread: ReaderSpread): Promise<void> {
+    if (this.spread === spread || !this.book || !this.container) {
+      this.spread = spread
+      return
+    }
+
+    const current = this.currentLocation()
+    let cfi = current?.locator.type === 'epub' ? current.locator.cfi : null
+
+    // 连续滚动时用滚动比例换算 CFI，切换单页/双页后保持相近位置。
+    if (this.flow === 'scrolled') {
+      const scrolledCfi = this.scrolledCfi()
+      if (scrolledCfi) cfi = scrolledCfi
+    }
+
+    this.spread = spread
+    this.rendition?.destroy()
+    this.rendition = null
+    this.themeRegistered = false
+    this.searchHighlight = null
+    const rendition = this.createRendition()
+    this.applyReaderStyle()
+
+    if (!rendition) return
+
+    if (cfi) await rendition.display(cfi)
+    else await rendition.display()
+    this.disableScrollAnchoring()
   }
 
   private scrolledCfi(): string | null {

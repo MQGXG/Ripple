@@ -10,7 +10,7 @@ use crate::application::books::{BookMetadataUpdate, BookService};
 use crate::application::import_task::{BookImportTaskService, KIND_BOOK_IMPORT};
 use crate::dto::book::{
     BookChapterDto, BookDetailDto, BookFileDto, BookFileExportDto, BookImportResultDto,
-    BookSummaryDto, BookUpdateInput, ExportBookFileInputDto,
+    BookSummaryDto, BookUpdateInput, ExportBookFileInputDto, TrashBookDto,
 };
 use crate::error::AppError;
 use crate::events::task::TauriTaskSink;
@@ -137,6 +137,38 @@ pub async fn books_delete(state: State<'_, AppState>, id: String) -> Result<(), 
     validate_id(&id)?;
     BookDeletionService::new(&state.pool, &state.storage)
         .delete(id.trim())
+        .await
+}
+
+#[tauri::command]
+pub async fn books_list_deleted(state: State<'_, AppState>) -> Result<Vec<TrashBookDto>, AppError> {
+    let books = BookDeletionService::new(&state.pool, &state.storage)
+        .list_deleted()
+        .await?;
+
+    Ok(books.into_iter().map(TrashBookDto::from).collect())
+}
+
+#[tauri::command]
+pub async fn books_restore(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    validate_id(&id)?;
+    BookDeletionService::new(&state.pool, &state.storage)
+        .restore(id.trim())
+        .await
+}
+
+#[tauri::command]
+pub async fn books_purge(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    validate_id(&id)?;
+    BookDeletionService::new(&state.pool, &state.storage)
+        .purge(id.trim())
+        .await
+}
+
+#[tauri::command]
+pub async fn books_purge_all(state: State<'_, AppState>) -> Result<usize, AppError> {
+    BookDeletionService::new(&state.pool, &state.storage)
+        .purge_all()
         .await
 }
 

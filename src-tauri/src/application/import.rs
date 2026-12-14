@@ -459,7 +459,17 @@ impl<'a> BookImportService<'a> {
             return Ok(());
         };
 
-        if let Some(book) = BookRepository::new(self.pool).get(&file.book_id).await? {
+        if let Some(book) = BookRepository::new(self.pool)
+            .get_any(&file.book_id)
+            .await?
+        {
+            if book.deleted_at.is_some() {
+                return Err(AppError::business(
+                    "BOOK_IN_TRASH",
+                    format!("《{}》在回收站中，请先恢复或彻底删除", book.title),
+                ));
+            }
+
             return Err(AppError::business(
                 "BOOK_ALREADY_IMPORTED",
                 format!("《{}》已在书库中", book.title),

@@ -1056,6 +1056,7 @@ useReaderEffects({
     exitRsvp,
     exitParagraphMode,
     setEpubFlow: (flow) => adapter.setFlow(flow),
+    setEpubSpread: (spread) => adapter.setSpread(spread),
     setPdfRotation: (rotation) => pdfAdapter.setRotation(rotation),
     setReaderStyle: (style) => adapter.setReaderStyle(style),
     renderHighlights,
@@ -1292,6 +1293,7 @@ useReaderLifecycle({
         :model-value="preferences"
         :theme-side="readerThemeSide"
         :can-edit-chapter-rules="mode === 'text'"
+        :mode="mode"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"
         @close="readerSettingsOpen = false"

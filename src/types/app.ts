@@ -51,8 +51,18 @@ export interface BookSummary {
   fileSize: number
 }
 
-export interface BookGroup {
+/** 回收站中的书籍。 */
+export interface TrashBook {
   id: string
+  title: string
+  authors: string[]
+  format: string
+  coverPath: string | null
+  deletedAt: string
+  fileSize: number
+}
+
+export interface BookGroup {  id: string
   name: string
   sortOrder: number
   bookCount: number

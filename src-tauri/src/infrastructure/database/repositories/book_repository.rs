@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::domain::book::{Book, BookListEntry};
+use crate::domain::book::{Book, BookListEntry, DeletedBook};
 use crate::error::AppError;
 
 #[derive(sqlx::FromRow)]
@@ -88,6 +88,31 @@ impl From<BookListRow> for BookListEntry {
             },
             progress_percent: row.progress_percent,
             last_read_at: row.last_read_at,
+            file_size: row.file_size,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct DeletedBookRow {
+    id: String,
+    title: String,
+    authors_json: String,
+    cover_path: Option<String>,
+    source_format: String,
+    deleted_at: Option<String>,
+    file_size: i64,
+}
+
+impl From<DeletedBookRow> for DeletedBook {
+    fn from(row: DeletedBookRow) -> Self {
+        Self {
+            id: row.id,
+            title: row.title,
+            authors_json: row.authors_json,
+            cover_path: row.cover_path,
+            source_format: row.source_format,
+            deleted_at: row.deleted_at.unwrap_or_default(),
             file_size: row.file_size,
         }
     }
@@ -258,6 +283,61 @@ impl<'a> BookRepository<'a> {
         .await?;
 
         Ok(result.rows_affected() > 0)
+    }
+
+    /// 从回收站恢复：清空 `deleted_at`，不改动文件。
+    pub async fn restore(&self, id: &str, updated_at: &str) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE books
+             SET deleted_at = NULL, updated_at = ?
+             WHERE id = ? AND deleted_at IS NOT NULL",
+        )
+        .bind(updated_at)
+        .bind(id)
+        .execute(self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// 彻底删除书籍记录；关联表由外键级联清理。
+    pub async fn delete_permanently(&self, id: &str) -> Result<bool, AppError> {
+        let result = sqlx::query("DELETE FROM books WHERE id = ? AND deleted_at IS NOT NULL")
+            .bind(id)
+            .execute(self.pool)
+            .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// 查询书籍，不过滤软删除，供回收站恢复 / 彻底删除使用。
+    pub async fn get_any(&self, id: &str) -> Result<Option<Book>, AppError> {
+        let row: Option<BookRow> = sqlx::query_as(
+            "SELECT id, title, subtitle, authors_json, publisher, published_at, language,
+             description, cover_path, source_format, is_favorite, group_id, created_at, updated_at, deleted_at
+             FROM books
+             WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(self.pool)
+        .await?;
+
+        Ok(row.map(Book::from))
+    }
+
+    /// 回收站列表：按删除时间倒序，文件大小为该书籍所有托管文件之和。
+    pub async fn list_deleted(&self) -> Result<Vec<DeletedBook>, AppError> {
+        let rows: Vec<DeletedBookRow> = sqlx::query_as(
+            "SELECT b.id, b.title, b.authors_json, b.cover_path, b.source_format, b.deleted_at,
+                    COALESCE((SELECT SUM(f.file_size) FROM book_files f WHERE f.book_id = b.id), 0) AS file_size
+             FROM books b
+             WHERE b.deleted_at IS NOT NULL
+             ORDER BY b.deleted_at DESC",
+        )
+        .fetch_all(self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(DeletedBook::from).collect())
     }
 
     pub async fn count(&self) -> Result<i64, AppError> {

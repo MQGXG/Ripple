@@ -29,6 +29,8 @@ const props = defineProps<{
   modelValue: ReaderPreferences
   themeSide: ReaderPaletteThemeSide
   canEditChapterRules?: boolean
+  /** 当前阅读模式；用于只对 EPUB 显示翻页布局设置。 */
+  mode?: 'epub' | 'text' | 'pdf' | null
 }>()
 
 const emit = defineEmits<{
@@ -478,6 +480,19 @@ function segmentClass(active: boolean): string {
 
       <!-- 阅读 -->
       <template v-else-if="tab === 'reading'">
+        <ReaderSettingsSection
+          v-if="mode === 'epub' && modelValue.readerFlow === 'paginated'"
+          label="翻页布局"
+          icon="book"
+        >
+          <ReaderSettingSwitch
+            label="双页翻页"
+            description="宽窗口下左右并排两页；窗口较窄时自动退回单页。"
+            :model-value="modelValue.readerSpread === 'double'"
+            @update:model-value="update('readerSpread', $event ? 'double' : 'single')"
+          />
+        </ReaderSettingsSection>
+
         <ReaderSettingsSection label="阅读尺" icon="ruler">
           <ReaderSettingSwitch
             label="启用阅读尺"

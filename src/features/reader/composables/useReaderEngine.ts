@@ -83,6 +83,7 @@ export function useReaderEngine(options: ReaderEngineOptions) {
 
     await adapter.open(libraryAssetUrl(relativePath), viewer.value, {
       flow: preferences.value.readerFlow,
+      spread: preferences.value.readerSpread,
     })
     adapter.setReaderStyle(readerContentStyle.value)
     toc.value = adapter.getToc()

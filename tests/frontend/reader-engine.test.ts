@@ -123,6 +123,7 @@ describe('useReaderEngine', () => {
     expect(mode.value).toBe('epub')
     expect(epub.open).toHaveBeenCalledWith('asset://books/a.epub', expect.any(HTMLElement), {
       flow: 'paginated',
+      spread: 'single',
     })
     expect(epub.setReaderStyle).toHaveBeenCalled()
     expect(toc.value).toHaveLength(1)

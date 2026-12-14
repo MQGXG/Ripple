@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::book::{
-    Book, BookChapter, BookFile, BookGroup, BookGroupSummary, BookListEntry,
+    Book, BookChapter, BookFile, BookGroup, BookGroupSummary, BookListEntry, DeletedBook,
 };
 
 #[derive(Serialize, Deserialize)]
@@ -36,6 +36,33 @@ impl From<Book> for BookSummaryDto {
             progress_percent: 0.0,
             last_read_at: None,
             file_size: 0,
+        }
+    }
+}
+
+/// 回收站条目：只保留恢复与彻底删除需要的字段。
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashBookDto {
+    pub id: String,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub format: String,
+    pub cover_path: Option<String>,
+    pub deleted_at: String,
+    pub file_size: i64,
+}
+
+impl From<DeletedBook> for TrashBookDto {
+    fn from(book: DeletedBook) -> Self {
+        Self {
+            id: book.id,
+            title: book.title,
+            authors: serde_json::from_str(&book.authors_json).unwrap_or_default(),
+            format: book.source_format,
+            cover_path: book.cover_path,
+            deleted_at: book.deleted_at,
+            file_size: book.file_size,
         }
     }
 }

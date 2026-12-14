@@ -1,4 +1,5 @@
 use super::*;
+use crate::application::book_deletion::BookDeletionService;
 use crate::infrastructure::database::repositories::book_chapter_repository::BookChapterRepository;
 use crate::infrastructure::filesystem::storage::FileStorageService;
 use std::io::{Read, Write};
@@ -421,6 +422,31 @@ async fn imports_docx_images_into_epub() {
 
     let chapter = read_epub_entry(&stored, "OEBPS/chapter-0001.xhtml");
     assert!(chapter.contains("<img"));
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn rejects_reimport_while_book_in_trash() {
+    let layout = temp_layout();
+    let pool = test_pool().await;
+    let source = layout.root.join("回收.docx");
+    write_docx(&source);
+
+    let service = BookImportService::new(&pool, &layout);
+    let book = service.import(&source, &|_| {}).await.expect("import docx");
+
+    BookDeletionService::new(&pool, &layout)
+        .delete(&book.id)
+        .await
+        .expect("delete");
+
+    let error = service
+        .import(&source, &|_| {})
+        .await
+        .expect_err("book in trash");
+
+    assert_eq!(error.code(), "BOOK_IN_TRASH");
 
     let _ = std::fs::remove_dir_all(&layout.root);
 }

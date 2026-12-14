@@ -12,7 +12,7 @@
 - 新增 `infrastructure/parsers/docx/render.rs`：把 `DocxParagraph` 映射为 `domain::document_render::Block`，保留标题、段落、行内格式、链接、列表（含嵌套）、表格与图片。
 - `infrastructure/export/epub` 新增 `render_for_reader`（书库阅读样式 + 内存图片）；写作区继续走 `render`，样式与行为不变。
 - 书库阅读样式：标题 1.5em、段落 `margin: 0.25em`、表格浅边框，接近普通 EPUB 的阅读观感。
-- 只有一列的多行表格视为 Word 版式容器，拍平为顺序段落，避免分页阅读时整块被推到下一列。
+- 表格保留为 `<table>`，不再拍平；单页翻页与单章滚动下不会出现表格被推到另一列。
 - `application/import.rs::import_docx`：解析 → 构造 `EpubDocument` → 生成 EPUB → 托管 `books/<bookId>/<原名>.epub`。
 - 元数据：`books.source_format = "docx"`，`book_files.file_format = "epub"`，`mime_type = application/epub+zip`。
 - 去重使用**源 DOCX 文件哈希**：生成的 EPUB 含 `dcterms:modified` 时间戳，字节不稳定，不能作为去重键。
@@ -50,7 +50,7 @@
 - `infrastructure::parsers::docx::tests::maps_heading_paragraph_and_inline_formatting`：标题与行内格式映射。
 - `infrastructure::parsers::docx::tests::maps_nested_lists`：有序 / 无序嵌套列表。
 - `infrastructure::parsers::docx::tests::maps_tables_and_images`：表格与图片占位符映射。
-- `infrastructure::parsers::docx::tests::flattens_single_column_tables`：单列多行表格拍平为顺序段落。
+- `infrastructure::parsers::docx::tests::keeps_single_column_tables`：单列多行表格保留为表格。
 - `infrastructure::export::epub::tests::renders_memory_images_without_library_files`：内存图片可直接写入 EPUB。
 - `infrastructure::export::epub::tests::reader_style_is_compact`：书库专用阅读样式生效，写作样式不受影响。
 - 原有 `builds_valid_epub_package`、`warns_and_skips_missing_image`、`writer_import::*`、`exported_docx_can_be_parsed_back` 全部保持通过，证明写作区导出未受影响。
@@ -60,7 +60,7 @@
 当前运行的 dev 实例未开启调试端口，以下项需手动确认：
 
 1. 拖拽或通过「导入书籍」选择 `build/docx-import-check/真实Word样本.docx`，确认可导入且列表出现《真实 Word 样本》。
-2. 打开该书：章节含「前言」「第一章」，加粗文字有加粗效果，列表有项目符号，表格显示为表格，图片可显示。已导入的旧书需要删除后重新导入，才能看到新的阅读样式与表格拍平。
+2. 打开该书：章节含「前言」「第一章」，加粗文字有加粗效果，列表有项目符号，表格显示为表格，图片可显示。已导入的旧书需要删除后重新导入，才能看到新的阅读样式与表格保留。
 3. 确认标注、高亮、摘录、目录、进度保存与恢复、搜索在该书上可用。
 4. 重复导入同一文件，确认提示「已在书库中」。
 5. 导入 `.doc` 或损坏文件，确认返回明确错误而非崩溃。

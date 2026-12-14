@@ -13,6 +13,7 @@ import {
 } from '@/features/library/services/bookGroups'
 import BookDetailOverlay from '@/features/library/components/BookDetailOverlay.vue'
 import BookGroupsDialog from '@/features/library/components/BookGroupsDialog.vue'
+import BookTrashDialog from '@/features/library/components/BookTrashDialog.vue'
 import LibraryBookCard from '@/features/library/components/LibraryBookCard.vue'
 import LibraryBookRow from '@/features/library/components/LibraryBookRow.vue'
 import Button from '@/components/ui/Button.vue'
@@ -42,6 +43,7 @@ const activeGroup = ref(loadActiveGroup())
 const search = ref('')
 const detailId = ref<string | null>(null)
 const groupsOpen = ref(false)
+const trashOpen = ref(false)
 const dragActive = ref(false)
 const menuBookId = ref<string | null>(null)
 const menuX = ref(0)
@@ -236,7 +238,7 @@ async function deleteBook() {
 
   const book = books.value.find((item) => item.id === bookId)
 
-  if (!book || !window.confirm(`删除《${book.title}》？文件也会从资料库清理。`)) return
+  if (!book || !window.confirm(`将《${book.title}》移入回收站？可随时恢复。`)) return
 
   deleteBusy.value = true
 
@@ -306,6 +308,7 @@ onUnmounted(() => {
       description="所有导入的书籍都在这里。分组、切换视图，或直接把文件拖进来。"
     >
       <template #actions>
+        <Button variant="secondary" @click="trashOpen = true">回收站</Button>
         <Button :disabled="importing" @click="importBook">
           {{ importing ? '导入中…' : '导入书籍' }}
         </Button>
@@ -515,6 +518,12 @@ onUnmounted(() => {
         v-if="groupsOpen"
         :groups="groups"
         @close="groupsOpen = false"
+        @changed="loadAll"
+      />
+
+      <BookTrashDialog
+        :open="trashOpen"
+        @close="trashOpen = false"
         @changed="loadAll"
       />
 

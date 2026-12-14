@@ -34,6 +34,7 @@ interface ReaderEffectsActions {
   exitRsvp: (persistPosition?: boolean) => void
   exitParagraphMode: () => void
   setEpubFlow: (flow: ReaderPreferences['readerFlow']) => Promise<void>
+  setEpubSpread: (spread: ReaderPreferences['readerSpread']) => Promise<void>
   setPdfRotation: (rotation: number) => void
   setReaderStyle: (style: ReaderContentStyle) => void
   renderHighlights: () => void
@@ -67,6 +68,25 @@ export function useReaderEffects(options: ReaderEffectsOptions) {
 
       try {
         await actions.setEpubFlow(flow)
+        actions.renderHighlights()
+        actions.applyTermColoring()
+      } catch (cause) {
+        actions.showNotice(toIpcError(cause).message, 'error')
+      }
+    },
+  )
+
+  watch(
+    () => state.preferences.value.readerSpread,
+    async (spread) => {
+      if (state.mode.value !== 'epub') return
+      if (state.preferences.value.readerFlow !== 'paginated') return
+
+      if (state.rsvpActive.value) actions.exitRsvp(false)
+      if (state.paragraphMode.value) actions.exitParagraphMode()
+
+      try {
+        await actions.setEpubSpread(spread)
         actions.renderHighlights()
         actions.applyTermColoring()
       } catch (cause) {

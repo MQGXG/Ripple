@@ -33,3 +33,18 @@ pub struct BookListEntry {
     pub last_read_at: Option<String>,
     pub file_size: i64,
 }
+
+/// 回收站中的书籍摘要。
+///
+/// 只用于回收站列表，不含阅读进度等普通书库字段；
+/// `file_size` 是该书籍所有托管文件占用之和。
+#[derive(Debug, Clone)]
+pub struct DeletedBook {
+    pub id: String,
+    pub title: String,
+    pub authors_json: String,
+    pub cover_path: Option<String>,
+    pub source_format: String,
+    pub deleted_at: String,
+    pub file_size: i64,
+}

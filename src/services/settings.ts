@@ -3,7 +3,7 @@ import { invokeCommand } from '@/services/ipc/invoke'
 import { SettingsValuesSchema } from '@/services/ipc/schemas'
 
 /**
- * 前端设置键。数据库统一使用 `ui.` 前缀，localStorage 旧键仅用于一次性迁移。
+ * 前端设置键。数据库统一使用 `ui.` 前缀，浏览器回退模式直接读写 localStorage。
  */
 export const SettingsKeys = {
   appearance: 'ui.appearance',
@@ -22,16 +22,6 @@ export const SettingsKeys = {
   history: 'ui.history',
 } as const
 
-/** 旧 localStorage 键到新设置键的映射，迁移完成后旧键会被删除。 */
-const LEGACY_KEYS: ReadonlyArray<{ key: string; legacy: string }> = [
-  { key: SettingsKeys.appearance, legacy: 'ripple.appearance' },
-  { key: SettingsKeys.readerPreferences, legacy: 'ripple.reader.preferences' },
-  { key: SettingsKeys.readerChapterRules, legacy: 'ripple.reader.chapterRules' },
-  { key: SettingsKeys.companionAlwaysOnTop, legacy: 'ripple.reader.companion.alwaysOnTop' },
-  { key: SettingsKeys.companionSkipTaskbar, legacy: 'ripple.reader.companion.skipTaskbar' },
-  { key: SettingsKeys.companionDimOnLeave, legacy: 'ripple.reader.companion.dimOnLeave' },
-]
-
 const FLUSH_DELAY_MS = 250
 
 const cache = new Map<string, string>()
@@ -45,11 +35,7 @@ function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
 
-function legacyKeyFor(key: string): string | null {
-  return LEGACY_KEYS.find((item) => item.key === key)?.legacy ?? null
-}
-
-function safeReadLegacy(key: string): string | null {
+function safeReadLocal(key: string): string | null {
   if (typeof localStorage === 'undefined') return null
   try {
     return localStorage.getItem(key)
@@ -58,16 +44,7 @@ function safeReadLegacy(key: string): string | null {
   }
 }
 
-function safeRemoveLegacy(key: string): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.removeItem(key)
-  } catch {
-    // 旧键删除失败不影响迁移结果。
-  }
-}
-
-function safeWriteLegacy(key: string, value: string): void {
+function safeWriteLocal(key: string, value: string): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(key, value)
@@ -76,18 +53,9 @@ function safeWriteLegacy(key: string, value: string): void {
   }
 }
 
-function isJsonText(value: string): boolean {
-  try {
-    JSON.parse(value)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
- * 启动时加载一次设置。Tauri 环境从 SQLite 读取并迁移旧 localStorage；
- * 浏览器回退环境只使用 localStorage，便于 `pnpm dev` 调试。
+ * 启动时加载一次设置。Tauri 环境从 SQLite 读取；
+ * 浏览器回退环境使用 localStorage，便于 `pnpm dev` 调试。
  */
 export async function initializeSettings(): Promise<void> {
   if (!initPromise) {
@@ -111,9 +79,9 @@ async function loadSettings(): Promise<void> {
       persistEnabled = false
     }
   } else {
-    // 浏览器回退模式：直接读取 ui.* 键；旧 ripple.* 键由 migrateLegacySettings 处理。
+    // 浏览器回退模式：直接读取 ui.* 键。
     for (const key of Object.values(SettingsKeys)) {
-      const storedValue = safeReadLegacy(key)
+      const storedValue = safeReadLocal(key)
       if (storedValue !== null) cache.set(key, storedValue)
     }
     persistEnabled = true
@@ -123,8 +91,6 @@ async function loadSettings(): Promise<void> {
     cache.set(key, value)
   }
 
-  await migrateLegacySettings(stored)
-
   // 退出或切到后台时尽量把待写设置刷入数据库。
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', () => {
@@ -133,41 +99,6 @@ async function loadSettings(): Promise<void> {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void flushSettings()
     })
-  }
-}
-
-/**
- * 幂等迁移：数据库已有值时清理旧键；数据库缺失时先写库成功再删除旧键。
- * 写入失败保留旧键，下次启动重试，避免丢失用户偏好。
- */
-async function migrateLegacySettings(stored: Record<string, string>): Promise<void> {
-  for (const { key, legacy } of LEGACY_KEYS) {
-    const legacyValue = safeReadLegacy(legacy)
-
-    if (stored[key] !== undefined) {
-      if (legacyValue !== null) safeRemoveLegacy(legacy)
-      continue
-    }
-
-    if (legacyValue === null) continue
-
-    if (!isJsonText(legacyValue)) {
-      // 旧值损坏时保留原键，避免静默丢弃用户数据。
-      continue
-    }
-
-    if (!isTauriRuntime()) {
-      cache.set(key, legacyValue)
-      continue
-    }
-
-    try {
-      await invokeCommand(Commands.settingsSet, { key, valueJson: legacyValue })
-      cache.set(key, legacyValue)
-      safeRemoveLegacy(legacy)
-    } catch {
-      // 保留旧键，下次启动重试。
-    }
   }
 }
 
@@ -189,8 +120,7 @@ export function setSetting(key: string, valueJson: string): void {
   if (!persistEnabled) return
 
   if (!isTauriRuntime()) {
-    // 旧键继续写原 localStorage 键；新键没有旧映射时直接写 ui.* 键。
-    safeWriteLegacy(legacyKeyFor(key) ?? key, valueJson)
+    safeWriteLocal(key, valueJson)
     return
   }
 

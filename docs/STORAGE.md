@@ -59,8 +59,8 @@ AppData/
 - 导入书籍时复制到 `library/books/`。
 - 数据库只保存相对于资料库根目录的路径。
 - 不将绝对路径作为业务实体的唯一标识。
-- 删除书籍时先执行业务校验，再安排文件清理。
-- 文件删除失败应记录待清理任务，避免数据库已删除但文件残留且无法追踪。
+- 删除书籍只写 `deleted_at` 并保留文件；从回收站彻底删除时才安排文件清理，删除失败记录待清理任务。
+- 回收站中的书占用磁盘空间，需通过「彻底删除」或「清空回收站」释放。
 - 文件复制使用临时文件，完成校验后再原子重命名到正式位置。
 - 大文件导入应支持进度反馈、取消和失败清理。
 - 所有托管路径必须规范化，并校验仍在资料库目录内。
@@ -162,6 +162,6 @@ AppData/
 - 用户设置（外观、阅读排版、章节规则、伴读窗口开关）写入 SQLite `app_settings`，键统一使用 `ui.` 前缀，值为 JSON 文本。
 - 应用整体背景图的相对路径由后端写入 `ui.appearance.background`，不属于 `settings_set` 白名单；前端只读，图片文件位于 `library/backgrounds/`。
 - 前端启动时通过 `settings_get_all` 一次读取，写入经 250ms 合并后调用 `settings_set`；后端只接受白名单键。
-- 旧版 `localStorage` 键（`ripple.appearance`、`ripple.reader.preferences`、`ripple.reader.chapterRules`、`ripple.reader.companion.*`）在首次启动时迁移到数据库，写入成功后才删除旧键；迁移失败保留旧键，下次启动重试。
+- 浏览器调试回退模式下设置直接读写 `localStorage` 的 `ui.*` 键；桌面端不再读取或迁移旧版 `ripple.*` 键。
 - `localStorage` 只保留纯 UI 状态：侧栏、书库视图/排序/分组、窗口位置、临时面板开关。
 - 备份只需覆盖 `app.sqlite` 即可包含全部用户设置；`localStorage` 中的 UI 状态不进入备份。

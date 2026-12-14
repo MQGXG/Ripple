@@ -92,6 +92,18 @@ export const BookGroupsSchema = z.object({
 
 export const BookSummaryListSchema = z.array(BookSummarySchema)
 
+export const TrashBookSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  format: z.string(),
+  coverPath: z.string().nullable(),
+  deletedAt: z.string(),
+  fileSize: z.number().int().nonnegative(),
+})
+
+export const TrashBookListSchema = z.array(TrashBookSchema)
+
 export const DocumentFolderSchema = z.object({
   id: z.string(),
   workId: z.string().nullable(),

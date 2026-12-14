@@ -6,6 +6,7 @@ import {
   BookFileExportSchema,
   BookFileListSchema,
   BookSummaryListSchema,
+  TrashBookListSchema,
 } from '@/services/ipc/schemas'
 import type {
   BookChapter,
@@ -13,6 +14,7 @@ import type {
   BookFile,
   BookFileExport,
   BookSummary,
+  TrashBook,
 } from '@/types/app'
 
 export interface BookUpdateInput {
@@ -88,4 +90,22 @@ export async function updateBook(input: BookUpdateInput): Promise<BookDetail> {
 
 export async function deleteBook(id: string): Promise<void> {
   await invokeCommand<void>(Commands.booksDelete, { id })
+}
+
+export async function listDeletedBooks(): Promise<TrashBook[]> {
+  const raw = await invokeCommand<unknown>(Commands.booksListDeleted)
+  return TrashBookListSchema.parse(raw)
+}
+
+export async function restoreBook(id: string): Promise<void> {
+  await invokeCommand<void>(Commands.booksRestore, { id })
+}
+
+export async function purgeBook(id: string): Promise<void> {
+  await invokeCommand<void>(Commands.booksPurge, { id })
+}
+
+export async function purgeAllDeletedBooks(): Promise<number> {
+  const raw = await invokeCommand<unknown>(Commands.booksPurgeAll)
+  return typeof raw === 'number' ? raw : Number(raw) || 0
 }

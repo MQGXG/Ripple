@@ -72,22 +72,6 @@ pub(super) fn paragraphs_to_blocks(paragraphs: &[DocxParagraph]) -> Vec<Block> {
 }
 
 fn table_blocks(table: &DocxTable) -> Vec<Block> {
-    let columns = table.rows.iter().map(Vec::len).max().unwrap_or(0);
-
-    // 只有一列的多行表格在 Word 里通常是版式容器（标题 + 说明）。
-    // 拍平成顺序段落，避免分页阅读时整块被推到下一列。
-    if columns <= 1 {
-        let mut blocks = Vec::new();
-
-        for row in &table.rows {
-            for cell in row {
-                blocks.extend(paragraphs_to_blocks(cell));
-            }
-        }
-
-        return blocks;
-    }
-
     vec![Block::Table {
         rows: table
             .rows

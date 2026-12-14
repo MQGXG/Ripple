@@ -126,8 +126,8 @@
 
 ### 3.5 书籍删除与任务中心
 
-- `application/book_deletion.rs` 的 `BookDeletionService`：先软删除书籍，再删除其托管文件；文件删除失败写入 `pending_cleanup`。
-- 删除后书籍从书库、最近阅读与详情查询中消失，数据库记录保留以便未来回收站。
+- `application/book_deletion.rs` 的 `BookDeletionService`：删除只写 `deleted_at` 并保留托管文件；恢复清空 `deleted_at`；彻底删除时才移除文件、封面与阅读背景，失败写入 `pending_cleanup`。
+- 回收站列表按删除时间倒序；恢复前检查托管文件是否存在，缺失时返回 `BOOK_FILE_MISSING`；导入命中回收站书籍返回 `BOOK_IN_TRASH`。
 - 前端 `/books/:id` 提供元数据编辑、文件与章节查看、阅读与删除入口。
 - 前端 `/tasks` 读取 `tasks_list`，并监听 `task://progress` / `completed` / `failed` 实时更新。
 - 任务仅在当前进程内存在，重启后清空。
