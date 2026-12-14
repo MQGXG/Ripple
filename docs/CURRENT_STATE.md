@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
-> 更新时间：2026-12-13
-> 基线提交：`f15db73`
-> 当前阶段：Windows V1 发布准备（0.1.0）；M2 / M3 完成，M4 主链路与 W1–W3 第一期完成，M5 搜索、完整备份恢复、自动备份与章节快照已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包、M5 加密 / 增量备份与单章快照恢复 UI，以及安装包安装 / 升级 / 卸载验证
-> 工作区状态：2026-12-13 存在未提交改动（页面清单文档校正 + 外观跟随关系清晰化 + 码字台独立配色与阅读器自定义正文色 + 浮层配色统一与独立跟随 + 码字台独立背景图 + 浮层与侧栏透明度 0–100% + 外观大类收敛与浮层 / 侧栏自定义），HEAD `f15db73`（2026-12-12）；阅读器按需继承应用外观背景、自定义背景色不透明度与相关文档已提交；系统手动冒烟仍未完成
+> 更新时间：2026-12-14
+> 基线提交：`d823407`
+> 当前阶段：Windows V1 发布准备（0.1.0）；M2 / M3 完成，M4 主链路与 W1–W3 第一期完成，M5 搜索、完整备份恢复、自动备份与章节快照已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包、M5 加密 / 增量备份与单章快照恢复 UI，以及系统真机冒烟与安装包安装 / 升级 / 卸载验证
+> 工作区状态：2026-12-14 工作区干净，`main` 与 `origin/main` 同步，HEAD `d823407`（2026-12-14）；外观大类、浮层 / 侧栏自定义与码字台独立背景图已提交；系统手动冒烟与安装包验证仍未完成
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -26,7 +26,7 @@
 - 阅读统计：阅读会话、时长、字数、页数、速度、目标、热力图、书籍统计。
 - 码字统计：写作会话、今日 / 近 7 天 / 本月字数、码字时长、速度、连续天数、热力图、日历、时段与作品字数排行。
 - 阅读背景：全局背景与按书覆盖。
-- 应用外观：四种预设皮肤之外，可选择本地图片作为整个应用背景，并可更换或移除。
+- 应用外观：四种预设皮肤之外，可选择本地图片作为整个应用背景，并可更换或移除；阅读器与码字台各自支持「跟随应用外观 / 独立」两类外观，独立时可分别设置本页配色、浮层与侧栏颜色及 0%–100% 不透明度，码字台另支持独立背景图。
 - 内容上色：术语组、分类开关、导入导出。
 - 阅读器内搜索。
 - 独立阅读窗、伴读窗、全局快捷键。
@@ -50,8 +50,9 @@
 - `docs/validation/reader-refactor/smoke.md` 中大量手动冒烟项仍为“未测”。
 - 平台适配已集中到 `src/platform/`，页面不再直接调用 `invokeCommand`；`check:layers` 无提示。
 - 后端超长文件已拆分：excerpts / import / epub 的内联测试移入独立测试模块，epub URL 工具独立为 `epub_url.rs`。
-- `ReaderPage.vue` 当前 **1451 行**，已抽出 `useReaderLocatorBridge`、`useReaderStoreSync`、`useReaderPdfEffects`；`WriterPage.vue` 当前 **1499 行**，均低于 1500 行阈值。写作页表面样式已收到 `useWriterAppearance`，后续若继续加阅读器或写作功能，建议继续拆分页面编排 composable。
-- `application/characters.rs` 已拆出 `character_inputs.rs`（输入校验与错误构造），当前 **468 行**；`check:structure` 现为 0 错误、0 提示。
+- `ReaderPage.vue` 当前 **1450 行**，已抽出 `useReaderLocatorBridge`、`useReaderStoreSync`、`useReaderPdfEffects`；`WriterPage.vue` 当前 **1500 行**，均未超过 1500 行阈值（`WriterPage.vue` 恰好等于上限，继续加功能必须先拆分）。写作页表面样式已收到 `useWriterAppearance`，后续若继续加阅读器或写作功能，建议继续拆分页面编排 composable。
+- `application/characters.rs` 已拆出 `character_inputs.rs`（输入校验与错误构造），当前 **470 行**；`check:structure` 现为 0 错误、0 提示。
+- 前端产物中 `ReaderPage` 约 1.03 MB、`documentMarkdown` 约 527 kB，构建仅告警；epub.js / pdf.js 仍随阅读器分包加载，后续可按需拆分。
 - 搜索与备份的 SQL 已从 application 下沉到 `search_repository.rs` / `backup_repository.rs`；`check:layers` 新增“application 不得直接编写 SQL”规则，CI 已启用 `STRICT_STRUCTURE=1` 与 `STRICT_LAYERS=1`。
 - 备份恢复的目录重命名重试从 10 次 × 50ms 提升到 40 次 × 100ms，修复 Windows 全量测试中 `os error 5` 的偶发失败。
 - 写作目录已按 `documents.sort_order` 稳定排序，并支持侧栏拖拽重排（`documents_reorder`）；作品导出复用同一顺序。排序字段由 `0014_document_sort_order.sql` 增加并回填。
@@ -69,6 +70,14 @@
 - DOCX 导出已覆盖单章、多章合并与整本作品，但格式 warning 只能在 Rust 渲染后、文件写出时汇总，界面在导出完成后提示，无法像 Markdown 一样在导出前确认；Microsoft Word 已实际打开验证通过，WPS 未安装、尚未验证。页眉页脚、页码、目录域、脚注、批注、公式、文本框与分栏不在 V1 范围。
 
 ## 5. 验证基线
+
+2026-12-14 文档基线同步与全量复核（基线 `d823407`，仅文档改动）：
+
+- 同步 CURRENT_STATE、ROADMAP、ACCEPTANCE 与 [AGENTS.md](../AGENTS.md) 的阶段、基线与技术债数据：按 `check:structure` 口径 `ReaderPage.vue` 1450 行、`WriterPage.vue` 1500 行、`application/characters.rs` 470 行；工作区已干净并与 `origin/main` 同步。
+- 复核：前端 139 个测试文件 / 769 个用例通过；Rust 360 通过（1 个手工冒烟用例默认忽略）；`pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm check:theme`、`pnpm check:structure`（0 错误 0 提示）、`pnpm check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 通过。
+- 构建告警：`ReaderPage` 1,026.89 kB、`documentMarkdown` 527.10 kB 超过 500 kB，与既有告警一致。
+- 并行运行 `pnpm test` 与 `cargo test` 时，vitest 曾出现一次用例全过但退出码 1，单独复跑正常；按 Windows 资源竞争抖动记录，不改变基线结论。
+- 真机 `pnpm tauri dev` 冒烟与 Windows 安装包安装 / 升级 / 卸载验证仍未完成，发布门禁未闭合。
 
 2026-12-14 侧栏取色与跟随浓度对齐（阶段 2f：纯前端 + 文档，未改 IPC 契约）：
 
