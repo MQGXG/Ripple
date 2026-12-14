@@ -65,6 +65,51 @@ fn sample_document() -> EpubDocument {
 }
 
 #[test]
+fn renders_memory_images_without_library_files() {
+    let storage = temp_storage();
+    let mut document = sample_document();
+
+    // 把图片指到 DOCX 占位符，资料库里没有对应文件，只能靠内存图解析。
+    if let Block::Image { src, .. } = &mut document.chapters[0].blocks[1] {
+        *src = "attachments/__docx_import__/rId5.png".to_string();
+    }
+
+    let mut memory = HashMap::new();
+    memory.insert(
+        "attachments/__docx_import__/rId5.png".to_string(),
+        MemoryImage {
+            bytes: png_bytes(),
+            format: ImageFormat::Png,
+        },
+    );
+
+    let result = render_for_reader(&document, &storage, &memory).expect("render");
+
+    assert_eq!(result.chapters, 2);
+    assert!(result.warnings.is_empty());
+
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(result.bytes)).expect("zip");
+    assert!(archive.by_name("OEBPS/images/image1.png").is_ok());
+}
+
+#[test]
+fn reader_style_is_compact() {
+    let storage = temp_storage();
+    let result = render_for_reader(&sample_document(), &storage, &HashMap::new()).expect("render");
+
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(result.bytes)).expect("zip");
+    let mut css = String::new();
+    archive
+        .by_name("OEBPS/style.css")
+        .expect("css")
+        .read_to_string(&mut css)
+        .expect("read css");
+
+    assert!(css.contains("font-size: 1.5em"));
+    assert!(css.contains("margin: 0.25em 0"));
+}
+
+#[test]
 fn builds_valid_epub_package() {
     let storage = temp_storage();
     std::fs::write(storage.attachments_dir.join("pic.png"), png_bytes()).expect("image");

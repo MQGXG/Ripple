@@ -28,7 +28,7 @@ type LibrarySort = 'updatedDesc' | 'updatedAsc' | 'createdDesc' | 'title' | 'siz
 const VIEW_KEY = 'ripple.library.view'
 const SORT_KEY = 'ripple.library.sort'
 const ACTIVE_GROUP_KEY = 'ripple.library.group'
-const SUPPORTED_EXTENSIONS = new Set(['epub', 'pdf', 'txt', 'md'])
+const SUPPORTED_EXTENSIONS = new Set(['epub', 'pdf', 'txt', 'md', 'docx'])
 
 const router = useRouter()
 const books = ref<BookSummary[]>([])
@@ -584,7 +584,7 @@ onUnmounted(() => {
         ></div>
         <div class="rounded-xl border border-line bg-canvas px-6 py-5 text-center shadow-xl">
           <p class="text-sm font-medium text-ink">拖放导入书籍</p>
-          <p class="mt-1 text-xs text-ink/45">支持 EPUB / PDF / TXT / Markdown</p>
+          <p class="mt-1 text-xs text-ink/45">支持 EPUB / PDF / TXT / Markdown / Word（.docx）</p>
         </div>
       </div>
     </Teleport>

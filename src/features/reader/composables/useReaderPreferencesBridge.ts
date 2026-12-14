@@ -144,8 +144,9 @@ export function useReaderPreferencesBridge(options: ReaderPreferencesBridgeOptio
     cjkWrapOptimize: preferences.value.cjkWrapOptimize,
     hideScrollbar: preferences.value.hideScrollbar,
     transparentBackground: backgroundActive.value,
-    topInset: chromeTopInset.value + preferences.value.verticalInset,
-    bottomInset: chromeBottomInset.value + preferences.value.verticalInset,
+    // EPUB iframe 的顶部 / 底部留白与 TXT / PDF 对齐，避免悬浮状态栏遮住首尾行。
+    topInset: chromeTopInset.value + preferences.value.verticalInset + 16,
+    bottomInset: chromeBottomInset.value + preferences.value.verticalInset + 16,
   }))
   const readerTextStyle = computed(() => ({
     fontFamily: readerContentStyle.value.fontFamily,

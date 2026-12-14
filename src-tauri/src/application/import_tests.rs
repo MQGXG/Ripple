@@ -1,7 +1,7 @@
 use super::*;
 use crate::infrastructure::database::repositories::book_chapter_repository::BookChapterRepository;
 use crate::infrastructure::filesystem::storage::FileStorageService;
-use std::io::Write;
+use std::io::{Read, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
@@ -94,6 +94,106 @@ fn write_epub(path: &Path) {
 
 fn write_text(path: &Path, contents: &str) {
     std::fs::write(path, contents).expect("write text");
+}
+
+fn read_epub_entry(path: &Path, name: &str) -> String {
+    let file = std::fs::File::open(path).expect("epub file");
+    let mut archive = zip::ZipArchive::new(file).expect("epub zip");
+    let mut entry = archive.by_name(name).expect("epub entry");
+    let mut text = String::new();
+    entry.read_to_string(&mut text).expect("read entry");
+    text
+}
+
+fn write_docx_with_image(path: &Path) {
+    let file = std::fs::File::create(path).expect("docx file");
+    let mut writer = ZipWriter::new(file);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+
+    let document = r#"<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+  xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>
+    <w:p><w:r><w:t>图文章</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文</w:t></w:r></w:p>
+    <w:p><w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><wp:docPr id="1" name="图片" descr="示意图"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="image1.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId5"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>"#;
+
+    let relationships = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+</Relationships>"#;
+
+    let core = r#"<?xml version="1.0" encoding="UTF-8"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>图文文档</dc:title>
+</cp:coreProperties>"#;
+
+    for (name, content) in [
+        ("word/document.xml", document),
+        ("docProps/core.xml", core),
+        ("word/_rels/document.xml.rels", relationships),
+    ] {
+        writer.start_file(name, options).expect("zip entry");
+        writer.write_all(content.as_bytes()).expect("write entry");
+    }
+
+    writer
+        .start_file("word/media/image1.png", options)
+        .expect("image entry");
+    writer.write_all(&png_bytes()).expect("write image");
+    writer.finish().expect("finish zip");
+}
+
+fn png_bytes() -> Vec<u8> {
+    let mut bytes = vec![0u8; 24];
+    bytes[..8].copy_from_slice(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    bytes[12..16].copy_from_slice(b"IHDR");
+    bytes[16..20].copy_from_slice(&2u32.to_be_bytes());
+    bytes[20..24].copy_from_slice(&1u32.to_be_bytes());
+    bytes
+}
+
+fn write_docx(path: &Path) {
+    let file = std::fs::File::create(path).expect("docx file");
+    let mut writer = ZipWriter::new(file);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+
+    let entries = [
+        (
+            "word/document.xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>第1章 开始</w:t></w:r></w:p>
+    <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>正文一</w:t></w:r></w:p>
+    <w:p><w:r><w:t>第2章 继续</w:t></w:r></w:p>
+    <w:p><w:r><w:t>正文二</w:t></w:r></w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>"#,
+        ),
+        (
+            "docProps/core.xml",
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>测试文档</dc:title>
+  <dc:creator>王五</dc:creator>
+</cp:coreProperties>"#,
+        ),
+    ];
+
+    for (name, content) in entries {
+        writer.start_file(name, options).expect("zip entry");
+        writer.write_all(content.as_bytes()).expect("write entry");
+    }
+
+    writer.finish().expect("finish zip");
 }
 
 #[tokio::test]
@@ -201,6 +301,149 @@ async fn imports_pdf_and_records_file() {
         .await
         .expect("chapters");
     assert!(chapters.is_empty());
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn imports_docx_as_epub() {
+    let layout = temp_layout();
+    let pool = test_pool().await;
+    let source = layout.root.join("稿件.docx");
+    write_docx(&source);
+
+    let service = BookImportService::new(&pool, &layout);
+    let book = service.import(&source, &|_| {}).await.expect("import docx");
+
+    assert_eq!(book.title, "测试文档");
+    assert_eq!(book.source_format, "docx");
+    assert_eq!(book.authors_json, "[\"王五\"]");
+
+    let files = BookFileRepository::new(&pool)
+        .list_by_book(&book.id)
+        .await
+        .expect("files");
+    assert_eq!(files[0].file_format, "epub");
+    assert_eq!(files[0].mime_type.as_deref(), Some(MIME_EPUB));
+    assert!(layout.books_dir.join(&book.id).join("稿件.epub").exists());
+
+    let stored = layout.books_dir.join(&book.id).join("稿件.epub");
+    let parsed = parse_epub(&stored).expect("epub parses back");
+    assert_eq!(parsed.title, "测试文档");
+    assert_eq!(parsed.chapters.len(), 2);
+    assert_eq!(parsed.chapters[0].title, "第1章 开始");
+    assert_eq!(parsed.chapters[1].title, "第2章 继续");
+    assert!(
+        read_epub_entry(&stored, "OEBPS/chapter-0001.xhtml").contains("<strong>正文一</strong>")
+    );
+
+    let chapters = BookChapterRepository::new(&pool)
+        .list_by_book(&book.id)
+        .await
+        .expect("chapters");
+    assert_eq!(chapters.len(), 2);
+    assert_eq!(chapters[0].title, "第1章 开始");
+    assert!(chapters[0].href.is_none());
+    assert_eq!(chapters[1].title, "第2章 继续");
+
+    // 去重使用源 DOCX 哈希：生成的 EPUB 带时间戳，不能作为去重键。
+    let error = service
+        .import(&source, &|_| {})
+        .await
+        .expect_err("duplicate docx");
+    assert_eq!(error.code(), "BOOK_ALREADY_IMPORTED");
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn imports_real_word_sample_as_epub() {
+    let layout = temp_layout();
+    let pool = test_pool().await;
+    // 复用写作侧的真实 Word 夹具，确认真实 OOXML 也能走通书库导入。
+    let source =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/docx/word-sample.docx");
+
+    let service = BookImportService::new(&pool, &layout);
+    let book = service
+        .import(&source, &|_| {})
+        .await
+        .expect("import real docx");
+
+    assert_eq!(book.title, "真实 Word 样本");
+    assert_eq!(book.source_format, "docx");
+
+    let files = BookFileRepository::new(&pool)
+        .list_by_book(&book.id)
+        .await
+        .expect("files");
+    assert_eq!(files[0].file_format, "epub");
+
+    let stored = layout.books_dir.join(&book.id).join("word-sample.epub");
+    let parsed = parse_epub(&stored).expect("epub parses back");
+    assert_eq!(parsed.title, "真实 Word 样本");
+    assert_eq!(parsed.chapters.len(), 2);
+    assert_eq!(parsed.chapters[0].title, "前言");
+    assert_eq!(parsed.chapters[1].title, "第一章");
+
+    let chapter = read_epub_entry(&stored, "OEBPS/chapter-0002.xhtml");
+    assert!(chapter.contains("普通正文"));
+    assert!(chapter.contains("<strong>"));
+
+    let chapters = BookChapterRepository::new(&pool)
+        .list_by_book(&book.id)
+        .await
+        .expect("chapters");
+    assert_eq!(chapters.len(), 2);
+    assert_eq!(chapters[0].title, "前言");
+    assert_eq!(chapters[1].title, "第一章");
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn imports_docx_images_into_epub() {
+    let layout = temp_layout();
+    let pool = test_pool().await;
+    let source = layout.root.join("图文.docx");
+    write_docx_with_image(&source);
+
+    let service = BookImportService::new(&pool, &layout);
+    let book = service
+        .import(&source, &|_| {})
+        .await
+        .expect("import docx with image");
+
+    let stored = layout.books_dir.join(&book.id).join("图文.epub");
+    let mut archive =
+        zip::ZipArchive::new(std::fs::File::open(&stored).expect("epub")).expect("zip");
+    assert!(archive.by_name("OEBPS/images/image1.png").is_ok());
+
+    let chapter = read_epub_entry(&stored, "OEBPS/chapter-0001.xhtml");
+    assert!(chapter.contains("<img"));
+
+    let _ = std::fs::remove_dir_all(&layout.root);
+}
+
+#[tokio::test]
+async fn rejects_invalid_docx() {
+    let layout = temp_layout();
+    let pool = test_pool().await;
+    let source = layout.root.join("broken.docx");
+    write_text(&source, "not a zip");
+
+    let service = BookImportService::new(&pool, &layout);
+    let error = service
+        .import(&source, &|_| {})
+        .await
+        .expect_err("invalid docx");
+
+    assert_eq!(error.code(), "BOOK_PARSE_FAILED");
+    assert!(BookRepository::new(&pool)
+        .list(10)
+        .await
+        .expect("list")
+        .is_empty());
 
     let _ = std::fs::remove_dir_all(&layout.root);
 }

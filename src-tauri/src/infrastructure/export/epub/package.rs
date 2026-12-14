@@ -18,7 +18,7 @@ const CONTAINER_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </container>
 "#;
 
-const STYLE_CSS: &str = r#"body {
+pub(super) const STYLE_CSS: &str = r#"body {
   margin: 0 1em;
   line-height: 1.7;
   text-align: justify;
@@ -85,11 +85,89 @@ figure {
 .page-break { page-break-after: always; }
 "#;
 
+/// 书库导入 DOCX 时使用的阅读样式：标题与段落更紧凑，表格边框更浅。
+///
+/// 写作区导出继续使用 `STYLE_CSS`，不改动既有观感。
+pub(super) const READER_STYLE_CSS: &str = r#"body {
+  margin: 0 1em;
+  line-height: 1.7;
+  text-align: justify;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.4;
+  margin: 1em 0 0.8em;
+  text-align: left;
+  font-weight: 600;
+}
+
+h1 { font-size: 1.5em; }
+h2 { font-size: 1.3em; }
+h3 { font-size: 1.15em; }
+h4, h5, h6 { font-size: 1em; }
+
+p {
+  margin: 0.25em 0;
+  text-indent: 1em;
+}
+
+blockquote {
+  margin: 1em 1.5em;
+  font-style: italic;
+}
+
+pre {
+  white-space: pre-wrap;
+  padding: 0.8em;
+  border: 1px solid #cccccc;
+}
+
+code {
+  font-family: monospace;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1em 0;
+}
+
+td, th {
+  border: 1px solid #d8d8d8;
+  padding: 0.3em 0.45em;
+  vertical-align: top;
+}
+
+td p {
+  text-indent: 0;
+  margin: 0.15em 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+figure {
+  margin: 1em 0;
+}
+
+.align-left { text-align: left; }
+.align-center { text-align: center; }
+.align-right { text-align: right; }
+
+.align-center img { margin-left: auto; margin-right: auto; }
+.align-right img { margin-left: auto; }
+
+.page-break { page-break-after: always; }
+"#;
+
 pub fn build(
     document: &EpubDocument,
     chapter_files: &[String],
     images: &[EpubImage],
     modified: &str,
+    css: &str,
 ) -> Result<Vec<u8>, AppError> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -115,7 +193,7 @@ pub fn build(
         &navigation(document),
         deflated,
     )?;
-    write_text(&mut writer, "OEBPS/style.css", STYLE_CSS, deflated)?;
+    write_text(&mut writer, "OEBPS/style.css", css, deflated)?;
 
     for (index, chapter) in chapter_files.iter().enumerate() {
         write_text(

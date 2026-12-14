@@ -1,3 +1,4 @@
+use super::chapters::split_chapter_slices;
 use super::*;
 use std::io::Write;
 use uuid::Uuid;
@@ -376,19 +377,25 @@ fn keeps_heading_only_chapters() {
         },
     ];
 
-    let (chapters, _, truncated) = split_chapters(paragraphs);
+    let (slices, _, truncated) = split_chapter_slices(&paragraphs);
 
     assert!(!truncated);
-    assert_eq!(chapters.len(), 2);
-    assert_eq!(chapters[0].title, "第一卷");
-    assert_eq!(chapters[0].markdown, "");
-    assert_eq!(chapters[1].title, "第一章");
-    assert_eq!(chapters[1].markdown, "正文");
+    assert_eq!(slices.len(), 2);
+    assert_eq!(slices[0].title, "第一卷");
+    assert!(slices[0].body.is_empty());
+    assert_eq!(slices[1].title, "第一章");
+    assert_eq!(
+        paragraphs[slices[1].body.clone()]
+            .iter()
+            .map(|paragraph| paragraph.text.as_str())
+            .collect::<Vec<_>>(),
+        vec!["正文"]
+    );
 }
 
 #[test]
 fn reports_chapter_truncation() {
-    let paragraphs = (0..MAX_CHAPTERS + 1)
+    let paragraphs: Vec<DocxParagraph> = (0..MAX_CHAPTERS + 1)
         .map(|index| DocxParagraph {
             text: format!("第{index}章"),
             outline_level: Some(0),
@@ -396,10 +403,10 @@ fn reports_chapter_truncation() {
         })
         .collect();
 
-    let (chapters, _, truncated) = split_chapters(paragraphs);
+    let (slices, _, truncated) = split_chapter_slices(&paragraphs);
 
     assert!(truncated);
-    assert_eq!(chapters.len(), MAX_CHAPTERS);
+    assert_eq!(slices.len(), MAX_CHAPTERS);
 }
 
 #[test]

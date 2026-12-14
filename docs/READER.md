@@ -38,15 +38,16 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - More 菜单「PDF 信息」展示书名、文件名、页数、文件大小与 PDF 内嵌标题、作者、主题、关键词、创建者、生成器、创建 / 修改时间；元数据缺失时显示「未提供」。
 - 大纲通过 `getOutline()` 读取，解析目标页并复用阅读侧栏目录页签；无大纲时显示空状态。
 - 文本层使用 PDF.js `TextLayer` 渲染，透明文字与 canvas 对齐，支持选中、复制与定位。
+- `getDocument` 传入 CMap、标准字体、wasm 与 ICC 资源地址（资源由 `scripts/copy-pdfjs-assets.mjs` 在 dev / build 前复制到 `public/pdfjs/`）；缺少 CMap 时中文等 CJK PDF 只能解出零星字符、页面近似空白。
+- 单页模式下自动衔接：页底继续向下滚（整页已完整显示时直接向下滚）翻到下一页，页顶继续向上滚翻到上一页；阈值 120px、停止 400ms 清零、翻页冷却 450ms，`Ctrl + 滚轮` 与阅读尺接管时不触发。阅读尺开启并已到页底 / 页顶时，按行推进也会交回真实翻页。
 - PDF 选区写入 `{ type: 'pdf', page, start, length }`，高亮通过页面矩形覆盖层绘制，不修改文本层 DOM。
 - 从阅读器直接切换到另一本书时会重新打开文档并清理上本文状态。
 
 验证记录见 [PDF 页码、缩放与大纲验证](validation/reader-pdf/README.md) 和 [PDF 文本层与选区验证](validation/reader-pdf-text/README.md)。
 
-## 3. TXT / Markdown
+## 3. TXT / Markdown 与 Word 导入
 
 - 支持基础文本读取。
-- Markdown 阅读支持常见标题、列表、引用、代码块和链接。
 - 大文件避免一次性执行昂贵的全文渲染。
 - 对编码进行检测或提供编码错误提示。
 
@@ -56,6 +57,17 @@ M2.2 已实现最小闭环：书库进入 `/read/:id`，`EpubReaderAdapter` 打�
 - 按 `第N章` / `Chapter N` 切分章节，阅读器只渲染当前章节，避免 6 MB 级文本一次性进入 DOM。
 - 进度保存为 `{ type: 'text', chapter, offset }`，`offset` 是当前章节内的滚动位置。
 - Markdown 当前按纯文本显示，语法渲染待后续实现。
+
+Word（`.docx`）导入（M2.4）：
+
+- 复用写作侧的 OOXML 解析器（`infrastructure/parsers/docx/`），只读取正文、编号、关系与核心属性，不执行宏或外部关系。
+- 章节正文经 `docx::render` 映射为导出中间模型，再由现有 EPUB 导出器生成 EPUB，托管为 `books/<bookId>/<原名>.epub`；`books.source_format` 记为 `docx`，`book_files.file_format` 记为 `epub`。
+- 阅读、标注、高亮、目录、进度与搜索全部复用第 1 节的 EPUB 链路；`book_chapters` 同时写入章节标题，供详情页与统计使用。
+- 保留标题层级、加粗 / 斜体 / 删除线、链接、列表、表格与图片；字体、字号、颜色、对齐、分页、页眉页脚、批注、公式、脚注不保留。
+- 书库导入使用专用的阅读样式（标题 1.5em、段落 0.25em 间距），与写作区导出 EPUB 的样式分开，不改动写作区观感。
+- 只有一列的多行表格视为 Word 版式容器，拍平为顺序段落，避免分页阅读时整块被推到下一列。
+- 章节标题来自 Word 标题样式；生成 EPUB 时使用同一套章节切片，与写作区导入的分章结果一致。
+- 旧版二进制 `.doc` 不支持，需另存为 `.docx`。
 
 ## 4. 阅读定位抽象
 

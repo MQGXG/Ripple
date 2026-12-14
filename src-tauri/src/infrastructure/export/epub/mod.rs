@@ -45,17 +45,27 @@ pub(crate) struct EpubImage {
     pub bytes: Vec<u8>,
 }
 
+/// 直接传入的图片数据，供书库把 DOCX 转 EPUB 时使用。
+///
+/// 这类图片还没落到资料库，不能走 `read_image` 的附件路径校验。
+pub struct MemoryImage {
+    pub bytes: Vec<u8>,
+    pub format: ImageFormat,
+}
+
 pub(crate) struct ImageStore<'a> {
     storage: &'a StorageLayout,
+    memory: &'a HashMap<String, MemoryImage>,
     images: Vec<EpubImage>,
     by_src: HashMap<String, usize>,
     warnings: Vec<String>,
 }
 
 impl<'a> ImageStore<'a> {
-    fn new(storage: &'a StorageLayout) -> Self {
+    fn new(storage: &'a StorageLayout, memory: &'a HashMap<String, MemoryImage>) -> Self {
         Self {
             storage,
+            memory,
             images: Vec::new(),
             by_src: HashMap::new(),
             warnings: Vec::new(),
@@ -67,20 +77,27 @@ impl<'a> ImageStore<'a> {
             return Some(self.images[*index].file_name.clone());
         }
 
-        let image = match read_image(self.storage, src) {
-            Ok(image) => image,
-            Err(warning) => {
-                self.warnings.push(warning);
-                return None;
-            }
+        // 优先取内存图片，其次才读资料库附件。
+        let (format, bytes) = if let Some(image) = self.memory.get(src) {
+            (image.format, image.bytes.clone())
+        } else {
+            let image = match read_image(self.storage, src) {
+                Ok(image) => image,
+                Err(warning) => {
+                    self.warnings.push(warning);
+                    return None;
+                }
+            };
+
+            (image.format, image.bytes)
         };
 
         let index = self.images.len();
-        let file_name = format!("image{}.{}", index + 1, image.format.extension());
+        let file_name = format!("image{}.{}", index + 1, format.extension());
         self.images.push(EpubImage {
             file_name: file_name.clone(),
-            media_type: media_type(image.format),
-            bytes: image.bytes,
+            media_type: media_type(format),
+            bytes,
         });
         self.by_src.insert(src.to_string(), index);
 
@@ -97,9 +114,28 @@ fn media_type(format: ImageFormat) -> &'static str {
     }
 }
 
+/// 导出作品 EPUB。图片来自资料库 `attachments/`。
 pub fn render(
     document: &EpubDocument,
     storage: &StorageLayout,
+) -> Result<EpubRenderResult, AppError> {
+    render_with_style(document, storage, &HashMap::new(), package::STYLE_CSS)
+}
+
+/// 书库导入 DOCX 时使用：图片在内存中，样式更接近普通 EPUB 阅读排版。
+pub(crate) fn render_for_reader(
+    document: &EpubDocument,
+    storage: &StorageLayout,
+    memory: &HashMap<String, MemoryImage>,
+) -> Result<EpubRenderResult, AppError> {
+    render_with_style(document, storage, memory, package::READER_STYLE_CSS)
+}
+
+fn render_with_style(
+    document: &EpubDocument,
+    storage: &StorageLayout,
+    memory: &HashMap<String, MemoryImage>,
+    css: &str,
 ) -> Result<EpubRenderResult, AppError> {
     if document.chapters.is_empty() {
         return Err(AppError::business(
@@ -108,7 +144,7 @@ pub fn render(
         ));
     }
 
-    let mut images = ImageStore::new(storage);
+    let mut images = ImageStore::new(storage, memory);
     let mut chapter_files = Vec::with_capacity(document.chapters.len());
 
     for chapter in &document.chapters {
@@ -121,7 +157,7 @@ pub fn render(
     }
 
     let modified = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
-    let bytes = package::build(document, &chapter_files, &images.images, &modified)?;
+    let bytes = package::build(document, &chapter_files, &images.images, &modified, css)?;
 
     if bytes.len() as u64 > MAX_EPUB_BYTES {
         return Err(AppError::business(

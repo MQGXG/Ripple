@@ -97,7 +97,7 @@
 - 返回：`{ taskId: string, book: BookDetail }`。
 - 事件：`task://progress`、`task://completed`、`task://failed`，`kind = "book_import"`。
 - 错误码：`BOOK_IMPORT_FAILED`、`BOOK_UNSUPPORTED_FORMAT`、`BOOK_PARSE_FAILED`、`BOOK_ALREADY_IMPORTED`。
-- 支持格式：EPUB、PDF、TXT、Markdown；EPUB / PDF 上限 200 MB，TXT / Markdown 上限 50 MB。
+- 支持格式：EPUB、PDF、TXT、Markdown、Word（`.docx`）；EPUB / PDF 上限 200 MB，TXT / Markdown / DOCX 上限 50 MB。DOCX 解析后转为 EPUB 托管，`file_format` 记为 `epub`、`source_format` 记为 `docx`，去重使用源 DOCX 文件哈希。
 - `books_delete`：软删除书籍，并删除其托管文件；文件删除失败写入 `pending_cleanup`。
 - `books_update` / `books_get` / `books_get_chapters` / `books_get_files` 已接入书籍详情页。
 - `books_list` 返回 `BookSummary[]`，额外包含 `coverPath`、`groupId`、`createdAt`、`progressPercent`、`lastReadAt`、`fileSize`，用于书库卡片、排序和分组。

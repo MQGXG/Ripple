@@ -1,14 +1,24 @@
 //! DOCX 章节拆分与标题识别。
 
+use std::ops::Range;
+
 use crate::infrastructure::parsers::txt::is_heading;
 
-use super::{
-    clean_text, render_paragraphs, truncate_chars, DocxParagraph, ParsedDocxChapter, MAX_CHAPTERS,
-};
+use super::{clean_text, truncate_chars, DocxParagraph, DocxTable, MAX_CHAPTERS};
 
-pub(super) fn split_chapters(
-    paragraphs: Vec<DocxParagraph>,
-) -> (Vec<ParsedDocxChapter>, bool, bool) {
+/// 章节切片：只记录标题与正文在段落数组中的范围。
+///
+/// Markdown 导入（写作区）与 EPUB 导入（书库）各自消费同一份切分结果，
+/// 避免两套分章逻辑漂移。
+pub(super) struct ChapterSlice {
+    pub title: String,
+    pub volume_title: Option<String>,
+    pub body: Range<usize>,
+}
+
+pub(super) fn split_chapter_slices(
+    paragraphs: &[DocxParagraph],
+) -> (Vec<ChapterSlice>, bool, bool) {
     if paragraphs.is_empty() {
         return (Vec::new(), false, false);
     }
@@ -32,7 +42,7 @@ pub(super) fn split_chapters(
             .iter()
             .any(|&index| is_volume_title(&paragraphs[index].text))
     {
-        return split_volume_chapters(&paragraphs, &h1, &h2);
+        return split_volume_chapter_slices(paragraphs, &h1, &h2);
     }
 
     let mut starts = h1;
@@ -63,10 +73,10 @@ pub(super) fn split_chapters(
 
     if starts.is_empty() {
         return (
-            vec![ParsedDocxChapter {
+            vec![ChapterSlice {
                 title: "全文".to_string(),
-                markdown: render_paragraphs(&paragraphs),
                 volume_title: None,
+                body: 0..paragraphs.len(),
             }],
             false,
             false,
@@ -78,17 +88,13 @@ pub(super) fn split_chapters(
     let mut truncated = false;
 
     // 第一个章节标题之前的内容（作者、简介、序言等）不能丢。
-    if starts[0] > 0 {
-        let markdown = render_paragraphs(&paragraphs[..starts[0]]);
-
-        if !markdown.trim().is_empty() {
-            chapters.push(ParsedDocxChapter {
-                title: "前言".to_string(),
-                markdown,
-                volume_title: None,
-            });
-            has_front_matter = true;
-        }
+    if starts[0] > 0 && has_content(&paragraphs[..starts[0]]) {
+        chapters.push(ChapterSlice {
+            title: "前言".to_string(),
+            volume_title: None,
+            body: 0..starts[0],
+        });
+        has_front_matter = true;
     }
 
     for (index, start) in starts.iter().enumerate() {
@@ -99,13 +105,11 @@ pub(super) fn split_chapters(
             continue;
         }
 
-        let body = render_paragraphs(&paragraphs[start + 1..end]);
-
         // 只有标题、没有正文的章节也保留，避免卷标题或分卷标题丢失。
-        chapters.push(ParsedDocxChapter {
+        chapters.push(ChapterSlice {
             title: truncate_chars(title, 200),
-            markdown: body,
             volume_title: None,
+            body: (start + 1)..end,
         });
 
         if chapters.len() >= MAX_CHAPTERS {
@@ -117,12 +121,12 @@ pub(super) fn split_chapters(
     (chapters, has_front_matter, truncated)
 }
 
-fn split_volume_chapters(
+fn split_volume_chapter_slices(
     paragraphs: &[DocxParagraph],
     h1: &[usize],
     h2: &[usize],
-) -> (Vec<ParsedDocxChapter>, bool, bool) {
-    let mut entries: Vec<(usize, ParsedDocxChapter)> = Vec::new();
+) -> (Vec<ChapterSlice>, bool, bool) {
+    let mut entries: Vec<(usize, ChapterSlice)> = Vec::new();
     let mut has_front_matter = false;
 
     let first_boundary = h1
@@ -131,20 +135,19 @@ fn split_volume_chapters(
         .unwrap_or(usize::MAX)
         .min(h2.first().copied().unwrap_or(usize::MAX));
 
-    if first_boundary != usize::MAX && first_boundary > 0 {
-        let markdown = render_paragraphs(&paragraphs[..first_boundary]);
-
-        if !markdown.trim().is_empty() {
-            entries.push((
-                0,
-                ParsedDocxChapter {
-                    title: "前言".to_string(),
-                    markdown,
-                    volume_title: None,
-                },
-            ));
-            has_front_matter = true;
-        }
+    if first_boundary != usize::MAX
+        && first_boundary > 0
+        && has_content(&paragraphs[..first_boundary])
+    {
+        entries.push((
+            0,
+            ChapterSlice {
+                title: "前言".to_string(),
+                volume_title: None,
+                body: 0..first_boundary,
+            },
+        ));
+        has_front_matter = true;
     }
 
     // 卷标题与第一个章节标题之间的导语。
@@ -161,19 +164,15 @@ fn split_volume_chapters(
             .copied();
         let intro_end = first_chapter.unwrap_or(next_h1);
 
-        if intro_end > start + 1 {
-            let markdown = render_paragraphs(&paragraphs[start + 1..intro_end]);
-
-            if !markdown.trim().is_empty() {
-                entries.push((
-                    start + 1,
-                    ParsedDocxChapter {
-                        title: truncate_chars(volume_title.clone(), 200),
-                        markdown,
-                        volume_title: Some(truncate_chars(volume_title, 200)),
-                    },
-                ));
-            }
+        if intro_end > start + 1 && has_content(&paragraphs[start + 1..intro_end]) {
+            entries.push((
+                start + 1,
+                ChapterSlice {
+                    title: truncate_chars(volume_title.clone(), 200),
+                    volume_title: Some(truncate_chars(volume_title, 200)),
+                    body: (start + 1)..intro_end,
+                },
+            ));
         }
     }
 
@@ -200,10 +199,10 @@ fn split_volume_chapters(
 
         entries.push((
             start,
-            ParsedDocxChapter {
+            ChapterSlice {
                 title: truncate_chars(title, 200),
-                markdown: render_paragraphs(&paragraphs[start + 1..end]),
                 volume_title: volume_title.map(|value| truncate_chars(value, 200)),
+                body: (start + 1)..end,
             },
         ));
     }
@@ -223,6 +222,23 @@ fn split_volume_chapters(
     }
 
     (chapters, has_front_matter, truncated)
+}
+
+/// 段落是否包含可输出内容。
+///
+/// 与 Markdown 渲染口径保持一致：有文字、有图片、或有非空表格行才算内容，
+/// 用于判断前言 / 卷导语是否值得单独成章。
+fn has_content(paragraphs: &[DocxParagraph]) -> bool {
+    paragraphs.iter().any(|paragraph| {
+        !paragraph.text.trim().is_empty()
+            || paragraph.image.is_some()
+            || paragraph.table.as_deref().is_some_and(table_has_content)
+    })
+}
+
+fn table_has_content(table: &DocxTable) -> bool {
+    // `render_table` 只在所有行都为空时返回空串，口径与这里一致。
+    table.rows.iter().any(|row| !row.is_empty())
 }
 
 fn is_volume_title(text: &str) -> bool {

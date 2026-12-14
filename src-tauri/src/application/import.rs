@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use chrono::Utc;
@@ -9,8 +10,13 @@ use crate::error::AppError;
 use crate::infrastructure::database::repositories::book_file_repository::BookFileRepository;
 use crate::infrastructure::database::repositories::book_import_repository::BookImportRepository;
 use crate::infrastructure::database::repositories::book_repository::BookRepository;
+use crate::infrastructure::export::docx::image::ImageFormat;
+use crate::infrastructure::export::epub::{self, EpubChapter, EpubDocument, MemoryImage};
 use crate::infrastructure::filesystem::layout::StorageLayout;
 use crate::infrastructure::filesystem::storage::{FileStorageService, StagedImport};
+use crate::infrastructure::parsers::docx::{
+    extract_docx_images, parse_docx_blocks, DocxBlocksChapter, DOCX_IMAGE_PLACEHOLDER_PREFIX,
+};
 use crate::infrastructure::parsers::{
     parse_epub, parse_text, ParsedChapter, ParsedEpub, ParsedText, ParsedTextChapter,
 };
@@ -39,7 +45,8 @@ impl<'a> BookImportService<'a> {
         Self { pool, storage }
     }
 
-    /// 按扩展名分派：EPUB 走 zip/OPF 解析，TXT / Markdown 走文本解析。
+    /// 按扩展名分派：EPUB 走 zip/OPF 解析，DOCX 走 OOXML 解析后转纯文本，
+    /// TXT / Markdown 走文本解析。
     pub async fn import(
         &self,
         source: &Path,
@@ -50,6 +57,7 @@ impl<'a> BookImportService<'a> {
         match extension.as_str() {
             "epub" => self.import_epub(source, reporter).await,
             "pdf" => self.import_pdf(source, reporter).await,
+            "docx" => self.import_docx(source, reporter).await,
             "txt" | "md" => self.import_text(source, reporter).await,
             _ => Err(unsupported_format()),
         }
@@ -307,6 +315,111 @@ impl<'a> BookImportService<'a> {
         Ok(book)
     }
 
+    /// 导入 DOCX：解析为块级结构后转换为 EPUB，交给现有 EPUB 阅读器。
+    ///
+    /// 保留标题层级、加粗 / 斜体 / 删除线、链接、列表、表格与图片；
+    /// 字体、字号、颜色、对齐、分页等仍会丢失。与写作区导入共用同一个解析器，
+    /// 但这里不经过 Markdown，也不改动写作区链路。
+    pub async fn import_docx(
+        &self,
+        source: &Path,
+        reporter: &ImportReporter<'_>,
+    ) -> Result<Book, AppError> {
+        validate_common(source)?;
+
+        if extension_of(source) != "docx" {
+            return Err(AppError::business(
+                "BOOK_UNSUPPORTED_FORMAT",
+                "DOCX 导入收到了非 DOCX 文件",
+            ));
+        }
+
+        report(reporter, 5, "检查文件");
+        // 用源文件哈希去重：生成的 EPUB 内含时间戳，字节不稳定，不能作为去重键。
+        let hash = FileStorageService::hash_file(source)?;
+        report(reporter, 15, "计算文件指纹");
+        self.ensure_not_duplicate(&hash).await?;
+        report(reporter, 25, "准备导入");
+
+        let parsed = parse_docx_blocks(source)?;
+        // 书库导入没有 warning 展示通道，解析警告仅用于诊断后丢弃。
+        let _ = parsed.warnings;
+        let images = docx_memory_images(source)?;
+        let book_id = Uuid::new_v4().to_string();
+        let chapters = build_docx_chapters(&book_id, &parsed.chapters);
+        let document = EpubDocument {
+            title: parsed.title.clone(),
+            author: parsed.authors.first().cloned(),
+            language: "zh-CN".to_string(),
+            chapters: parsed
+                .chapters
+                .into_iter()
+                .map(|chapter| EpubChapter {
+                    title: chapter.title,
+                    volume_title: chapter.volume_title,
+                    blocks: chapter.blocks,
+                })
+                .collect(),
+        };
+
+        report(reporter, 45, "转换为 EPUB");
+        let rendered =
+            epub::render_for_reader(&document, self.storage, &images).map_err(|error| {
+                if error.code() == "DOCUMENT_EXPORT_TOO_LARGE" {
+                    AppError::business(
+                        "BOOK_PARSE_FAILED",
+                        "DOCX 转换为 EPUB 后超过 200 MB，请压缩图片后再试",
+                    )
+                } else {
+                    AppError::business(
+                        "BOOK_PARSE_FAILED",
+                        format!("无法把 DOCX 转换为 EPUB：{error}"),
+                    )
+                }
+            })?;
+
+        // 托管文件是转换后的 EPUB，文件名同步换成 .epub，避免出现 `.docx.epub`。
+        let filename = sanitize_filename(&source.with_extension("epub"), "epub")?;
+        let relative_path = format!("books/{book_id}/{filename}");
+        let storage = FileStorageService::new(self.storage.clone());
+        let staged = storage.stage_bytes(&rendered.bytes, &relative_path)?;
+        report(reporter, 75, "写入资料库");
+
+        let now = Utc::now().to_rfc3339();
+        let book = Book {
+            id: book_id.clone(),
+            title: parsed.title,
+            subtitle: None,
+            authors_json: serde_json::to_string(&parsed.authors)?,
+            publisher: None,
+            published_at: None,
+            language: None,
+            description: None,
+            cover_path: None,
+            source_format: "docx".to_string(),
+            is_favorite: false,
+            group_id: None,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+            deleted_at: None,
+        };
+        let file = BookFile {
+            id: Uuid::new_v4().to_string(),
+            book_id: book_id.clone(),
+            relative_path: staged.relative_path.clone(),
+            original_filename: filename,
+            file_format: "epub".to_string(),
+            mime_type: Some(MIME_EPUB.to_string()),
+            file_size: staged.size_bytes as i64,
+            file_hash: hash,
+            imported_at: now,
+        };
+
+        self.persist_staged(&book, &file, &chapters, &staged, reporter)
+            .await?;
+        Ok(book)
+    }
+
     async fn persist_staged(
         &self,
         book: &Book,
@@ -391,7 +504,7 @@ fn extension_of(source: &Path) -> String {
 fn unsupported_format() -> AppError {
     AppError::business(
         "BOOK_UNSUPPORTED_FORMAT",
-        "当前支持导入 EPUB、PDF、TXT 与 Markdown",
+        "当前支持导入 EPUB、PDF、TXT、Markdown 与 Word（.docx）",
     )
 }
 
@@ -495,6 +608,57 @@ fn build_text_chapters(book_id: &str, parsed: &[ParsedTextChapter]) -> Vec<BookC
             order_index: index as i64,
         })
         .collect()
+}
+
+/// DOCX 章节标题来自 Word 标题样式，没有行号。
+/// EPUB 阅读器使用书内 nav 目录，这里保留 DB 目录供详情页与统计使用。
+fn build_docx_chapters(book_id: &str, parsed: &[DocxBlocksChapter]) -> Vec<BookChapter> {
+    parsed
+        .iter()
+        .enumerate()
+        .map(|(index, chapter)| BookChapter {
+            id: Uuid::new_v4().to_string(),
+            book_id: book_id.to_string(),
+            parent_id: None,
+            title: chapter.title.clone(),
+            href: None,
+            order_index: index as i64,
+        })
+        .collect()
+}
+
+/// 把 DOCX 内嵌图片读成内存图片，键与正文里的占位符保持一致。
+///
+/// 不落资料库，避免书籍删除后留下无主附件。
+fn docx_memory_images(source: &Path) -> Result<HashMap<String, MemoryImage>, AppError> {
+    let mut images = HashMap::new();
+
+    for (id, image) in extract_docx_images(source)? {
+        let Some(format) = docx_image_format(&image.extension) else {
+            continue;
+        };
+        let placeholder = format!("{DOCX_IMAGE_PLACEHOLDER_PREFIX}{id}.{}", image.extension);
+
+        images.insert(
+            placeholder,
+            MemoryImage {
+                bytes: image.bytes,
+                format,
+            },
+        );
+    }
+
+    Ok(images)
+}
+
+fn docx_image_format(extension: &str) -> Option<ImageFormat> {
+    match extension.to_ascii_lowercase().as_str() {
+        "png" => Some(ImageFormat::Png),
+        "jpg" | "jpeg" => Some(ImageFormat::Jpeg),
+        "gif" => Some(ImageFormat::Gif),
+        "webp" => Some(ImageFormat::Webp),
+        _ => None,
+    }
 }
 
 fn report(reporter: &ImportReporter<'_>, processed: u64, message: &str) {

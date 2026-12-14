@@ -93,9 +93,10 @@
 - `infrastructure/database/repositories/book_import_repository.rs`：`books`、`book_files`、`book_chapters` 同一事务写入。
 - 实际顺序为「临时文件 → 提交文件 → 数据库事务」，数据库失败时删除正式文件或写入 `pending_cleanup`。这样数据库不会出现指向缺失文件的记录；崩溃最多留下可清理的孤儿文件。
 - 去重：全局哈希命中且对应书籍未软删除时返回 `BOOK_ALREADY_IMPORTED`；已软删除的书籍允许重新导入。
-- 当前支持 EPUB、PDF、TXT 与 Markdown；EPUB / PDF 上限 200 MB，TXT / Markdown 上限 50 MB。
+- 当前支持 EPUB、PDF、TXT、Markdown 与 Word（`.docx`）；EPUB / PDF 上限 200 MB，TXT / Markdown 上限 50 MB，DOCX 上限 50 MB。
 - PDF 导入只校验 `%PDF-` 文件头并托管原文件，页面渲染与页数由前端 pdf.js 负责。
 - 文本导入：解码为 UTF-8（UTF-8 / BOM / UTF-16 / GB18030 回退），从 `书名：`、`作者：`、`简介：` 提取元数据，按 `第N章` / `Chapter N` 切分目录，按归一化文本哈希去重。
+- DOCX 导入：复用 `infrastructure/parsers/docx/` 的 `parse_docx` 解析，章节正文经 `docx::render` 映射为导出中间模型，再由 `infrastructure/export/epub` 生成 EPUB 并按 EPUB 链路托管（`source_format = docx`、`file_format = epub`）；保留标题、加粗、列表、表格与图片，不保留原始 Word 文件，`.doc` 不支持。
 - 封面暂不生成，`cover_path` 为空；封面失败不影响导入的规则已预留。
 
 ### 3.2 阅读服务（M2.2）

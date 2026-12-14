@@ -128,7 +128,7 @@ AppData/
 | `infrastructure/database/repositories/book_import_repository.rs` | `BookImportRepository::insert_import`：书籍、文件、章节单事务写入 |
 | `infrastructure/database/repositories/book_repository.rs` | `BookRepository`：书籍列表与计数，软删除过滤 |
 | `application/books.rs` | `BookService`：编排 repository，不直接暴露 SQLx |
-| `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown，负责校验、去重、解析、文件提交、写库与失败补偿 |
+| `application/import.rs` | `BookImportService`：按扩展名分派 EPUB / PDF / TXT / Markdown / DOCX，负责校验、去重、解析、文件提交、写库与失败补偿；DOCX 经中间模型转 EPUB 后按 EPUB 托管 |
 | `application/reader_background.rs` | `ReaderBackgroundService`：校验图片魔数与大小、托管到 `library/backgrounds/`、读写 `app_settings`、替换与清理旧图 |
 | `application/appearance.rs` | `AppearanceBackgroundService`：校验应用整体背景图、托管到 `library/backgrounds/`、维护 `ui.appearance.background` 并清理旧图 |
 | `application/system.rs` | `SystemService`：汇总数据根目录、数据库、资料库各子目录路径与递归大小，并按白名单打开系统文件管理器 |

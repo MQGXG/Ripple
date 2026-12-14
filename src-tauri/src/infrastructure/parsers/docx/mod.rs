@@ -4,6 +4,7 @@ mod drawing;
 mod images;
 mod links;
 mod numbering;
+mod render;
 mod styles;
 
 use std::fs::File;
@@ -15,10 +16,13 @@ use quick_xml::Reader;
 use zip::result::ZipError;
 use zip::ZipArchive;
 
+use crate::domain::document_render::Block;
 use crate::error::AppError;
 
 use self::body::parse_document;
-use self::chapters::{extract_style_title, heading_level, normalized_style_name, split_chapters};
+use self::chapters::{
+    extract_style_title, heading_level, normalized_style_name, split_chapter_slices, ChapterSlice,
+};
 pub use self::images::{extract_docx_images, ImportedDocxImage};
 use self::links::parse_relationships;
 use self::numbering::parse_numbering;
@@ -46,6 +50,22 @@ pub struct ParsedDocxChapter {
     pub title: String,
     pub markdown: String,
     pub volume_title: Option<String>,
+}
+
+/// 书库导入使用：章节正文已经映射为导出模型的块级结构。
+#[derive(Debug, Clone)]
+pub struct ParsedDocxBlocks {
+    pub title: String,
+    pub authors: Vec<String>,
+    pub chapters: Vec<DocxBlocksChapter>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DocxBlocksChapter {
+    pub title: String,
+    pub volume_title: Option<String>,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Default)]
@@ -88,9 +108,18 @@ struct DocxRun {
     link: Option<String>,
 }
 
-/// 解析 DOCX 正文为章节 Markdown。
-/// 只读取正文、编号、关系与核心属性，不执行宏或外部关系。
-pub fn parse_docx(path: &Path) -> Result<ParsedDocx, AppError> {
+/// 解析 DOCX 的公共部分：标题、段落、章节切片与警告。
+///
+/// Markdown 输出（写作区）与块级输出（书库）共用，避免重复读包与重复解析。
+struct DocxParts {
+    title: String,
+    authors: Vec<String>,
+    paragraphs: Vec<DocxParagraph>,
+    slices: Vec<ChapterSlice>,
+    warnings: Vec<String>,
+}
+
+fn read_docx(path: &Path) -> Result<DocxParts, AppError> {
     let metadata = std::fs::metadata(path)?;
 
     if metadata.len() > MAX_DOCX_BYTES {
@@ -125,9 +154,9 @@ pub fn parse_docx(path: &Path) -> Result<ParsedDocx, AppError> {
 
     let parsed = parse_document(&document, &relationships, &numbering, &styles)?;
     let (paragraphs, style_title) = extract_style_title(parsed.paragraphs);
-    let (chapters, has_front_matter, truncated) = split_chapters(paragraphs);
+    let (slices, has_front_matter, truncated) = split_chapter_slices(&paragraphs);
 
-    if chapters.is_empty() {
+    if slices.is_empty() {
         return Err(parse_error("DOCX 没有可导入的正文"));
     }
 
@@ -154,11 +183,57 @@ pub fn parse_docx(path: &Path) -> Result<ParsedDocx, AppError> {
         })
         .unwrap_or_else(|| "未命名文档".to_string());
 
-    Ok(ParsedDocx {
+    Ok(DocxParts {
         title: truncate_chars(title, 500),
         authors: core_authors,
-        chapters,
+        paragraphs,
+        slices,
         warnings: deduplicate(warnings),
+    })
+}
+
+/// 解析 DOCX 正文为章节 Markdown。
+/// 只读取正文、编号、关系与核心属性，不执行宏或外部关系。
+pub fn parse_docx(path: &Path) -> Result<ParsedDocx, AppError> {
+    let parts = read_docx(path)?;
+
+    let chapters = parts
+        .slices
+        .iter()
+        .map(|slice| ParsedDocxChapter {
+            title: slice.title.clone(),
+            markdown: render_paragraphs(&parts.paragraphs[slice.body.clone()]),
+            volume_title: slice.volume_title.clone(),
+        })
+        .collect();
+
+    Ok(ParsedDocx {
+        title: parts.title,
+        authors: parts.authors,
+        chapters,
+        warnings: parts.warnings,
+    })
+}
+
+/// 解析 DOCX 并直接映射为导出模型，供书库转换为 EPUB。
+pub fn parse_docx_blocks(path: &Path) -> Result<ParsedDocxBlocks, AppError> {
+    let parts = read_docx(path)?;
+
+    let chapters = parts
+        .slices
+        .iter()
+        .map(|slice| DocxBlocksChapter {
+            title: slice.title.clone(),
+            volume_title: slice.volume_title.clone(),
+            blocks: render::paragraphs_to_blocks(&parts.paragraphs[slice.body.clone()]),
+        })
+        .collect();
+
+    Ok(ParsedDocxBlocks {
+        title: parts.title,
+        authors: parts.authors,
+        chapters,
+        warnings: parts.warnings,
     })
 }
 
@@ -583,3 +658,7 @@ fn parse_error(message: impl Into<String>) -> AppError {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "render_tests.rs"]
+mod render_tests;

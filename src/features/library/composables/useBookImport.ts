@@ -71,7 +71,7 @@ export function useBookImport(onImported?: () => Promise<void> | void) {
     const selected = await open({
       multiple: true,
       directory: false,
-      filters: [{ name: '书籍', extensions: ['epub', 'pdf', 'txt', 'md'] }],
+      filters: [{ name: '书籍', extensions: ['epub', 'pdf', 'txt', 'md', 'docx'] }],
     })
     const paths = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(
       (path): path is string => Boolean(path),
