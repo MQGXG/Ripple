@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { notify } from '@/composables/useNotice'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { isOverFileDropZone } from '@/composables/useFileDropZone'
 import { useScrollBatch } from '@/composables/useScrollBatch'
+import WriterGroupChip from '@/features/writer/components/WriterGroupChip.vue'
 import WriterWorkCard from '@/features/writer/components/WriterWorkCard.vue'
+import WriterWorkRow from '@/features/writer/components/WriterWorkRow.vue'
 import WriterDeskTabs from '@/features/writer/components/WriterDeskTabs.vue'
 import WriterWorkDialog, {
   type WriterWorkFormValue,
@@ -16,9 +18,10 @@ import WriterWorkExportDialog, {
   type WriterWorkExportMode,
   type WriterWorkExportOptions,
 } from '@/features/writer/components/WriterWorkExportDialog.vue'
-import WriterWorkGroupCard from '@/features/writer/components/WriterWorkGroupCard.vue'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import WriterWorkGroupDialog from '@/features/writer/components/WriterWorkGroupDialog.vue'
 import WriterWorkGroupPicker from '@/features/writer/components/WriterWorkGroupPicker.vue'
+import { useDeskLayout } from '@/features/writer/composables/useDeskLayout'
 import {
   clearWriterWorkCover,
   createWriterWork,
@@ -61,8 +64,9 @@ const groups = ref<WriterWorkGroup[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 const view = ref<'desk' | 'trash'>('desk')
+const { layout, setLayout } = useDeskLayout()
 const showHidden = ref(false)
-const activeGroupId = ref<string | 'all'>('all')
+const activeGroupId = ref<string>('all')
 const sortMode = ref<'default' | 'updated' | 'created' | 'title'>('default')
 const moreOpen = ref(false)
 const importing = ref(false)
@@ -109,9 +113,21 @@ const visibleGroups = computed(() =>
 const activeGroup = computed(
   () => groups.value.find((group) => group.id === activeGroupId.value) ?? null,
 )
+const hiddenGroupIds = computed(
+  () => new Set(groups.value.filter((group) => group.hiddenAt).map((group) => group.id)),
+)
 
+/** 隐藏分组同时隐藏其组内作品；开启「显示隐藏」后一起恢复显示。 */
 const visibleWorks = computed(() =>
-  activeWorks.value.filter((work) => showHidden.value || !work.hiddenAt),
+  activeWorks.value.filter((work) => {
+    if (showHidden.value) return true
+    if (work.hiddenAt) return false
+    return !work.groupId || !hiddenGroupIds.value.has(work.groupId)
+  }),
+)
+
+const ungroupedCount = computed(
+  () => visibleWorks.value.filter((work) => !work.groupId).length,
 )
 
 const groupCounts = computed(() => {
@@ -125,6 +141,8 @@ const groupCounts = computed(() => {
   return counts
 })
 
+const groupCountsRecord = computed(() => Object.fromEntries(groupCounts.value))
+
 const displayedWorks = computed(() => {
   if (view.value === 'trash') {
     return sortWorks(deletedWorks.value)
@@ -133,64 +151,24 @@ const displayedWorks = computed(() => {
   const filtered =
     activeGroupId.value === 'all'
       ? visibleWorks.value
-      : visibleWorks.value.filter((work) => work.groupId === activeGroupId.value)
+      : activeGroupId.value === 'ungrouped'
+        ? visibleWorks.value.filter((work) => !work.groupId)
+        : visibleWorks.value.filter((work) => work.groupId === activeGroupId.value)
 
   return sortWorks(filtered)
 })
 
-interface DeskItem {
-  kind: 'work' | 'group'
-  id: string
-  orderIndex: number
-  work?: WriterWork
-  group?: WriterWorkGroup
-}
-
-const deskItems = computed<DeskItem[]>(() => {
-  if (view.value === 'trash') return []
-
-  const groupItems: DeskItem[] =
-    activeGroupId.value === 'all' && !selectMode.value
-      ? visibleGroups.value.map((group) => ({
-          kind: 'group' as const,
-          id: group.id,
-          orderIndex: group.sortOrder,
-          group,
-        }))
-      : []
-
-  const workItems: DeskItem[] = displayedWorks.value.map((work) => ({
-    kind: 'work' as const,
-    id: work.id,
-    orderIndex: work.sortOrder,
-    work,
-  }))
-
-  const items = [...groupItems, ...workItems]
-
-  if (sortMode.value !== 'default') return items
-
-  return items.sort(
-    (a, b) =>
-      a.orderIndex - b.orderIndex ||
-      (a.kind === b.kind ? 0 : a.kind === 'group' ? -1 : 1),
-  )
-})
-
-const batchTotal = computed(() =>
-  view.value === 'trash' ? displayedWorks.value.length : deskItems.value.length,
-)
+const batchTotal = computed(() => displayedWorks.value.length)
 
 const { shownCount, hasMore, loadMore } = useScrollBatch({
   total: () => batchTotal.value,
   resetKey: () =>
-    `${view.value}|${activeGroupId.value}|${sortMode.value}|${showHidden.value}|${selectMode.value}`,
+    `${view.value}|${layout.value}|${activeGroupId.value}|${sortMode.value}|${showHidden.value}|${selectMode.value}`,
   sentinel: batchSentinel,
   root: scrollBody,
 })
 
-const visibleDeskItems = computed(() => deskItems.value.slice(0, shownCount.value))
-const visibleTrashWorks = computed(() => displayedWorks.value.slice(0, shownCount.value))
+const visibleWorksList = computed(() => displayedWorks.value.slice(0, shownCount.value))
 
 onMounted(() => {
   void load()
@@ -300,7 +278,7 @@ async function importPaths(paths: string[]) {
 
         warnings += result.warnings.length
 
-        if (activeGroupId.value !== 'all') {
+        if (activeGroupId.value !== 'all' && activeGroupId.value !== 'ungrouped') {
           await moveWriterWorkToGroup(result.workId, activeGroupId.value).catch(() => {})
         }
 
@@ -378,6 +356,10 @@ function sortWorks(works: WriterWork[]): WriterWork[] {
   }
 }
 
+watch([layout, sortMode, activeGroupId], () => {
+  if (scrollBody.value) scrollBody.value.scrollTop = 0
+})
+
 function openWork(id: string) {
   if (view.value === 'trash' || selectMode.value) return
   void router.push({ name: 'writer-work', params: { workId: id } })
@@ -390,7 +372,11 @@ function groupName(work: WriterWork): string | null {
 
 function openGroup(id: string) {
   activeGroupId.value = id
-  showHidden.value = false
+  clearSelection()
+}
+
+function openUngrouped() {
+  activeGroupId.value = 'ungrouped'
   clearSelection()
 }
 
@@ -453,7 +439,11 @@ async function submitWork(value: WriterWorkFormValue) {
 
     let auxiliaryError: string | null = null
 
-    if (dialogMode.value === 'create' && activeGroupId.value !== 'all') {
+    if (
+      dialogMode.value === 'create' &&
+      activeGroupId.value !== 'all' &&
+      activeGroupId.value !== 'ungrouped'
+    ) {
       try {
         work = await moveWriterWorkToGroup(work.id, activeGroupId.value)
       } catch (cause) {
@@ -655,6 +645,9 @@ async function submitGroup(name: string) {
 async function toggleGroupHidden(group: WriterWorkGroup) {
   try {
     await setWriterWorkGroupHidden(group.id, !group.hiddenAt)
+    if (!group.hiddenAt && activeGroupId.value === group.id) {
+      activeGroupId.value = 'all'
+    }
     await load()
   } catch (cause) {
     error.value = messageOf(cause)
@@ -828,6 +821,46 @@ function messageOf(cause: unknown): string {
           <option value="title">名称</option>
         </select>
 
+        <div class="flex items-center gap-1 rounded-lg border border-line bg-canvas p-1">
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-md transition"
+            :class="
+              layout === 'grid'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/45 hover:bg-surface-muted'
+            "
+            title="封面网格视图"
+            aria-label="网格视图"
+            :aria-pressed="layout === 'grid'"
+            @click="setLayout('grid')"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+              <rect x="4" y="4" width="6" height="6" rx="1" />
+              <rect x="14" y="4" width="6" height="6" rx="1" />
+              <rect x="4" y="14" width="6" height="6" rx="1" />
+              <rect x="14" y="14" width="6" height="6" rx="1" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-md transition"
+            :class="
+              layout === 'list'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/45 hover:bg-surface-muted'
+            "
+            title="列表视图"
+            aria-label="列表视图"
+            :aria-pressed="layout === 'list'"
+            @click="setLayout('list')"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+
         <span class="flex items-center gap-1.5 text-xs text-ink/40" title="V1 数据只保存在本机">
           <span class="h-1.5 w-1.5 rounded-full bg-accent/60" />
           本地保存
@@ -864,13 +897,6 @@ function messageOf(cause: unknown): string {
               <button
                 type="button"
                 class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-                @click="moreOpen = false; openCreateGroup()"
-              >
-                新建分组
-              </button>
-              <button
-                type="button"
-                class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
                 @click="chooseImportFiles"
               >
                 导入书籍
@@ -903,7 +929,7 @@ function messageOf(cause: unknown): string {
                 class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
                 @click="showTrash"
               >
-                作品回收
+                作品回收站
               </button>
             </template>
             <button
@@ -924,16 +950,91 @@ function messageOf(cause: unknown): string {
         <ErrorBanner :message="error" />
       </div>
 
-      <div v-if="view === 'desk' && activeGroupId !== 'all'" class="mb-5 flex items-center gap-2 text-sm">
+      <div
+        v-if="view === 'trash'"
+        class="mb-5 flex items-center gap-2 text-sm"
+        data-writer-trash-header
+      >
         <button
           type="button"
-          class="rounded px-1.5 py-0.5 text-ink/55 transition hover:bg-surface-muted hover:text-ink"
-          @click="showAll"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink"
+          @click="showDesk"
         >
-          ← 全部分组
+          <WriterNavIcon name="back" class="h-3.5 w-3.5" />
+          返回码字台
         </button>
         <span class="text-ink/20">/</span>
-        <span class="truncate font-medium text-ink">{{ activeGroup?.name }}</span>
+        <h2 class="text-sm font-medium text-ink">作品回收站</h2>
+        <span class="ui-numeric text-xs text-ink/40">{{ displayedWorks.length }} 部</span>
+      </div>
+
+      <div
+        v-if="view === 'desk'"
+        class="mb-5 flex flex-wrap items-center gap-2"
+        data-writer-groups
+      >
+        <div
+          class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="作品分组"
+        >
+          <button
+            type="button"
+            class="ui-numeric inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition"
+            :class="
+              activeGroupId === 'all'
+                ? 'border-accent/40 bg-accent/10 text-accent'
+                : 'border-line text-ink/60 hover:border-accent/30 hover:text-ink'
+            "
+            :aria-pressed="activeGroupId === 'all'"
+            @click="showAll"
+          >
+            全部
+            <span
+              class="text-[11px] tabular-nums"
+              :class="activeGroupId === 'all' ? 'text-accent/70' : 'text-ink/35'"
+            >
+              {{ visibleWorks.length }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="ui-numeric inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition"
+            :class="
+              activeGroupId === 'ungrouped'
+                ? 'border-accent/40 bg-accent/10 text-accent'
+                : 'border-line text-ink/60 hover:border-accent/30 hover:text-ink'
+            "
+            :aria-pressed="activeGroupId === 'ungrouped'"
+            @click="openUngrouped"
+          >
+            未分组
+            <span
+              class="text-[11px] tabular-nums"
+              :class="activeGroupId === 'ungrouped' ? 'text-accent/70' : 'text-ink/35'"
+            >
+              {{ ungroupedCount }}
+            </span>
+          </button>
+          <WriterGroupChip
+            v-for="group in visibleGroups"
+            :key="group.id"
+            :group="group"
+            :count="groupCounts.get(group.id) ?? 0"
+            :active="activeGroupId === group.id"
+            @open="openGroup"
+            @rename="openRenameGroup"
+            @hide="toggleGroupHidden"
+            @dissolve="dissolveGroup"
+          />
+        </div>
+        <button
+          type="button"
+          class="shrink-0 rounded-full border border-dashed border-line px-3 py-1.5 text-xs text-ink/50 transition hover:border-accent/40 hover:text-accent"
+          @click="openCreateGroup"
+        >
+          ＋ 新建分组
+        </button>
       </div>
 
       <div
@@ -985,7 +1086,19 @@ function messageOf(cause: unknown): string {
         </p>
 
         <p
-          v-else-if="view === 'desk' && activeGroupId !== 'all' && displayedWorks.length === 0"
+          v-else-if="view === 'desk' && activeGroupId === 'ungrouped' && displayedWorks.length === 0"
+          class="mb-4 text-sm text-ink/45"
+        >
+          未分组下还没有作品。
+        </p>
+
+        <p
+          v-else-if="
+            view === 'desk' &&
+            activeGroupId !== 'all' &&
+            activeGroupId !== 'ungrouped' &&
+            displayedWorks.length === 0
+          "
           class="mb-4 text-sm text-ink/45"
         >
           这个分组还没有作品。
@@ -998,57 +1111,86 @@ function messageOf(cause: unknown): string {
           作品回收站为空。
         </div>
 
-        <div class="cover-grid gap-x-6 gap-y-8">
-          <button
-            v-if="view === 'desk' && !selectMode"
-            type="button"
-            class="flex aspect-[3/4] flex-col items-center justify-center rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/60 hover:bg-surface-muted hover:text-accent"
-            @click="openCreate"
-          >
-            <span class="text-4xl font-light leading-none">＋</span>
-            <span class="mt-3 text-xs">新建作品</span>
-          </button>
-
-          <template v-if="view === 'trash'">
+        <template v-if="view === 'trash'">
+          <div v-if="layout === 'grid'" class="cover-grid gap-x-6 gap-y-8">
             <WriterWorkCard
-              v-for="work in visibleTrashWorks"
+              v-for="work in visibleWorksList"
               :key="work.id"
               :work="work"
               deleted
               @restore="restoreWork"
               @purge="purgeWork"
             />
-          </template>
+          </div>
+          <div v-else class="space-y-2">
+            <WriterWorkRow
+              v-for="work in visibleWorksList"
+              :key="work.id"
+              :work="work"
+              deleted
+              @restore="restoreWork"
+              @purge="purgeWork"
+            />
+          </div>
+        </template>
 
-          <template v-else>
-            <template v-for="item in visibleDeskItems" :key="`${item.kind}:${item.id}`">
-              <WriterWorkGroupCard
-                v-if="item.kind === 'group' && item.group"
-                :group="item.group"
-                :count="groupCounts.get(item.group.id) ?? 0"
-                @open="openGroup"
-                @rename="openRenameGroup"
-                @hide="toggleGroupHidden"
-                @dissolve="dissolveGroup"
-              />
+        <template v-else>
+          <div v-if="layout === 'grid'" class="cover-grid gap-x-6 gap-y-8">
+            <button
+              v-if="!selectMode"
+              type="button"
+              class="flex aspect-[3/4] flex-col items-center justify-center rounded-md border border-dashed border-line text-ink/35 transition hover:border-accent/60 hover:bg-surface-muted hover:text-accent"
+              @click="openCreate"
+            >
+              <span class="text-4xl font-light leading-none">＋</span>
+              <span class="mt-3 text-xs">新建作品</span>
+            </button>
 
-              <WriterWorkCard
-                v-else-if="item.kind === 'work' && item.work"
-                :work="item.work"
-                :group-name="groupName(item.work)"
-                :select-mode="selectMode"
-                :selected="selectedSet.has(item.work.id)"
-                @open="openWork"
-                @edit="openEdit"
-                @remove="removeWork"
-                @hide="toggleWorkHidden"
-                @export="openExportDialog"
-                @move-group="openMoveGroup"
-                @toggle-select="toggleSelect"
-              />
-            </template>
-          </template>
-        </div>
+            <WriterWorkCard
+              v-for="work in visibleWorksList"
+              :key="work.id"
+              :work="work"
+              :group-name="activeGroupId === 'all' ? groupName(work) : null"
+              :select-mode="selectMode"
+              :selected="selectedSet.has(work.id)"
+              @open="openWork"
+              @edit="openEdit"
+              @remove="removeWork"
+              @hide="toggleWorkHidden"
+              @export="openExportDialog"
+              @move-group="openMoveGroup"
+              @toggle-select="toggleSelect"
+            />
+          </div>
+
+          <div v-else class="space-y-2">
+            <button
+              v-if="!selectMode"
+              type="button"
+              class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-xs text-ink/35 transition hover:border-accent/60 hover:bg-surface-muted hover:text-accent"
+              @click="openCreate"
+            >
+              <span class="text-lg leading-none">＋</span>
+              新建作品
+            </button>
+
+            <WriterWorkRow
+              v-for="work in visibleWorksList"
+              :key="work.id"
+              :work="work"
+              :group-name="activeGroupId === 'all' ? groupName(work) : null"
+              :select-mode="selectMode"
+              :selected="selectedSet.has(work.id)"
+              @open="openWork"
+              @edit="openEdit"
+              @remove="removeWork"
+              @hide="toggleWorkHidden"
+              @export="openExportDialog"
+              @move-group="openMoveGroup"
+              @toggle-select="toggleSelect"
+            />
+          </div>
+        </template>
 
         <div v-if="hasMore" ref="batchSentinel" class="mt-6 flex justify-center">
           <button
@@ -1084,6 +1226,8 @@ function messageOf(cause: unknown): string {
     <WriterWorkGroupPicker
       :open="pickerOpen"
       :groups="visibleGroups"
+      :counts="groupCountsRecord"
+      :ungrouped-count="ungroupedCount"
       :current-group-id="pickerCurrentGroupId"
       :saving="pickerSaving"
       :error="pickerError"
@@ -1107,7 +1251,7 @@ function messageOf(cause: unknown): string {
     >
       <div class="rounded-lg border border-dashed border-accent bg-surface px-8 py-6 text-center shadow-lg">
         <p class="text-sm font-medium text-ink">松开导入作品</p>
-        <p class="mt-1 text-xs text-ink/50">支持 .md / .markdown / .txt，按单章导入</p>
+        <p class="mt-1 text-xs text-ink/50">支持 .md / .markdown / .txt / .epub / .docx</p>
       </div>
     </div>
 

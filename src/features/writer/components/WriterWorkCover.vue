@@ -47,6 +47,7 @@ const displayTitle = computed(() => {
           :alt="title"
           loading="lazy"
           decoding="async"
+          draggable="false"
           class="book__face-image"
         />
         <template v-else>

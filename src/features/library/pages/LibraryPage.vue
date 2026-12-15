@@ -452,16 +452,6 @@ onUnmounted(() => {
     />
 
     <div v-else-if="view === 'grid'" class="cover-grid gap-4">
-      <LibraryBookCard
-        v-for="book in visibleBooks"
-        :key="book.id"
-        :book="book"
-        :group-name="groupNameForBook(book)"
-        @open="openDetail(book.id)"
-        @read="readBook(book.id)"
-        @menu="openMenu(book, $event)"
-      />
-
       <button
         type="button"
         class="flex min-h-52 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-ink/35 transition hover:border-accent/40 hover:bg-surface-muted/40 hover:text-accent"
@@ -471,10 +461,8 @@ onUnmounted(() => {
         <span class="text-3xl leading-none">+</span>
         <span class="text-xs">{{ importing ? '导入中…' : '导入书籍' }}</span>
       </button>
-    </div>
 
-    <div v-else class="space-y-2">
-      <LibraryBookRow
+      <LibraryBookCard
         v-for="book in visibleBooks"
         :key="book.id"
         :book="book"
@@ -483,7 +471,9 @@ onUnmounted(() => {
         @read="readBook(book.id)"
         @menu="openMenu(book, $event)"
       />
+    </div>
 
+    <div v-else class="space-y-2">
       <button
         type="button"
         class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-xs text-ink/35 transition hover:border-accent/40 hover:bg-surface-muted/40 hover:text-accent"
@@ -493,6 +483,16 @@ onUnmounted(() => {
         <span class="text-lg leading-none">+</span>
         {{ importing ? '导入中…' : '导入书籍' }}
       </button>
+
+      <LibraryBookRow
+        v-for="book in visibleBooks"
+        :key="book.id"
+        :book="book"
+        :group-name="groupNameForBook(book)"
+        @open="openDetail(book.id)"
+        @read="readBook(book.id)"
+        @menu="openMenu(book, $event)"
+      />
     </div>
 
     <div v-if="!loading && hasMore" ref="batchSentinel" class="mt-6 flex justify-center">

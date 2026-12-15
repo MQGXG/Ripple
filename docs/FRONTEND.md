@@ -78,7 +78,7 @@ AppShell
 - 工具栏「导入」支持把 TXT / MD / EPUB / DOCX 解析后追加到当前作品末尾，排序从当前末尾继续；失败整体回滚。
 - 活动章节目录通过轻量 `documents_tree` 加载全部元数据，侧栏虚拟滚动，只渲染视口附近的行；搜索在本地过滤，搜索时禁用拖拽。`⋯` 的「回收站」打开写作页统一回收站浮层 `WriterTrashDialog`，浮层按「章节 / 大纲 / 角色 / 伏笔」分区，章节与大纲分别传 `scope=chapter` / `scope=outline` 加载 `documents_list`，角色走 `characters_list`，伏笔走 `foreshadows_list_deleted`。
 - 右键菜单统一使用 `src/components/ui/ContextMenu.vue`，作品卡片与分组卡片也复用该组件。
-- 章节侧栏与作品排序页的拖拽统一使用 `src/composables/useDragSort.ts`；每个列表用 `scope` 隔离，通用层只产生新顺序，持久化与失败回滚由调用方处理。
+- 章节侧栏与作品排序页的拖拽统一使用 `src/composables/useDragSort.ts`；每个列表用 `scope` 隔离，通用层只产生新顺序，持久化与失败回滚由调用方处理。实现使用 pointerdown / pointermove / pointerup（5px 阈值、`document.elementFromPoint` 命中 `[data-drag-sort-id]`），不使用 HTML5 拖拽事件：Tauri 在 Windows 启用原生文件拖放时会拦截 WebView2 的 HTML5 拖拽。每个可排序项需标注 `data-drag-sort-id` 并绑定 `onPointerDown`。
 - 目录面板可折叠，顶部工具栏提供「目录」开关；回收站作为浮层打开，关闭后回到原模块，不切换目录视图。
 - 顶部通栏工具栏横跨整个窗口（左侧「码字台 / 目录」；中间「格式 / 撤销 / 重做」；右端「移到…」分组选择、搜索、查找、章节历史、字体、排版、更多、删除），目录与 TipTap 正文在其下方另行分栏，底部状态栏随正文；作品名显示在自绘窗口标题栏中央。富文本格式收进「格式」入口，点击后在工具栏下方浮出，覆盖而非挤压正文，点击外部或 Esc 收起；格式条包含基础表格入口（8×8 网格选择尺寸，表格内提供增删行列 / 删表），导航与文档动作统一用「线性图标 + 10px 文字」按钮，格式条用 18px 图标，章节标题嵌在正文版心上方。
 - 没有选中章节时，显示淡化的文档图标和「请新建或选择目录中的章节进行编辑」，不显示大块空状态卡片。

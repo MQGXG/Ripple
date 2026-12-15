@@ -187,7 +187,7 @@ pub fn run_system_cleanup(app_data_dir: &Path, current_system_root: &Path) -> Re
             continue;
         }
 
-        if let Err(error) = std::fs::remove_dir_all(&target) {
+        if let Err(error) = remove_dir_all_with_retry(&target) {
             tracing::warn!(path = %target.display(), %error, "failed to remove old system data");
             failed = true;
         }
@@ -266,7 +266,7 @@ pub fn run_library_cleanup(app_data_dir: &Path, current_library: &Path) -> Resul
             continue;
         }
 
-        match std::fs::remove_dir_all(&path) {
+        match remove_dir_all_with_retry(&path) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
@@ -317,6 +317,31 @@ fn is_safe_cleanup_path(app_data_dir: &Path, current_library: &Path, path: &Path
 
 fn normalize(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Windows 上数据库连接池关闭后，WAL / 数据库文件句柄可能仍被延迟释放或被杀毒软件短暂占用；
+/// 清理发生在启动阶段的后台线程中，短重试可避免偶发删除失败后必须等到下次启动。
+fn remove_dir_all_with_retry(path: &Path) -> std::io::Result<()> {
+    const ATTEMPTS: usize = 20;
+    const DELAY_MS: u64 = 100;
+
+    let mut last_error = None;
+
+    for attempt in 0..ATTEMPTS {
+        match std::fs::remove_dir_all(path) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => {
+                last_error = Some(error);
+
+                if attempt + 1 < ATTEMPTS {
+                    std::thread::sleep(std::time::Duration::from_millis(DELAY_MS));
+                }
+            }
+        }
+    }
+
+    Err(last_error.unwrap_or_else(|| std::io::Error::other("remove directory failed")))
 }
 
 fn write_json_atomic(target: &Path, value: &str) -> Result<(), AppError> {

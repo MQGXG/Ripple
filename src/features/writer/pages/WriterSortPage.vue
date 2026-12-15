@@ -5,6 +5,8 @@ import { useRouter } from 'vue-router'
 import ErrorBanner from '@/components/ui/ErrorBanner.vue'
 import { useDragSort } from '@/composables/useDragSort'
 import WriterSortCard from '@/features/writer/components/WriterSortCard.vue'
+import WriterWorkCover from '@/features/writer/components/WriterWorkCover.vue'
+import { useDeskLayout } from '@/features/writer/composables/useDeskLayout'
 import { listWriterWorks, reorderWriterDesk } from '@/features/writer/services/writerWorks'
 import { listWriterWorkGroups } from '@/features/writer/services/writerWorkGroups'
 import { toIpcError } from '@/services/ipc/invoke'
@@ -20,6 +22,7 @@ interface SortItem {
 }
 
 const router = useRouter()
+const { layout, setLayout } = useDeskLayout()
 const items = ref<SortItem[]>([])
 const loading = ref(false)
 const saving = ref(false)
@@ -131,7 +134,48 @@ function goBack() {
       </button>
       <h1 class="text-xl font-semibold text-ink">作品排序</h1>
       <span class="text-xs text-ink/40">拖拽作品或分组，松开鼠标即保存</span>
-      <span v-if="saving" class="ml-auto text-xs text-accent">正在保存…</span>
+      <div class="ml-auto flex items-center gap-3">
+        <span v-if="saving" class="text-xs text-accent">正在保存…</span>
+        <div class="flex items-center gap-1 rounded-lg border border-line bg-canvas p-1">
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-md transition"
+            :class="
+              layout === 'grid'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/45 hover:bg-surface-muted'
+            "
+            title="封面网格视图"
+            aria-label="网格视图"
+            :aria-pressed="layout === 'grid'"
+            @click="setLayout('grid')"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+              <rect x="4" y="4" width="6" height="6" rx="1" />
+              <rect x="14" y="4" width="6" height="6" rx="1" />
+              <rect x="4" y="14" width="6" height="6" rx="1" />
+              <rect x="14" y="14" width="6" height="6" rx="1" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-md transition"
+            :class="
+              layout === 'list'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink/45 hover:bg-surface-muted'
+            "
+            title="列表视图"
+            aria-label="列表视图"
+            :aria-pressed="layout === 'list'"
+            @click="setLayout('list')"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
@@ -148,15 +192,12 @@ function goBack() {
         还没有可以排序的作品或分组。
       </div>
 
-      <div
-        v-else
-        class="cover-grid gap-x-6 gap-y-8"
-      >
+      <div v-else-if="layout === 'grid'" class="cover-grid gap-x-6 gap-y-8">
         <div
           v-for="item in items"
           :key="itemKey(item)"
-          draggable="true"
-          class="cursor-grab rounded-md transition active:cursor-grabbing"
+          :data-drag-sort-id="itemKey(item)"
+          class="cursor-grab touch-none select-none rounded-md transition active:cursor-grabbing"
           :class="
             dragSort.draggingId.value === itemKey(item)
               ? 'opacity-40'
@@ -164,11 +205,7 @@ function goBack() {
                 ? 'ring-2 ring-accent/50'
                 : 'hover:-translate-y-0.5 hover:opacity-95'
           "
-          @dragstart="dragSort.onDragStart($event, item)"
-          @dragover="dragSort.onDragOver($event, item)"
-          @dragleave="dragSort.onDragLeave(item)"
-          @drop="dragSort.onDrop($event, item)"
-          @dragend="dragSort.onDragEnd"
+          @pointerdown="dragSort.onPointerDown($event, item)"
         >
           <WriterSortCard
             :kind="item.kind"
@@ -177,6 +214,57 @@ function goBack() {
             :cover-path="item.coverPath"
             :hidden="item.hidden"
           />
+        </div>
+      </div>
+
+      <div v-else class="space-y-2" data-sort-list>
+        <div
+          v-for="item in items"
+          :key="itemKey(item)"
+          :data-drag-sort-id="itemKey(item)"
+          data-sort-row
+          class="flex cursor-grab touch-none select-none items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-sm transition active:cursor-grabbing"
+          :class="
+            dragSort.draggingId.value === itemKey(item)
+              ? 'opacity-40'
+              : dragSort.overId.value === itemKey(item) && dragSort.draggingId.value !== null
+                ? 'ring-2 ring-accent/50'
+                : 'hover:border-accent/35 hover:bg-surface-muted/30'
+          "
+          @pointerdown="dragSort.onPointerDown($event, item)"
+        >
+          <div
+            v-if="item.kind === 'work'"
+            class="h-14 w-10 shrink-0 overflow-hidden rounded-[2px]"
+          >
+            <WriterWorkCover
+              :title="item.title"
+              :author="item.author"
+              :cover-path="item.coverPath"
+              compact
+            />
+          </div>
+          <div
+            v-else
+            class="flex h-14 w-10 shrink-0 items-center justify-center rounded-md border border-line bg-surface-muted text-[11px] font-medium text-ink/45"
+          >
+            组
+          </div>
+
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-medium text-ink">{{ item.title }}</p>
+            <p class="mt-0.5 truncate text-xs text-ink/45">
+              {{ item.kind === 'group' ? '分组' : item.author || '未署名' }}
+            </p>
+          </div>
+
+          <span
+            v-if="item.hidden"
+            class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-ink/50"
+          >
+            已隐藏
+          </span>
+          <span class="shrink-0 text-sm tracking-[0.2em] text-ink/25" aria-hidden="true">⋮⋮</span>
         </div>
       </div>
     </div>

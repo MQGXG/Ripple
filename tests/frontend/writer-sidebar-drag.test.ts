@@ -47,8 +47,13 @@ function mountSidebar() {
   })
 }
 
-function dataTransfer() {
-  return { effectAllowed: '', dropEffect: '', setData: vi.fn() }
+function pointerDown(clientX = 10, clientY = 10) {
+  return new MouseEvent('pointerdown', {
+    bubbles: true,
+    button: 0,
+    clientX,
+    clientY,
+  })
 }
 
 describe('WriterSidebar 拖拽排序', () => {
@@ -61,12 +66,18 @@ describe('WriterSidebar 拖拽排序', () => {
   it('把章节拖到目标位置后按最新顺序派发事件', async () => {
     const wrapper = mountSidebar()
     const rows = wrapper.findAll('[data-document-id]')
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => rows[2]!.element),
+    })
 
-    await rows[0].trigger('dragstart', { dataTransfer: dataTransfer() })
-    await rows[2].trigger('dragover', { dataTransfer: dataTransfer() })
-    await rows[2].trigger('drop')
+    rows[0]!.element.dispatchEvent(pointerDown())
+    window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 30 }))
+    window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
 
     expect(wrapper.emitted('reorderDocuments')?.[0]).toEqual([['b', 'c', 'a']])
-    expect(rows[0].attributes('draggable')).toBe('true')
+    expect(rows[0]!.attributes('data-drag-sort-id')).toBe('a')
+    delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint
+    wrapper.unmount()
   })
 })

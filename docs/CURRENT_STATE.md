@@ -71,6 +71,41 @@
 
 ## 5. 验证基线
 
+2026-12-15 系统数据 / 旧资料库清理增加 Windows 删除重试（后端 + 文档，未改 IPC 契约与数据库）：
+
+- CI 失败用例：`application::system_migration::tests::schedules_old_system_cleanup_without_touching_library` 断言旧 `database` 目录已删除失败。根因是 Windows 上 SQLite 连接池关闭后 WAL / 数据库文件句柄可能延迟释放或被杀毒软件短暂占用，单次 `remove_dir_all` 偶发失败，清理标记保留、目录仍在。
+- 修复：`location.rs` 新增 `remove_dir_all_with_retry`（20 次 × 100ms，`NotFound` 直接视为成功），`run_system_cleanup` 与 `run_library_cleanup` 均复用；与备份恢复的 `rename_with_retry` 同一处理思路。
+- 验证：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 通过（本地复跑确认；CI 需重新触发确认）。
+
+2026-12-15 修复作品排序与章节拖拽在桌面端无法拖动（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 根因：`useDragSort` 依赖 HTML5 `dragstart` / `dragover` / `drop`；Windows WebView2 在 Tauri 启用原生文件拖放（默认 `dragDropEnabled: true`）时会拦截页面 HTML5 拖拽事件，因此排序页与章节侧栏拖拽在真机不生效。
+- 修复：重写 `src/composables/useDragSort.ts` 为指针事件实现（pointerdown / pointermove / pointerup，5px 拖动阈值，`document.elementFromPoint` 命中 `[data-drag-sort-id]`，拖动时禁止文本选择、结束时拦截误触点击、可注入 `onDragMove` 做边缘自动滚动），保持只派发新顺序、由调用方持久化与失败回滚的契约。
+- 接入：`WriterSortPage` 网格卡片与列表行、`WriterSidebar` 章节行改为 `data-drag-sort-id` + `@pointerdown`，移除 `draggable` 与 HTML5 事件；侧栏自动滚动改为 `onDragMove`；`WriterWorkCover` 图片标记 `draggable="false"`；排序页列表行补 `select-none`。
+- 测试：重写 `tests/frontend/use-drag-sort.test.ts`（指针拖拽、阈值点击不排序、实例隔离、canDrag、拖回自身、样式恢复与点击拦截），更新 `writer-sidebar-drag.test.ts` 与 `writer-desk-layout.test.ts`（排序页列表指针拖拽调用 `reorderWriterDesk`）。
+- 验证：前端 154 个测试文件 / 867 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+- 说明：`WriterCharacterPanel` 的角色 / 分组拖拽仍为独立 HTML5 实现，尚未迁移到指针事件；真机若同样无法拖动需按同一方式处理。
+
+2026-12-15 码字台列表视图、作品排序与回收站返回体验修复（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 视图偏好抽到 `useDeskLayout`（`ripple.writer.desk.layout`），码字台与作品排序页共用；作品排序页新增网格 / 列表切换按钮，列表视图显示类型、封面或分组标记、标题、作者、已隐藏标记与拖拽手柄，修复从列表进入排序页后被迫显示封面网格的问题。
+- 作品回收站视图顶部新增可见的「返回码字台 / 作品回收站 / 总数」栏（带图标），不再只能通过「更多操作 → 返回码字台」返回；更多菜单文案改为「作品回收站」，回收站沿用当前视图与排序。
+- 码字台切换视图 / 排序 / 分组时滚动回到顶部；新增列表视图下排序、写作入口进入作品、回收站返回与排序页视图同步测试。
+- 验证：前端 154 个测试文件 / 865 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+
+2026-12-15 书库导入入口位置调整（纯前端，未改 IPC 契约与数据库）：
+
+- 书库网格视图的「＋ 导入书籍」虚线卡片从作品列表末尾移到首位，列表视图的导入按钮移到列表顶部，与码字台「新建作品」入口位置保持一致；不改变导入功能与拖放导入。
+- 验证：`typecheck`、`lint`、`test`（154 文件 / 861 用例）、`build`、`check:theme`、`check:structure`、`check:layers` 通过。
+
+2026-12-15 码字台分组改顶部筛选栏与网格 / 列表视图（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 分组重做：新增 `WriterGroupChip.vue`（胶囊筛选 + `⋯` 菜单改名/隐藏/解散 + 右键菜单）；移除 `WriterWorkGroupCard.vue`；码字台不再把分组作为封面卡片混入作品网格。顶部筛选栏提供「全部 / 未分组 / 各分组」+ 计数与「＋ 新建分组」，分组筛选可直接切换；隐藏分组同时隐藏其组内作品（`显示隐藏` 后一起出现），隐藏当前分组自动回到全部。
+- 视图切换：新增列表视图 `WriterWorkRow.vue`（缩略封面、标题、作者、分组、卷/章/字数、更新时间、写作入口、作品菜单、批量选择、回收站恢复/彻底删除），顶部增加网格 / 列表图标按钮并持久化到 `localStorage`（`ripple.writer.desk.layout`）；排序、筛选、分批加载、批量模式与新建入口在两种视图中保持一致。
+- 分组选择弹窗 `WriterWorkGroupPicker` 增加作品数量（含未分组）与按名称搜索；折叠「更多操作」中重复的新建分组入口，只保留筛选栏入口。
+- 测试：更新 `docs/WRITER.md` 8.4、`docs/UI_GUIDELINES.md` 5.10；新增 `tests/frontend/writer-desk-layout.test.ts` 覆盖分类栏计数、隐藏分组语义、筛选直切、视图切换记忆、列表行操作与分组弹窗搜索。
+- 验证：前端 154 个测试文件 / 861 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+
 2026-12-15 码字台进入作品恢复上次章节（前端 + Rust 设置白名单 + 文档，未改 IPC 契约与数据库）：
 
 - 现状核对：书库进入阅读器时 `ReaderPage` 已在 `afterOpen` 调用 `restoreProgress()`，按 `reading_progress.locator_json` 恢复 TXT/Markdown 章节与章内偏移、EPUB CFI/章节、PDF 页码；书库卡片点击按既定设计先打开书籍详情浮层，点「继续阅读」或卡片「阅读」进入并恢复。首页「继续写作」通过 `?document=` 打开最近章节。

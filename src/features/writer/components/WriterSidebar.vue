@@ -142,6 +142,7 @@ const dragSort = useDragSort<DocumentSummary>({
   scope: () =>
     `documents:work:${props.documents[0]?.workId ?? 'unknown'}:folder:${props.activeFolder}`,
   canDrag: () => !searchActive.value,
+  onDragMove: (event) => onListDragMove(event),
   onReorder: (orderedIds) => emit('reorderDocuments', orderedIds),
 })
 
@@ -168,7 +169,7 @@ function onListScroll(event: Event) {
 }
 
 /** 拖拽靠近列表上下边缘时自动滚动，虚拟列表下也能拖到视口外。 */
-function onListDragOver(event: DragEvent) {
+function onListDragMove(event: PointerEvent) {
   if (!dragSort.draggingId.value || !listViewport.value) return
 
   const rect = listViewport.value.getBoundingClientRect()
@@ -538,7 +539,6 @@ function onChapterMenuSelect(id: string) {
       ref="listViewport"
       class="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
       @scroll="onListScroll"
-      @dragover="onListDragOver"
     >
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
@@ -553,7 +553,8 @@ function onChapterMenuSelect(id: string) {
         >
           <div
             :data-document-id="document.id"
-            class="group relative h-full cursor-grab rounded-md transition active:cursor-grabbing"
+            :data-drag-sort-id="document.id"
+            class="group relative h-full cursor-grab touch-none select-none rounded-md transition active:cursor-grabbing"
             :class="[
               activeDocumentId === document.id
                 ? 'bg-surface text-ink shadow-sm ring-1 ring-accent/25'
@@ -561,13 +562,8 @@ function onChapterMenuSelect(id: string) {
               dragSort.draggingId.value === document.id ? 'opacity-40' : '',
               dragSort.overId.value === document.id ? 'ring-1 ring-accent/60' : '',
             ]"
-            draggable="true"
             @contextmenu.prevent="openChapterMenu($event, document)"
-            @dragstart="dragSort.onDragStart($event, document)"
-            @dragover="dragSort.onDragOver($event, document)"
-            @dragleave="dragSort.onDragLeave(document)"
-            @drop="dragSort.onDrop($event, document)"
-            @dragend="dragSort.onDragEnd"
+            @pointerdown="dragSort.onPointerDown($event, document)"
           >
             <span
               v-if="activeDocumentId === document.id"

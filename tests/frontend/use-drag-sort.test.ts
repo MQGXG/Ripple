@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 import { useDragSort } from '@/composables/useDragSort'
@@ -7,48 +7,85 @@ interface Item {
   id: string
 }
 
-function dragEvent() {
-  return {
-    preventDefault: vi.fn(),
-    dataTransfer: {
-      effectAllowed: '',
-      dropEffect: '',
-      setData: vi.fn(),
-    },
-  } as unknown as DragEvent
+function pointerEvent(init: { clientX?: number; clientY?: number; button?: number } = {}) {
+  return new MouseEvent('pointerdown', {
+    bubbles: true,
+    button: init.button ?? 0,
+    clientX: init.clientX ?? 0,
+    clientY: init.clientY ?? 0,
+  }) as unknown as PointerEvent
+}
+
+function pointerMove(clientX: number, clientY: number) {
+  return new MouseEvent('pointermove', { bubbles: true, clientX, clientY })
+}
+
+function pointerUp() {
+  return new MouseEvent('pointerup', { bubbles: true })
+}
+
+function stubElementFromPoint(id: string | null) {
+  const target = document.createElement('div')
+  target.dataset.dragSortId = id ?? ''
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: vi.fn(() => (id ? target : null)),
+  })
+  return target
 }
 
 function setup() {
   const items = ref<Item[]>([{ id: 'a' }, { id: 'b' }, { id: 'c' }])
   const onReorder = vi.fn()
+  const onDragMove = vi.fn()
   const sort = useDragSort<Item>({
     items,
     getId: (item) => item.id,
     scope: 'test:scope',
     onReorder,
+    onDragMove,
   })
 
-  return { items, onReorder, sort }
+  return { items, onReorder, onDragMove, sort }
 }
 
-describe('useDragSort', () => {
+describe('useDragSort 指针拖拽', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint
+    document.documentElement.style.userSelect = ''
+    document.body.style.cursor = ''
+  })
+
   it('拖到目标位置后只派发新顺序，不直接修改列表', () => {
-    const { items, onReorder, sort } = setup()
-    const event = dragEvent()
+    const { items, onReorder, onDragMove, sort } = setup()
+    stubElementFromPoint('c')
 
-    sort.onDragStart(event, items.value[0])
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), items.value[0])
+    window.dispatchEvent(pointerMove(30, 30))
     expect(sort.draggingId.value).toBe('a')
-    expect(event.dataTransfer?.setData).toHaveBeenCalledWith('text/plain', 'a')
-
-    sort.onDragOver(dragEvent(), items.value[2])
     expect(sort.overId.value).toBe('c')
+    expect(onDragMove).toHaveBeenCalled()
 
-    sort.onDrop(dragEvent(), items.value[2])
+    window.dispatchEvent(pointerMove(40, 40))
+    window.dispatchEvent(pointerUp())
 
     expect(onReorder).toHaveBeenCalledWith(['b', 'c', 'a'], 'test:scope')
     expect(items.value.map((item) => item.id)).toEqual(['a', 'b', 'c'])
     expect(sort.draggingId.value).toBeNull()
     expect(sort.overId.value).toBeNull()
+  })
+
+  it('单纯点击没有移动阈值时不触发排序', () => {
+    const { onReorder, sort } = setup()
+    stubElementFromPoint('c')
+
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), { id: 'a' })
+    window.dispatchEvent(pointerMove(11, 11))
+    window.dispatchEvent(pointerUp())
+
+    expect(sort.draggingId.value).toBeNull()
+    expect(onReorder).not.toHaveBeenCalled()
   })
 
   it('不同列表实例互不响应', () => {
@@ -61,15 +98,12 @@ describe('useDragSort', () => {
       scope: 'other:scope',
       onReorder: otherReorder,
     })
+    stubElementFromPoint('y')
 
-    sort.onDragStart(dragEvent(), items.value[0])
-    const otherOver = dragEvent()
-    other.onDragOver(otherOver, otherItems.value[1])
-
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), items.value[0])
+    window.dispatchEvent(pointerMove(30, 30))
     expect(other.overId.value).toBeNull()
-    expect(otherOver.preventDefault).not.toHaveBeenCalled()
-
-    other.onDrop(dragEvent(), otherItems.value[1])
+    window.dispatchEvent(pointerUp())
     expect(otherReorder).not.toHaveBeenCalled()
   })
 
@@ -83,34 +117,43 @@ describe('useDragSort', () => {
       canDrag: () => false,
       onReorder,
     })
+    stubElementFromPoint('b')
 
-    sort.onDragStart(dragEvent(), items.value[0])
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), items.value[0])
+    window.dispatchEvent(pointerMove(30, 30))
+    window.dispatchEvent(pointerUp())
+
     expect(sort.draggingId.value).toBeNull()
-
-    sort.onDrop(dragEvent(), items.value[1])
     expect(onReorder).not.toHaveBeenCalled()
   })
 
-  it('拖到自身位置不触发排序', () => {
-    const { items, onReorder, sort } = setup()
+  it('拖回自身位置不触发排序', () => {
+    const { onReorder, sort } = setup()
+    stubElementFromPoint('b')
 
-    sort.onDragStart(dragEvent(), items.value[1])
-    sort.onDrop(dragEvent(), items.value[1])
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), { id: 'b' })
+    window.dispatchEvent(pointerMove(30, 30))
+    window.dispatchEvent(pointerUp())
 
     expect(onReorder).not.toHaveBeenCalled()
   })
 
-  it('离开目标项时清除高亮', () => {
-    const { items, sort } = setup()
+  it('拖拽结束后恢复文档样式并拦截紧随其后的点击', () => {
+    const { sort, items } = setup()
+    stubElementFromPoint('c')
+    const click = vi.fn()
+    document.addEventListener('click', click)
 
-    sort.onDragStart(dragEvent(), items.value[0])
-    sort.onDragOver(dragEvent(), items.value[2])
-    expect(sort.overId.value).toBe('c')
+    sort.onPointerDown(pointerEvent({ clientX: 10, clientY: 10 }), items.value[0])
+    window.dispatchEvent(pointerMove(30, 30))
+    expect(document.documentElement.style.userSelect).toBe('none')
+    window.dispatchEvent(pointerUp())
 
-    sort.onDragLeave(items.value[2])
-    expect(sort.overId.value).toBeNull()
-
-    sort.onDragEnd()
-    expect(sort.draggingId.value).toBeNull()
+    expect(document.documentElement.style.userSelect).toBe('')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    document.body.dispatchEvent(event)
+    expect(click).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(true)
+    document.removeEventListener('click', click)
   })
 })
