@@ -2,19 +2,46 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
-import type { Bookmark, Excerpt, Highlight, HighlightAnnotation, ReaderNote, TermHighlight } from '@/types/app'
-import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
+import { useScrollBatch } from '@/composables/useScrollBatch'
 import type {
-  ReaderExcerptItem,
-  ReaderNoteGroup,
-  ReaderSidebarTab,
-} from './readerSidebarTypes'
+  Bookmark,
+  Excerpt,
+  Highlight,
+  HighlightAnnotation,
+  ReaderNote,
+  TermHighlight,
+} from '@/types/app'
+import type { ReaderTocItem } from '@/features/reader/services/readerAdapter'
+import type { ReaderExcerptItem, ReaderNoteGroup, ReaderSidebarTab } from './readerSidebarTypes'
 import { termColorVar } from '@/theme/termColors'
 
 interface HighlightGroup {
   key: string
   label: string
   items: Highlight[]
+}
+
+type DetailKind = 'excerpt' | 'note' | 'highlight'
+
+interface DetailTarget {
+  kind: DetailKind
+  id: string
+}
+
+/** 详情态的统一展示模型；全文只在详情态渲染，列表卡片恒定高度。 */
+interface DetailView {
+  kind: DetailKind
+  label: string
+  content: string
+  quote: string | null
+  note: string | null
+  tags: string[]
+  color: string | null
+  annotations: HighlightAnnotation[]
+  editing: boolean
+  excerpt: Excerpt | null
+  noteItem: ReaderNote | null
+  highlight: Highlight | null
 }
 
 const props = defineProps<{
@@ -82,17 +109,87 @@ const emit = defineEmits<{
 }>()
 
 const listRef = ref<HTMLElement | null>(null)
+const sentinelRef = ref<HTMLElement | null>(null)
 const termQuery = ref('')
+const listQuery = ref('')
+const detail = ref<DetailTarget | null>(null)
+const detailEditing = ref(false)
 
-const filteredTermGroups = computed(() => {
-  const query = termQuery.value.trim().toLowerCase()
+/** 页内筛选先于分批执行，避免上千条时靠滚动找内容。 */
+const filteredExcerptItems = computed(() => {
+  const query = listQuery.value.trim().toLowerCase()
+  if (!query) return props.excerptItems
 
-  if (!query) return props.termGroups
-
-  return props.termGroups.filter((group) =>
-    group.terms.some((term) => term.toLowerCase().includes(query)),
+  return props.excerptItems.filter(
+    (item) =>
+      item.excerpt.content.toLowerCase().includes(query) ||
+      (item.excerpt.note ?? '').toLowerCase().includes(query) ||
+      item.label.toLowerCase().includes(query),
   )
 })
+
+const filteredNoteGroups = computed(() => {
+  const query = listQuery.value.trim().toLowerCase()
+  if (!query) return props.readerNoteGroups
+
+  return props.readerNoteGroups
+    .map((group) => ({
+      key: group.key,
+      label: group.label,
+      notes: group.notes.filter(
+        (note) =>
+          note.content.toLowerCase().includes(query) ||
+          note.quote.toLowerCase().includes(query) ||
+          group.label.toLowerCase().includes(query),
+      ),
+    }))
+    .filter((group) => group.notes.length > 0)
+})
+
+const filteredHighlightGroups = computed(() => {
+  const query = listQuery.value.trim().toLowerCase()
+  if (!query) return props.highlightGroups
+
+  return props.highlightGroups
+    .map((group) => ({
+      key: group.key,
+      label: group.label,
+      items: group.items.filter(
+        (highlight) =>
+          highlight.selectedText.toLowerCase().includes(query) ||
+          highlight.annotations.some((annotation) =>
+            annotation.content.toLowerCase().includes(query),
+          ) ||
+          group.label.toLowerCase().includes(query),
+      ),
+    }))
+    .filter((group) => group.items.length > 0)
+})
+
+const filteredNoteCount = computed(() =>
+  filteredNoteGroups.value.reduce((total, group) => total + group.notes.length, 0),
+)
+const filteredHighlightCount = computed(() =>
+  filteredHighlightGroups.value.reduce((total, group) => total + group.items.length, 0),
+)
+
+const batchTotal = computed(() => {
+  if (props.tab === 'excerpts') return filteredExcerptItems.value.length
+  if (props.tab === 'notes') return filteredNoteCount.value
+  if (props.tab === 'highlights') return filteredHighlightCount.value
+  return 0
+})
+
+const { shownCount, hasMore, loadMore } = useScrollBatch({
+  total: () => (detail.value ? 0 : batchTotal.value),
+  resetKey: () => [props.tab, listQuery.value, batchTotal.value, detail.value?.id],
+  sentinel: sentinelRef,
+  root: listRef,
+  batchSize: 30,
+  rootMargin: '400px',
+})
+
+const visibleExcerptItems = computed(() => filteredExcerptItems.value.slice(0, shownCount.value))
 
 const tabs = computed(() => [
   { id: 'toc' as const, label: '目录', count: props.tocItems.length },
@@ -110,6 +207,185 @@ const tabs = computed(() => [
 const totalHighlights = computed(() =>
   props.highlightGroups.reduce((total, group) => total + group.items.length, 0),
 )
+
+const filteredTermGroups = computed(() => {
+  const query = termQuery.value.trim().toLowerCase()
+  if (!query) return props.termGroups
+
+  return props.termGroups.filter((group) =>
+    group.terms.some((term) => term.toLowerCase().includes(query)),
+  )
+})
+
+function sliceNoteGroups(limit: number): ReaderNoteGroup[] {
+  let left = limit
+  const result: ReaderNoteGroup[] = []
+
+  for (const group of filteredNoteGroups.value) {
+    if (left <= 0) break
+    const notes = group.notes.slice(0, left)
+    result.push({ key: group.key, label: group.label, notes })
+    left -= notes.length
+  }
+
+  return result
+}
+
+function sliceHighlightGroups(limit: number): HighlightGroup[] {
+  let left = limit
+  const result: HighlightGroup[] = []
+
+  for (const group of filteredHighlightGroups.value) {
+    if (left <= 0) break
+    const items = group.items.slice(0, left)
+    result.push({ key: group.key, label: group.label, items })
+    left -= items.length
+  }
+
+  return result
+}
+
+const visibleNoteGroups = computed(() => sliceNoteGroups(shownCount.value))
+const visibleHighlightGroups = computed(() => sliceHighlightGroups(shownCount.value))
+
+/** 详情数据每次从当前列表派生，数据更新后详情不会持有过期快照。 */
+const detailView = computed<DetailView | null>(() => {
+  const target = detail.value
+  if (!target) return null
+  const id = target.id
+
+  if (target.kind === 'excerpt') {
+    const item = filteredExcerptItems.value.find((entry) => entry.excerpt.id === id)
+    if (!item) return null
+
+    return {
+      kind: 'excerpt',
+      label: item.label,
+      content: item.excerpt.content,
+      quote: null,
+      note: item.excerpt.note,
+      tags: item.excerpt.tags.map((tag) => tag.name),
+      color: null,
+      annotations: [],
+      editing: detailEditing.value || props.editingExcerptId === id,
+      excerpt: item.excerpt,
+      noteItem: null,
+      highlight: null,
+    }
+  }
+
+  if (target.kind === 'note') {
+    const note = props.readerNotes.find((entry) => entry.id === id)
+    const group = filteredNoteGroups.value.find((entry) =>
+      entry.notes.some((item) => item.id === id),
+    )
+    if (!note) return null
+
+    return {
+      kind: 'note',
+      label: group?.label ?? '笔记',
+      content: note.content,
+      quote: note.quote,
+      note: null,
+      tags: [],
+      color: null,
+      annotations: [],
+      editing: detailEditing.value || props.editingReaderNoteId === id,
+      excerpt: null,
+      noteItem: note,
+      highlight: null,
+    }
+  }
+
+  const highlight = filteredHighlightGroups.value
+    .flatMap((group) => group.items)
+    .find((item) => item.id === id)
+  const group = filteredHighlightGroups.value.find((entry) =>
+    entry.items.some((item) => item.id === id),
+  )
+  if (!highlight) return null
+
+  return {
+    kind: 'highlight',
+    label: group?.label ?? '标注',
+    content: highlight.selectedText,
+    quote: null,
+    note: null,
+    tags: [],
+    color: highlight.color,
+    annotations: highlight.annotations,
+    editing: detailEditing.value || props.editingHighlightId === id,
+    excerpt: null,
+    noteItem: null,
+    highlight,
+  }
+})
+
+const detailSaveDisabled = computed(() => {
+  const view = detailView.value
+  if (!view) return true
+  if (view.kind === 'excerpt') return props.excerptBusy
+  if (view.kind === 'note') return props.readerNoteBusy
+  return props.highlightBusy || !props.annotationDraft.trim()
+})
+
+function openDetail(kind: DetailKind, id: string) {
+  detailEditing.value = false
+  detail.value = { kind, id }
+}
+
+function closeDetail() {
+  detailEditing.value = false
+  detail.value = null
+}
+
+/** 编辑只在可停留的详情态里进行，hover 预览不承担编辑。 */
+function startDetailEdit() {
+  const view = detailView.value
+  if (!view) return
+
+  if (view.kind === 'excerpt') emit('update:excerptNoteDraft', view.note ?? '')
+  else if (view.kind === 'note' && view.noteItem) emit('editReaderNote', view.noteItem)
+  else if (view.kind === 'highlight') emit('update:annotationDraft', '')
+
+  detailEditing.value = true
+}
+
+function goOriginal() {
+  const view = detailView.value
+  if (!view) return
+  if (view.excerpt) emit('selectExcerpt', view.excerpt)
+  else if (view.noteItem) emit('selectReaderNote', view.noteItem)
+  else if (view.highlight) emit('selectHighlight', view.highlight)
+}
+
+function deleteDetail() {
+  const view = detailView.value
+  if (!view) return
+  if (view.excerpt) emit('deleteExcerpt', view.excerpt)
+  else if (view.noteItem) emit('deleteReaderNote', view.noteItem)
+  else if (view.highlight) emit('deleteHighlight', view.highlight)
+  closeDetail()
+}
+
+function saveDetail() {
+  const view = detailView.value
+  if (!view) return
+  if (view.excerpt) emit('saveExcerptNote', view.excerpt)
+  else if (view.noteItem) emit('saveReaderNote', view.noteItem)
+  else if (view.highlight) emit('saveAnnotation', view.highlight)
+  detailEditing.value = false
+}
+
+function removeDetailAnnotation(annotation: HighlightAnnotation) {
+  const highlight = detailView.value?.highlight
+  if (highlight) emit('removeAnnotation', highlight, annotation)
+}
+
+function changeDetailColor(color: string) {
+  const highlight = detailView.value?.highlight
+  if (highlight) emit('updateHighlightColor', highlight, color)
+}
 
 function highlightHex(name: string | null): string {
   return (
@@ -158,29 +434,46 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => props.tab,
+  () => {
+    detail.value = null
+    detailEditing.value = false
+    listQuery.value = ''
+  },
+)
+
+watch(detail, () => {
+  void nextTick(() => listRef.value?.scrollTo?.({ top: 0 }))
+})
 </script>
 
 <template>
-  <aside class="chrome-scope absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-sidebar">
-    <header class="flex flex-wrap items-center gap-1 border-b border-line p-2">
+  <aside
+    class="chrome-scope absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-sidebar"
+  >
+    <header class="flex items-center gap-1 border-b border-line p-2">
+      <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <button
+          v-for="item in tabs"
+          :key="item.id"
+          type="button"
+          class="shrink-0 whitespace-nowrap rounded px-2 py-1.5 text-xs transition"
+          :class="
+            tab === item.id
+              ? 'bg-accent/10 font-medium text-accent'
+              : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
+          "
+          @click="emit('update:tab', item.id)"
+        >
+          {{ item.label }}
+          <span class="ml-1 tabular-nums text-ink/35">{{ item.count }}</span>
+        </button>
+      </div>
       <button
-        v-for="item in tabs"
-        :key="item.id"
         type="button"
-        class="rounded px-2 py-1.5 text-xs transition"
-        :class="
-          tab === item.id
-            ? 'bg-accent/10 font-medium text-accent'
-            : 'text-ink/55 hover:bg-surface-muted hover:text-ink'
-        "
-        @click="emit('update:tab', item.id)"
-      >
-        {{ item.label }}
-        <span class="ml-1 tabular-nums text-ink/35">{{ item.count }}</span>
-      </button>
-      <button
-        type="button"
-        class="ml-auto rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        class="ml-auto shrink-0 rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
         aria-label="关闭侧栏"
         @click="emit('close')"
       >
@@ -189,7 +482,155 @@ watch(
     </header>
 
     <div ref="listRef" class="min-h-0 flex-1 overflow-y-auto p-3">
-      <template v-if="tab === 'toc'">
+      <input
+        v-if="!detailView && (tab === 'excerpts' || tab === 'notes' || tab === 'highlights')"
+        v-model="listQuery"
+        type="search"
+        placeholder="筛选当前页签…"
+        aria-label="筛选当前页签"
+        class="mb-3 w-full rounded-md border border-line bg-surface/70 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+      />
+
+      <template v-if="detailView">
+        <div class="space-y-3" data-sidebar-detail>
+          <button
+            type="button"
+            class="text-xs text-accent transition hover:underline"
+            @click="closeDetail"
+          >
+            ← 返回列表
+          </button>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="min-w-0 truncate text-[11px] tracking-wide text-ink/35">
+              {{ detailView.label }}
+            </span>
+            <span class="shrink-0 text-[11px] tabular-nums text-ink/30">
+              {{ detailView.content.length }} 字
+            </span>
+          </div>
+
+          <p
+            v-if="detailView.quote"
+            class="whitespace-pre-wrap break-words rounded border-l-2 border-accent/40 bg-surface-muted/40 px-2 py-1.5 text-xs leading-5 text-ink/55"
+          >
+            {{ detailView.quote }}
+          </p>
+
+          <p class="whitespace-pre-wrap break-words text-sm leading-7 text-ink/80">
+            {{ detailView.content }}
+          </p>
+
+          <p
+            v-if="detailView.note"
+            class="whitespace-pre-wrap break-words rounded bg-surface-muted/60 px-2 py-1.5 text-xs leading-5 text-ink/60"
+          >
+            <span class="text-ink/35">备注 · </span>{{ detailView.note }}
+          </p>
+
+          <div v-if="detailView.tags.length" class="flex flex-wrap gap-1">
+            <span
+              v-for="tag in detailView.tags"
+              :key="tag"
+              class="rounded-full border border-line px-1.5 py-0.5 text-[10px] text-ink/45"
+            >
+              {{ tag }}
+            </span>
+          </div>
+
+          <div v-if="detailView.color" class="flex items-center gap-1.5">
+            <span
+              class="h-2 w-2 rounded-full"
+              :style="{ backgroundColor: highlightHex(detailView.color) }"
+            ></span>
+            <span class="text-[11px] uppercase tracking-wide text-ink/35">
+              {{ detailView.color }}
+            </span>
+          </div>
+
+          <div v-if="detailView.annotations.length" class="space-y-1">
+            <p
+              v-for="annotation in detailView.annotations"
+              :key="annotation.id"
+              class="whitespace-pre-wrap break-words rounded bg-surface-muted/60 px-2 py-1 text-xs leading-5 text-ink/60"
+            >
+              {{ annotation.content }}
+              <button
+                type="button"
+                class="ml-1 text-ink/30 transition hover:text-danger"
+                @click="removeDetailAnnotation(annotation)"
+              >
+                ×
+              </button>
+            </p>
+          </div>
+
+          <div v-if="detailView.editing" class="space-y-2 border-t border-line pt-3">
+            <textarea
+              v-if="detailView.kind === 'excerpt'"
+              :value="excerptNoteDraft"
+              rows="6"
+              class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+              placeholder="写备注…"
+              @input="onExcerptNoteInput"
+            ></textarea>
+            <textarea
+              v-else-if="detailView.kind === 'note'"
+              :value="readerNoteDraft"
+              rows="6"
+              class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+              placeholder="修改笔记…"
+              @input="onReaderNoteInput"
+            ></textarea>
+            <textarea
+              v-else
+              :value="annotationDraft"
+              rows="6"
+              class="w-full rounded border border-line bg-surface/70 px-2 py-1 text-sm outline-none focus:border-accent"
+              placeholder="写批注…"
+              @input="onAnnotationInput"
+            ></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <div v-if="detailView.kind === 'highlight'" class="flex gap-1">
+                <button
+                  v-for="color in highlightColors"
+                  :key="color.name"
+                  type="button"
+                  class="h-5 w-5 rounded-full border"
+                  :class="detailView.color === color.name ? 'border-ink/50' : 'border-transparent'"
+                  :style="{ backgroundColor: color.hex }"
+                  :title="color.name"
+                  @click="changeDetailColor(color.name)"
+                ></button>
+              </div>
+              <Button size="sm" :disabled="detailSaveDisabled" class="ml-auto" @click="saveDetail">
+                保存
+              </Button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            <Button size="sm" variant="secondary" @click="goOriginal">返回原文</Button>
+            <button
+              v-if="!detailView.editing"
+              type="button"
+              class="rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+              @click="startDetailEdit"
+            >
+              编辑
+            </button>
+            <button
+              type="button"
+              class="rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-danger-soft hover:text-danger"
+              @click="deleteDetail"
+            >
+              删除
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="tab === 'toc'">
         <p v-if="tocItems.length === 0" class="px-2 py-6 text-center text-sm text-ink/45">
           这本书没有目录。
         </p>
@@ -250,39 +691,23 @@ watch(
         <p v-if="excerptItems.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
           选中正文后点「摘录」，或到知微查看全部。
         </p>
+        <p
+          v-else-if="filteredExcerptItems.length === 0"
+          class="px-2 py-8 text-center text-sm text-ink/45"
+        >
+          没有匹配的摘录，换个词试试。
+        </p>
         <div v-else class="space-y-3">
           <ul class="space-y-2">
             <li
-              v-for="item in excerptItems"
+              v-for="item in visibleExcerptItems"
               :key="item.excerpt.id"
-              class="rounded-md border border-line p-2"
+              class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_134px]"
             >
-              <div class="flex items-start gap-2">
-                <button
-                  type="button"
-                  class="min-w-0 flex-1 text-left"
-                  @click="emit('selectExcerpt', item.excerpt)"
-                >
-                  <span class="block text-[11px] tracking-wide text-ink/35">{{ item.label }}</span>
-                  <span class="mt-1 block text-sm leading-6 text-ink/75">
-                    {{ item.excerpt.content }}
-                  </span>
-                  <span
-                    v-if="item.excerpt.note"
-                    class="mt-1 block rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/55"
-                  >
-                    {{ item.excerpt.note }}
-                  </span>
-                  <span v-if="item.excerpt.tags.length > 0" class="mt-1 flex flex-wrap gap-1">
-                    <span
-                      v-for="tag in item.excerpt.tags"
-                      :key="tag.id"
-                      class="rounded-full border border-line px-1.5 py-0.5 text-[10px] text-ink/45"
-                    >
-                      {{ tag.name }}
-                    </span>
-                  </span>
-                </button>
+              <div class="flex items-start justify-between gap-2">
+                <span class="min-w-0 truncate text-[11px] tracking-wide text-ink/35">
+                  {{ item.label }}
+                </span>
                 <button
                   type="button"
                   class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
@@ -290,6 +715,33 @@ watch(
                 >
                   删除
                 </button>
+              </div>
+              <p
+                class="mt-1 min-h-[72px] line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-ink/75"
+              >
+                {{ item.excerpt.content }}
+              </p>
+              <div class="mt-1.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                  @click="openDetail('excerpt', item.excerpt.id)"
+                >
+                  全文
+                </button>
+                <button
+                  type="button"
+                  class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                  @click="emit('selectExcerpt', item.excerpt)"
+                >
+                  原文
+                </button>
+                <span
+                  v-if="item.excerpt.content.length > 120"
+                  class="ml-auto text-[10px] tabular-nums text-ink/30"
+                >
+                  {{ item.excerpt.content.length }} 字
+                </span>
               </div>
 
               <div v-if="editingExcerptId === item.excerpt.id" class="mt-2 space-y-2">
@@ -327,28 +779,43 @@ watch(
         <p v-if="readerNotes.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
           选中正文后点「笔记」，即可把想法锚定到原文。
         </p>
+        <p v-else-if="filteredNoteCount === 0" class="px-2 py-8 text-center text-sm text-ink/45">
+          没有匹配的笔记，换个词试试。
+        </p>
         <div v-else class="space-y-4">
-          <section v-for="group in readerNoteGroups" :key="group.key">
+          <section v-for="group in visibleNoteGroups" :key="group.key">
             <h3 class="mb-1 px-1 text-[11px] tracking-wide text-ink/35">{{ group.label }}</h3>
             <ul class="space-y-2">
               <li
                 v-for="note in group.notes"
                 :key="note.id"
-                class="rounded-md border border-line p-2"
+                class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_160px]"
               >
-                <button
-                  type="button"
-                  class="w-full text-left"
-                  @click="emit('selectReaderNote', note)"
+                <p
+                  class="line-clamp-2 min-h-[40px] whitespace-pre-wrap break-words border-l-2 border-accent/40 pl-2 text-xs leading-5 text-ink/45"
                 >
-                  <span class="block border-l-2 border-accent/40 pl-2 text-xs leading-5 text-ink/45">
-                    {{ note.quote }}
-                  </span>
-                  <span class="mt-1.5 block text-sm leading-6 text-ink/75">
-                    {{ note.content }}
-                  </span>
-                </button>
-                <div class="mt-1.5 flex justify-end gap-2">
+                  {{ note.quote }}
+                </p>
+                <p
+                  class="mt-1.5 line-clamp-3 min-h-[72px] whitespace-pre-wrap break-words text-sm leading-6 text-ink/75"
+                >
+                  {{ note.content }}
+                </p>
+                <div class="mt-1.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                    @click="openDetail('note', note.id)"
+                  >
+                    全文
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    @click="emit('selectReaderNote', note)"
+                  >
+                    原文
+                  </button>
                   <button
                     type="button"
                     class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
@@ -365,6 +832,12 @@ watch(
                   >
                     删除
                   </button>
+                  <span
+                    v-if="note.content.length > 120"
+                    class="ml-auto text-[10px] tabular-nums text-ink/30"
+                  >
+                    {{ note.content.length }} 字
+                  </span>
                 </div>
 
                 <div v-if="editingReaderNoteId === note.id" class="mt-2 space-y-2">
@@ -518,34 +991,31 @@ watch(
         <p v-if="totalHighlights === 0" class="px-2 py-8 text-center text-sm text-ink/45">
           选中正文文字即可添加高亮。
         </p>
+        <p
+          v-else-if="filteredHighlightCount === 0"
+          class="px-2 py-8 text-center text-sm text-ink/45"
+        >
+          没有匹配的标注，换个词试试。
+        </p>
         <div v-else class="space-y-4">
-          <section v-for="group in highlightGroups" :key="group.key">
+          <section v-for="group in visibleHighlightGroups" :key="group.key">
             <h3 class="mb-1 px-1 text-[11px] tracking-wide text-ink/35">{{ group.label }}</h3>
             <ul class="space-y-2">
               <li
                 v-for="highlight in group.items"
                 :key="highlight.id"
-                class="rounded-md border border-line p-2"
+                class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_124px]"
               >
-                <div class="flex items-start gap-2">
-                  <button
-                    type="button"
-                    class="min-w-0 flex-1 text-left"
-                    @click="emit('selectHighlight', highlight)"
-                  >
-                    <span class="flex items-center gap-1.5">
-                      <span
-                        class="h-2 w-2 shrink-0 rounded-full"
-                        :style="{ backgroundColor: highlightHex(highlight.color) }"
-                      ></span>
-                      <span class="text-[11px] uppercase tracking-wide text-ink/35">
-                        {{ highlight.color ?? 'yellow' }}
-                      </span>
+                <div class="flex items-start justify-between gap-2">
+                  <span class="flex items-center gap-1.5">
+                    <span
+                      class="h-2 w-2 shrink-0 rounded-full"
+                      :style="{ backgroundColor: highlightHex(highlight.color) }"
+                    ></span>
+                    <span class="text-[11px] uppercase tracking-wide text-ink/35">
+                      {{ highlight.color ?? 'yellow' }}
                     </span>
-                    <span class="mt-1 block text-sm leading-6 text-ink/75">
-                      {{ highlight.selectedText }}
-                    </span>
-                  </button>
+                  </span>
                   <button
                     type="button"
                     class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
@@ -554,22 +1024,33 @@ watch(
                     删除
                   </button>
                 </div>
+                <p
+                  class="mt-1 line-clamp-3 min-h-[72px] whitespace-pre-wrap break-words text-sm leading-6 text-ink/75"
+                >
+                  {{ highlight.selectedText }}
+                </p>
 
-                <div v-if="highlight.annotations.length" class="mt-2 space-y-1">
-                  <p
-                    v-for="annotation in highlight.annotations"
-                    :key="annotation.id"
-                    class="rounded bg-surface-muted/60 px-2 py-1 text-xs text-ink/60"
+                <div class="mt-1.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                    @click="openDetail('highlight', highlight.id)"
                   >
-                    {{ annotation.content }}
-                    <button
-                      type="button"
-                      class="ml-1 text-ink/30 transition hover:text-danger"
-                      @click="emit('removeAnnotation', highlight, annotation)"
-                    >
-                      ×
-                    </button>
-                  </p>
+                    全文
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    @click="emit('selectHighlight', highlight)"
+                  >
+                    原文
+                  </button>
+                  <span
+                    v-if="highlight.selectedText.length > 120"
+                    class="ml-auto text-[10px] tabular-nums text-ink/30"
+                  >
+                    {{ highlight.selectedText.length }} 字
+                  </span>
                 </div>
 
                 <div v-if="editingHighlightId === highlight.id" class="mt-2 space-y-2">
@@ -609,21 +1090,47 @@ watch(
           </section>
         </div>
       </template>
+
+      <div
+        v-if="!detailView && hasMore"
+        class="mt-3 flex flex-col items-center gap-2"
+        data-sidebar-more
+      >
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-xs text-accent transition hover:bg-accent/10"
+          @click="loadMore"
+        >
+          继续显示（已显示 {{ shownCount }} / {{ batchTotal }}）
+        </button>
+        <span ref="sentinelRef" class="block h-px w-full"></span>
+      </div>
     </div>
 
     <footer
       class="flex items-center justify-between border-t border-line px-3 py-2 text-[11px] text-ink/35"
     >
-      <span>
+      <span v-if="detailView">{{ detailView.content.length }} 字 · 全文</span>
+      <span v-else>
         <template v-if="tab === 'toc'">共 {{ tocItems.length }} 章</template>
         <template v-else-if="tab === 'bookmarks'">共 {{ bookmarks.length }} 条书签</template>
         <template v-else-if="tab === 'excerpts'">共 {{ excerptItems.length }} 条摘录</template>
         <template v-else-if="tab === 'notes'">共 {{ readerNotes.length }} 条笔记</template>
         <template v-else-if="tab === 'terms'">共 {{ termGroups.length }} 个高亮词</template>
         <template v-else>共 {{ totalHighlights }} 条标注</template>
+        <template v-if="listQuery.trim() && batchTotal !== 0"> · 筛出 {{ batchTotal }}</template>
+        <template v-if="hasMore"> · 已显示 {{ shownCount }}</template>
       </span>
       <button
-        v-if="tab === 'toc' && tocItems.length > 0"
+        v-if="detailView"
+        type="button"
+        class="text-accent transition hover:underline"
+        @click="closeDetail"
+      >
+        返回列表
+      </button>
+      <button
+        v-else-if="tab === 'toc' && tocItems.length > 0"
         type="button"
         class="text-accent transition hover:underline"
         @click="locateCurrent"
