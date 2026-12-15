@@ -168,7 +168,7 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ### 当前进度
 
-当前已完成 M0–M3 主体；M4 写作主链路（作品、章节、版本、图片、回收站、备忘录、角色、伏笔与分类大纲）已实现，W3 树形大纲 / 脑图、W4 剧本与 W5 增强包未开始；M5 的全局搜索与备份恢复已实现，加密 / 增量备份、单章快照恢复 UI 待完成；0.1.0 已进入发布准备，Windows 安装包构建已配置，安装 / 升级 / 卸载验证与系统级手动冒烟尚未完成。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布步骤见 [docs/RELEASE.md](docs/RELEASE.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
+当前已完成 M0–M3 主体；M4 写作主链路（作品、章节、版本、图片、回收站、备忘录、角色、伏笔与分类大纲）已实现，W3 树形大纲 / 脑图、W4 剧本与 W5 增强包未开始；M5 的全局搜索与备份恢复已实现，加密 / 增量备份、单章快照恢复 UI 待完成；1.0.0 已进入发布准备，Windows 安装包构建已配置，安装 / 升级 / 卸载验证与系统级手动冒烟尚未完成。准确状态、已知技术债与验证基线见 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)，各里程碑详细状态见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布步骤见 [docs/RELEASE.md](docs/RELEASE.md)，可运行 IPC 命令清单见 [docs/IPC_API.md](docs/IPC_API.md)，平台边界见 [docs/PLATFORM.md](docs/PLATFORM.md)。
 
 ## 许可证
 

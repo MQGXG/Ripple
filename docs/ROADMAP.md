@@ -118,7 +118,7 @@ W5 的语言清单固定为 `zh-CN`、`en`、`zh-Hant`、`ja`、`ko`、`ru` 六�
 - 中文检索策略：当前使用 trigram；二元索引、标签与阅读标注索引仍待补；知识卡片按 [ADR 0012](ADR/0012-knowledge-cards-deferred.md) 延后，不进入 V1 索引范围。
 - 备份、校验和恢复：**已实现完整备份与恢复**（SQLite 快照 + `library/` + SHA-256 清单 + 重启应用 + 安全副本）；自动备份支持目录、频率、保留份数与最近备份时间，按 `ripple-auto-*.zip` 轮转；章节级 `.txt + .json` 快照支持开关、频率、保留与关闭/离开/删除前强制快照。加密、增量与单章快照恢复 UI 未实现。
 - 端到端测试：未完成。
-- Windows 安装包和发布检查：**发布准备中**。版本已升至 `0.1.0`，[RELEASE.md](RELEASE.md) 记录门禁、安装 / 升级 / 卸载验证与手动冒烟清单；`pnpm tauri build --no-bundle` 已产出 `ripple.exe`，但 MSI / NSIS 安装包因构建机下载 WiX 超时尚未产出，也未在干净环境完成安装验证。
+- Windows 安装包和发布检查：**发布准备中**。版本已升至 `1.0.0`，[RELEASE.md](RELEASE.md) 记录门禁、安装 / 升级 / 卸载验证与手动冒烟清单；`pnpm tauri build --no-bundle` 已产出 `ripple.exe`，Inno Setup 7 品牌化安装包可通过 `pnpm installer` 生成，但 MSI / NSIS 安装包因构建机下载 WiX 超时尚未产出，也未在干净环境完成安装验证。
 
 **验收**：核心工作流完整，备份可恢复，Windows 安装包可交付。
 

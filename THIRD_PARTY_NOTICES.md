@@ -1,6 +1,6 @@
 # 第三方软件声明
 
-> 状态：0.1.0 直接依赖清单（发布准备）
+> 状态：1.0.0 直接依赖清单（发布准备）
 > 相关策略：[docs/ADR/0005-dependency-policy.md](docs/ADR/0005-dependency-policy.md)
 > 传递依赖清单仍应在正式发版前用 `license-checker` / `cargo-about` 生成并随安装包提供。
 
