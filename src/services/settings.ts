@@ -18,6 +18,7 @@ export const SettingsKeys = {
   writerFeedback: 'ui.writer.feedback',
   writerDailyGoal: 'ui.writer.dailyGoal',
   writerSensitiveWords: 'ui.writer.sensitiveWords',
+  writerLastDocument: 'ui.writer.lastDocuments',
   backup: 'ui.backup',
   history: 'ui.history',
 } as const

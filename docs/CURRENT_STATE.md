@@ -71,6 +71,14 @@
 
 ## 5. 验证基线
 
+2026-12-15 码字台进入作品恢复上次章节（前端 + Rust 设置白名单 + 文档，未改 IPC 契约与数据库）：
+
+- 现状核对：书库进入阅读器时 `ReaderPage` 已在 `afterOpen` 调用 `restoreProgress()`，按 `reading_progress.locator_json` 恢复 TXT/Markdown 章节与章内偏移、EPUB CFI/章节、PDF 页码；书库卡片点击按既定设计先打开书籍详情浮层，点「继续阅读」或卡片「阅读」进入并恢复。首页「继续写作」通过 `?document=` 打开最近章节。
+- 码字台缺口：作品卡片进入 `/writer/works/:workId` 未带 `?document=` 时不打开任何章节，只显示空状态。新增 `src/features/writer/services/lastDocuments.ts`：解析/记录 `{ workId: documentId }` 映射（`ui.writer.lastDocuments`，最多 200 部作品），`pickResumeDocument` 优先上次章节、其次最近更新章节。
+- `WriterPage` 打开流程：优先 `?document=`，无效/缺失时恢复上次章节，仍无则回退最近更新章节；监听 `activeDocument` 变化写入记录。`src/services/settings.ts` 与 `src-tauri/src/application/settings.rs` 白名单新增 `ui.writer.lastDocuments`。
+- 测试：新增 `tests/frontend/writer-last-document.test.ts`（解析、记录、上限裁剪、恢复优先级）；Rust `saves_allowed_key` 增加新键断言。
+- 验证：前端 153 个测试文件 / 855 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`（0 错误 0 提示）、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（372 通过，1 忽略；首轮备份恢复用例 `os error 5` 为既有 Windows 文件占用抖动，复跑通过）通过。真机 `pnpm tauri dev` 待冒烟：书库继续阅读恢复位置、码字台进入作品恢复上次章节（含删除回退）。
+
 2026-12-15 界面提示文案精简（纯前端 + 文档，未改 IPC 契约与数据库）：
 
 - 侧边栏空状态统一收敛为「还没有摘录 / 笔记 / 标注 / 角色 / 章节 / 作品 / 备忘录 / 分组 / 分卷」等短句，移除「点右上角 ＋ 新建」「选中正文后…」等操作指引类长文案；移除高亮词页签的「点击词条定位，编辑按钮改色」提示。

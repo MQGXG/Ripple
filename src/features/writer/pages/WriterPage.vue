@@ -59,6 +59,7 @@ import { loadChapterSnapshotPreferences } from '@/features/settings/services/bac
 import { useChapterExport } from '@/features/writer/composables/useChapterExport'
 import { useAppendImport } from '@/features/writer/composables/useAppendImport'
 import { useMergeExport } from '@/features/writer/composables/useMergeExport'
+import { useWriterLastDocument } from '@/features/writer/composables/useWriterLastDocument'
 import { listWriterWorks } from '@/features/writer/services/writerWorks'
 import {
   createDocumentVersion,
@@ -84,6 +85,7 @@ const router = useRouter()
 const routeWorkId = route.params.workId
 const workId = typeof routeWorkId === 'string' ? routeWorkId : ''
 const workspace = useWriterWorkspace(workId)
+const lastDocument = useWriterLastDocument(workId, workspace)
 const workTitle = ref('')
 const appTitle = useAppTitle()
 
@@ -344,10 +346,8 @@ onMounted(async () => {
   await refreshTotalWords()
   void characterHighlights.load()
 
-  const requestedDocument = route.query.document
-  if (typeof requestedDocument === 'string' && requestedDocument) {
-    await workspace.openDocumentInWork(requestedDocument, workId)
-  }
+  const requestedDocument = typeof route.query.document === 'string' ? route.query.document : null
+  await lastDocument.openPreferred(requestedDocument)
 
   // 全局搜索通过 ?character=<id> 直接打开角色编辑弹窗。
   const requestedCharacter = route.query.character
