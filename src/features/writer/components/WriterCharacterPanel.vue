@@ -550,7 +550,7 @@ defineExpose({ openCharacter, reload: load })
           v-if="sections.length === 1 && sections[0].characters.length === 0"
           class="px-1 py-4 text-xs leading-relaxed text-ink/40"
         >
-          {{ query.trim() ? '没有匹配的角色。' : '还没有角色，先从新建一个开始。' }}
+          {{ query.trim() ? '没有匹配的角色。' : '还没有角色。' }}
         </div>
 
         <section v-for="section in sections" :key="section.id ?? 'ungrouped'" class="mb-3">

@@ -237,11 +237,7 @@ onMounted(load)
           </div>
         </div>
 
-        <EmptyState
-          v-else
-          title="这里还很空。导入第一本书，澜自会起。"
-          description="导入后，这里会显示你最近在读的书。"
-        >
+        <EmptyState v-else title="还没有书籍" description="导入一本开始阅读。">
           <Button
             class="mt-4"
             variant="secondary"
@@ -284,7 +280,7 @@ onMounted(load)
                 共 {{ continueWriting.chapterCount }} 章 ·
                 {{ continueWriting.wordCount.toLocaleString('zh-CN') }} 字
               </template>
-              <template v-else>还没有章节，先建第一章吧。</template>
+              <template v-else>还没有章节。</template>
             </p>
             <div class="mt-5 flex items-center gap-3">
               <RouterLink :to="continueWritingLink" :class="buttonVariants('primary', 'sm')">
@@ -297,11 +293,7 @@ onMounted(load)
           </div>
         </div>
 
-        <EmptyState
-          v-else
-          title="空白也是一种开始。"
-          description="从码字台建一部作品，章节会自动保存并保留版本。"
-        >
+        <EmptyState v-else title="还没有作品" description="从码字台新建一部作品。">
           <RouterLink to="/writer" class="mt-4 text-xs text-accent underline">
             打开码字台
           </RouterLink>

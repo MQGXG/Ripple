@@ -107,7 +107,7 @@ onUnmounted(() => {
   <section class="px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
       title="任务"
-      description="导入等长任务的当前进度。任务只存在于本次运行中，重启后清空。"
+      description="导入等长任务的进度。"
     >
       <template #actions>
         <Button variant="secondary" :disabled="loading" @click="load">

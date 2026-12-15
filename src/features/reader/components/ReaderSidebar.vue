@@ -869,7 +869,7 @@ watch(
       <template v-else-if="tab === 'excerpts'">
         <p v-if="excerptError" class="mb-2 text-xs text-danger">{{ excerptError }}</p>
         <p v-if="excerptItems.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
-          选中正文后点「摘录」，或到知微查看全部。
+          还没有摘录。
         </p>
         <p
           v-else-if="filteredExcerptItems.length === 0"
@@ -970,7 +970,7 @@ watch(
       <template v-else-if="tab === 'notes'">
         <p v-if="readerNoteError" class="mb-2 text-xs text-danger">{{ readerNoteError }}</p>
         <p v-if="readerNotes.length === 0" class="px-2 py-8 text-center text-sm text-ink/45">
-          选中正文后点「笔记」，即可把想法锚定到原文。
+          还没有笔记。
         </p>
         <p v-else-if="filteredNoteCount === 0" class="px-2 py-8 text-center text-sm text-ink/45">
           没有匹配的笔记，换个词试试。
@@ -1115,8 +1115,7 @@ watch(
             class="w-full rounded-md border border-line bg-surface/70 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
           />
 
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] text-ink/30">点击词条定位，编辑按钮改色</span>
+          <div class="flex items-center justify-end gap-2">
             <div class="flex items-center gap-1">
               <button
                 type="button"
@@ -1204,7 +1203,7 @@ watch(
       <template v-else>
         <p v-if="highlightError" class="mb-2 text-xs text-danger">{{ highlightError }}</p>
         <p v-if="totalHighlights === 0" class="px-2 py-8 text-center text-sm text-ink/45">
-          选中正文文字即可添加高亮。
+          还没有标注。
         </p>
         <p
           v-else-if="filteredHighlightCount === 0"

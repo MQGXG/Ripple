@@ -380,7 +380,6 @@ function segmentClass(active: boolean): string {
               :max="readerPreferenceLimits.verticalInset.max"
               :step="readerPreferenceLimits.verticalInset.step"
               :value-text="`${modelValue.verticalInset} px`"
-              hint="在顶栏、底栏与正文之间增加留白。"
               @update:model-value="update('verticalInset', $event)"
             />
           </div>
@@ -390,13 +389,11 @@ function segmentClass(active: boolean): string {
           <div class="space-y-1">
             <ReaderSettingSwitch
               label="中文换行优化"
-              description="避免中文标点出现在行首或行尾。"
               :model-value="modelValue.cjkWrapOptimize"
               @update:model-value="update('cjkWrapOptimize', $event)"
             />
             <ReaderSettingSwitch
               label="粘性章节标题"
-              description="正文滚动时保持当前章节标题可见。"
               :model-value="modelValue.stickyChapterTitle"
               @update:model-value="update('stickyChapterTitle', $event)"
             />
@@ -406,7 +403,6 @@ function segmentClass(active: boolean): string {
             >
               <div class="min-w-0">
                 <p class="text-xs text-ink/70">TXT 分章</p>
-                <p class="mt-0.5 text-[11px] leading-5 text-ink/35">调整 TXT 章节识别规则。</p>
               </div>
               <Button variant="secondary" size="xs" @click="emit('open-chapter-rules')">
                 <ReaderIcon name="list" class="h-3.5 w-3.5" />
@@ -473,7 +469,6 @@ function segmentClass(active: boolean): string {
           <ReaderSettingSwitch
             class="mt-2"
             label="覆盖书籍字体"
-            description="关闭后 EPUB 使用出版方字体。"
             :model-value="modelValue.overrideBookFont"
             @update:model-value="update('overrideBookFont', $event)"
           />
@@ -506,7 +501,6 @@ function segmentClass(active: boolean): string {
         >
           <ReaderSettingSwitch
             label="双页翻页"
-            description="宽窗口下左右并排两页；窗口较窄时自动退回单页。"
             :model-value="modelValue.readerSpread === 'double'"
             @update:model-value="update('readerSpread', $event ? 'double' : 'single')"
           />
@@ -515,7 +509,6 @@ function segmentClass(active: boolean): string {
         <ReaderSettingsSection label="阅读尺" icon="ruler">
           <ReaderSettingSwitch
             label="启用阅读尺"
-            description="聚焦当前行，淡化其他行。"
             :model-value="modelValue.readingRuler"
             @update:model-value="update('readingRuler', $event)"
           />
@@ -536,7 +529,6 @@ function segmentClass(active: boolean): string {
               :max="readerPreferenceLimits.rulerDimOpacity.max"
               :step="readerPreferenceLimits.rulerDimOpacity.step"
               :value-text="`${Math.round(modelValue.rulerDimOpacity * 100)}%`"
-              hint="数值越低，其他行越淡。"
               @update:model-value="update('rulerDimOpacity', $event)"
             />
             <ReaderSettingSwitch
@@ -549,9 +541,6 @@ function segmentClass(active: boolean): string {
               :model-value="modelValue.rulerTransitionEnabled"
               @update:model-value="update('rulerTransitionEnabled', $event)"
             />
-            <p class="px-2 pt-1 text-[11px] leading-5 text-ink/35">
-              开启后滚轮与翻页键按内容行移动聚焦带，正文自动跟随；文本选择不受影响。
-            </p>
           </div>
         </ReaderSettingsSection>
 
@@ -570,17 +559,12 @@ function segmentClass(active: boolean): string {
         <ReaderSettingsSection label="顶栏与底栏" icon="pin">
           <ReaderSettingSwitch
             label="固定显示"
-            description="关闭后移入窗口顶部或底部边缘再出现。"
             :model-value="modelValue.chromePinned"
             @update:model-value="update('chromePinned', $event)"
           />
         </ReaderSettingsSection>
 
-        <ReaderSettingsSection
-          label="选区工具栏"
-          icon="highlight"
-          description="选中文字后浮条上显示的操作。"
-        >
+        <ReaderSettingsSection label="选区工具栏" icon="highlight">
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="action in readerSelectionActions"
@@ -604,11 +588,7 @@ function segmentClass(active: boolean): string {
 
       <!-- 配色 -->
       <template v-else-if="tab === 'color'">
-        <ReaderSettingsSection
-          label="外观分类"
-          icon="settings"
-          description="主题色、浮层、侧边栏与背景图统一取同一套来源。"
-        >
+        <ReaderSettingsSection label="外观分类" icon="settings">
           <div class="flex rounded-lg border border-line/70 bg-surface/60 p-1">
             <button
               v-for="option in appearanceModeOptions"
@@ -626,8 +606,8 @@ function segmentClass(active: boolean): string {
           <p class="mt-2 px-1 text-[11px] leading-5 text-ink/35">
             {{
               modelValue.appearanceMode === 'follow'
-                ? '四项都取设置 · 外观：主题色、浮层、侧边栏与背景图随应用主题、皮肤和背景图变化，本页不再单独配色。'
-                : '四项都归阅读页自己：主题色、浮层、侧边栏与背景图互不影响应用外观，可逐项自定义颜色与透明度。'
+                ? '跟随：四项都取设置 · 外观。'
+                : '独立：四项都在本页单独设置。'
             }}
           </p>
         </ReaderSettingsSection>
@@ -694,7 +674,6 @@ function segmentClass(active: boolean): string {
           <ReaderSettingsSection label="自定义背景色" icon="image">
             <ReaderSettingSwitch
               label="启用自定义背景"
-              description="只覆盖阅读页背景，正文颜色会自动适配；支持透明度。"
               :model-value="modelValue.customBackgroundEnabled"
               @update:model-value="toggleCustomBackground"
             />
@@ -723,7 +702,6 @@ function segmentClass(active: boolean): string {
               :step="readerPreferenceLimits.customBackgroundOpacity.step"
               :value-text="`${Math.round(modelValue.customBackgroundOpacity * 100)}%`"
               aria-label="自定义阅读背景色不透明度"
-              hint="降低后自定义背景色会与阅读配色融合；背景图浓度在「背景」页单独调整。"
               @update:model-value="update('customBackgroundOpacity', $event)"
             />
           </ReaderSettingsSection>
@@ -731,7 +709,6 @@ function segmentClass(active: boolean): string {
           <ReaderSettingsSection label="自定义正文色" icon="font">
             <ReaderSettingSwitch
               label="启用自定义正文色"
-              description="只覆盖阅读页正文，标题与次要文字会按它自动推导。"
               :model-value="modelValue.customTextEnabled"
               @update:model-value="toggleCustomText"
             />
@@ -752,11 +729,7 @@ function segmentClass(active: boolean): string {
             </div>
           </ReaderSettingsSection>
 
-          <ReaderSettingsSection
-            label="浮层"
-            icon="settings"
-            description="顶栏、底栏与设置面板的颜色来源；不透明度调低后背景图会透出。"
-          >
+          <ReaderSettingsSection label="浮层" icon="settings">
             <div class="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2">
               <input
                 :value="modelValue.chromeColor ?? chromeDefaultColor"
@@ -785,16 +758,11 @@ function segmentClass(active: boolean): string {
               :step="readerPreferenceLimits.chromeOpacity.step"
               :value-text="`${Math.round(modelValue.chromeOpacity * 100)}%`"
               aria-label="浮层不透明度"
-              hint="0% 为无颜色，只剩文字与边框，背景图完全透出。"
               @update:model-value="update('chromeOpacity', $event)"
             />
           </ReaderSettingsSection>
 
-          <ReaderSettingsSection
-            label="侧边栏"
-            icon="layout"
-            description="目录侧栏的颜色来源；与浮层分开控制。"
-          >
+          <ReaderSettingsSection label="侧边栏" icon="layout">
             <div class="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/60 p-2">
               <input
                 :value="modelValue.sidebarColor ?? sidebarDefaultColorValue"
@@ -823,7 +791,6 @@ function segmentClass(active: boolean): string {
               :step="readerPreferenceLimits.sidebarOpacity.step"
               :value-text="`${Math.round(modelValue.sidebarOpacity * 100)}%`"
               aria-label="侧边栏不透明度"
-              hint="0% 为无颜色，目录侧栏只剩文字与分隔线。"
               @update:model-value="update('sidebarOpacity', $event)"
             />
           </ReaderSettingsSection>
@@ -837,16 +804,14 @@ function segmentClass(active: boolean): string {
           label="跟随设置 · 外观"
           icon="image"
         >
-          <p class="text-[11px] leading-5 text-ink/50">
-            背景图取设置 · 外观。想使用阅读器自己的背景图，请在「配色」页把外观分类切到「独立」。
-          </p>
+          <p class="text-[11px] leading-5 text-ink/50">背景图取设置 · 外观。</p>
         </ReaderSettingsSection>
 
         <ReaderSettingsSection
           v-else
           label="背景图"
           icon="image"
-          description="PNG / JPG / WebP，最大 10 MB；复制到资料库并随备份恢复。"
+          description="PNG / JPG / WebP，最大 10 MB。"
         >
           <ReaderBackgroundPanel />
         </ReaderSettingsSection>

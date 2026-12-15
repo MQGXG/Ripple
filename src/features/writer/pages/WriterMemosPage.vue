@@ -612,7 +612,7 @@ function formatUpdatedAt(value: string): string {
             ? '没有匹配的备忘录'
             : memos.status.value === 'deleted'
               ? '回收站是空的'
-              : '还没有备忘录，点右上角新建一条'
+              : '还没有备忘录'
         }}
       </p>
 

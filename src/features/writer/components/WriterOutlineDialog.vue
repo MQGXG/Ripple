@@ -115,7 +115,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </button>
           </div>
           <p class="mt-1.5 text-[10px] text-ink/35">
-            「角色设定」由角色档案绑定的设定文档自动汇总，无需在此新建。
+            「角色设定」由角色档案自动汇总。
           </p>
         </div>
 

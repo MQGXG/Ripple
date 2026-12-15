@@ -236,7 +236,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <p v-if="recoveredLocator" class="truncate text-xs text-ink/70" :title="recoveredLocator.text">
               「{{ recoveredLocator.text }}」
             </p>
-            <p v-else class="text-[11px] text-ink/35">尚未回收；记录后状态会自动切到「已回收」。</p>
+            <p v-else class="text-[11px] text-ink/35">尚未回收。</p>
             <div class="mt-2 flex flex-wrap gap-1.5">
               <button
                 type="button"

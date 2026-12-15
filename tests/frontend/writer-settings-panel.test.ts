@@ -99,8 +99,7 @@ describe('WriterSettingsPanel 外观跟随', () => {
   it('跟随外观时显示当前外观，不显示本页配色与背景开关', () => {
     const wrapper = mountAppearancePanel()
 
-    expect(wrapper.text()).toContain('浅色 · 宣纸')
-    expect(wrapper.text()).toContain('主题色、浮层、侧边栏与背景图都取这一套')
+    expect(wrapper.text()).toContain('跟随设置 · 外观：浅色 · 宣纸')
     expect(wrapper.text()).not.toContain('夜墨')
     expect(
       wrapper

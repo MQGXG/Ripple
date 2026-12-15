@@ -175,7 +175,6 @@ function segmentClass(active: boolean): string {
 
       <ReaderSettingSwitch
         label="启用背景图"
-        description="关闭后保留图片，但阅读页不显示。"
         :model-value="enabled"
         :disabled="!hasAnyImage"
         @update:model-value="toggleEnabled"

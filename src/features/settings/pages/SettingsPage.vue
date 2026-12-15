@@ -588,7 +588,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="px-6 py-6 lg:px-10 lg:py-8">
-    <PageHeader title="设置" description="外观、数据、备份，以及这台设备上的资料库。" />
+    <PageHeader title="设置" description="外观、数据与备份。" />
 
     <nav
       class="flex flex-wrap items-center border-b border-line"
@@ -761,15 +761,13 @@ onBeforeUnmount(() => {
               setBackgroundStrength(Number(($event.target as HTMLInputElement).value))
             "
           />
-          <p class="mt-2 text-[11px] leading-5 text-ink/45">
-            数值越大，背景图越清晰。只作用于自定义背景图；预设皮肤保持原有纸纹浓度。
-          </p>
+          <p class="mt-2 text-[11px] leading-5 text-ink/45">仅作用于自定义背景图。</p>
         </div>
 
         <div class="mt-6 border-t border-line pt-4">
           <p class="text-xs text-ink/55">跟随与独立</p>
           <p class="mt-2 max-w-2xl text-[11px] leading-5 text-ink/50">
-            这套主题与背景作用于应用外壳，左侧栏始终跟随它。码字台与阅读器各有自己的外观分类，可在「跟随设置 · 外观」和「独立」之间二选一：跟随时主题色、浮层、侧边栏与背景图四项都取这一套，本页不再单独配色；独立时四项都归本页，可逐项自定义配色、浮层与侧边栏颜色，以及两者的不透明度（0%–100%，0% 时只剩文字与边框）。入口在写作设置「更多 → 外观」与阅读设置「Aa → 配色」。背景图也各自独立：阅读器在「Aa → 背景」选图，码字台在写作设置「更多 → 背景图」按明暗侧选图，都不影响应用外壳；跟随设置 · 外观时两页直接使用应用背景图，遮罩与上方「背景浓度」同源；数值越大图越清晰，正文仍用应用主题色。
+            左侧栏跟随应用外观；阅读器与码字台的外观在各自设置的「外观分类」中选择「跟随设置 · 外观」或「独立」。
           </p>
         </div>
       </section>
@@ -783,9 +781,7 @@ onBeforeUnmount(() => {
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div class="min-w-0">
             <h2 class="text-base font-medium">备份与恢复</h2>
-            <p class="mt-1 text-xs leading-relaxed text-ink/55">
-              完整备份包含数据库与资料库文件（不含导入字体），恢复前会为当前数据留一份副本。
-            </p>
+            <p class="mt-1 text-xs text-ink/55">包含数据库与资料库文件（不含导入字体）。</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <Button :disabled="backupBusy || !storage" @click="createFullBackup">
@@ -885,9 +881,7 @@ onBeforeUnmount(() => {
             <p class="text-xs text-ink/55">
               最近备份：{{ formatBackupTime(backupPreferences.lastBackupAt) }}
             </p>
-            <p class="text-xs leading-relaxed text-ink/55">
-              自动备份只在应用打开时运行，关闭期间错过的会在下次打开后补跑；章节快照用于找回单章，不替代完整备份。
-            </p>
+            <p class="text-xs text-ink/55">自动备份仅在应用打开时运行。</p>
           </div>
         </div>
 
@@ -904,9 +898,7 @@ onBeforeUnmount(() => {
       >
         <div class="border-b border-line pb-3">
           <h2 class="text-base font-medium">数据与存储</h2>
-          <p class="mt-1 text-xs text-ink/55">
-            数据库与资料库都保存在本机，所有托管路径都限制在资料库根目录内。
-          </p>
+          <p class="mt-1 text-xs text-ink/55">数据库与资料库均保存在本机。</p>
         </div>
 
         <div v-if="storage" class="mt-5 space-y-5">
@@ -1155,9 +1147,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <p class="text-[11px] leading-5 text-ink/40">
-            资料库内的目录都位于当前资料库根目录下；缓存与导入临时文件可以安全重建，备份目录由「备份与恢复」管理。
-          </p>
         </div>
         <p v-else class="mt-5 text-sm text-ink/45">资料库信息读取中…</p>
       </section>
@@ -1170,7 +1159,6 @@ onBeforeUnmount(() => {
       >
         <div class="border-b border-line pb-3">
           <h2 class="text-base font-medium">关于本机</h2>
-          <p class="mt-1 text-xs text-ink/55">应用版本与本机运行状态。</p>
         </div>
 
         <dl v-if="appInfo" class="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -1185,9 +1173,6 @@ onBeforeUnmount(() => {
           </dd>
         </dl>
 
-        <p class="mt-6 text-xs leading-relaxed text-ink/55">
-          云同步、AI 与插件市场尚未接入，当前版本只在本机保存书籍与文档。
-        </p>
       </section>
     </div>
   </section>

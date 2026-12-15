@@ -234,7 +234,7 @@ defineExpose({ openCreate, reload: load })
         v-else-if="visibleItems.length === 0"
         class="px-1 py-6 text-center text-[11px] text-ink/30"
       >
-        {{ query.trim() ? '没有匹配的伏笔。' : '暂无伏笔，点右上角 ＋ 新建。' }}
+        {{ query.trim() ? '没有匹配的伏笔。' : '暂无伏笔。' }}
       </p>
 
       <ul v-else class="space-y-1">

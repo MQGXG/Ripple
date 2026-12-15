@@ -417,9 +417,7 @@ function resetAll() {
           </button>
 
           <p v-if="fontsError" class="mt-2 text-xs text-danger">{{ fontsError }}</p>
-          <p class="mt-2 text-[11px] leading-relaxed text-ink/35">
-            支持 TTF / OTF，不限数量和大小（按磁盘可用空间校验）。字体只保存在本机，不会写入文档或备份。
-          </p>
+          <p class="mt-2 text-[11px] leading-relaxed text-ink/35">TTF / OTF，仅保存在本机。</p>
         </section>
 
         <section class="mb-5 border-t border-line pt-4">
@@ -544,13 +542,6 @@ function resetAll() {
           </div>
         </section>
 
-        <section class="border-t border-line pt-4">
-          <h3 class="mb-2 text-xs font-medium text-ink/45">说明</h3>
-          <p class="text-[11px] leading-relaxed text-ink/40">
-            光标颜色只影响编辑区插入位置。光标粗细与闪烁频率由系统输入法和 WebView
-            控制，暂不提供无效开关；后续接入自绘光标后再开放。
-          </p>
-        </section>
       </template>
 
       <!-- 排版 -->
@@ -576,9 +567,6 @@ function resetAll() {
                 })
               "
             />
-            <p class="mt-1 text-[10px] leading-relaxed text-ink/35">
-              设置大于窗口宽度时自动铺满，左右保留最小边距。
-            </p>
           </div>
 
           <div class="mb-3 flex items-center justify-between gap-2">
@@ -830,11 +818,6 @@ function resetAll() {
           </button>
         </section>
 
-        <section class="border-t border-line pt-4">
-          <p class="text-[11px] leading-relaxed text-ink/40">
-            网格跟随行高与字号生成，修改字体、字号或行距时间距会同步变化。颜色会叠加在纸张与皮肤之上，保持低透明度以免压过正文。
-          </p>
-        </section>
       </template>
 
       <!-- 显示 -->
@@ -857,13 +840,13 @@ function resetAll() {
 
           <template v-if="view.appearanceMode === 'follow'">
             <p class="mt-2 text-[11px] leading-5 text-ink/50">
-              码字台与编辑器跟着设置 · 外观走：{{ appearanceSummary || '当前外观' }}。主题色、浮层、侧边栏与背景图都取这一套。
+              跟随设置 · 外观：{{ appearanceSummary || '当前外观' }}。
             </p>
           </template>
 
           <template v-else>
             <p class="mt-2 text-[11px] leading-5 text-ink/50">
-              码字台使用自己的稿纸配色，不受设置 · 外观的主题、皮肤与配色影响。当前：{{ currentWriterPalette.name }}。
+              使用本页稿纸配色：{{ currentWriterPalette.name }}。
             </p>
 
             <div class="mt-2 grid grid-cols-2 gap-2">
@@ -941,9 +924,6 @@ function resetAll() {
                     })
                   "
                 />
-                <p class="mt-1 text-[11px] leading-5 text-ink/40">
-                  浓度越低纸色越淡；背景图浓度在下方「背景图」里单独调整。
-                </p>
               </template>
             </div>
 
@@ -981,9 +961,6 @@ function resetAll() {
                   {{ view.customTextColor }}
                 </span>
               </div>
-              <p class="mt-2 text-[11px] leading-5 text-ink/40">
-                不开时正文色按纸色自动推导；编辑器、工具栏与状态栏都会用这套配色。
-              </p>
             </div>
           </template>
         </section>
@@ -1032,10 +1009,6 @@ function resetAll() {
               })
             "
           />
-          <p class="mt-1 text-[11px] leading-5 text-ink/40">
-            工具栏、格式浮条与设置抽屉；0% 时只剩文字与边框。
-          </p>
-
           <div class="mt-4 border-t border-line pt-3">
             <div class="mb-1 flex items-center justify-between text-xs">
               <span class="text-ink/60">侧边栏颜色</span>
@@ -1078,16 +1051,13 @@ function resetAll() {
                 })
               "
             />
-            <p class="mt-1 text-[11px] leading-5 text-ink/40">
-              目录侧栏与状态栏；0% 时只剩文字与分隔线。
-            </p>
           </div>
         </section>
 
         <section class="mb-5">
           <h3 class="mb-2 text-xs font-medium text-ink/45">背景图</h3>
           <p v-if="view.appearanceMode === 'follow'" class="text-[11px] leading-5 text-ink/40">
-            背景图取设置 · 外观；想用码字台自己的背景图，请把上面的外观切到「独立配色」。
+            背景图取设置 · 外观。
           </p>
           <WriterBackgroundPanel v-else />
         </section>
@@ -1251,7 +1221,7 @@ function resetAll() {
                 正在加载导入音效…
               </p>
               <p class="mt-1.5 text-[11px] leading-relaxed text-ink/40">
-                支持 WAV / OGG / MP3，单条不超过 15 秒；文件复制到资料库，不会上传。请确认你拥有该音频的使用权。
+                WAV / OGG / MP3，≤ 15 秒，仅保存在本机。
               </p>
             </div>
 
@@ -1323,16 +1293,6 @@ function resetAll() {
             </select>
           </div>
 
-          <p class="mt-3 text-[11px] leading-relaxed text-ink/40">
-            音效与特效只在本机运行，不修改正文、不写入保存历史；系统开启「减少动态效果」时会缩短特效时长，不会完全关闭。
-          </p>
-        </section>
-
-        <section class="border-t border-line pt-4">
-          <h3 class="mb-2 text-xs font-medium text-ink/45">后续</h3>
-          <p class="text-[11px] leading-relaxed text-ink/40">
-            屏幕常亮、摸鱼提醒、章节拆分与稿费统计暂未接入，不显示不可用的开关。
-          </p>
         </section>
       </template>
     </div>

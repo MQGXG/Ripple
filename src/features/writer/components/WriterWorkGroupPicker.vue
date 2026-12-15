@@ -100,7 +100,7 @@ function create() {
       </div>
 
       <p v-if="groups.length === 0" class="mt-3 text-xs text-ink/40">
-        还没有分组，可以在下面新建。
+        还没有分组。
       </p>
 
       <div class="mt-4 border-t border-line pt-3">

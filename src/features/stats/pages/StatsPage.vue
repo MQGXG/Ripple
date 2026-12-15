@@ -436,7 +436,7 @@ onMounted(() => {
   <section class="px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
       title="数据统计"
-      description="记录阅读与写作数据：时长、字数、速度、连续天数与内容积累。数据只保存在本地资料库。"
+      description="阅读与写作数据统计。"
     >
       <template #actions>
         <button

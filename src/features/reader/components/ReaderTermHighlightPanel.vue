@@ -478,7 +478,7 @@ onMounted(() => {
             v-if="groups.length === 0"
             class="rounded-lg border border-dashed border-line bg-surface/40 px-6 py-10 text-center text-sm text-ink/45"
           >
-            还没有上色分组。输入术语并选择颜色即可开始。
+            还没有上色分组。
           </p>
         </template>
       </div>

@@ -78,8 +78,7 @@ function confirm() {
             @keydown.esc.prevent="emit('close')"
           />
           <p class="mt-2 text-[11px] text-ink/45">
-            设置后用于统计今日计划达成情况，范围为
-            {{ MIN_WRITER_DAILY_GOAL.toLocaleString('zh-CN') }}–{{
+            范围 {{ MIN_WRITER_DAILY_GOAL.toLocaleString('zh-CN') }}–{{
               MAX_WRITER_DAILY_GOAL.toLocaleString('zh-CN')
             }}
             字。

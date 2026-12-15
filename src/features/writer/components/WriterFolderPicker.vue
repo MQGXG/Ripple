@@ -143,7 +143,7 @@ function pick(folderId: string | null) {
       </div>
 
       <p v-if="rows.length === 0" class="mt-3 text-xs text-ink/40">
-        还没有分卷或文件夹，可以在左侧目录创建。
+        还没有分卷或文件夹。
       </p>
 
       <footer class="mt-4 flex justify-end border-t border-line pt-3">

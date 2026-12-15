@@ -171,7 +171,7 @@ function segmentClass(active: boolean): string {
     </template>
 
     <p class="text-[11px] leading-5 text-ink/40">
-      码字台背景图与设置 · 外观的背景图相互独立，按当前明暗侧选图；只接受 PNG / JPG / WebP（≤ 10 MB），图片托管在资料库中。
+      按当前明暗侧保存；PNG / JPG / WebP，最大 10 MB。
     </p>
 
     <div class="flex justify-end">

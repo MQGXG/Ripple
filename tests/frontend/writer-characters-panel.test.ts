@@ -509,7 +509,6 @@ describe('WriterCharacterPanel 角色面板', () => {
     await flushPromises()
 
     expect(wrapper.findAll('button').some((item) => item.text().trim() === '打开')).toBe(false)
-    expect(wrapper.text()).toContain('保存后即可从角色档案直接打开这篇大纲。')
 
     wrapper.unmount()
   })

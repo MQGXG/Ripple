@@ -138,13 +138,13 @@ describe('SearchPage 结果布局', () => {
     expect(wrapper.findAllComponents(SearchResultIcon).length).toBeGreaterThan(0)
   })
 
-  it('没有结果时用品牌文案', async () => {
+  it('没有结果时显示空状态', async () => {
     searchAll.mockResolvedValue([])
 
     const wrapper = mount(SearchPage)
     await search(wrapper, '未见')
 
-    expect(wrapper.text()).toContain('未见其澜。换个词试试。')
+    expect(wrapper.text()).toContain('未找到结果。')
   })
 
   it('更换关键词后重置筛选与选中态', async () => {
@@ -249,7 +249,7 @@ describe('SearchPage 结果布局', () => {
     ).toEqual(['全部', '写作章节', '备忘录', '角色', '书库', '摘录与笔记'])
     expect(wrapper.get('[data-search-welcome]').text()).toContain('输入关键词开始搜索')
     expect(wrapper.findAll('[data-search-scope]')).toHaveLength(5)
-    expect(wrapper.text()).toContain('点一个范围可以只在该范围内查找')
+    expect(wrapper.text()).toContain('点选范围可限定检索')
   })
 
   it('检索台预选范围后，输入结果只落在该入口', async () => {

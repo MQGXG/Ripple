@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
               v-if="pageCharacters.length === 0"
               class="flex h-full items-center justify-center text-xs text-ink/35"
             >
-              还没有角色，请先在角色面板创建。
+              还没有角色。
             </div>
 
             <svg
@@ -787,7 +787,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <span class="w-full text-[10px] text-ink/25 sm:w-auto">
-              拖动、缩放查看；点击角色聚焦，点击连线或关系列表编辑。
+              拖动或缩放查看关系图。
             </span>
           </div>
         </div>

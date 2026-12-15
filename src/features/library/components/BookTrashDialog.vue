@@ -152,7 +152,7 @@ function formatDate(value: string): string {
         <div class="min-w-0">
           <h2 id="book-trash-title" class="text-sm font-medium">回收站</h2>
           <p class="mt-1 text-xs leading-5 text-ink/45">
-            删除的书保留托管文件，可随时恢复；彻底删除后文件会从磁盘移除。
+            彻底删除会移除磁盘文件，无法恢复。
           </p>
         </div>
         <button

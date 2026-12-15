@@ -120,10 +120,6 @@ function formatTime(value: string): string {
       </ul>
     </div>
 
-    <div class="border-t border-line px-4 py-2 text-[11px] leading-relaxed text-ink/35">
-      自动快照每 10 分钟最多一次，保留最近 20 个；手动与恢复版本保留最近 50 个。
-    </div>
-
     <SidebarResizeHandle
       side="right"
       :width="panelWidth"

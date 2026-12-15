@@ -335,7 +335,7 @@ function close() {
 
               <div class="space-y-3 px-3 py-3">
                 <div class="flex items-center justify-between gap-2">
-                  <p class="text-[11px] text-ink/40">点击词条可停用 / 恢复；停用项随时可恢复。</p>
+
                   <input
                     v-model="search"
                     type="search"

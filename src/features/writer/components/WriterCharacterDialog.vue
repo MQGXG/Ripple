@@ -152,10 +152,6 @@ const canOpenProfileDocument = computed(
     profileDocumentId.value === props.character?.profileDocumentId,
 )
 
-const profileDocumentDirty = computed(
-  () => Boolean(props.character) && profileDocumentId.value !== props.character?.profileDocumentId,
-)
-
 watch(
   () => props.open,
   async (open) => {
@@ -748,7 +744,6 @@ function onKeydown(event: KeyboardEvent) {
         </button>
         <div class="mt-5">
           <div class="text-[11px] font-medium tracking-wide text-ink/40">角色设定大纲</div>
-          <p class="mt-1 text-[11px] text-ink/35">可选择绑定；仅作为角色长篇描述或笔记。</p>
           <div class="mt-2 flex items-center gap-2">
             <button
               type="button"
@@ -769,9 +764,6 @@ function onKeydown(event: KeyboardEvent) {
               打开
             </button>
           </div>
-          <p v-if="profileDocumentDirty && profileDocumentId" class="mt-1 text-[11px] text-ink/35">
-            保存后即可从角色档案直接打开这篇大纲。
-          </p>
           <p v-if="legacyProfileBinding" class="mt-1 text-[11px] text-ink/40">
             当前绑定的是章节文档，已不再作为角色设定；请改选或新建一篇大纲文档。
           </p>
@@ -862,7 +854,7 @@ function onKeydown(event: KeyboardEvent) {
             </div>
           </div>
           <p v-if="emptyIntro" class="mt-1 text-[11px] text-ink/30">
-            简介可以为空，后续可随时补充。
+            简介可以为空。
           </p>
         </div>
 
@@ -1063,7 +1055,7 @@ function onKeydown(event: KeyboardEvent) {
         </div>
 
         <p v-if="groups.length === 0" class="mt-2 px-1 text-[11px] text-ink/35">
-          还没有分组，可以在下方新建。
+          还没有分组。
         </p>
 
         <button

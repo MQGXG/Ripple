@@ -541,13 +541,6 @@ onBeforeUnmount(() => {
           <p class="text-sm text-ink/55">
             {{ hasFilters ? '没有符合筛选条件的摘录。' : '还没有摘录。' }}
           </p>
-          <p class="mt-2 text-xs text-ink/35">
-            {{
-              hasFilters
-                ? '换个关键词、书籍或标签试试。'
-                : '在阅读器里选中文字，点「摘录」即可保存到这里。'
-            }}
-          </p>
           <button
             v-if="hasFilters"
             type="button"

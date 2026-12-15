@@ -306,7 +306,7 @@ onUnmounted(() => {
   <section class="flex min-h-full flex-1 flex-col px-6 py-6 lg:px-10 lg:py-8">
     <PageHeader
       title="书库"
-      description="所有导入的书籍都在这里。分组、切换视图，或直接把文件拖进来。"
+      description="所有导入的书籍。"
     >
       <template #actions>
         <Button variant="secondary" @click="trashOpen = true">回收站</Button>

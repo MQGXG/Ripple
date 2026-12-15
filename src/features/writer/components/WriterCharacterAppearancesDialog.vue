@@ -144,7 +144,7 @@ async function rescan() {
             <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
             <path d="M4 5.5v16M8 7h8M8 11h6" />
           </svg>
-          <p class="mt-3 text-xs text-ink/35">暂无出场记录，请先扫描出场统计</p>
+          <p class="mt-3 text-xs text-ink/35">暂无出场记录。</p>
         </div>
         <ul v-else class="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line">
           <li v-for="item in appearances" :key="item.documentId">

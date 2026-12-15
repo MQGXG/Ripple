@@ -325,7 +325,7 @@ function highlightParts(text: string): SnippetPart[] {
 
 <template>
   <section class="px-6 py-6 lg:px-10 lg:py-8">
-    <PageHeader title="搜索" description="在书库、写作章节、备忘录、角色、摘录与笔记中查找内容。" />
+    <PageHeader title="搜索" description="搜索书库、写作章节、备忘录、角色、摘录与笔记。" />
 
     <div class="mb-5">
       <label class="block">
@@ -368,7 +368,6 @@ function highlightParts(text: string): SnippetPart[] {
           </button>
         </span>
       </label>
-      <p class="mt-2 px-1 text-[11px] text-ink/40">↑ ↓ 选择结果，Enter 打开，Esc 清空</p>
     </div>
 
     <ErrorBanner :message="error" />
@@ -409,11 +408,8 @@ function highlightParts(text: string): SnippetPart[] {
 
         <div v-else-if="!query.trim()" data-search-welcome>
           <h2 class="text-base font-medium text-ink/75">输入关键词开始搜索</h2>
-          <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink/50">
-            可以搜索书名与作者、章节标题、写作正文、备忘录、角色、摘录与笔记。
-          </p>
 
-          <div class="mt-5 grid gap-2 sm:grid-cols-2">
+          <div class="mt-4 grid gap-2 sm:grid-cols-2">
             <button
               v-for="scope in scopeHints"
               :key="scope.id"
@@ -434,16 +430,10 @@ function highlightParts(text: string): SnippetPart[] {
             </button>
           </div>
 
-          <p class="mt-5 max-w-2xl text-xs leading-relaxed text-ink/40">
-            点一个范围可以只在该范围内查找。短词也能搜，只是翻遍全书会稍慢一些。
-          </p>
+          <p class="mt-4 max-w-2xl text-xs leading-relaxed text-ink/40">点选范围可限定检索。</p>
         </div>
 
-        <EmptyState
-          v-else-if="results.length === 0"
-          title="未见其澜。换个词试试。"
-          description="试试更短的关键词，或换一个书名、章节名。"
-        />
+        <EmptyState v-else-if="results.length === 0" title="未找到结果。" />
 
         <template v-else>
           <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">

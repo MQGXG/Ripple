@@ -542,7 +542,7 @@ function onChapterMenuSelect(id: string) {
     >
       <div v-if="loading" class="px-2 py-4 text-xs text-ink/40">正在加载…</div>
       <div v-else-if="documents.length === 0" class="px-2 py-4 text-xs leading-relaxed text-ink/40">
-        {{ searchActive ? '没有匹配的章节。' : '这个分类下还没有章节。' }}
+        {{ searchActive ? '没有匹配的章节。' : '还没有章节。' }}
       </div>
       <ul v-else class="relative" :style="{ height: `${totalHeight}px` }">
         <li

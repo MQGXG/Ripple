@@ -71,6 +71,14 @@
 
 ## 5. 验证基线
 
+2026-12-15 界面提示文案精简（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 侧边栏空状态统一收敛为「还没有摘录 / 笔记 / 标注 / 角色 / 章节 / 作品 / 备忘录 / 分组 / 分卷」等短句，移除「点右上角 ＋ 新建」「选中正文后…」等操作指引类长文案；移除高亮词页签的「点击词条定位，编辑按钮改色」提示。
+- 阅读设置与写作设置面板移除重复的 `description` / `hint` 说明段落，以及「光标说明」「网格线说明」「后续（暂未接入）」等开发说明区块；外观分类说明精简为一句。
+- 设置、搜索、统计、任务、书库、首页、知微摘录、回收站等页面移除或压缩大段解释性文案（尤其是设置页「跟随与独立」长段落、数据/关于页脚注、搜索页键盘与范围说明）；保留空状态、格式限制与不可恢复警告等必要信息。
+- 同步调整受影响测试：`settings-tabs.test.ts`、`search-page-layout.test.ts`、`writer-characters-panel.test.ts`、`writer-settings-panel.test.ts`。
+- 验证：前端 152 个测试文件 / 850 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+
 2026-12-15 阅读器摘录 / 笔记 / 批注编辑流程统一（纯前端 + 文档，未改 IPC 契约与数据库）：
 
 - 编辑态收口：`ReaderSidebar` 删除本地 `detailEditing`，详情编辑与列表内联编辑统一由 `useReaderExcerpts` / `useReaderNotes` / `useReaderAnnotations` 的 `editingId` 与草稿驱动；新增 `edit` / `cancelEdit`（摘录、标注、笔记），详情编辑失败时保留草稿与错误，保存成功（含批注）后自动退出编辑并清空草稿。

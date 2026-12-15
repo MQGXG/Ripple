@@ -981,7 +981,7 @@ function messageOf(cause: unknown): string {
           v-if="view === 'desk' && activeGroupId === 'all' && visibleWorks.length === 0 && visibleGroups.length === 0"
           class="mb-4 text-sm text-ink/45"
         >
-          还没有作品，先建一本；章节会自动归入这本作品。
+          还没有作品。
         </p>
 
         <p

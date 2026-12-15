@@ -232,7 +232,7 @@ defineExpose({ openCreate, reload: load })
         v-else-if="visibleItems.length === 0"
         class="px-1 py-6 text-center text-[11px] text-ink/30"
       >
-        {{ filter === 'all' ? '暂无大纲，点右上角 ＋ 新建' : '该分类下暂无大纲' }}
+        {{ filter === 'all' ? '暂无大纲' : '该分类下暂无大纲' }}
       </p>
 
       <ul v-else class="space-y-1">
