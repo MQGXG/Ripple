@@ -34,18 +34,27 @@ const batchTagDraft = ref('')
 const batchBusy = ref(false)
 const exportBusy = ref(false)
 const exportMenuOpen = ref(false)
+const detailId = ref<string | null>(null)
 
 const sentinelRef = ref<HTMLElement | null>(null)
 
 const { visibleCount, hasMore } = useScrollBatch({
   total: () => excerpts.value.length,
-  resetKey: () => `${filters.bookId}|${filters.tagId}|${filters.query}`,
+  resetKey: () => `${filters.bookId}|${filters.tagId}|${filters.query}|${detailId.value}`,
   sentinel: sentinelRef,
-  batchSize: typeof IntersectionObserver === 'undefined' ? 200 : 12,
+  batchSize: typeof IntersectionObserver === 'undefined' ? 200 : 20,
   rootMargin: '120px',
 })
 
 const visibleExcerpts = computed(() => excerpts.value.slice(0, visibleCount.value))
+
+// 详情态只存 id，内容每次从当前列表派生，筛选或删除后不会留下过期快照。
+const detailItem = computed(() => excerpts.value.find((item) => item.id === detailId.value) ?? null)
+
+const tagEntries = computed(() => [
+  { id: '', name: '全部标签', count: excerpts.value.length },
+  ...tags.value.map((tag) => ({ id: tag.id, name: tag.name, count: tag.count })),
+])
 
 const hasFilters = computed(() => Boolean(filters.bookId || filters.tagId || filters.query.trim()))
 const selectedExcerpts = computed(() =>
@@ -111,6 +120,15 @@ function clearFilters() {
   filters.bookId = ''
   filters.tagId = ''
   filters.query = ''
+  detailId.value = null
+}
+
+function openDetail(id: string) {
+  detailId.value = id
+}
+
+function closeDetail() {
+  detailId.value = null
 }
 
 function parseTags(raw: string): string[] {
@@ -157,9 +175,7 @@ function clearSelection() {
 
 function pruneSelection() {
   const available = new Set(excerpts.value.map((excerpt) => excerpt.id))
-  selectedIds.value = new Set(
-    [...selectedIds.value].filter((id) => available.has(id)),
-  )
+  selectedIds.value = new Set([...selectedIds.value].filter((id) => available.has(id)))
 }
 
 async function batchDelete() {
@@ -340,9 +356,14 @@ async function removeTag(excerpt: Excerpt, tag: Tag) {
   )
 }
 
+watch(detailItem, (item) => {
+  if (!item) detailId.value = null
+})
+
 watch(
   () => [filters.bookId, filters.tagId],
   () => {
+    detailId.value = null
     clearSelection()
     void loadExcerpts()
   },
@@ -351,6 +372,7 @@ watch(
 watch(
   () => filters.query,
   () => {
+    detailId.value = null
     clearSelection()
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
@@ -372,108 +394,70 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-sm text-ink/50">把读到的细节留下来，随时回到原文。</p>
-      <div class="flex shrink-0 items-center gap-2">
-        <span class="text-xs text-ink/55">
-          {{ excerpts.length }} 条<span v-if="excerpts.length >= 200"> · 仅显示最近 200 条</span>
-        </span>
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        v-model="filters.query"
+        type="search"
+        placeholder="搜索正文或备注…"
+        aria-label="搜索摘录"
+        class="min-w-40 flex-1 rounded-md border border-line bg-surface/70 px-3 py-1.5 text-sm outline-none focus:border-accent"
+      />
+      <select
+        v-model="filters.bookId"
+        aria-label="按书籍筛选"
+        class="max-w-56 rounded-md border border-line bg-surface/70 px-2 py-1.5 text-sm text-ink/70 outline-none focus:border-accent"
+      >
+        <option value="">全部书籍</option>
+        <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}</option>
+      </select>
+      <span class="ui-numeric shrink-0 text-xs text-ink/55">
+        {{ excerpts.length }} 条<span v-if="excerpts.length >= 200"> · 仅显示最近 200 条</span>
+      </span>
+      <button
+        v-if="excerpts.length > 0"
+        type="button"
+        class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+        @click="toggleSelectAll"
+      >
+        {{ allSelected ? '取消全选' : '全选' }}
+      </button>
+      <div class="relative">
         <button
-          v-if="excerpts.length > 0"
           type="button"
-          class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-          @click="toggleSelectAll"
+          class="rounded-md border border-line px-2.5 py-1 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+          :disabled="exportBusy || excerpts.length === 0"
+          @click="exportMenuOpen = !exportMenuOpen"
         >
-          {{ allSelected ? '取消全选' : '全选' }}
+          {{ exportBusy ? '导出中…' : '导出' }}
         </button>
-        <div class="relative">
+        <div
+          v-if="exportMenuOpen"
+          class="absolute right-0 top-8 z-20 w-32 overflow-hidden rounded-md border border-line bg-canvas shadow-lg"
+        >
           <button
             type="button"
-            class="rounded-md border border-line px-2.5 py-1 text-xs text-ink/60 transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
-            :disabled="exportBusy || excerpts.length === 0"
-            @click="exportMenuOpen = !exportMenuOpen"
+            class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+            @click="runExport('markdown')"
           >
-            {{ exportBusy ? '导出中…' : '导出' }}
+            Markdown
           </button>
-          <div
-            v-if="exportMenuOpen"
-            class="absolute right-0 top-8 z-20 w-32 overflow-hidden rounded-md border border-line bg-canvas shadow-lg"
+          <button
+            type="button"
+            class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
+            @click="runExport('json')"
           >
-            <button
-              type="button"
-              class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-              @click="runExport('markdown')"
-            >
-              Markdown
-            </button>
-            <button
-              type="button"
-              class="block w-full px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-              @click="runExport('json')"
-            >
-              JSON
-            </button>
-          </div>
+            JSON
+          </button>
         </div>
       </div>
-    </div>
-
-    <div class="space-y-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <input
-          v-model="filters.query"
-          type="search"
-          placeholder="搜索正文或备注…"
-          aria-label="搜索摘录"
-          class="min-w-40 flex-1 rounded-md border border-line bg-surface/70 px-3 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <select
-          v-model="filters.bookId"
-          aria-label="按书籍筛选"
-          class="max-w-56 rounded-md border border-line bg-surface/70 px-2 py-1.5 text-sm text-ink/70 outline-none focus:border-accent"
-        >
-          <option value="">全部书籍</option>
-          <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}</option>
-        </select>
-        <button
-          v-if="hasFilters"
-          type="button"
-          class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-          @click="clearFilters"
-        >
-          清除筛选
-        </button>
-      </div>
-
-      <div v-if="tags.length > 0" class="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          class="rounded-full border px-2.5 py-0.5 text-xs transition"
-          :class="
-            filters.tagId === ''
-              ? 'border-accent/40 bg-accent/10 text-accent'
-              : 'border-line text-ink/50 hover:border-accent/30 hover:text-ink'
-          "
-          @click="filters.tagId = ''"
-        >
-          全部标签
-        </button>
-        <button
-          v-for="tag in tags"
-          :key="tag.id"
-          type="button"
-          class="rounded-full border px-2.5 py-0.5 text-xs transition"
-          :class="
-            filters.tagId === tag.id
-              ? 'border-accent/40 bg-accent/10 text-accent'
-              : 'border-line text-ink/50 hover:border-accent/30 hover:text-ink'
-          "
-          @click="filters.tagId = tag.id"
-        >
-          {{ tag.name }}
-          <span class="ml-1 tabular-nums text-ink/35">{{ tag.count }}</span>
-        </button>
-      </div>
+      <button
+        v-if="hasFilters"
+        type="button"
+        class="rounded px-2 py-1 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+        @click="clearFilters"
+      >
+        清除筛选
+      </button>
     </div>
 
     <div
@@ -517,134 +501,230 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="actionError" class="text-xs text-danger">{{ actionError }}</p>
-    <p v-if="loading" class="py-12 text-center text-sm text-ink/40">正在读取摘录…</p>
-    <p v-else-if="error" class="py-12 text-center text-sm text-danger">{{ error }}</p>
 
-    <div
-      v-else-if="excerpts.length === 0"
-      class="rounded-lg border border-dashed border-line bg-surface/40 px-6 py-16 text-center"
-    >
-      <p class="text-sm text-ink/55">
-        {{ hasFilters ? '没有符合筛选条件的摘录。' : '还没有摘录。' }}
-      </p>
-      <p class="mt-2 text-xs text-ink/35">
-        {{
-          hasFilters
-            ? '换个关键词、书籍或标签试试。'
-            : '在阅读器里选中文字，点「摘录」即可保存到这里。'
-        }}
-      </p>
-      <button
-        v-if="hasFilters"
-        type="button"
-        class="mt-4 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
-        @click="clearFilters"
+    <div class="grid gap-5 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <div
+        class="flex flex-wrap content-start gap-1.5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-10rem)] lg:self-start lg:flex-col lg:flex-nowrap lg:overflow-y-auto"
+        role="group"
+        aria-label="标签索引"
+        data-zhiwei-index
       >
-        清除筛选
-      </button>
-    </div>
-
-    <ul v-else class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-      <li
-        v-for="excerpt in visibleExcerpts"
-        :key="excerpt.id"
-        class="rounded-lg border bg-surface/60 p-4 shadow-sm"
-        :class="selectedIds.has(excerpt.id) ? 'border-accent/40' : 'border-line'"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <label class="mt-0.5 shrink-0">
-            <input
-              type="checkbox"
-              class="h-3.5 w-3.5 accent-accent"
-              :checked="selectedIds.has(excerpt.id)"
-              :aria-label="`选择摘录 ${excerpt.content.slice(0, 12)}`"
-              @change="toggleSelection(excerpt.id)"
-            />
-          </label>
-          <div class="min-w-0 flex-1">
-            <p class="text-[11px] uppercase tracking-wide text-ink/35">
-              {{ sourceLabel(excerpt) }}
-            </p>
-            <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/80">
-              {{ excerpt.content }}
-            </p>
-            <p
-              v-if="excerpt.note"
-              class="mt-2 rounded bg-surface-muted/60 px-3 py-2 text-xs leading-5 text-ink/55"
-            >
-              {{ excerpt.note }}
-            </p>
-          </div>
-          <span class="shrink-0 text-[11px] tabular-nums text-ink/35">
-            {{ formatDate(excerpt.createdAt) }}
+        <p class="mb-1 px-3 text-[11px] tracking-wide text-ink/35">标签</p>
+        <button
+          v-for="entry in tagEntries"
+          :key="entry.id"
+          type="button"
+          class="ui-numeric flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition lg:w-full lg:justify-between lg:rounded-md lg:border-0 lg:px-3 lg:py-2"
+          :class="
+            filters.tagId === entry.id
+              ? 'border-accent/40 bg-accent/10 text-accent'
+              : 'border-line text-ink/55 hover:border-accent/30 hover:text-ink'
+          "
+          :aria-pressed="filters.tagId === entry.id"
+          @click="filters.tagId = entry.id"
+        >
+          <span class="truncate">{{ entry.name }}</span>
+          <span :class="filters.tagId === entry.id ? 'text-accent/70' : 'text-ink/35'">
+            {{ entry.count }}
           </span>
-        </div>
+        </button>
+      </div>
 
-        <div class="mt-3 flex flex-wrap items-center gap-1.5">
-          <span
-            v-for="tag in excerpt.tags"
-            :key="tag.id"
-            class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-muted/70 px-2 py-0.5 text-[11px] text-ink/60"
-          >
-            {{ tag.name }}
-            <button
-              type="button"
-              class="text-ink/35 transition hover:text-danger disabled:opacity-40"
-              :aria-label="`移除标签 ${tag.name}`"
-              :disabled="savingId === excerpt.id"
-              @click="removeTag(excerpt, tag)"
-            >
-              ×
-            </button>
-          </span>
-          <input
-            :value="tagDrafts[excerpt.id] ?? ''"
-            type="text"
-            placeholder="加标签，回车确认"
-            aria-label="给摘录添加标签"
-            class="w-36 rounded-full border border-dashed border-line bg-transparent px-2 py-0.5 text-[11px] text-ink/70 outline-none focus:border-accent disabled:opacity-50"
-            :disabled="savingId === excerpt.id || !excerpt.bookId"
-            @input="onTagInput(excerpt, $event)"
-            @keydown="onTagKeydown(excerpt, $event)"
-          />
-        </div>
+      <div class="min-w-0">
+        <p v-if="loading" class="py-12 text-center text-sm text-ink/40">正在读取摘录…</p>
+        <p v-else-if="error" class="py-12 text-center text-sm text-danger">{{ error }}</p>
 
         <div
-          v-if="excerpt.citedBy.length > 0"
-          class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/40"
+          v-else-if="excerpts.length === 0"
+          class="rounded-lg border border-dashed border-line bg-surface/40 px-6 py-16 text-center"
         >
-          <span>被引用于</span>
+          <p class="text-sm text-ink/55">
+            {{ hasFilters ? '没有符合筛选条件的摘录。' : '还没有摘录。' }}
+          </p>
+          <p class="mt-2 text-xs text-ink/35">
+            {{
+              hasFilters
+                ? '换个关键词、书籍或标签试试。'
+                : '在阅读器里选中文字，点「摘录」即可保存到这里。'
+            }}
+          </p>
           <button
-            v-for="note in excerpt.citedBy"
-            :key="note.id"
+            v-if="hasFilters"
             type="button"
-            class="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink/55 transition hover:border-accent/30 hover:text-ink"
-            @click="openCitedNote(note.title)"
+            class="mt-4 rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted"
+            @click="clearFilters"
           >
-            {{ note.title?.trim() || '无标题笔记' }}
+            清除筛选
           </button>
         </div>
 
-        <div class="mt-3 flex justify-end">
+        <div v-else-if="detailItem" data-zhiwei-detail>
           <button
             type="button"
-            class="rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="!canOpen(excerpt)"
-            @click="openExcerpt(excerpt)"
+            class="mb-3 rounded px-2 py-1 text-xs text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+            @click="closeDetail"
           >
-            回到原文 →
+            ← 返回列表
           </button>
-        </div>
-      </li>
-    </ul>
 
-    <div
-      v-if="hasMore"
-      ref="sentinelRef"
-      class="py-3 text-center text-xs text-ink/55"
-      aria-live="polite"
-    >
-      向下滚动，继续显示其余 {{ excerpts.length - visibleCount }} 条
+          <article class="rounded-lg border border-line bg-surface/60 p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="text-[11px] tracking-wide text-ink/40">
+                {{ sourceLabel(detailItem) }}
+              </p>
+              <p class="ui-numeric text-[11px] text-ink/35">
+                {{ formatDate(detailItem.createdAt) }}
+              </p>
+            </div>
+
+            <p class="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-ink/85">
+              {{ detailItem.content }}
+            </p>
+
+            <div
+              v-if="detailItem.note"
+              class="mt-4 rounded-md bg-surface-muted/60 px-3 py-2.5 text-xs leading-6 text-ink/60"
+            >
+              <p class="mb-1 text-[11px] text-ink/40">备注</p>
+              <p class="whitespace-pre-wrap break-words">{{ detailItem.note }}</p>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-1.5">
+              <span
+                v-for="tag in detailItem.tags"
+                :key="tag.id"
+                class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-muted/70 px-2 py-0.5 text-[11px] text-ink/60"
+              >
+                {{ tag.name }}
+                <button
+                  type="button"
+                  class="text-ink/35 transition hover:text-danger disabled:opacity-40"
+                  :aria-label="`移除标签 ${tag.name}`"
+                  :disabled="savingId === detailItem.id"
+                  @click="removeTag(detailItem, tag)"
+                >
+                  ×
+                </button>
+              </span>
+              <input
+                :value="tagDrafts[detailItem.id] ?? ''"
+                type="text"
+                placeholder="加标签，回车确认"
+                aria-label="给摘录添加标签"
+                class="w-36 rounded-full border border-dashed border-line bg-transparent px-2 py-0.5 text-[11px] text-ink/70 outline-none focus:border-accent disabled:opacity-50"
+                :disabled="savingId === detailItem.id || !detailItem.bookId"
+                @input="onTagInput(detailItem, $event)"
+                @keydown="onTagKeydown(detailItem, $event)"
+              />
+            </div>
+
+            <div
+              v-if="detailItem.citedBy.length > 0"
+              class="mt-4 flex flex-wrap items-center gap-1.5 text-[11px] text-ink/40"
+            >
+              <span>被引用于</span>
+              <button
+                v-for="note in detailItem.citedBy"
+                :key="note.id"
+                type="button"
+                class="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink/55 transition hover:border-accent/30 hover:text-ink"
+                @click="openCitedNote(note.title)"
+              >
+                {{ note.title?.trim() || '无标题笔记' }}
+              </button>
+            </div>
+
+            <div
+              class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
+            >
+              <label class="flex items-center gap-2 text-xs text-ink/50">
+                <input
+                  type="checkbox"
+                  class="h-3.5 w-3.5 accent-accent"
+                  :checked="selectedIds.has(detailItem.id)"
+                  :aria-label="`选择摘录 ${detailItem.content.slice(0, 12)}`"
+                  @change="toggleSelection(detailItem.id)"
+                />
+                选中此条
+              </label>
+              <button
+                type="button"
+                class="rounded px-2 py-1 text-xs text-accent transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="!canOpen(detailItem)"
+                @click="openExcerpt(detailItem)"
+              >
+                回到原文 →
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <template v-else>
+          <ul class="space-y-2">
+            <li
+              v-for="excerpt in visibleExcerpts"
+              :key="excerpt.id"
+              data-zhiwei-item
+              class="min-h-[132px] rounded-lg border bg-surface/60 p-3.5 transition [contain-intrinsic-size:auto_148px] [content-visibility:auto]"
+              :class="
+                selectedIds.has(excerpt.id)
+                  ? 'border-accent/40'
+                  : 'border-line hover:border-accent/30'
+              "
+            >
+              <div class="flex items-start gap-3">
+                <label class="mt-1 shrink-0">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 accent-accent"
+                    :checked="selectedIds.has(excerpt.id)"
+                    :aria-label="`选择摘录 ${excerpt.content.slice(0, 12)}`"
+                    @change="toggleSelection(excerpt.id)"
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="min-w-0 flex-1 text-left"
+                  @click="openDetail(excerpt.id)"
+                >
+                  <span class="flex items-baseline justify-between gap-3">
+                    <span class="truncate text-[11px] tracking-wide text-ink/40">
+                      {{ sourceLabel(excerpt) }}
+                    </span>
+                    <span class="ui-numeric shrink-0 text-[11px] text-ink/35">
+                      {{ formatDate(excerpt.createdAt) }}
+                    </span>
+                  </span>
+                  <span
+                    class="mt-1 block line-clamp-3 max-w-[76ch] whitespace-pre-wrap break-words text-sm leading-6 text-ink/80"
+                  >
+                    {{ excerpt.content }}
+                  </span>
+                  <span class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink/40">
+                    <span v-if="excerpt.note">有备注</span>
+                    <span v-for="tag in excerpt.tags.slice(0, 3)" :key="tag.id">
+                      #{{ tag.name }}
+                    </span>
+                    <span v-if="excerpt.citedBy.length > 0">
+                      被引用于 {{ excerpt.citedBy.length }}
+                    </span>
+                    <span class="ml-auto shrink-0 text-accent">全文 →</span>
+                  </span>
+                </button>
+              </div>
+            </li>
+          </ul>
+
+          <div
+            v-if="hasMore"
+            ref="sentinelRef"
+            class="py-3 text-center text-xs text-ink/55"
+            aria-live="polite"
+          >
+            向下滚动，继续显示其余 {{ excerpts.length - visibleCount }} 条
+          </div>
+        </template>
+      </div>
     </div>
   </div>
 </template>
