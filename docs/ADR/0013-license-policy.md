@@ -1,6 +1,6 @@
 # ADR 0013：项目采用 MIT OR Apache-2.0 双许可
 
-- 状态：已接受
+- 状态：已被取代（见 [ADR 0016](0016-license-policy-gpl.md)）
 - 日期：2026-12-12
 - 相关：[README.md](../../README.md)、[LICENSE](../../LICENSE)、[ADR 0005](0005-dependency-policy.md)
 

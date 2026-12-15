@@ -79,8 +79,9 @@
 
 ## 依赖与许可证
 
-- 新增依赖前更新 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)，并确认许可证允许闭源商用。
-- 禁止引入 GPL / AGPL；禁止使用 TipTap Pro 扩展与 Tailwind Plus。
+- 项目自身代码采用 GPL-3.0-only（见 [ADR 0016](docs/ADR/0016-license-policy-gpl.md)）。
+- 新增第三方依赖前更新 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)，并确认许可证允许闭源商用且兼容 GPL-3.0-only。
+- 第三方依赖禁止引入 GPL / AGPL；禁止使用 TipTap Pro 扩展与 Tailwind Plus。
 - 字体只用 SIL OFL 或系统字体，不打包微软雅黑等商业字体。
 - 高风险库必须包在适配层后面：ReaderAdapter、EditorAdapter、SearchAdapter、BackupTarget、StorageProvider。
 - 发版前生成 `THIRD_PARTY_NOTICES.txt`；传递依赖发现禁用许可证时阻断发布。

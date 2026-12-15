@@ -172,11 +172,10 @@ Windows 安装包输出到 `src-tauri/target/release/bundle/`。首次打包同�
 
 ## 许可证
 
-本项目采用 **MIT OR Apache-2.0 双许可**，使用者可以任选其一：
+本项目采用 **GPL-3.0-only**（GNU General Public License v3.0，仅此版本）。
 
-- [MIT License](LICENSE-MIT)
-- [Apache License 2.0](LICENSE-APACHE)
+Copyright (C) 2026 Ripple 观澜 (https://github.com/MQGXG/Ripple)
 
-两种许可证都允许商业使用、修改、闭源分发和再分发；选择 Apache-2.0 时需遵守其 NOTICE、专利与商标条款，选择 MIT 时需保留版权与许可声明。
+你可以自由使用、修改、再分发和收费销售本项目，但对外分发本项目或其衍生作品时，必须遵守 GPLv3，向接收者提供对应源码并保留版权与许可声明；不允许闭源分发。详见 [LICENSE](LICENSE) 与 [ADR 0016](docs/ADR/0016-license-policy-gpl.md)。
 
-> 说明：这是 OSI 认可的开源许可组合。第三方依赖的许可证与声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+> 说明：这是 OSI 认可的开源许可证。GPL-3.0-only 不约束仅通过网络服务使用的情形。第三方依赖的许可证与声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

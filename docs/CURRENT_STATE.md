@@ -1,9 +1,9 @@
 # 当前状态（AI / 开发者必读）
 
-> 更新时间：2026-12-14
+> 更新时间：2026-12-15
 > 基线提交：`d823407`
 > 当前阶段：Windows V1 发布准备（0.1.0）；M2 / M3 完成，M4 主链路与 W1–W3 第一期完成，M5 搜索、完整备份恢复、自动备份与章节快照已实现；剩余 W3 树形大纲 / 脑图、W4 剧本、W5 增强包、M5 加密 / 增量备份与单章快照恢复 UI，以及系统真机冒烟与安装包安装 / 升级 / 卸载验证
-> 工作区状态：2026-12-14 工作区干净，`main` 与 `origin/main` 同步，HEAD `d823407`（2026-12-14）；外观大类、浮层 / 侧栏自定义与码字台独立背景图已提交；系统手动冒烟与安装包验证仍未完成
+> 工作区状态：2026-12-15 多轮改动尚未提交；项目许可证已切换为 GPL-3.0-only（ADR 0016）；系统手动冒烟与安装包验证仍未完成
 >
 > 本文件只回答“现在做到哪”，不替代 [ROADMAP.md](ROADMAP.md) 与验证记录。
 > 判断功能是否存在，以代码、migration 和测试为准；本文件与代码冲突时，先修正本文件。
@@ -70,6 +70,15 @@
 - DOCX 导出已覆盖单章、多章合并与整本作品，但格式 warning 只能在 Rust 渲染后、文件写出时汇总，界面在导出完成后提示，无法像 Markdown 一样在导出前确认；Microsoft Word 已实际打开验证通过，WPS 未安装、尚未验证。页眉页脚、页码、目录域、脚注、批注、公式、文本框与分栏不在 V1 范围。
 
 ## 5. 验证基线
+
+2026-12-15 项目许可证由 MIT OR Apache-2.0 切换为 GPL-3.0-only（配置与文档，未改业务代码、IPC 契约与数据库）：
+
+- 新增 [ADR 0016](ADR/0016-license-policy-gpl.md)，将 [ADR 0013](ADR/0013-license-policy.md) 标记为已被取代；目标为防止衍生作品闭源分发，GPLv3 与现有 Apache-2.0 等依赖兼容。
+- 根目录 `LICENSE` 与 `src-tauri/LICENSE` 改为 GNU GPL v3 全文（与 gnu.org 官方文本 SHA-256 一致），删除 `LICENSE-MIT` / `LICENSE-APACHE`。
+- `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 的 license 字段改为 `GPL-3.0-only`；`LICENSE` 仍作为 Tauri `licenseFile`。
+- 同步 README、THIRD_PARTY_NOTICES、DEPENDENCIES、RELEASE、AGENTS 与 ADR 0005：明确项目自身为 GPL-3.0-only，第三方依赖继续按宽松许可审计并禁止 GPL / AGPL 依赖。
+- 验证：`pnpm typecheck`、`pnpm lint`、`pnpm test`（154 文件 / 867 用例）、`pnpm build`（仅既有 >500 kB 分包告警）、`pnpm check:theme`、`pnpm check:structure`、`pnpm check:layers`、`cargo fmt --check`、`cargo test`（372 通过 / 1 忽略）、`cargo clippy --all-targets -- -D warnings` 全部通过。
+- 旧版本已按 MIT / Apache-2.0 发布的代码仍受旧许可约束，本次变更仅对后续版本生效。
 
 2026-12-15 系统数据 / 旧资料库清理增加 Windows 删除重试（后端 + 文档，未改 IPC 契约与数据库）：
 
@@ -422,6 +431,7 @@
 
 ## 6. 文档漂移提醒
 
+- 2026-12-15 许可证切换校正：项目自身代码由 MIT OR Apache-2.0 双许可改为 **GPL-3.0-only**（详见 [ADR 0016](ADR/0016-license-policy-gpl.md)，ADR 0013 标记为已被取代）；根目录只保留 `LICENSE` 与 `src-tauri/LICENSE`（GPLv3 全文），下列 2026-12-12 许可证决策记录为历史演进，仅作溯源。
 - 2026-12-13 外观大类收敛校正：`READER.md` / `WRITER.md` / `UI_GUIDELINES.md` 5.6–5.9 / `FRONTEND.md` 主题段此前写「浮层配色 `chromeTone` 跟随本页 / 跟随应用外观」「背景图另有 `inheritAppearanceBackground` / `followAppearanceBackground` 开关」「阅读器配色模式为跟随 / 浅色 / 深色」，已改为「一个大类二选一统管主题色、浮层、侧边栏与背景图四项；跟随为纯镜像、不可逐项覆盖；独立才逐项自定义，浮层与侧栏分颜色 + 不透明度」；删除 `--ripple-app-*` 与 `appChromeVars()` 描述，补上 `appPalette.ts` 与旧字段迁移。历史阶段 2c / 2d 记录保留原语义，仅作演进记录。
 - 2026-12-13 浮层透明度文档校正：`UI_GUIDELINES.md` 5.4 / 5.6 / 5.7 / 5.8 / 5.9 与 `FRONTEND.md`、`READER.md`、`WRITER.md` 原写「`chromeOpacity` 只调 `--ripple-surface` / `--ripple-muted` 次级表面」「跟随应用外观时移除 `data-*-theme`」，已改为「`.chrome-scope` 重映射全部浮层 token + 0%–100% 同时作用于侧栏 + 正文 token 留在根节点」；补上 `--ripple-chrome*`、模态对话框不随滑杆变化与码字台背景层不再遮挡侧栏。
 - 2026-12-13 码字台背景图契约校正：`IPC_API.md` 新增「码字台背景图」命令表与约定（含 `ui.writer.background` 会被 `settings_get_all` 返回但不在白名单）、`WRITER.md` / `UI_GUIDELINES.md` / `FRONTEND.md` 补上独立背景图入口、三处背景图作用域与 `backgroundLayer.ts` 共用绘制规则；此前多轮文档写的「写作台独立背景图仍属阶段 2b，未实施」已由本轮验证基线取代。新增 [验证计划](validation/writer-background/README.md)。

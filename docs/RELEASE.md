@@ -16,7 +16,7 @@
 
 `src-tauri/Cargo.lock` 由 Cargo 自动更新。当前发布准备版本为 **0.1.0**。
 
-项目自身许可证为 **MIT OR Apache-2.0** 双许可，使用者可任选其一；两种许可都允许商业使用、修改、闭源分发和再分发。版本与许可证信息同时写入 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 与根目录 `LICENSE-MIT` / `LICENSE-APACHE`。
+项目自身许可证为 **GPL-3.0-only**；允许商业使用、修改、收费销售与再分发，但对外分发本项目或其衍生作品时须遵守 GPLv3 的源码提供、版权与许可声明义务，不允许闭源分发。版本与许可证信息同时写入 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 与根目录 `LICENSE`（安装包内使用 `src-tauri/LICENSE`）。
 
 ## 2. 发布前门禁
 
@@ -64,7 +64,7 @@ src-tauri/target/release/bundle/
 5. 保留原有数据，安装同一安装包覆盖升级，确认数据库 migration 正常、数据不丢失。
 6. 通过“设置 → 备份与恢复”创建完整备份，修改一条数据后恢复，确认重启后回到备份状态。
 7. 通过 Windows“应用和功能”卸载，确认程序被移除；按产品策略保留用户资料库并提示路径。
-8. 确认安装包内包含 `LICENSE-MIT` / `LICENSE-APACHE` 与第三方声明，About / 设置页可查看许可证信息。
+8. 确认安装包内包含 `LICENSE`（GPLv3 全文）与第三方声明，About / 设置页可查看许可证信息。
 
 ## 5. 手动冒烟清单
 
@@ -104,7 +104,7 @@ src-tauri/target/release/bundle/
 
 ## 6. 已知限制
 
-- 项目采用 **MIT OR Apache-2.0** 双许可：允许商业使用、修改、闭源分发和再分发；使用者可任选其一，需保留版权与许可声明。Apache-2.0 的 NOTICE、专利与商标条款仍需遵守。
+- 项目采用 **GPL-3.0-only**：允许商业使用、修改、收费销售与再分发，但对外分发衍生作品时须遵守 GPLv3 的源码提供、版权与许可声明义务；不允许闭源分发。第三方依赖仍保持宽松许可审计，见 [ADR 0016](ADR/0016-license-policy-gpl.md)。
 - 当前只支持 Windows 10 / 11，不承诺其他平台。
 - 安装包未签名；正式分发前需要代码签名与 SmartScreen 评估。
 - 未接入自动更新（`tauri-plugin-updater`）。

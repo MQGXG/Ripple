@@ -6,7 +6,7 @@
 
 Ripple 观澜 使用以下开源软件。各组件的版权归其作者所有，按各自许可证分发。
 
-> 本项目自身代码采用 **MIT OR Apache-2.0** 双许可；本文件只列出第三方组件与许可证义务。
+> 本项目自身代码采用 **GPL-3.0-only**；本文件只列出第三方组件与许可证义务。
 
 ## 生成方式
 
@@ -69,6 +69,7 @@ cargo about generate about.hbs > build/licenses-rust.html
 
 ## 许可证全文
 
+- GPL-3.0（项目自身代码）：https://www.gnu.org/licenses/gpl-3.0.html
 - MIT：https://opensource.org/licenses/MIT
 - Apache-2.0：https://www.apache.org/licenses/LICENSE-2.0
 - BSD-2-Clause：https://opensource.org/licenses/BSD-2-Clause
@@ -77,6 +78,6 @@ cargo about generate about.hbs > build/licenses-rust.html
 
 ## 声明
 
-本产品不包含 GPL / AGPL 许可的代码，不使用需付费授权的商业扩展。
+本项目自身代码采用 GPL-3.0-only；本文件列出的第三方依赖不包含 GPL / AGPL 许可的代码，不使用需付费授权的商业扩展。
 
 如发现许可证问题，请通过项目仓库提交 issue。
