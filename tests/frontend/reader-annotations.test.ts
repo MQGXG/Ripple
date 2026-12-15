@@ -46,7 +46,11 @@ function selection(): ReaderSelection {
   }
 }
 
-function setup(mode: 'epub' | 'text' | 'pdf' = 'epub', current: ReaderSelection | null = null) {
+function setup(
+  mode: 'epub' | 'text' | 'pdf' = 'epub',
+  current: ReaderSelection | null = null,
+  confirmDelete: (message: string) => boolean = () => true,
+) {
   const applyLocator = vi.fn(async () => {})
   const clearSelection = vi.fn()
   const addEpubHighlight = vi.fn()
@@ -70,6 +74,7 @@ function setup(mode: 'epub' | 'text' | 'pdf' = 'epub', current: ReaderSelection 
       removeEpubHighlight,
       highlightFill: (color) => `fill-${color ?? 'none'}`,
       openHighlightsSidebar,
+      confirmDelete,
     }),
   }
 }
@@ -156,6 +161,54 @@ describe('useReaderAnnotations', () => {
     expect(bridge.annotationDraft.value).toBe('已有批注')
   })
 
+  it('edits an existing annotation with draft prefilled and cancel clears state', () => {
+    const { bridge } = setup()
+    const existing = {
+      id: 'a1',
+      highlightId: 'h1',
+      bookId: 'book-1',
+      content: '已有批注',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+    const item: Highlight = { ...highlight('h1'), annotations: [existing] }
+
+    bridge.edit(item)
+    expect(bridge.editingId.value).toBe('h1')
+    expect(bridge.annotationDraft.value).toBe('已有批注')
+
+    bridge.cancelEdit()
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.annotationDraft.value).toBe('')
+  })
+
+  it('selects a highlight by locator only without entering edit mode', async () => {
+    const { bridge, applyLocator, openHighlightsSidebar } = setup()
+    const item = highlight('h1')
+    bridge.highlights.value = [item]
+    bridge.editingId.value = null
+    bridge.annotationDraft.value = ''
+
+    await bridge.select(item)
+
+    expect(applyLocator).toHaveBeenCalledWith({ type: 'epub', cfi: 'epubcfi(h1)' })
+    expect(openHighlightsSidebar).toHaveBeenCalled()
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.annotationDraft.value).toBe('')
+  })
+
+  it('keeps the highlight when deletion is cancelled', async () => {
+    const confirmDelete = vi.fn(() => false)
+    const { bridge } = setup('epub', null, confirmDelete)
+    bridge.highlights.value = [highlight('h1')]
+
+    await bridge.remove(highlight('h1'))
+
+    expect(confirmDelete).toHaveBeenCalledWith('删除这条标注？')
+    expect(remove).not.toHaveBeenCalled()
+    expect(bridge.highlights.value).toHaveLength(1)
+  })
+
   it('changes color and removes the highlight from state', async () => {
     const { bridge, removeEpubHighlight, addEpubHighlight } = setup()
     bridge.highlights.value = [highlight('h1')]
@@ -179,10 +232,36 @@ describe('useReaderAnnotations', () => {
     await bridge.saveAnnotation(highlight('h1'))
     expect(createAnnotation).toHaveBeenCalledWith('book-1', 'h1', '批注')
     expect(bridge.highlights.value[0]?.annotations.map((item) => item.id)).toEqual(['a1'])
+    // 保存成功后应退出编辑态并清空草稿，内联批注框不再常驻展开。
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.annotationDraft.value).toBe('')
 
-    bridge.annotationDraft.value = ''
     await bridge.removeAnnotation(highlight('h1'), bridge.highlights.value[0]!.annotations[0]!)
     expect(deleteAnnotation).toHaveBeenCalledWith('book-1', 'a1')
     expect(bridge.highlights.value[0]?.annotations).toEqual([])
+  })
+
+  it('updates the first annotation and clears editing state on success', async () => {
+    const { bridge } = setup()
+    const existing = {
+      id: 'a1',
+      highlightId: 'h1',
+      bookId: 'book-1',
+      content: '旧批注',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    }
+    const withAnnotation: Highlight = { ...highlight('h1'), annotations: [existing] }
+    bridge.highlights.value = [withAnnotation]
+    bridge.editingId.value = 'h1'
+    bridge.annotationDraft.value = '新批注'
+    updateAnnotation.mockResolvedValue({ ...existing, content: '新批注' })
+
+    await bridge.saveAnnotation(withAnnotation)
+
+    expect(updateAnnotation).toHaveBeenCalledWith('book-1', 'a1', '新批注')
+    expect(bridge.highlights.value[0]?.annotations[0]?.content).toBe('新批注')
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.annotationDraft.value).toBe('')
   })
 })

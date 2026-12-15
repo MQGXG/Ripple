@@ -245,8 +245,10 @@ const {
   saveComposer: saveReaderNoteFromComposer,
   select: selectReaderNote,
   edit: editReaderNote,
+  cancelEdit: cancelReaderNoteEdit,
   save: saveReaderNote,
   remove: deleteReaderNoteItem,
+  lastCreatedId: lastCreatedReaderNoteId,
 } = useReaderNotes({
   bookId,
   applyLocator,
@@ -263,6 +265,8 @@ const {
   reset: resetExcerpts,
   createFromSelection: createExcerpt,
   select: selectExcerpt,
+  edit: editExcerpt,
+  cancelEdit: cancelExcerptEdit,
   remove: deleteExcerptItem,
   saveNote: saveExcerptNote,
 } = useReaderExcerpts({
@@ -494,6 +498,8 @@ const {
   reset: resetHighlights,
   render: renderHighlights,
   openById: openHighlightById,
+  edit: editHighlight,
+  cancelEdit: cancelAnnotationEdit,
   select: selectHighlight,
   add: addHighlight,
   changeColor: changeHighlightColor,
@@ -1232,6 +1238,7 @@ useReaderLifecycle({
       :annotation-draft="annotationDraft"
       :editing-excerpt-id="editingExcerptId"
       :excerpt-note-draft="excerptNoteDraft"
+      :reveal-reader-note-id="lastCreatedReaderNoteId"
       :style="panelInsetStyle"
       @resize="readerSidebarWidth = $event"
       @update:tab="sidebarTab = $event"
@@ -1249,9 +1256,14 @@ useReaderLifecycle({
       @update:excerpt-note-draft="excerptNoteDraft = $event"
       @update:reader-note-draft="readerNoteDraft = $event"
       @save-annotation="saveAnnotation"
+      @edit-highlight="editHighlight"
+      @cancel-annotation-edit="cancelAnnotationEdit"
       @save-excerpt-note="saveExcerptNote"
+      @edit-excerpt="editExcerpt"
+      @cancel-excerpt-note="cancelExcerptEdit"
       @select-reader-note="selectReaderNote"
       @edit-reader-note="editReaderNote"
+      @cancel-reader-note-edit="cancelReaderNoteEdit"
       @delete-reader-note="deleteReaderNoteItem"
       @save-reader-note="saveReaderNote"
       @create-term-group="openCreateTermGroup"

@@ -76,6 +76,8 @@ const props = defineProps<{
   annotationDraft: string
   editingExcerptId: string | null
   excerptNoteDraft: string
+  /** 新建笔记后用于滚动定位的条目；不参与编辑态。 */
+  revealReaderNoteId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -93,6 +95,11 @@ const emit = defineEmits<{
   'update:annotationDraft': [value: string]
   'update:excerptNoteDraft': [value: string]
   'update:readerNoteDraft': [value: string]
+  editExcerpt: [excerpt: Excerpt]
+  editHighlight: [highlight: Highlight]
+  cancelExcerptNote: []
+  cancelReaderNoteEdit: []
+  cancelAnnotationEdit: []
   saveAnnotation: [highlight: Highlight]
   saveExcerptNote: [excerpt: Excerpt]
   selectReaderNote: [note: ReaderNote]
@@ -138,7 +145,6 @@ const sentinelRef = ref<HTMLElement | null>(null)
 const termQuery = ref('')
 const listQuery = ref('')
 const detail = ref<DetailTarget | null>(null)
-const detailEditing = ref(false)
 
 /** 页内筛选先于分批执行，避免上千条时靠滚动找内容。 */
 const filteredExcerptItems = computed(() => {
@@ -205,7 +211,7 @@ const batchTotal = computed(() => {
   return 0
 })
 
-const { shownCount, hasMore, loadMore } = useScrollBatch({
+const { shownCount, hasMore, loadMore, visibleCount } = useScrollBatch({
   total: () => (detail.value ? 0 : batchTotal.value),
   resetKey: () => [props.tab, listQuery.value, batchTotal.value, detail.value?.id],
   sentinel: sentinelRef,
@@ -292,7 +298,7 @@ const detailView = computed<DetailView | null>(() => {
       tags: item.excerpt.tags.map((tag) => tag.name),
       color: null,
       annotations: [],
-      editing: detailEditing.value || props.editingExcerptId === id,
+      editing: props.editingExcerptId === id,
       excerpt: item.excerpt,
       noteItem: null,
       highlight: null,
@@ -315,7 +321,7 @@ const detailView = computed<DetailView | null>(() => {
       tags: [],
       color: null,
       annotations: [],
-      editing: detailEditing.value || props.editingReaderNoteId === id,
+      editing: props.editingReaderNoteId === id,
       excerpt: null,
       noteItem: note,
       highlight: null,
@@ -339,11 +345,19 @@ const detailView = computed<DetailView | null>(() => {
     tags: [],
     color: highlight.color,
     annotations: highlight.annotations,
-    editing: detailEditing.value || props.editingHighlightId === id,
+    editing: props.editingHighlightId === id,
     excerpt: null,
     noteItem: null,
     highlight,
   }
+})
+
+const detailError = computed(() => {
+  const view = detailView.value
+  if (!view) return null
+  if (view.kind === 'excerpt') return props.excerptError
+  if (view.kind === 'note') return props.readerNoteError
+  return props.highlightError
 })
 
 const detailSaveDisabled = computed(() => {
@@ -355,12 +369,20 @@ const detailSaveDisabled = computed(() => {
 })
 
 function openDetail(kind: DetailKind, id: string) {
-  detailEditing.value = false
   detail.value = { kind, id }
 }
 
+/** 编辑态统一由父层 composable 的 editingId 驱动，保存失败时不会丢失草稿。 */
+function cancelDetailEdit() {
+  const view = detailView.value
+  if (!view) return
+  if (view.kind === 'excerpt') emit('cancelExcerptNote')
+  else if (view.kind === 'note') emit('cancelReaderNoteEdit')
+  else emit('cancelAnnotationEdit')
+}
+
 function closeDetail() {
-  detailEditing.value = false
+  if (detailView.value?.editing) cancelDetailEdit()
   detail.value = null
 }
 
@@ -369,11 +391,9 @@ function startDetailEdit() {
   const view = detailView.value
   if (!view) return
 
-  if (view.kind === 'excerpt') emit('update:excerptNoteDraft', view.note ?? '')
+  if (view.kind === 'excerpt' && view.excerpt) emit('editExcerpt', view.excerpt)
   else if (view.kind === 'note' && view.noteItem) emit('editReaderNote', view.noteItem)
-  else if (view.kind === 'highlight') emit('update:annotationDraft', '')
-
-  detailEditing.value = true
+  else if (view.kind === 'highlight' && view.highlight) emit('editHighlight', view.highlight)
 }
 
 function goOriginal() {
@@ -399,7 +419,6 @@ function saveDetail() {
   if (view.excerpt) emit('saveExcerptNote', view.excerpt)
   else if (view.noteItem) emit('saveReaderNote', view.noteItem)
   else if (view.highlight) emit('saveAnnotation', view.highlight)
-  detailEditing.value = false
 }
 
 function removeDetailAnnotation(annotation: HighlightAnnotation) {
@@ -463,8 +482,8 @@ watch(
 watch(
   () => props.tab,
   () => {
+    if (detailView.value?.editing) cancelDetailEdit()
     detail.value = null
-    detailEditing.value = false
     listQuery.value = ''
   },
 )
@@ -472,6 +491,112 @@ watch(
 watch(detail, () => {
   void nextTick(() => listRef.value?.scrollTo?.({ top: 0 }))
 })
+
+/** 计算当前正在编辑的条目在可见筛选结果中的扁平下标。 */
+function editingItemIndex(): number {
+  if (props.tab === 'excerpts' && props.editingExcerptId) {
+    return filteredExcerptItems.value.findIndex((item) => item.excerpt.id === props.editingExcerptId)
+  }
+
+  if (props.tab === 'notes' && props.editingReaderNoteId) {
+    let index = 0
+    for (const group of filteredNoteGroups.value) {
+      for (const note of group.notes) {
+        if (note.id === props.editingReaderNoteId) return index
+        index += 1
+      }
+    }
+    return -1
+  }
+
+  if (props.tab === 'highlights' && props.editingHighlightId) {
+    let index = 0
+    for (const group of filteredHighlightGroups.value) {
+      for (const highlight of group.items) {
+        if (highlight.id === props.editingHighlightId) return index
+        index += 1
+      }
+    }
+    return -1
+  }
+
+  return -1
+}
+
+/**
+ * 新建或打开某条编辑后，把目标卡片滚入视口并聚焦输入框。
+ * 若目标在分批渲染范围之外（例如第 31 条之后的新批注），先补齐批次再展示。
+ */
+async function revealEditingCard(): Promise<void> {
+  const editingId =
+    props.tab === 'excerpts'
+      ? props.editingExcerptId
+      : props.tab === 'notes'
+        ? props.editingReaderNoteId
+        : props.tab === 'highlights'
+          ? props.editingHighlightId
+          : null
+  if (!editingId) return
+
+  const index = editingItemIndex()
+  if (index >= 0 && index >= visibleCount.value) {
+    visibleCount.value = Math.min(batchTotal.value, index + 1)
+  }
+
+  await nextTick()
+  const card = listRef.value?.querySelector<HTMLElement>('[data-editing-card="true"]')
+  if (!card) return
+
+  card.scrollIntoView?.({ block: 'nearest' })
+  card.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+}
+
+watch(
+  () =>
+    [
+      props.tab,
+      props.editingExcerptId,
+      props.editingReaderNoteId,
+      props.editingHighlightId,
+    ] as const,
+  () => {
+    if (detailView.value) return
+    void revealEditingCard()
+  },
+  { immediate: true, flush: 'post' },
+)
+
+/** 新建笔记保存后滚到新条目，避免追加在列表末尾时看不到。 */
+async function revealCreatedNote(): Promise<void> {
+  const noteId = props.revealReaderNoteId ?? null
+  if (props.tab !== 'notes' || !noteId || detailView.value) return
+
+  let index = 0
+  let found = -1
+  for (const group of filteredNoteGroups.value) {
+    for (const note of group.notes) {
+      if (note.id === noteId) found = index
+      index += 1
+    }
+  }
+  if (found >= 0 && found >= visibleCount.value) {
+    visibleCount.value = Math.min(batchTotal.value, found + 1)
+  }
+
+  await nextTick()
+  const card = Array.from(
+    listRef.value?.querySelectorAll<HTMLElement>('[data-note-id]') ?? [],
+  ).find((element) => element.dataset.noteId === noteId)
+  card?.scrollIntoView?.({ block: 'nearest' })
+}
+
+watch(
+  () => [props.tab, props.revealReaderNoteId ?? null] as const,
+  () => {
+    void revealCreatedNote()
+  },
+  { immediate: true, flush: 'post' },
+)
 </script>
 
 <template>
@@ -529,6 +654,13 @@ watch(detail, () => {
             <ReaderIcon name="arrow-left" class="h-3.5 w-3.5" />
             返回列表
           </button>
+
+          <p
+            v-if="detailError"
+            class="rounded border border-danger/30 bg-danger-soft px-2 py-1 text-[11px] text-danger"
+          >
+            {{ detailError }}
+          </p>
 
           <div class="flex items-center justify-between gap-2">
             <span class="min-w-0 truncate text-[11px] tracking-wide text-ink/35">
@@ -634,9 +766,19 @@ watch(detail, () => {
                   @click="changeDetailColor(color.name)"
                 ></button>
               </div>
-              <Button size="sm" :disabled="detailSaveDisabled" class="ml-auto" @click="saveDetail">
-                保存
-              </Button>
+              <div class="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded px-1.5 py-0.5 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                  :disabled="highlightBusy || excerptBusy || readerNoteBusy"
+                  @click="cancelDetailEdit"
+                >
+                  取消
+                </button>
+                <Button size="sm" :disabled="detailSaveDisabled" @click="saveDetail">
+                  保存
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -741,6 +883,7 @@ watch(detail, () => {
               v-for="item in visibleExcerptItems"
               :key="item.excerpt.id"
               class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_134px]"
+              :data-editing-card="editingExcerptId === item.excerpt.id ? 'true' : undefined"
             >
               <span class="block min-w-0 truncate text-[11px] tracking-wide text-ink/35">
                 {{ item.label }}
@@ -794,7 +937,15 @@ watch(detail, () => {
                   placeholder="写备注…"
                   @input="onExcerptNoteInput"
                 ></textarea>
-                <div class="flex justify-end">
+                <div class="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    class="rounded px-1.5 py-0.5 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                    :disabled="excerptBusy"
+                    @click="emit('cancelExcerptNote')"
+                  >
+                    取消
+                  </button>
                   <Button
                     size="sm"
                     :disabled="excerptBusy"
@@ -832,6 +983,8 @@ watch(detail, () => {
                 v-for="note in group.notes"
                 :key="note.id"
                 class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_160px]"
+                :data-editing-card="editingReaderNoteId === note.id ? 'true' : undefined"
+                :data-note-id="note.id"
               >
                 <p
                   class="line-clamp-2 min-h-[40px] whitespace-pre-wrap break-words border-l-2 border-accent/40 pl-2 text-xs leading-5 text-ink/45"
@@ -898,7 +1051,15 @@ watch(detail, () => {
                     placeholder="修改笔记…"
                     @input="onReaderNoteInput"
                   ></textarea>
-                  <div class="flex justify-end">
+                  <div class="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      class="rounded px-1.5 py-0.5 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                      :disabled="readerNoteBusy"
+                      @click="emit('cancelReaderNoteEdit')"
+                    >
+                      取消
+                    </button>
                     <Button
                       size="sm"
                       :disabled="readerNoteBusy"
@@ -1059,6 +1220,7 @@ watch(detail, () => {
                 v-for="highlight in group.items"
                 :key="highlight.id"
                 class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_124px]"
+                :data-editing-card="editingHighlightId === highlight.id ? 'true' : undefined"
               >
                 <div class="flex items-start justify-between gap-2">
                   <span class="flex items-center gap-1.5">
@@ -1136,13 +1298,23 @@ watch(detail, () => {
                         @click="emit('updateHighlightColor', highlight, color.name)"
                       ></button>
                     </div>
-                    <Button
-                      size="sm"
-                      :disabled="highlightBusy || !annotationDraft.trim()"
-                      @click="emit('saveAnnotation', highlight)"
-                    >
-                      保存批注
-                    </Button>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="rounded px-1.5 py-0.5 text-xs text-ink/45 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                        :disabled="highlightBusy"
+                        @click="emit('cancelAnnotationEdit')"
+                      >
+                        取消
+                      </button>
+                      <Button
+                        size="sm"
+                        :disabled="highlightBusy || !annotationDraft.trim()"
+                        @click="emit('saveAnnotation', highlight)"
+                      >
+                        保存批注
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </li>

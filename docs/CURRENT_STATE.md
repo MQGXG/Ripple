@@ -71,6 +71,22 @@
 
 ## 5. 验证基线
 
+2026-12-15 阅读器摘录 / 笔记 / 批注编辑流程统一（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 编辑态收口：`ReaderSidebar` 删除本地 `detailEditing`，详情编辑与列表内联编辑统一由 `useReaderExcerpts` / `useReaderNotes` / `useReaderAnnotations` 的 `editingId` 与草稿驱动；新增 `edit` / `cancelEdit`（摘录、标注、笔记），详情编辑失败时保留草稿与错误，保存成功（含批注）后自动退出编辑并清空草稿。
+- 流程调整：点「回到原文」只执行定位，不再把摘录 / 标注切换进编辑态；`useReaderExcerpts.remove` / `useReaderAnnotations.remove` 增加可注入的 `confirmDelete` 与二次确认（默认 `window.confirm`，与笔记一致）；列表内联编辑与详情编辑均补「取消」按钮；`useReaderNotes` 记录 `lastCreatedId`，`ReaderSidebar` 在新建笔记后自动补齐批次并滚动到新条目。
+- 解耦：阅读状态逻辑继续留在 `composables`，仅通过注入回调（`confirmDelete`、`applyLocator`、`open*Sidebar`）与平台能力交互，组件不直接依赖 Tauri 或具体存储；`useResizableWidth` 仅依赖标准 `window` 指针事件与 `localStorage`，便于后续 Web / 其他平台复用。
+- 测试：更新 `reader-annotations.test.ts`、`reader-excerpts.test.ts`、`reader-notes.test.ts`、`reader-sidebar.test.ts`，覆盖编辑回填、取消、定位不进编辑、删除确认、新笔记滚动定位与详情错误显示。
+- 验证：前端 152 个测试文件 / 850 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+
+2026-12-15 阅读器批注保存与同类编辑状态修复（纯前端，未改 IPC 契约与数据库）：
+
+- 根因：`useReaderAnnotations.saveAnnotation` 保存成功后没有清理 `editingId` / `annotationDraft`，列表内联批注框与详情编辑态常驻不收起；`ReaderSidebar` 详情态「编辑」对高亮会先清空草稿，导致已有批注打开编辑就被清空；新建批注 / 摘录或进入编辑时目标卡片可能位于分批渲染范围外或视口外，输入框不可见也不聚焦；详情态保存错误只在列表分支渲染，详情内看不到错误。
+- 修复：`saveAnnotation` 成功后清理编辑态与草稿；详情编辑高亮时回填首条批注内容；`ReaderSidebar` 增加 `data-editing-card` 标记与 `revealEditingCard`，进入编辑态自动补齐分批、滚动到目标卡片并聚焦 textarea；详情态新增按条目类型显示 `detailError`。
+- 同类核对：`useReaderExcerpts.saveNote` / `useReaderNotes.save` 已在成功后清理 `editingId` 与草稿；`useReaderNotes.remove` / `useReaderExcerpts.remove` 已清理删除项编辑态；详情保存失败关闭编辑态、摘录/高亮无确认删除、`select` 定位原文同时进入编辑态等问题未改动，待确认流程后再处理。
+- 测试：`reader-annotations.test.ts` 增加保存后清理编辑态与更新已有批注断言；`reader-sidebar.test.ts` 增加详情回填批注、自动补齐批次并聚焦、详情错误显示用例。
+- 验证：前端 152 个测试文件 / 841 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。
+
 2026-12-15 侧栏可拉伸、图标按钮与重复入口整理（纯前端 + 文档，未改 IPC 契约与数据库）：
 
 - 新增 `src/composables/useResizableWidth.ts` 与 `src/components/ui/SidebarResizeHandle.vue`：指针拖动或方向键调整宽度，宽度在最小 / 最大之间钳制并写入 `localStorage`，监听 `pointerup` / `pointercancel` 结束。

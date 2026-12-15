@@ -36,7 +36,7 @@ function excerpt(id: string, note: string | null = null): Excerpt {
   }
 }
 
-function setup() {
+function setup(confirmDelete: (message: string) => boolean = () => true) {
   const applyLocator = vi.fn(async () => {})
   const openExcerptsSidebar = vi.fn()
   const clearSelection = vi.fn()
@@ -50,6 +50,7 @@ function setup() {
       applyLocator,
       openExcerptsSidebar,
       clearSelection,
+      confirmDelete,
     }),
   }
 }
@@ -90,15 +91,27 @@ describe('useReaderExcerpts', () => {
     expect(bridge.noteDraft.value).toBe('')
   })
 
-  it('selects an excerpt by locator and preloads its note', async () => {
+  it('selects an excerpt by locator only without entering edit mode', async () => {
     const { bridge, applyLocator, openExcerptsSidebar } = setup()
 
     await bridge.select(excerpt('e1', '旧备注'))
 
     expect(applyLocator).toHaveBeenCalledWith({ type: 'text', chapter: 0, offset: 0 })
     expect(openExcerptsSidebar).toHaveBeenCalledOnce()
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.noteDraft.value).toBe('')
+  })
+
+  it('edits an excerpt with note prefilled and cancel clears state', () => {
+    const { bridge } = setup()
+
+    bridge.edit(excerpt('e1', '旧备注'))
     expect(bridge.editingId.value).toBe('e1')
     expect(bridge.noteDraft.value).toBe('旧备注')
+
+    bridge.cancelEdit()
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.noteDraft.value).toBe('')
   })
 
   it('removes an excerpt and clears editing state', async () => {
@@ -113,6 +126,18 @@ describe('useReaderExcerpts', () => {
     expect(bridge.excerpts.value.map((item) => item.id)).toEqual(['e2'])
     expect(bridge.editingId.value).toBeNull()
     expect(bridge.noteDraft.value).toBe('')
+  })
+
+  it('keeps the excerpt when deletion is cancelled', async () => {
+    const confirmDelete = vi.fn(() => false)
+    const { bridge } = setup(confirmDelete)
+    bridge.excerpts.value = [excerpt('e1')]
+
+    await bridge.remove(excerpt('e1'))
+
+    expect(confirmDelete).toHaveBeenCalledWith('删除这条摘录？')
+    expect(remove).not.toHaveBeenCalled()
+    expect(bridge.excerpts.value).toHaveLength(1)
   })
 
   it('saves a trimmed note and treats blank as null', async () => {

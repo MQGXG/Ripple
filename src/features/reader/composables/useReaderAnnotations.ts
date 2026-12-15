@@ -24,6 +24,7 @@ interface ReaderAnnotationsOptions {
   removeEpubHighlight: (cfi: string) => void
   highlightFill: (color: string | null) => string
   openHighlightsSidebar: () => void
+  confirmDelete?: (message: string) => boolean
 }
 
 /**
@@ -42,7 +43,10 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
     removeEpubHighlight,
     highlightFill,
     openHighlightsSidebar,
+    confirmDelete,
   } = options
+  const confirm = (message: string) =>
+    confirmDelete ? confirmDelete(message) : window.confirm(message)
 
   const highlights = ref<Highlight[]>([])
   const busy = ref(false)
@@ -92,16 +96,27 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
     highlights.value = []
   }
 
+  function edit(highlight: Highlight): void {
+    editingId.value = highlight.id
+    annotationDraft.value = highlight.annotations[0]?.content ?? ''
+  }
+
+  function cancelEdit(): void {
+    if (busy.value) return
+    editingId.value = null
+    annotationDraft.value = ''
+  }
+
   function openById(id: string): void {
     const highlight = highlights.value.find((item) => item.id === id)
 
     if (!highlight) return
 
     openHighlightsSidebar()
-    editingId.value = highlight.id
-    annotationDraft.value = highlight.annotations[0]?.content ?? ''
+    edit(highlight)
   }
 
+  /** 定位到原文，只跳转不自动进入批注编辑态。 */
   async function select(highlight: Highlight): Promise<void> {
     const locator = parseReaderLocator(highlight.locatorJson)
 
@@ -109,7 +124,7 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
       await applyLocator(locator)
     }
 
-    openById(highlight.id)
+    openHighlightsSidebar()
   }
 
   async function add(color: string): Promise<Highlight | null> {
@@ -176,6 +191,10 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
   }
 
   async function remove(highlight: Highlight): Promise<void> {
+    if (busy.value) return
+    if (!confirm('删除这条标注？')) return
+
+    busy.value = true
     error.value = null
 
     try {
@@ -195,6 +214,8 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
       }
     } catch (cause) {
       error.value = toIpcError(cause).message
+    } finally {
+      busy.value = false
     }
   }
 
@@ -224,6 +245,12 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
                 : [...item.annotations, saved],
             },
       )
+
+      // 保存成功后收起当前位置的内联编辑器，避免批注框常驻展开。
+      if (editingId.value === highlight.id) {
+        editingId.value = null
+        annotationDraft.value = ''
+      }
     } catch (cause) {
       error.value = toIpcError(cause).message
     } finally {
@@ -266,6 +293,8 @@ export function useReaderAnnotations(options: ReaderAnnotationsOptions) {
     reset,
     render,
     openById,
+    edit,
+    cancelEdit,
     select,
     add,
     changeColor,

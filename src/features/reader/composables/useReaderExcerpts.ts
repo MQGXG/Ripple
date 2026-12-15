@@ -15,6 +15,7 @@ interface ReaderExcerptsOptions {
   applyLocator: (locator: ReaderLocator) => Promise<void>
   openExcerptsSidebar: () => void
   clearSelection: () => void
+  confirmDelete?: (message: string) => boolean
 }
 
 /**
@@ -22,7 +23,9 @@ interface ReaderExcerptsOptions {
  * 选区捕获留在页面，这里接收已生成的文本与 locator。
  */
 export function useReaderExcerpts(options: ReaderExcerptsOptions) {
-  const { bookId, applyLocator, openExcerptsSidebar, clearSelection } = options
+  const { bookId, applyLocator, openExcerptsSidebar, clearSelection, confirmDelete } = options
+  const confirm = (message: string) =>
+    confirmDelete ? confirmDelete(message) : window.confirm(message)
   const excerpts = ref<Excerpt[]>([])
   const busy = ref(false)
   const error = ref<string | null>(null)
@@ -65,6 +68,7 @@ export function useReaderExcerpts(options: ReaderExcerptsOptions) {
     }
   }
 
+  /** 定位到原文，只跳转不进入备注编辑态。 */
   async function select(excerpt: Excerpt): Promise<void> {
     const locator = excerpt.locatorJson ? parseReaderLocator(excerpt.locatorJson) : null
 
@@ -73,12 +77,22 @@ export function useReaderExcerpts(options: ReaderExcerptsOptions) {
     }
 
     openExcerptsSidebar()
+  }
+
+  function edit(excerpt: Excerpt): void {
     editingId.value = excerpt.id
     noteDraft.value = excerpt.note ?? ''
   }
 
+  function cancelEdit(): void {
+    if (busy.value) return
+    editingId.value = null
+    noteDraft.value = ''
+  }
+
   async function remove(excerpt: Excerpt): Promise<void> {
     if (busy.value) return
+    if (!confirm('删除这条摘录？')) return
 
     busy.value = true
     error.value = null
@@ -128,6 +142,8 @@ export function useReaderExcerpts(options: ReaderExcerptsOptions) {
     reset,
     createFromSelection,
     select,
+    edit,
+    cancelEdit,
     remove,
     saveNote,
   }

@@ -80,6 +80,7 @@ describe('useReaderNotes', () => {
       content: '心得',
     })
     expect(bridge.notes.value.map((item) => item.id)).toContain('n2')
+    expect(bridge.lastCreatedId.value).toBe('n2')
     expect(bridge.composer.open).toBe(false)
     expect(openNotesSidebar).toHaveBeenCalledOnce()
   })
@@ -110,6 +111,19 @@ describe('useReaderNotes', () => {
     expect(bridge.notes.value[0]?.content).toBe('新内容')
     expect(bridge.editingId.value).toBeNull()
     expect(bridge.draft.value).toBe('')
+  })
+
+  it('cancels inline editing without changing the note', () => {
+    const { bridge } = setup()
+    bridge.notes.value = [note('n1', '旧内容')]
+
+    bridge.edit(note('n1', '旧内容'))
+    bridge.draft.value = '未保存草稿'
+    bridge.cancelEdit()
+
+    expect(bridge.editingId.value).toBeNull()
+    expect(bridge.draft.value).toBe('')
+    expect(bridge.notes.value[0]?.content).toBe('旧内容')
   })
 
   it('removes a note after confirmation', async () => {

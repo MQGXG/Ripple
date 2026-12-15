@@ -1,5 +1,5 @@
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import ReaderSidebar from '@/features/reader/components/ReaderSidebar.vue'
 import type { Excerpt, Highlight, ReaderNote } from '@/types/app'
 
@@ -148,10 +148,11 @@ describe('ReaderSidebar long content', () => {
     expect(findButton(wrapper, '编辑')!.exists()).toBe(true)
 
     await findButton(wrapper, '编辑')!.trigger('click')
-    expect(wrapper.emitted('update:excerptNoteDraft')).toEqual([['']])
-    expect(detail.find('textarea').exists()).toBe(true)
+    expect(wrapper.emitted('editExcerpt')?.at(-1)).toEqual([excerpt])
+    await wrapper.setProps({ editingExcerptId: 'e1', excerptNoteDraft: '' })
+    expect(wrapper.get('[data-sidebar-detail]').find('textarea').exists()).toBe(true)
 
-    await detail.find('textarea').setValue('新备注')
+    await wrapper.get('[data-sidebar-detail] textarea').setValue('新备注')
     expect(wrapper.emitted('update:excerptNoteDraft')?.at(-1)).toEqual(['新备注'])
 
     await findButton(wrapper, '保存')!.trigger('click')
@@ -159,6 +160,44 @@ describe('ReaderSidebar long content', () => {
 
     await findButton(wrapper, '返回列表')!.trigger('click')
     expect(wrapper.find('[data-sidebar-detail]').exists()).toBe(false)
+  })
+
+  it('详情编辑取消时回到只读详情并派发取消事件', async () => {
+    const excerpt = makeExcerpt(1, '摘录正文')
+    const wrapper = mount(ReaderSidebar, {
+      props: baseProps({
+        excerptItems: [{ excerpt, label: '第一章' }],
+        editingExcerptId: 'e1',
+        excerptNoteDraft: '草稿',
+      }),
+      global: { stubs },
+    })
+
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
+    expect(wrapper.find('[data-sidebar-detail] textarea').exists()).toBe(true)
+
+    await findButton(wrapper, '取消')!.trigger('click')
+    expect(wrapper.emitted('cancelExcerptNote')).toHaveLength(1)
+
+    await wrapper.setProps({ editingExcerptId: null, excerptNoteDraft: '' })
+    expect(wrapper.find('[data-sidebar-detail] textarea').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('列表内联编辑提供取消按钮并派发对应取消事件', async () => {
+    const excerpt = makeExcerpt(1, '摘录正文')
+    const wrapper = mount(ReaderSidebar, {
+      props: baseProps({
+        excerptItems: [{ excerpt, label: '第一章' }],
+        editingExcerptId: 'e1',
+        excerptNoteDraft: '草稿',
+      }),
+      global: { stubs },
+    })
+
+    await findButton(wrapper, '取消')!.trigger('click')
+    expect(wrapper.emitted('cancelExcerptNote')).toHaveLength(1)
+    wrapper.unmount()
   })
 
   it('emits the original action from the detail view', async () => {
@@ -201,6 +240,101 @@ describe('ReaderSidebar long content', () => {
     await wrapper.setProps({ tab: 'highlights' })
     expect(wrapper.find('[data-sidebar-detail]').exists()).toBe(false)
     expect(wrapper.text()).toContain('澜青')
+  })
+
+  it('编辑已有批注时先回填首条批注内容', async () => {
+    const highlight: Highlight = {
+      ...makeHighlight(1, '标注原文'),
+      annotations: [
+        {
+          id: 'a1',
+          highlightId: 'h1',
+          bookId: 'book-1',
+          content: '已有批注',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    }
+    const wrapper = mount(ReaderSidebar, {
+      props: baseProps({
+        tab: 'highlights',
+        highlightGroups: [{ key: 'c1', label: '第一章', items: [highlight] }],
+      }),
+      global: { stubs },
+    })
+
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
+    await findButton(wrapper, '编辑')!.trigger('click')
+
+    expect(wrapper.emitted('editHighlight')?.at(-1)).toEqual([highlight])
+    await wrapper.setProps({ editingHighlightId: 'h1', annotationDraft: '已有批注' })
+    expect(wrapper.get('[data-sidebar-detail] textarea').element).toHaveProperty(
+      'value',
+      '已有批注',
+    )
+
+    wrapper.unmount()
+  })
+
+  it('新建笔记后的定位目标会补齐批次并滚动到对应条目', async () => {
+    const notes = Array.from({ length: 40 }, (_, index) => makeNote(index))
+    const wrapper = mount(ReaderSidebar, {
+      attachTo: document.body,
+      props: baseProps({
+        tab: 'notes',
+        readerNotes: notes,
+        readerNoteGroups: [{ key: 'c1', label: '第一章', notes }],
+        revealReaderNoteId: 'n39',
+      }),
+      global: { stubs },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.findAll('ul > li')).toHaveLength(40)
+    expect(wrapper.find('[data-note-id="n39"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('进入编辑态时自动补齐批次、滚动并聚焦目标输入框', async () => {
+    const excerptItems = Array.from({ length: 40 }, (_, index) => ({
+      excerpt: makeExcerpt(index),
+      label: '第一章',
+    }))
+    const wrapper = mount(ReaderSidebar, {
+      attachTo: document.body,
+      props: baseProps({
+        excerptItems,
+        editingExcerptId: 'e39',
+        excerptNoteDraft: '',
+      }),
+      global: { stubs },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.findAll('ul > li')).toHaveLength(40)
+    const card = wrapper.get('[data-editing-card="true"]')
+    const textarea = card.get('textarea').element as HTMLTextAreaElement
+    expect(document.activeElement).toBe(textarea)
+
+    wrapper.unmount()
+  })
+
+  it('详情态也会显示当前条目的保存错误', async () => {
+    const wrapper = mount(ReaderSidebar, {
+      props: baseProps({
+        excerptItems: [{ excerpt: makeExcerpt(1), label: '第一章' }],
+        excerptError: '保存备注失败',
+      }),
+      global: { stubs },
+    })
+
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
+
+    expect(wrapper.find('[data-sidebar-detail]').text()).toContain('保存备注失败')
+    wrapper.unmount()
   })
 
   it('shows an empty state when the filter matches nothing', async () => {

@@ -28,6 +28,7 @@ export function useReaderNotes(options: ReaderNotesOptions) {
   const error = ref<string | null>(null)
   const editingId = ref<string | null>(null)
   const draft = ref('')
+  const lastCreatedId = ref<string | null>(null)
   const composer = reactive({
     open: false,
     editingId: null as string | null,
@@ -51,6 +52,7 @@ export function useReaderNotes(options: ReaderNotesOptions) {
 
   function reset(): void {
     notes.value = []
+    lastCreatedId.value = null
   }
 
   async function saveComposer(content: string): Promise<void> {
@@ -71,6 +73,7 @@ export function useReaderNotes(options: ReaderNotesOptions) {
           content,
         })
         notes.value = [...notes.value, created]
+        lastCreatedId.value = created.id
         openNotesSidebar()
       }
 
@@ -93,6 +96,12 @@ export function useReaderNotes(options: ReaderNotesOptions) {
   function edit(note: ReaderNote): void {
     editingId.value = note.id
     draft.value = note.content
+  }
+
+  function cancelEdit(): void {
+    if (busy.value) return
+    editingId.value = null
+    draft.value = ''
   }
 
   async function save(note: ReaderNote): Promise<void> {
@@ -148,7 +157,9 @@ export function useReaderNotes(options: ReaderNotesOptions) {
     saveComposer,
     select,
     edit,
+    cancelEdit,
     save,
     remove,
+    lastCreatedId,
   }
 }
