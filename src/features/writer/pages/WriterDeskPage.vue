@@ -998,9 +998,7 @@ function messageOf(cause: unknown): string {
           作品回收站为空。
         </div>
 
-        <div
-          class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-        >
+        <div class="cover-grid gap-x-6 gap-y-8">
           <button
             v-if="view === 'desk' && !selectMode"
             type="button"

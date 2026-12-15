@@ -232,7 +232,7 @@ function formatTime(value: string): string {
     @click.self="emit('close')"
   >
     <section
-      class="flex max-h-full w-full max-w-[720px] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xl"
+      class="flex max-h-full w-full max-w-[860px] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="writer-trash-title"
@@ -284,11 +284,11 @@ function formatTime(value: string): string {
           {{ emptyText }}
         </p>
 
-        <ul v-else class="space-y-1">
+        <ul v-else class="space-y-1.5">
           <li
             v-for="item in visibleItems"
             :key="item.id"
-            class="flex items-start justify-between gap-3 rounded-lg border border-line bg-canvas px-3 py-2"
+            class="flex items-start justify-between gap-3 rounded-lg border border-line bg-canvas px-3 py-2.5"
           >
             <div class="min-w-0">
               <div class="truncate text-[13px] font-medium text-ink">{{ itemName(item) }}</div>

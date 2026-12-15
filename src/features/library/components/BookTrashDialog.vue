@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Button from '@/components/ui/Button.vue'
 import BookCover from '@/features/library/components/BookCover.vue'
 import {
@@ -50,6 +50,13 @@ watch(
     if (open) void load()
   },
 )
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && props.open) emit('close')
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
 async function restore(book: TrashBook) {
   if (busyId.value) return
@@ -136,11 +143,14 @@ function formatDate(value: string): string {
     @click.self="emit('close')"
   >
     <div
-      class="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-2xl border border-line bg-canvas shadow-xl"
+      class="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-canvas shadow-xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="book-trash-title"
     >
       <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div class="min-w-0">
-          <h2 class="text-sm font-medium">回收站</h2>
+          <h2 id="book-trash-title" class="text-sm font-medium">回收站</h2>
           <p class="mt-1 text-xs leading-5 text-ink/45">
             删除的书保留托管文件，可随时恢复；彻底删除后文件会从磁盘移除。
           </p>

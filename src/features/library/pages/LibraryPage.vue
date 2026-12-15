@@ -451,7 +451,7 @@ onUnmounted(() => {
       title="没有匹配的书籍。换个关键词或分组看看。"
     />
 
-    <div v-else-if="view === 'grid'" class="grid gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div v-else-if="view === 'grid'" class="cover-grid gap-4">
       <LibraryBookCard
         v-for="book in visibleBooks"
         :key="book.id"

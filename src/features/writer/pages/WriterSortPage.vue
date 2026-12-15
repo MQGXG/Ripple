@@ -150,7 +150,7 @@ function goBack() {
 
       <div
         v-else
-        class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+        class="cover-grid gap-x-6 gap-y-8"
       >
         <div
           v-for="item in items"

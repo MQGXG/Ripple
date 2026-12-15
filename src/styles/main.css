@@ -368,6 +368,14 @@ input[type='search']:focus-visible {
   color: color-mix(in srgb, var(--ripple-text) 28%, transparent);
 }
 
+/* ---------- 封面卡片网格（书库、码字台、排序页共用） ---------- */
+/* 列数随内容区可用宽度自动增减，单卡宽度收敛在 170–220px。
+   窗口放大时增加列数而不是放大封面；侧栏展开 / 收起时按实际内容宽度自动补位。 */
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 220px));
+}
+
 /* ---------- 书籍封面：立体书册 ---------- */
 /* .book 是叶子容器，内部没有 fixed 浮层；容器查询与轻微位移都不会给外部浮层建立包含块。
    书脊、封面、页口三段横向排布，不使用 3D transform，缩放与深浅模式都能保持形状。 */

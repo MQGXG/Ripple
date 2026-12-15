@@ -71,6 +71,22 @@
 
 ## 5. 验证基线
 
+2026-12-15 回收站浮层尺寸与可访问性（前端 + 文档，未改 IPC 契约与数据库）：
+
+- `BookTrashDialog.vue`：`max-w-2xl` → `max-w-3xl`，`max-h-[80vh]` → `max-h-[86vh]` 并补 `overflow-hidden`；新增 `role="dialog"` / `aria-modal` / `aria-labelledby="book-trash-title"` 与 Esc 关闭。
+- `WriterTrashDialog.vue`：`max-w-[720px]` → `max-w-[860px]`，列表行距与内边距略放松（`space-y-1.5`、`px-3 py-2.5`）。
+- 测试：新增 `tests/frontend/book-trash-dialog.test.ts`（对话框语义与 Esc 关闭、两浮层尺寸上限静态校验）。
+- 验证：前端 151 个测试文件 / 833 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过。真机 `pnpm tauri dev` 待冒烟：书库回收站与写作页统一回收站在 960×640 / 1280×800 / 1920×1080 下的宽度、高度与长列表滚动观感。
+
+2026-12-15 书库与码字台封面网格自适应（前端 + 文档，未改 IPC 契约与数据库）：
+
+- 根因：`LibraryPage`、`WriterDeskPage`、`WriterSortPage` 网格列数在 `xl` 封顶 5 列且无宽度上限，封面 `width: 100%` + `aspect-ratio: 3/4` 随窗口放大无限膨胀（2560 窗口单卡约 435–480px），列数断点基于视口而非内容区，侧栏开关时卡片忽大忽小。
+- 新增 `src/styles/main.css` 的 `.cover-grid`：`repeat(auto-fill, minmax(min(100%, 170px), 220px))`，列数按内容区可用宽度自动增减，单卡收敛在 170–220px。
+- `LibraryPage.vue`、`WriterDeskPage.vue`、`WriterSortPage.vue` 改用 `.cover-grid` + 各自间距；`LibraryBookCard` / `WriterWorkGroupCard` 的 `contain-intrinsic-size` 估算值对齐新尺寸。
+- 文档：`docs/UI_GUIDELINES.md` 5.10 / 5.11 记录卡片网格约束。
+- 测试：新增 `tests/frontend/cover-grid.test.ts` 静态守卫 `.cover-grid` 定义与三个页面不再使用 `xl:grid-cols-5`。
+- 验证：前端 150 个测试文件 / 831 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（372 通过，1 忽略）通过。真机 `pnpm tauri dev` 待冒烟：960 / 1280 / 1920 / 2560 窗口下书库、码字台、排序页列数与卡片尺寸，侧栏展开 / 收起 / 隐藏切换，浅 / 深 / 皮肤与 100–175% 缩放。
+
 2026-12-15 Markdown 书库渲染（前端 + 文档，未改 IPC 契约与数据库）：
 
 - 根因：书库 `.md` 导入与 `.txt` 共用 `parse_text`，阅读器 `ReaderTextBody` 按空行切段后以 `whitespace-pre-wrap` 原样输出；标题 `#`、表格管道符、代码围栏、引用与不换行长行都按纯文本显示，且只有 `第N章` / `Chapter N` 能拆章。
