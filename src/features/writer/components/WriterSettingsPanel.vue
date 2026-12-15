@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
+import { useResizableWidth } from '@/composables/useResizableWidth'
 import WriterBackgroundPanel from '@/features/writer/components/WriterBackgroundPanel.vue'
 import WriterColorPicker from '@/features/writer/components/WriterColorPicker.vue'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import {
   importedFontFamily,
   WRITER_CONTENT_WIDTH_RANGE,
@@ -33,6 +36,21 @@ import { writerCaretPalette, writerRulePalette } from '@/theme/writerColors'
 import type { WriterFont, WriterSound } from '@/types/app'
 
 export type WriterSettingsTab = 'font' | 'caret' | 'layout' | 'paper' | 'display'
+
+const SETTINGS_MIN_WIDTH = 280
+const SETTINGS_MAX_WIDTH = 440
+const {
+  width: settingsWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.writer.settings.width',
+  defaultWidth: 320,
+  min: SETTINGS_MIN_WIDTH,
+  max: SETTINGS_MAX_WIDTH,
+  side: 'right',
+})
 
 const props = defineProps<{
   tab: WriterSettingsTab
@@ -277,18 +295,21 @@ function resetAll() {
 
 <template>
   <aside
-    class="chrome-scope flex w-80 shrink-0 flex-col border-l border-line bg-sidebar text-sm text-ink"
+    class="chrome-scope relative flex shrink-0 flex-col border-l border-line bg-sidebar text-sm text-ink"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${settingsWidth}px`, maxWidth: '100vw' }"
     aria-label="写作设置"
   >
     <header class="flex items-center justify-between border-b border-line px-4 py-3">
       <h2 class="text-sm font-semibold">写作设置</h2>
       <button
         type="button"
-        class="rounded px-1.5 text-lg leading-none text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
         title="关闭"
+        aria-label="关闭写作设置"
         @click="emit('close')"
       >
-        ×
+        <WriterNavIcon name="close" />
       </button>
     </header>
 
@@ -1315,5 +1336,15 @@ function resetAll() {
         </section>
       </template>
     </div>
+
+    <SidebarResizeHandle
+      side="right"
+      :width="settingsWidth"
+      :min="SETTINGS_MIN_WIDTH"
+      :max="SETTINGS_MAX_WIDTH"
+      label="调整写作设置面板宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>

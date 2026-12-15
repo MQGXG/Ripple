@@ -2,9 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
 import TextPromptDialog from '@/components/ui/TextPromptDialog.vue'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/useContextMenu'
 import { useDragSort } from '@/composables/useDragSort'
+import { useResizableWidth } from '@/composables/useResizableWidth'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import { useWriterSidebarFolds } from '@/features/writer/composables/useWriterSidebarFolds'
 import type { FolderScope } from '@/features/writer/composables/useWriterWorkspace'
 import type { DocumentFolder, DocumentSummary } from '@/types/app'
@@ -26,7 +29,6 @@ const emit = defineEmits<{
   openDocument: [id: string]
   createDocument: []
   createOutline: []
-  createForeshadow: []
   importChapters: []
   exportChapters: []
   createFolder: [name: string, parentId: string | null]
@@ -41,6 +43,21 @@ const emit = defineEmits<{
   'update:searchQuery': [value: string]
   'update:tab': [value: 'chapters' | 'outline' | 'characters' | 'foreshadows']
 }>()
+
+const SIDEBAR_MIN_WIDTH = 240
+const SIDEBAR_MAX_WIDTH = 420
+const {
+  width: sidebarWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.writer.sidebar.width',
+  defaultWidth: 288,
+  min: SIDEBAR_MIN_WIDTH,
+  max: SIDEBAR_MAX_WIDTH,
+  side: 'left',
+})
 
 function tabClass(tab: 'chapters' | 'outline' | 'characters' | 'foreshadows'): string {
   return props.tab === tab
@@ -300,7 +317,12 @@ function onChapterMenuSelect(id: string) {
 </script>
 
 <template>
-  <aside ref="root" class="chrome-scope flex w-72 shrink-0 flex-col border-r border-line bg-sidebar">
+  <aside
+    ref="root"
+    class="chrome-scope relative flex shrink-0 flex-col border-r border-line bg-sidebar"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${sidebarWidth}px`, maxWidth: '100vw' }"
+  >
     <div class="relative border-b border-line">
       <div class="flex items-end gap-0.5 px-2 pt-1.5">
         <button
@@ -342,21 +364,21 @@ function onChapterMenuSelect(id: string) {
         >
           <button
             type="button"
-            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            class="flex h-7 w-7 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
             title="新建章节"
             aria-label="新建章节"
             @click="createDocument"
           >
-            ＋
+            <WriterNavIcon name="plus" />
           </button>
           <button
             type="button"
-            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            class="flex h-7 w-7 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
             title="更多"
             aria-label="更多"
             @click="menuOpen = !menuOpen"
           >
-            ⋯
+            <WriterNavIcon name="more" />
           </button>
         </div>
         <div
@@ -365,26 +387,12 @@ function onChapterMenuSelect(id: string) {
         >
           <button
             type="button"
-            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+            class="flex h-7 w-7 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
             title="新建大纲"
             aria-label="新建大纲"
             @click="emit('createOutline')"
           >
-            ＋
-          </button>
-        </div>
-        <div
-          v-else-if="tab === 'foreshadows'"
-          class="ml-auto flex items-center gap-0.5 pb-0.5"
-        >
-          <button
-            type="button"
-            class="flex h-7 w-7 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
-            title="新建伏笔"
-            aria-label="新建伏笔"
-            @click="emit('createForeshadow')"
-          >
-            ＋
+            <WriterNavIcon name="plus" />
           </button>
         </div>
       </div>
@@ -400,13 +408,6 @@ function onChapterMenuSelect(id: string) {
         v-if="menuOpen"
         class="absolute right-2 top-10 z-30 w-32 rounded-md border border-line bg-surface py-1 text-xs shadow-lg"
       >
-        <button
-          type="button"
-          class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
-          @click="createDocument"
-        >
-          新建章节
-        </button>
         <button
           type="button"
           class="block w-full px-3 py-1.5 text-left text-ink/70 transition hover:bg-surface-muted hover:text-ink"
@@ -466,11 +467,16 @@ function onChapterMenuSelect(id: string) {
           <button
             v-if="folder.hasChildren"
             type="button"
-            class="ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+            class="ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
             :title="folds.isCollapsed(folder.id) ? '展开' : '折叠'"
+            :aria-label="folds.isCollapsed(folder.id) ? '展开' : '折叠'"
             @click.stop="folds.toggle(folder.id)"
           >
-            {{ folds.isCollapsed(folder.id) ? '▸' : '▾' }}
+            <WriterNavIcon
+              name="chevron-right"
+              class="h-3 w-3 transition-transform"
+              :class="folds.isCollapsed(folder.id) ? '' : 'rotate-90'"
+            />
           </button>
           <span v-else class="ml-1 w-5 shrink-0" />
           <button
@@ -483,30 +489,33 @@ function onChapterMenuSelect(id: string) {
             {{ folder.name }}
             <span class="text-[10px] text-ink/35">{{ folder.documentCount }}</span>
           </button>
-          <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
+          <div class="mr-1 hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
             <button
               type="button"
-              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+              class="rounded p-0.5 text-ink/40 hover:bg-surface-muted hover:text-ink"
               title="新建子文件夹"
+              aria-label="新建子文件夹"
               @click.stop="promptCreateFolder(folder.id)"
             >
-              +
+              <WriterNavIcon name="plus" class="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              class="rounded px-1 text-xs text-ink/40 hover:bg-surface-muted hover:text-ink"
+              class="rounded p-0.5 text-ink/40 hover:bg-surface-muted hover:text-ink"
               title="重命名"
+              aria-label="重命名"
               @click.stop="promptRenameFolder(folder)"
             >
-              ✎
+              <WriterNavIcon name="edit" class="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              class="rounded px-1 text-xs text-danger/70 hover:bg-danger-soft hover:text-danger"
+              class="rounded p-0.5 text-danger/70 hover:bg-danger-soft hover:text-danger"
               :title="folder.parentId ? '删除文件夹' : '删除分卷'"
+              :aria-label="folder.parentId ? '删除文件夹' : '删除分卷'"
               @click.stop="confirmDeleteFolder(folder)"
             >
-              ×
+              <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -604,6 +613,16 @@ function onChapterMenuSelect(id: string) {
       :placeholder="folderDialogTitle"
       @confirm="submitFolder"
       @close="folderDialog = null"
+    />
+
+    <SidebarResizeHandle
+      side="left"
+      :width="sidebarWidth"
+      :min="SIDEBAR_MIN_WIDTH"
+      :max="SIDEBAR_MAX_WIDTH"
+      label="调整写作侧栏宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
     />
   </aside>
 </template>

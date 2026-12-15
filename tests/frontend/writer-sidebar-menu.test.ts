@@ -255,9 +255,8 @@ describe('WriterSidebar 章节右键菜单', () => {
     expect(wrapper.find('[data-foreshadow-slot]').exists()).toBe(true)
     expect(wrapper.find('[data-document-id]').exists()).toBe(false)
 
-    const create = wrapper.get('[aria-label="新建伏笔"]')
-    await create.trigger('click')
-    expect(wrapper.emitted('createForeshadow')).toHaveLength(1)
+    // 头部不再重复提供「新建伏笔」，由伏笔面板自己的搜索栏「＋」负责。
+    expect(wrapper.find('[aria-label="新建伏笔"]').exists()).toBe(false)
 
     const tabButton = wrapper
       .findAll('button')

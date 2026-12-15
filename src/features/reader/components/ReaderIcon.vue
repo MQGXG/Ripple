@@ -181,6 +181,16 @@ defineProps<{
     <template v-else-if="name === 'moon'">
       <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </template>
+    <template v-else-if="name === 'edit'">
+      <path d="m14 5 5 5" />
+      <path d="M4 20l1-4L15 6a2 2 0 0 1 3 0 2 2 0 0 1 0 3L8 19l-4 1Z" />
+    </template>
+    <template v-else-if="name === 'trash'">
+      <path d="M4 7h16" />
+      <path d="M9.5 7V5h5v2" />
+      <path d="m6 7 1 13h10l1-13" />
+      <path d="M10 11v5M14 11v5" />
+    </template>
     <template v-else>
       <path d="M4 6h16M4 12h16M4 18h10" />
     </template>

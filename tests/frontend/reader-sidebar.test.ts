@@ -139,7 +139,7 @@ describe('ReaderSidebar long content', () => {
       global: { stubs },
     })
 
-    await findButton(wrapper, '全文')!.trigger('click')
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
 
     const detail = wrapper.find('[data-sidebar-detail]')
     expect(detail.exists()).toBe(true)
@@ -168,7 +168,7 @@ describe('ReaderSidebar long content', () => {
       global: { stubs },
     })
 
-    await findButton(wrapper, '全文')!.trigger('click')
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
     await findButton(wrapper, '返回原文')!.trigger('click')
 
     expect(wrapper.emitted('selectExcerpt')).toEqual([[excerpt]])
@@ -195,7 +195,7 @@ describe('ReaderSidebar long content', () => {
     expect(wrapper.text()).toContain('筛出 1')
 
     await query.setValue('')
-    await findButton(wrapper, '全文')!.trigger('click')
+    await wrapper.get('[aria-label="查看全文"]').trigger('click')
     expect(wrapper.find('[data-sidebar-detail]').exists()).toBe(true)
 
     await wrapper.setProps({ tab: 'highlights' })

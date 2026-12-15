@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
+import { useResizableWidth } from '@/composables/useResizableWidth'
 import { searchAll } from '@/features/search/services/search'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import { toIpcError } from '@/services/ipc/invoke'
 import type { SearchResult } from '@/types/app'
 
@@ -15,6 +18,21 @@ const emit = defineEmits<{
   close: []
   openDocument: [documentId: string, query: string]
 }>()
+
+const PANEL_MIN_WIDTH = 260
+const PANEL_MAX_WIDTH = 480
+const {
+  width: panelWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.writer.search.width',
+  defaultWidth: 320,
+  min: PANEL_MIN_WIDTH,
+  max: PANEL_MAX_WIDTH,
+  side: 'right',
+})
 
 const query = ref('')
 const results = ref<SearchResult[]>([])
@@ -119,7 +137,9 @@ function openResult(result: SearchResult) {
 <template>
   <aside
     v-if="open"
-    class="chrome-scope flex w-80 shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+    class="chrome-scope relative flex shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${panelWidth}px`, maxWidth: '100vw' }"
     role="complementary"
     aria-label="全文搜索"
   >
@@ -127,11 +147,12 @@ function openResult(result: SearchResult) {
       <h2 class="text-sm font-semibold text-ink">全文搜索</h2>
       <button
         type="button"
-        class="rounded px-2 text-xl leading-none text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
         title="关闭"
+        aria-label="关闭全文搜索"
         @click="emit('close')"
       >
-        ×
+        <WriterNavIcon name="close" />
       </button>
     </header>
 
@@ -193,5 +214,15 @@ function openResult(result: SearchResult) {
     </div>
 
     <footer class="border-t border-line px-4 py-2 text-[11px] text-ink/30">仅保存在本机</footer>
+
+    <SidebarResizeHandle
+      side="right"
+      :width="panelWidth"
+      :min="PANEL_MIN_WIDTH"
+      :max="PANEL_MAX_WIDTH"
+      label="调整全文搜索面板宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>

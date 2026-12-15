@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import Button from '@/components/ui/Button.vue'
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
+import { useResizableWidth } from '@/composables/useResizableWidth'
 import ReaderBackgroundPanel from '@/features/reader/components/ReaderBackgroundPanel.vue'
 import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 import ReaderSettingRange from '@/features/reader/components/ReaderSettingRange.vue'
@@ -39,6 +41,21 @@ const emit = defineEmits<{
   reset: []
   'open-chapter-rules': []
 }>()
+
+const SETTINGS_MIN_WIDTH = 280
+const SETTINGS_MAX_WIDTH = 480
+const {
+  width: settingsWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.reader.settings.width',
+  defaultWidth: 336,
+  min: SETTINGS_MIN_WIDTH,
+  max: SETTINGS_MAX_WIDTH,
+  side: 'right',
+})
 
 type ReaderSettingsTab = 'typography' | 'font' | 'reading' | 'color' | 'background'
 
@@ -222,7 +239,9 @@ function segmentClass(active: boolean): string {
 
 <template>
   <aside
-    class="chrome-scope absolute inset-y-0 right-0 z-20 flex w-[21rem] flex-col border-l border-line bg-canvas shadow-xl"
+    class="chrome-scope absolute inset-y-0 right-0 z-20 flex flex-col border-l border-line bg-canvas shadow-xl"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${settingsWidth}px`, maxWidth: '100vw' }"
     aria-label="阅读设置"
   >
     <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -840,5 +859,15 @@ function segmentClass(active: boolean): string {
         恢复默认设置
       </Button>
     </footer>
+
+    <SidebarResizeHandle
+      side="right"
+      :width="settingsWidth"
+      :min="SETTINGS_MIN_WIDTH"
+      :max="SETTINGS_MAX_WIDTH"
+      label="调整阅读设置面板宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>

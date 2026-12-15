@@ -2,7 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
 import { useScrollBatch } from '@/composables/useScrollBatch'
+import { useResizableWidth } from '@/composables/useResizableWidth'
+import ReaderIcon from '@/features/reader/components/ReaderIcon.vue'
 import type {
   Bookmark,
   Excerpt,
@@ -106,7 +109,29 @@ const emit = defineEmits<{
   importTermGroups: []
   exportTermGroups: []
   toggleContentColor: []
+  resize: [width: number]
 }>()
+
+const SIDEBAR_MIN_WIDTH = 260
+const SIDEBAR_MAX_WIDTH = 480
+const {
+  width: sidebarWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.reader.sidebar.width',
+  defaultWidth: 320,
+  min: SIDEBAR_MIN_WIDTH,
+  max: SIDEBAR_MAX_WIDTH,
+  side: 'left',
+})
+
+watch(
+  sidebarWidth,
+  (width) => emit('resize', width),
+  { immediate: true },
+)
 
 const listRef = ref<HTMLElement | null>(null)
 const sentinelRef = ref<HTMLElement | null>(null)
@@ -451,15 +476,17 @@ watch(detail, () => {
 
 <template>
   <aside
-    class="chrome-scope absolute inset-y-0 left-0 z-20 flex w-80 flex-col border-r border-line bg-sidebar"
+    class="chrome-scope absolute inset-y-0 left-0 z-20 flex flex-col border-r border-line bg-sidebar"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${sidebarWidth}px`, maxWidth: '100vw' }"
   >
-    <header class="flex items-center gap-1 border-b border-line p-2">
-      <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+    <header class="flex items-start gap-1 border-b border-line p-2">
+      <div class="grid min-w-0 flex-1 grid-cols-3 gap-1">
         <button
           v-for="item in tabs"
           :key="item.id"
           type="button"
-          class="shrink-0 whitespace-nowrap rounded px-2 py-1.5 text-xs transition"
+          class="flex items-center justify-center gap-1 whitespace-nowrap rounded px-1 py-1.5 text-xs transition"
           :class="
             tab === item.id
               ? 'bg-accent/10 font-medium text-accent'
@@ -468,16 +495,17 @@ watch(detail, () => {
           @click="emit('update:tab', item.id)"
         >
           {{ item.label }}
-          <span class="ml-1 tabular-nums text-ink/35">{{ item.count }}</span>
+          <span class="tabular-nums text-ink/35">{{ item.count }}</span>
         </button>
       </div>
       <button
         type="button"
-        class="ml-auto shrink-0 rounded px-2 py-1 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        title="关闭侧栏"
         aria-label="关闭侧栏"
         @click="emit('close')"
       >
-        ×
+        <ReaderIcon name="close" />
       </button>
     </header>
 
@@ -495,10 +523,11 @@ watch(detail, () => {
         <div class="space-y-3" data-sidebar-detail>
           <button
             type="button"
-            class="text-xs text-accent transition hover:underline"
+            class="flex items-center gap-1 text-xs text-accent transition hover:underline"
             @click="closeDetail"
           >
-            ← 返回列表
+            <ReaderIcon name="arrow-left" class="h-3.5 w-3.5" />
+            返回列表
           </button>
 
           <div class="flex items-center justify-between gap-2">
@@ -557,10 +586,12 @@ watch(detail, () => {
               {{ annotation.content }}
               <button
                 type="button"
-                class="ml-1 text-ink/30 transition hover:text-danger"
+                class="ml-1 inline-flex h-4 w-4 items-center justify-center rounded text-ink/30 transition hover:bg-danger-soft hover:text-danger"
+                title="删除批注"
+                aria-label="删除批注"
                 @click="removeDetailAnnotation(annotation)"
               >
-                ×
+                <ReaderIcon name="close" class="h-3 w-3" />
               </button>
             </p>
           </div>
@@ -610,20 +641,25 @@ watch(detail, () => {
           </div>
 
           <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-            <Button size="sm" variant="secondary" @click="goOriginal">返回原文</Button>
+            <Button size="sm" variant="secondary" @click="goOriginal">
+              <ReaderIcon name="arrow-left" class="mr-1 inline h-3.5 w-3.5" />
+              返回原文
+            </Button>
             <button
               v-if="!detailView.editing"
               type="button"
-              class="rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-surface-muted hover:text-ink"
               @click="startDetailEdit"
             >
+              <ReaderIcon name="edit" class="h-3.5 w-3.5" />
               编辑
             </button>
             <button
               type="button"
-              class="rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-danger-soft hover:text-danger"
+              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink/40 transition hover:bg-danger-soft hover:text-danger"
               @click="deleteDetail"
             >
+              <ReaderIcon name="trash" class="h-3.5 w-3.5" />
               删除
             </button>
           </div>
@@ -677,10 +713,12 @@ watch(detail, () => {
             </button>
             <button
               type="button"
-              class="mt-1 shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
+              class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink/35 transition hover:bg-danger-soft hover:text-danger"
+              title="删除书签"
+              aria-label="删除书签"
               @click="emit('deleteBookmark', bookmark)"
             >
-              删除
+              <ReaderIcon name="trash" class="h-3.5 w-3.5" />
             </button>
           </li>
         </ul>
@@ -704,37 +742,41 @@ watch(detail, () => {
               :key="item.excerpt.id"
               class="rounded-md border border-line p-2 [content-visibility:auto] [contain-intrinsic-size:auto_134px]"
             >
-              <div class="flex items-start justify-between gap-2">
-                <span class="min-w-0 truncate text-[11px] tracking-wide text-ink/35">
-                  {{ item.label }}
-                </span>
-                <button
-                  type="button"
-                  class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
-                  @click="emit('deleteExcerpt', item.excerpt)"
-                >
-                  删除
-                </button>
-              </div>
+              <span class="block min-w-0 truncate text-[11px] tracking-wide text-ink/35">
+                {{ item.label }}
+              </span>
               <p
                 class="mt-1 min-h-[72px] line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-ink/75"
               >
                 {{ item.excerpt.content }}
               </p>
-              <div class="mt-1.5 flex items-center gap-2">
+              <div class="mt-1.5 flex items-center gap-0.5">
                 <button
                   type="button"
-                  class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                  class="flex h-6 w-6 items-center justify-center rounded text-accent transition hover:bg-accent/10"
+                  title="查看全文"
+                  aria-label="查看全文"
                   @click="openDetail('excerpt', item.excerpt.id)"
                 >
-                  全文
+                  <ReaderIcon name="eye" class="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
-                  class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                  class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                  title="回到原文"
+                  aria-label="回到原文"
                   @click="emit('selectExcerpt', item.excerpt)"
                 >
-                  原文
+                  <ReaderIcon name="arrow-left" class="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-danger-soft hover:text-danger"
+                  title="删除摘录"
+                  aria-label="删除摘录"
+                  @click="emit('deleteExcerpt', item.excerpt)"
+                >
+                  <ReaderIcon name="trash" class="h-3.5 w-3.5" />
                 </button>
                 <span
                   v-if="item.excerpt.content.length > 120"
@@ -801,36 +843,44 @@ watch(detail, () => {
                 >
                   {{ note.content }}
                 </p>
-                <div class="mt-1.5 flex items-center gap-2">
+                <div class="mt-1.5 flex items-center gap-0.5">
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                    class="flex h-6 w-6 items-center justify-center rounded text-accent transition hover:bg-accent/10"
+                    title="查看全文"
+                    aria-label="查看全文"
                     @click="openDetail('note', note.id)"
                   >
-                    全文
+                    <ReaderIcon name="eye" class="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    title="回到原文"
+                    aria-label="回到原文"
                     @click="emit('selectReaderNote', note)"
                   >
-                    原文
+                    <ReaderIcon name="arrow-left" class="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                    title="编辑笔记"
+                    aria-label="编辑笔记"
                     :disabled="readerNoteBusy"
                     @click="emit('editReaderNote', note)"
                   >
-                    编辑
+                    <ReaderIcon name="edit" class="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                    class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                    title="删除笔记"
+                    aria-label="删除笔记"
                     :disabled="readerNoteBusy"
                     @click="emit('deleteReaderNote', note)"
                   >
-                    删除
+                    <ReaderIcon name="trash" class="h-3.5 w-3.5" />
                   </button>
                   <span
                     v-if="note.content.length > 120"
@@ -967,19 +1017,23 @@ watch(detail, () => {
               </button>
               <button
                 type="button"
-                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-accent disabled:opacity-40"
+                class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink/35 transition hover:bg-surface-muted hover:text-accent disabled:opacity-40"
+                title="编辑高亮词"
+                aria-label="编辑高亮词"
                 :disabled="termBusy"
                 @click="emit('editTermGroup', group)"
               >
-                编辑
+                <ReaderIcon name="edit" class="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger disabled:opacity-40"
+                class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink/35 transition hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                title="删除高亮词"
+                aria-label="删除高亮词"
                 :disabled="termBusy"
                 @click="emit('deleteTermGroup', group)"
               >
-                删除
+                <ReaderIcon name="trash" class="h-3.5 w-3.5" />
               </button>
             </li>
           </ul>
@@ -1016,13 +1070,6 @@ watch(detail, () => {
                       {{ highlight.color ?? 'yellow' }}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    class="shrink-0 rounded px-1 text-xs text-ink/35 transition hover:text-danger"
-                    @click="emit('deleteHighlight', highlight)"
-                  >
-                    删除
-                  </button>
                 </div>
                 <p
                   class="mt-1 line-clamp-3 min-h-[72px] whitespace-pre-wrap break-words text-sm leading-6 text-ink/75"
@@ -1030,20 +1077,33 @@ watch(detail, () => {
                   {{ highlight.selectedText }}
                 </p>
 
-                <div class="mt-1.5 flex items-center gap-2">
+                <div class="mt-1.5 flex items-center gap-0.5">
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-accent transition hover:bg-accent/10"
+                    class="flex h-6 w-6 items-center justify-center rounded text-accent transition hover:bg-accent/10"
+                    title="查看全文"
+                    aria-label="查看全文"
                     @click="openDetail('highlight', highlight.id)"
                   >
-                    全文
+                    <ReaderIcon name="eye" class="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="rounded px-1.5 py-0.5 text-[10px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                    title="回到原文"
+                    aria-label="回到原文"
                     @click="emit('selectHighlight', highlight)"
                   >
-                    原文
+                    <ReaderIcon name="arrow-left" class="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    class="flex h-6 w-6 items-center justify-center rounded text-ink/40 transition hover:bg-danger-soft hover:text-danger"
+                    title="删除标注"
+                    aria-label="删除标注"
+                    @click="emit('deleteHighlight', highlight)"
+                  >
+                    <ReaderIcon name="trash" class="h-3.5 w-3.5" />
                   </button>
                   <span
                     v-if="highlight.selectedText.length > 120"
@@ -1138,5 +1198,15 @@ watch(detail, () => {
         定位当前章节
       </button>
     </footer>
+
+    <SidebarResizeHandle
+      side="left"
+      :width="sidebarWidth"
+      :min="SIDEBAR_MIN_WIDTH"
+      :max="SIDEBAR_MAX_WIDTH"
+      label="调整阅读侧栏宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>

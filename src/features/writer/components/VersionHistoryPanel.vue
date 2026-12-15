@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
+import { useResizableWidth } from '@/composables/useResizableWidth'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import type { DocumentVersionSummary } from '@/types/app'
 
 defineProps<{
@@ -14,6 +17,21 @@ const emit = defineEmits<{
   restore: [version: DocumentVersionSummary]
 }>()
 
+const PANEL_MIN_WIDTH = 260
+const PANEL_MAX_WIDTH = 560
+const {
+  width: panelWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.writer.history.width',
+  defaultWidth: 288,
+  min: PANEL_MIN_WIDTH,
+  max: PANEL_MAX_WIDTH,
+  side: 'right',
+})
+
 function formatTime(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -28,7 +46,11 @@ function formatTime(value: string): string {
 </script>
 
 <template>
-  <aside class="chrome-scope flex w-72 shrink-0 flex-col border-l border-line bg-canvas">
+  <aside
+    class="chrome-scope relative flex shrink-0 flex-col border-l border-line bg-canvas"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${panelWidth}px`, maxWidth: '100vw' }"
+  >
     <div class="flex items-center justify-between border-b border-line px-4 py-3">
       <div>
         <div class="text-sm font-medium">版本历史</div>
@@ -36,11 +58,12 @@ function formatTime(value: string): string {
       </div>
       <button
         type="button"
-        class="rounded px-2 py-1 text-xs text-ink/45 hover:bg-surface-muted hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
         title="关闭版本历史"
+        aria-label="关闭版本历史"
         @click="emit('close')"
       >
-        ×
+        <WriterNavIcon name="close" />
       </button>
     </div>
 
@@ -100,5 +123,15 @@ function formatTime(value: string): string {
     <div class="border-t border-line px-4 py-2 text-[11px] leading-relaxed text-ink/35">
       自动快照每 10 分钟最多一次，保留最近 20 个；手动与恢复版本保留最近 50 个。
     </div>
+
+    <SidebarResizeHandle
+      side="right"
+      :width="panelWidth"
+      :min="PANEL_MIN_WIDTH"
+      :max="PANEL_MAX_WIDTH"
+      label="调整版本历史面板宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>

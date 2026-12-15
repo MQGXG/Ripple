@@ -10,6 +10,7 @@ import WriterCharacterDialog, {
   type CharacterFormValue,
 } from '@/features/writer/components/WriterCharacterDialog.vue'
 import WriterCharacterRelationsDialog from '@/features/writer/components/WriterCharacterRelationsDialog.vue'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import {
   useWriterCharacters,
   type CharacterSection,
@@ -481,21 +482,21 @@ defineExpose({ openCharacter, reload: load })
         />
         <button
           type="button"
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
           title="新建角色"
           aria-label="新建角色"
           @click="openCreate()"
         >
-          ＋
+          <WriterNavIcon name="plus" />
         </button>
         <button
           type="button"
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
           title="更多"
           aria-label="更多"
           @click="menuOpen = !menuOpen"
         >
-          ⋯
+          <WriterNavIcon name="more" />
         </button>
       </div>
 
@@ -574,27 +575,30 @@ defineExpose({ openCharacter, reload: load })
             <template v-if="section.id">
               <button
                 type="button"
-                class="rounded px-1 text-[11px] text-ink/35 opacity-0 transition hover:bg-surface-muted hover:text-ink group-hover:opacity-100"
+                class="rounded p-0.5 text-ink/35 opacity-0 transition hover:bg-surface-muted hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
                 title="新建角色"
+                aria-label="新建角色"
                 @click="openCreate(section.id)"
               >
-                ＋
+                <WriterNavIcon name="plus" class="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                class="rounded px-1 text-[11px] text-ink/35 opacity-0 transition hover:bg-surface-muted hover:text-ink group-hover:opacity-100"
+                class="rounded p-0.5 text-ink/35 opacity-0 transition hover:bg-surface-muted hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
                 title="重命名分组"
+                aria-label="重命名分组"
                 @click="promptRenameGroup(groups.find((group) => group.id === section.id)!)"
               >
-                ✎
+                <WriterNavIcon name="edit" class="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                class="rounded px-1 text-[11px] text-danger/60 opacity-0 transition hover:bg-danger-soft hover:text-danger group-hover:opacity-100"
+                class="rounded p-0.5 text-danger/60 opacity-0 transition hover:bg-danger-soft hover:text-danger group-hover:opacity-100 group-focus-within:opacity-100"
                 title="解散分组"
+                aria-label="解散分组"
                 @click="confirmRemoveGroup(groups.find((group) => group.id === section.id)!)"
               >
-                ×
+                <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
               </button>
             </template>
           </header>
@@ -711,11 +715,12 @@ defineExpose({ openCharacter, reload: load })
                 </button>
                 <button
                   type="button"
-                  class="rounded px-1 text-[11px] text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+                  class="rounded p-0.5 text-ink/40 transition hover:bg-surface-muted hover:text-danger"
                   title="删除角色"
+                  aria-label="删除角色"
                   @click.stop="confirmRemove(character)"
                 >
-                  ×
+                  <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
                 </button>
               </div>
             </li>

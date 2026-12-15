@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import WriterForeshadowDialog, {
   type ForeshadowFormValue,
 } from '@/features/writer/components/WriterForeshadowDialog.vue'
@@ -180,12 +181,12 @@ defineExpose({ openCreate, reload: load })
         />
         <button
           type="button"
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-sm text-ink/45 transition hover:bg-surface-muted hover:text-ink"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
           title="新建伏笔"
           aria-label="新建伏笔"
           @click="openCreate()"
         >
-          ＋
+          <WriterNavIcon name="plus" />
         </button>
       </div>
 
@@ -207,11 +208,12 @@ defineExpose({ openCreate, reload: load })
         </button>
         <button
           type="button"
-          class="ml-auto rounded px-2 py-0.5 text-[11px] text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+          class="ml-auto flex h-6 w-6 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
           title="打开伏笔回收站"
+          aria-label="回收站"
           @click="emit('openTrash')"
         >
-          回收站
+          <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
@@ -287,10 +289,12 @@ defineExpose({ openCreate, reload: load })
           <div class="mt-1 hidden items-center gap-1 group-hover:flex">
             <button
               type="button"
-              class="rounded px-1 text-[11px] text-ink/40 transition hover:bg-canvas hover:text-ink"
+              class="rounded p-0.5 text-ink/40 transition hover:bg-canvas hover:text-ink"
+              title="编辑伏笔"
+              aria-label="编辑伏笔"
               @click.stop="openEdit(item)"
             >
-              编辑
+              <WriterNavIcon name="edit" class="h-3.5 w-3.5" />
             </button>
             <button
               v-if="item.status !== 'recovered'"
@@ -302,10 +306,12 @@ defineExpose({ openCreate, reload: load })
             </button>
             <button
               type="button"
-              class="rounded px-1 text-[11px] text-danger/60 transition hover:bg-danger-soft hover:text-danger"
+              class="rounded p-0.5 text-danger/60 transition hover:bg-danger-soft hover:text-danger"
+              title="删除伏笔"
+              aria-label="删除"
               @click.stop="confirmRemove(item)"
             >
-              删除
+              <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
             </button>
           </div>
         </li>

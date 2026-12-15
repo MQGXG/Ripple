@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import ContextMenu from '@/components/ui/ContextMenu.vue'
 import { useContextMenu } from '@/components/ui/useContextMenu'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import WriterOutlineDialog from '@/features/writer/components/WriterOutlineDialog.vue'
 import {
   createDocument,
@@ -209,11 +210,12 @@ defineExpose({ openCreate, reload: load })
       </button>
       <button
         type="button"
-        class="ml-auto rounded px-2 py-0.5 text-[11px] text-ink/50 transition hover:bg-surface-muted hover:text-ink"
+        class="ml-auto flex h-6 w-6 items-center justify-center rounded text-ink/45 transition hover:bg-surface-muted hover:text-ink"
         title="打开大纲回收站"
+        aria-label="回收站"
         @click="openTrash"
       >
-        回收站
+        <WriterNavIcon name="trash" class="h-3.5 w-3.5" />
       </button>
     </div>
 

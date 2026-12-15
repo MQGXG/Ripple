@@ -158,8 +158,8 @@ describe('WriterForeshadowPanel 伏笔面板', () => {
     const wrapper = mountPanel()
     await flushPromises()
 
-    const remove = wrapper.findAll('button').find((item) => item.text() === '删除')
-    await remove!.trigger('click')
+    const remove = wrapper.get('[aria-label="删除"]')
+    await remove.trigger('click')
     await flushPromises()
 
     expect(deleteForeshadow).toHaveBeenCalledWith('f1')
@@ -216,8 +216,8 @@ describe('WriterForeshadowPanel 伏笔面板', () => {
     const wrapper = mountPanel()
     await flushPromises()
 
-    const trash = wrapper.findAll('button').find((item) => item.text() === '回收站')
-    await trash!.trigger('click')
+    const trash = wrapper.get('[aria-label="回收站"]')
+    await trash.trigger('click')
 
     expect(wrapper.emitted('openTrash')).toHaveLength(1)
     wrapper.unmount()

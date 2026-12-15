@@ -71,6 +71,15 @@
 
 ## 5. 验证基线
 
+2026-12-15 侧栏可拉伸、图标按钮与重复入口整理（纯前端 + 文档，未改 IPC 契约与数据库）：
+
+- 新增 `src/composables/useResizableWidth.ts` 与 `src/components/ui/SidebarResizeHandle.vue`：指针拖动或方向键调整宽度，宽度在最小 / 最大之间钳制并写入 `localStorage`，监听 `pointerup` / `pointercancel` 结束。
+- 接入可拉伸：`ReaderSidebar`（260–480，默认 320，并向 `ReaderPage` 同步左侧留白）、`ReaderSettingsPanel`（280–480，默认 336）、`WriterSidebar`（240–420，默认 288）、`WriterSettingsPanel`（280–440，默认 320）、`WorkSearchPanel` / `FindReplacePanel`（260–480，默认 320）、`VersionHistoryPanel`（260–560，默认 288）；阅读器设置面板的 `w-[21rem]` 固定宽度移除，随宽度状态变化。
+- 图标与入口整理：阅读器侧栏页签改为 3×2 网格全部可见；关闭、卡片动作（查看全文 / 回到原文 / 编辑 / 删除）、批注删除、书签删除、高亮词编辑删除改用 `ReaderIcon`（新增 `edit`、`trash`）；写作页侧栏与面板的 `＋` / `⋯` / 展开折叠 / 文件夹与角色分组操作 / 删除 / 关闭改用 `WriterNavIcon`（新增 `plus`、`edit`、`close`、`chevron-right`）；移除伏笔页签头部与面板重复的「新建伏笔」（保留面板搜索栏入口）、移除章节 `⋯` 菜单重复的「新建章节」、移除 `WriterSidebar` 不再使用的 `createForeshadow` 事件。
+- 文档：`docs/UI_GUIDELINES.md` 5.8 / 5.10 记录侧栏宽度限制与按钮图标约定。
+- 测试：新增 `tests/frontend/resizable-width.test.ts`（钳制、持久化、左右侧拖动、方向键）；更新 `reader-sidebar.test.ts`（按 `aria-label` 查找图标按钮）、`writer-sidebar-menu.test.ts`（伏笔头部不再重复新建）、`writer-foreshadow-panel.test.ts` / `writer-outline-panel.test.ts`（图标按钮按 `aria-label` 查找）。
+- 验证：前端 152 个测试文件 / 837 个用例通过；`typecheck`、`lint`、`build`（仅既有 >500 kB 分包告警）、`check:theme`、`check:structure`、`check:layers` 通过；Rust 侧未改动。真机 `pnpm tauri dev` 待冒烟：各侧栏 / 面板拖拽与方向键调宽、最小最大宽度停靠与重启记忆、图标按钮提示、阅读器 3×2 页签、伏笔单个新建入口。
+
 2026-12-15 回收站浮层尺寸与可访问性（前端 + 文档，未改 IPC 契约与数据库）：
 
 - `BookTrashDialog.vue`：`max-w-2xl` → `max-w-3xl`，`max-h-[80vh]` → `max-h-[86vh]` 并补 `overflow-hidden`；新增 `role="dialog"` / `aria-modal` / `aria-labelledby="book-trash-title"` 与 Esc 关闭。

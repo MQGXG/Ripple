@@ -1225,7 +1225,6 @@ function sanitizeFilename(value: string): string {
         @open-document="onOpenDocument"
         @create-document="onCreateDocument"
         @create-outline="outlinePanel?.openCreate()"
-        @create-foreshadow="foreshadowPanel?.openCreate()"
         @import-chapters="importChapters"
         @export-chapters="onExportCurrentChapter"
         @create-folder="workspace.createFolder"

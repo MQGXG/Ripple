@@ -36,3 +36,5 @@ export type ReaderIconName =
   | 'align-justify'
   | 'sun'
   | 'moon'
+  | 'edit'
+  | 'trash'

@@ -82,6 +82,7 @@ const route = useRoute()
 const bookId = computed(() => String(route.params.id ?? ''))
 const detached = isDetachedReaderWindow()
 const companion = isCompanionWindow()
+const readerSidebarWidth = ref(320)
 // 主窗口有自绘标题栏；独立窗、伴读窗和浏览器调试模式没有，书名仍显示在阅读器顶栏。
 const usesAppTitleBar = !detached && isTauriRuntime()
 const appTitle = useAppTitle()
@@ -1232,6 +1233,7 @@ useReaderLifecycle({
       :editing-excerpt-id="editingExcerptId"
       :excerpt-note-draft="excerptNoteDraft"
       :style="panelInsetStyle"
+      @resize="readerSidebarWidth = $event"
       @update:tab="sidebarTab = $event"
       @close="sidebarOpen = false"
       @select-toc="goTo"
@@ -1266,7 +1268,7 @@ useReaderLifecycle({
 
     <div
       class="relative min-h-0 flex-1 transition-[padding-left] duration-300"
-      :class="sidebarOpen ? 'pl-80' : ''"
+      :style="{ paddingLeft: sidebarOpen ? `${readerSidebarWidth}px` : '0px' }"
     >
       <ReaderViewport
       :mode="mode"

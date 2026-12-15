@@ -163,7 +163,7 @@ describe('WriterOutlinePanel 大纲面板', () => {
   it('回收站入口请求外层打开统一浮层', async () => {
     const wrapper = await mountPanel()
 
-    await chip(wrapper, '回收站').trigger('click')
+    await wrapper.get('[aria-label="回收站"]').trigger('click')
 
     expect(wrapper.emitted('openTrash')).toHaveLength(1)
 

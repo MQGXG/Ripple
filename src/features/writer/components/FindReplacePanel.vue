@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import SidebarResizeHandle from '@/components/ui/SidebarResizeHandle.vue'
+import { useResizableWidth } from '@/composables/useResizableWidth'
+import WriterNavIcon from '@/features/writer/components/WriterNavIcon.vue'
 import type { EditorAdapter } from '@/features/writer/services/editor/editorAdapter'
 
 const props = defineProps<{
@@ -11,6 +14,21 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const PANEL_MIN_WIDTH = 260
+const PANEL_MAX_WIDTH = 480
+const {
+  width: panelWidth,
+  resizing,
+  onPointerDown: onResizePointerDown,
+  onNudge: onResizeNudge,
+} = useResizableWidth({
+  storageKey: 'ripple.writer.find.width',
+  defaultWidth: 320,
+  min: PANEL_MIN_WIDTH,
+  max: PANEL_MAX_WIDTH,
+  side: 'right',
+})
 
 const query = ref('')
 const replacement = ref('')
@@ -81,7 +99,9 @@ function replaceAll() {
 <template>
   <aside
     v-if="open"
-    class="chrome-scope flex w-80 shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+    class="chrome-scope relative flex shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+    :class="{ 'select-none': resizing }"
+    :style="{ width: `${panelWidth}px`, maxWidth: '100vw' }"
     role="complementary"
     aria-label="查找替换"
   >
@@ -89,11 +109,12 @@ function replaceAll() {
       <h2 class="text-sm font-semibold text-ink">查找替换</h2>
       <button
         type="button"
-        class="rounded px-2 text-xl leading-none text-ink/40 transition hover:bg-surface-muted hover:text-ink"
+        class="flex h-7 w-7 items-center justify-center rounded text-ink/40 transition hover:bg-surface-muted hover:text-ink"
         title="关闭"
+        aria-label="关闭查找替换"
         @click="emit('close')"
       >
-        ×
+        <WriterNavIcon name="close" />
       </button>
     </header>
 
@@ -171,5 +192,15 @@ function replaceAll() {
     <footer class="mt-auto border-t border-line px-4 py-2 text-[11px] text-ink/30">
       仅替换当前章节
     </footer>
+
+    <SidebarResizeHandle
+      side="right"
+      :width="panelWidth"
+      :min="PANEL_MIN_WIDTH"
+      :max="PANEL_MAX_WIDTH"
+      label="调整查找替换面板宽度"
+      @start="onResizePointerDown"
+      @nudge="onResizeNudge"
+    />
   </aside>
 </template>
