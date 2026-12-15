@@ -211,6 +211,8 @@ document.documentElement.dataset.theme = 'dark'
 - 面板与浮层统一使用 `bg-canvas/95`、`border-line`、`backdrop-blur`，并带 `chrome-scope` 类，随阅读配色与浮层不透明度变化；外观分类为「跟随设置 · 外观」时浮层直接继承应用外观，正文与浮层同源；切到「独立」后可在「Aa → 配色」里单独设置浮层颜色与不透明度。
 - 浮层层级：正文 0，触发区 20，侧栏 20，顶栏/底栏 30，选区浮条 40，对话框 50–70，全局提示层 80（只由 `NoticeHost` 使用）；不要在业务组件里各自写更大的 `z-index`。
 - 阅读侧栏宽 320px，默认实色 `bg-canvas`；带 `chrome-scope` 后由「侧边栏不透明度」控制浓度（与浮层分开），0% 时只剩文字与边框，背景图从侧栏后方透出。模态对话框、全屏快读与加载遮罩不接 `chrome-scope`，保持不透明。目录、书签、标注使用同一套页签、空状态和底部计数。
+- 侧栏页签单行横向滚动、不换行；长内容页签（标注 / 摘录 / 笔记）的列表卡片近似等高：正文 `line-clamp-3` + 最小高度，备注 / 标签 / 批注移到点击式详情态，不用 hover 浮层承载内容或编辑（移开即消失与可编辑冲突，且 fixed 浮层会盖正文、键盘 / 触屏不可达）。详情态留在侧栏内，可滚动、可编辑、可返回列表。
+- 长列表复用 `useScrollBatch` 分批渲染与 `[content-visibility:auto]`，并配页内筛选；上千条时优先解决「找得到」，不靠 hover 预览或无限滚动堆 DOM。
 - 选区浮条使用 `position: fixed` 和视口坐标，贴着选区显示；空间不足自动翻到下方。
 - 顶栏、底栏与选区浮条的操作按钮统一用 `ReaderIcon.vue` 线性图标，配 `title` 悬浮说明与 `aria-label` 无障碍名称；开关状态用 `aria-pressed` 表达，不靠颜色单独传达。`Aa` 作为通用排版符号保留。More 菜单、侧栏与设置面板的菜单项 / 表单操作保留文字，图标化会损失可读性。
 - 阅读设置按「排版 / 字体 / 阅读 / 配色 / 背景」分页，页签使用线性图标 + 文字；滑杆、开关、分段选项复用共享小控件，不逐页重写。设置项不得只放图标不放文字。
@@ -265,12 +267,23 @@ document.documentElement.dataset.theme = 'dark'
 - 键盘 ↑ ↓ 选中、Enter 打开、Esc 清空；选中行用 `bg-accent/10` 与 `data-search-active`，不只靠颜色传达状态（选中项同时是焦点导航目标）。
 - 长列表复用 `useScrollBatch`（首屏 30 条 + 滚动追加 + 显式「继续显示」按钮），行加 `[content-visibility:auto]` 与 `[contain-intrinsic-size:auto_88px]`；不因结果总量增大而一次性挂载全部 DOM。分段是嵌套 `v-for`，`v-memo` 与 `vue/valid-v-memo` 冲突，不在此处使用。
 - 每类结果上限与 Rust `MAX_LIMIT` 对齐（50），触及上限时给出「换个更具体的词能看到更多」的提示，不伪装成已穷尽。
+- **空态是「检索台」，不是居中的空白屏**：输入框不套第二层卡片容器（避免框中框）；空态与结果态共用同一个 `lg:grid-cols-[180px_minmax(0,1fr)]` 骨架，左目录始终在位，输入后不跳变。空态目录不带计数、点击变为**预选范围**，右侧列出 5 个入口「能搜到什么」并可直接点选预选 + 聚焦输入框；不用大面积居中空状态卡片承载全部信息。
 - 颜色只用语义 token；浅色 / 深色 / 至少一套皮肤与 100%–175% 缩放下检查目录换行、段头与长标题截断。
+
+### 5.13 精读与笔记（知微）
+
+- `/zhiwei` 的摘录与笔记共用与 `/search` 相同的**索引栏 + 限宽内容流**语言：`lg:grid-cols-[180px_minmax(0,1fr)]`，左侧 sticky 标签索引（全部标签 + 各标签计数，配 `aria-pressed`），右侧宽内容流；窄窗口（`< lg`）索引变横向 chips，仍是同一套 DOM。
+- **不用等宽卡片网格**：`grid-cols-2 / 3` 行等高，最长条目会决定整行高度，短条目留下大片空白；摘录正文上限 2 万字、备注 4 千字，没有截断时一条就能撑破整行。
+- 列表条目是**近似等高摘要**：正文 `line-clamp-3` + `max-w-[76ch]` + `break-words` + 最小高度，行加 `[content-visibility:auto]` 与 `[contain-intrinsic-size:auto_148px]`（笔记 `auto_140px`）；标签、备注、被引用于等补充信息只在元信息行给提示，不进列表卡片。
+- 点击条目进入**侧栏式详情态**（留在同一页面、不盖正文、键盘可达）：不限行全文、备注、标签编辑、被引用于 / 引用摘录、回到原文、编辑 / 删除与返回列表。详情态只存 id、内容从当前列表派生，筛选或删除后不留过期快照；不做 hover 浮层承载内容或编辑。
+- 工具条收敛为一行（搜索框 + 书籍筛选 + 计数 + 全选 / 导出 / 新建 + 清除筛选），批量操作条只在选中时出现；标签筛选从横向 chips 移到左索引栏，不在顶部叠多层。
+- 长列表复用 `useScrollBatch`（首屏 20 条 + 滚动追加），数据接口 `limit: 200` 是硬上限，达到时明确写出「仅显示最近 200 条」，不伪装成已穷尽。
 
 ## 6. 可访问性
 
 - 正文对比度不低于 4.5:1；大字号不低于 3:1。
-- 焦点态必须可见，使用 `--color-accent` 作为聚焦边框或焦点环。`main.css` 对 `button / a / input / textarea / select / [tabindex]` 统一提供 `:focus-visible` 轮廓；`.ui-field` 使用 `--shadow-focus` 焦点环并排除全局轮廓。
+- 焦点态必须可见，使用 `--color-accent` 作为聚焦边框或焦点环。`main.css` 对 `button / a / input / textarea / select / [tabindex]` 统一提供 `:focus-visible` 轮廓；`.ui-field` 与所有 `input[type='search']` 使用自己的边框/`--shadow-focus` 焦点环并排除全局轮廓（unlayered 规则优先于 Tailwind utilities，必须显式排除，否则叠成双环）。
+- 搜索输入框统一归一化原生外观：`main.css` 关闭 `input[type='search']` 的 `-webkit-appearance: searchfield` 与 `::-webkit-search-cancel-button`，避免 WebView2 额外绘制不受语义 token 控制的系统蓝 X 和装饰；清空入口由页面提供，不自绘第二个清除按钮。每个搜索框必须保留一处可见焦点态（`focus:border-accent` / `focus:ring` / 容器 `focus-within`），由 `tests/frontend/search-input-native-appearance.test.ts` 静态守卫。
 - 不只用颜色传达状态，配合图标或文字。
 - 键盘可达：所有主要操作有快捷键或 Tab 路径。
 
