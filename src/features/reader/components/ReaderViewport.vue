@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ReaderTextBody from '@/features/reader/components/ReaderTextBody.vue'
+import type { RenderedBlock } from '@/features/reader/services/markdownSegments'
 
 type ReaderMode = 'epub' | 'text' | 'pdf' | null
 
@@ -30,6 +31,8 @@ const props = defineProps<{
   chromeTopInset: number
   chapterTitle: string
   paragraphs: TextParagraph[]
+  markdown: boolean
+  markdownBlocks: RenderedBlock[]
   textViewerStyle: Record<string, string | number | undefined>
   textRulerMaskStyle: Record<string, string> | undefined
   readerTextStyle: Record<string, string | number | undefined>
@@ -123,6 +126,8 @@ function bindTextViewer(element: unknown): void {
           :paragraph-spacing="paragraphSpacing"
           :first-line-indent="firstLineIndent"
           :highlight-fill="highlightFill"
+          :markdown="markdown"
+          :blocks="markdownBlocks"
         />
       </div>
     </div>

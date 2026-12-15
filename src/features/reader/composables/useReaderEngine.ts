@@ -20,6 +20,7 @@ interface ReaderEngineOptions {
   pdfViewer: { readonly value: HTMLElement | null }
   toc: { value: ReaderTocItem[] }
   textSource: { value: string }
+  textFormat: { value: 'txt' | 'md' }
   textChapterIndex: { value: number }
   textPercent: { value: number }
   pdfOutline: { value: ReaderTocItem[] }
@@ -46,6 +47,7 @@ export function useReaderEngine(options: ReaderEngineOptions) {
     pdfViewer,
     toc,
     textSource,
+    textFormat,
     textChapterIndex,
     textPercent,
     pdfOutline,
@@ -104,6 +106,7 @@ export function useReaderEngine(options: ReaderEngineOptions) {
 
     mode.value = 'text'
     textSource.value = text
+    textFormat.value = relativePath.toLowerCase().endsWith('.md') ? 'md' : 'txt'
     applyTextChapters()
     textChapterIndex.value = 0
     textPercent.value = 0

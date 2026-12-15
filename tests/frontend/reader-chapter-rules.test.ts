@@ -12,6 +12,7 @@ describe('useReaderChapterRules', () => {
 
     const rules = useReaderChapterRules({
       textSource: ref('第一段\n第二段'),
+      textFormat: ref<'txt' | 'md'>('txt'),
       textChapters,
       textChapterIndex,
       scrollText,
@@ -33,6 +34,7 @@ describe('useReaderChapterRules', () => {
 
     const rules = useReaderChapterRules({
       textSource: ref(''),
+      textFormat: ref<'txt' | 'md'>('txt'),
       textChapters: ref<TextChapter[]>([]),
       textChapterIndex: ref(0),
       scrollText,
@@ -49,6 +51,7 @@ describe('useReaderChapterRules', () => {
   it('exposes a chapter rules panel state', () => {
     const rules = useReaderChapterRules({
       textSource: ref(''),
+      textFormat: ref<'txt' | 'md'>('txt'),
       textChapters: ref<TextChapter[]>([]),
       textChapterIndex: ref(0),
       scrollText: () => {},

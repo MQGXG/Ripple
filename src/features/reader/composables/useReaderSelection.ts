@@ -20,9 +20,14 @@ export function useReaderSelection(options: ReaderSelectionOptions) {
   const { mode, textChapterIndex, pdfViewer, pdfPage, currentHref, clearAdapterSelection } = options
   const selection = ref<ReaderSelection | null>(null)
 
-  function closestTextParagraph(node: Node | null): HTMLElement | null {
+  function closestTextAnchor(node: Node | null): HTMLElement | null {
     const element = node instanceof Element ? node : node?.parentElement
-    return element?.closest<HTMLElement>('p[data-text-start]') ?? null
+    return element?.closest<HTMLElement>('[data-run-start], p[data-text-start]') ?? null
+  }
+
+  function anchorStart(element: HTMLElement): number {
+    if (element.dataset.runStart !== undefined) return Number(element.dataset.runStart)
+    return Number(element.dataset.textStart ?? 0)
   }
 
   function captureTextSelection(): void {
@@ -36,8 +41,8 @@ export function useReaderSelection(options: ReaderSelectionOptions) {
     }
 
     const range = browserSelection.getRangeAt(0)
-    const startParagraph = closestTextParagraph(range.startContainer)
-    const endParagraph = closestTextParagraph(range.endContainer)
+    const startParagraph = closestTextAnchor(range.startContainer)
+    const endParagraph = closestTextAnchor(range.endContainer)
 
     if (!startParagraph || !endParagraph) return
 
@@ -49,8 +54,8 @@ export function useReaderSelection(options: ReaderSelectionOptions) {
     endRange.selectNodeContents(endParagraph)
     endRange.setEnd(range.endContainer, range.endOffset)
 
-    const start = Number(startParagraph.dataset.textStart ?? 0) + startRange.toString().length
-    const end = Number(endParagraph.dataset.textStart ?? 0) + endRange.toString().length
+    const start = anchorStart(startParagraph) + startRange.toString().length
+    const end = anchorStart(endParagraph) + endRange.toString().length
 
     if (end <= start) return
 

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
+import { parseMarkdownHeading } from './markdownReader'
 import { splitTextChaptersBy, type ChapterTitleMatcher, type TextChapter } from './textReader'
 
 export interface ChapterMatchRule {
@@ -129,6 +130,88 @@ export function splitTextChaptersWithRules(text: string, rules: ChapterMatchRule
   const compiled = compileChapterRules(rules)
   const matcher: ChapterTitleMatcher = (line) => matchChapterTitle(line, compiled)
   return splitTextChaptersBy(text, matcher)
+}
+
+/**
+ * Markdown 章节拆分：
+ * 1. 统计各层级标题数量，取「出现次数 ≥ 2 的最浅层级」作为章节层级；
+ * 2. 文档开头单独的一个一级标题视为书名，不进入正文；
+ * 3. 章节层级标题之前的内容作为「前言」保留。
+ * 没有标题时返回空数组，交给 TXT 章节规则兜底。
+ */
+export function splitMarkdownChapters(text: string): TextChapter[] {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const headings: Array<{ level: number; title: string; index: number }> = []
+
+  lines.forEach((line, index) => {
+    const heading = parseMarkdownHeading(line)
+
+    if (heading) headings.push({ ...heading, index })
+  })
+
+  if (headings.length === 0) return []
+
+  const counts = new Map<number, number>()
+
+  for (const heading of headings) {
+    counts.set(heading.level, (counts.get(heading.level) ?? 0) + 1)
+  }
+
+  const repeated = [...counts.entries()]
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => a[0] - b[0])
+  const level = repeated[0]?.[0] ?? Math.min(...headings.map((heading) => heading.level))
+  const chapterHeadings = headings.filter((heading) => heading.level === level)
+  const chapters: TextChapter[] = []
+  const firstIndex = chapterHeadings[0]!.index
+  let contentStart = 0
+
+  if (level > 1 && counts.get(1) === 1) {
+    const bookTitle = headings.find((heading) => heading.level === 1)
+
+    if (bookTitle && bookTitle.index <= 1) {
+      contentStart = bookTitle.index + 1
+
+      while (contentStart < lines.length && lines[contentStart]!.trim() === '') {
+        contentStart += 1
+      }
+    }
+  }
+
+  const preface = lines.slice(contentStart, firstIndex).join('\n').trim()
+
+  if (preface) chapters.push({ title: '前言', content: preface })
+
+  for (let index = 0; index < chapterHeadings.length; index += 1) {
+    const current = chapterHeadings[index]!
+    const next = chapterHeadings[index + 1]
+    const content = lines
+      .slice(current.index + 1, next ? next.index : lines.length)
+      .join('\n')
+      .trim()
+
+    chapters.push({ title: current.title, content })
+  }
+
+  return chapters
+}
+
+/**
+ * 按格式选择拆章方式：Markdown 优先标题，TXT 使用用户章节规则。
+ * 章节规则面板仍只对 TXT 生效，Markdown 的标题层级才是结构来源。
+ */
+export function splitChaptersForFormat(
+  text: string,
+  rules: ChapterMatchRule[],
+  format: 'txt' | 'md',
+): TextChapter[] {
+  if (format === 'md') {
+    const chapters = splitMarkdownChapters(text)
+
+    if (chapters.length > 0) return chapters
+  }
+
+  return splitTextChaptersWithRules(text, rules)
 }
 
 export function previewChapterRule(

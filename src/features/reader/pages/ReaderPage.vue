@@ -26,6 +26,7 @@ import { useReaderParagraphMode } from '@/features/reader/composables/useReaderP
 import { useReaderPanels } from '@/features/reader/composables/useReaderPanels'
 import { useReaderLists } from '@/features/reader/composables/useReaderLists'
 import { useReaderTextSegments } from '@/features/reader/composables/useReaderTextSegments'
+import { useReaderMarkdownBlocks } from '@/features/reader/composables/useReaderMarkdownBlocks'
 import { useReaderViewMeta } from '@/features/reader/composables/useReaderViewMeta'
 import { useReaderEffects } from '@/features/reader/composables/useReaderEffects'
 import { useReaderCursor } from '@/features/reader/composables/useReaderCursor'
@@ -94,6 +95,7 @@ const textViewer = ref<HTMLDivElement | null>(null)
 const pdfViewer = ref<HTMLDivElement | null>(null)
 const textChapters = ref<TextChapter[]>([])
 const textSource = ref('')
+const textFormat = ref<'txt' | 'md'>('txt')
 const textChapterIndex = ref(0)
 const textPercent = ref(0)
 const pdfPage = ref(1)
@@ -199,6 +201,7 @@ const {
 
 const { chapterRules, chapterRulesOpen, applyTextChapters } = useReaderChapterRules({
   textSource,
+  textFormat,
   textChapters,
   textChapterIndex,
   scrollText: () => {
@@ -297,6 +300,7 @@ const {
   pdfViewer,
   toc,
   textSource,
+  textFormat,
   textChapterIndex,
   textPercent,
   pdfOutline,
@@ -732,6 +736,15 @@ const { textParagraphs } = useReaderTextSegments({
   currentTextChapter,
   currentTextHighlights,
   textSearchRange,
+})
+
+const isMarkdownBook = computed(() => textFormat.value === 'md' && mode.value === 'text')
+
+const { markdownBlocks } = useReaderMarkdownBlocks({
+  currentTextChapter,
+  currentTextHighlights,
+  textSearchRange,
+  enabled: isMarkdownBook,
 })
 
 const {
@@ -1271,6 +1284,8 @@ useReaderLifecycle({
       :chrome-top-inset="chromeTopInset"
       :chapter-title="textChapters[textChapterIndex]?.title ?? ''"
       :paragraphs="textParagraphs"
+      :markdown="isMarkdownBook"
+      :markdown-blocks="markdownBlocks"
       :text-viewer-style="textViewerStyle"
       :text-ruler-mask-style="textRulerMaskStyle"
       :reader-text-style="readerTextStyle"
@@ -1292,7 +1307,7 @@ useReaderLifecycle({
         v-if="readerSettingsOpen"
         :model-value="preferences"
         :theme-side="readerThemeSide"
-        :can-edit-chapter-rules="mode === 'text'"
+        :can-edit-chapter-rules="mode === 'text' && textFormat === 'txt'"
         :mode="mode"
         :style="panelInsetStyle"
         @update:model-value="updatePreferences"

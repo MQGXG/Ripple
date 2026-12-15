@@ -386,8 +386,8 @@ function segmentClass(active: boolean): string {
               class="flex items-center justify-between gap-3 rounded-lg px-2 py-2"
             >
               <div class="min-w-0">
-                <p class="text-xs text-ink/70">TXT / Markdown 分章</p>
-                <p class="mt-0.5 text-[11px] leading-5 text-ink/35">调整章节识别规则。</p>
+                <p class="text-xs text-ink/70">TXT 分章</p>
+                <p class="mt-0.5 text-[11px] leading-5 text-ink/35">调整 TXT 章节识别规则。</p>
               </div>
               <Button variant="secondary" size="xs" @click="emit('open-chapter-rules')">
                 <ReaderIcon name="list" class="h-3.5 w-3.5" />

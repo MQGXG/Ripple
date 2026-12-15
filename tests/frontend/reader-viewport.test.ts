@@ -31,6 +31,8 @@ function mountViewport(overrides: Record<string, unknown> = {}) {
       chromeTopInset: 56,
       chapterTitle: '第一章',
       paragraphs: [{ start: 0, segments: [{ text: '正文', color: null }] }],
+      markdown: false,
+      markdownBlocks: [],
       textViewerStyle: { paddingTop: '16px' },
       textRulerMaskStyle: undefined,
       readerTextStyle: { fontSize: '18px' },

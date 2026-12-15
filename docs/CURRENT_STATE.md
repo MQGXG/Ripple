@@ -71,6 +71,16 @@
 
 ## 5. 验证基线
 
+2026-12-15 Markdown 书库渲染（前端 + 文档，未改 IPC 契约与数据库）：
+
+- 根因：书库 `.md` 导入与 `.txt` 共用 `parse_text`，阅读器 `ReaderTextBody` 按空行切段后以 `whitespace-pre-wrap` 原样输出；标题 `#`、表格管道符、代码围栏、引用与不换行长行都按纯文本显示，且只有 `第N章` / `Chapter N` 能拆章。
+- 新增 `src/features/reader/services/markdownReader.ts`：一至六级标题、粗体 / 斜体 / 删除线、行内代码、围栏代码块、有序 / 无序 / 嵌套 / 任务列表、GFM 表格、引用、分割线、链接、转义与图片占位；每个可见片段携带原文字符偏移，`_` 只在不位于单词内部时参与强调，避免 `team_files_tree` 被误判。
+- 新增 `markdownSegments.ts`、`useReaderMarkdownBlocks.ts`、`ReaderMarkdownBody.vue`、`ReaderMarkdownInline.vue`：按高亮 / 搜索区间切分片段，表格与代码块横向滚动，Markdown 正文不使用首行缩进。
+- 章节：`chapterRules.ts` 新增 `splitMarkdownChapters`，取「出现次数 ≥ 2 的最浅标题层级」作为章节层级；文档开头单独的一级标题视为书名，首个章节标题之前内容保留为「前言」；无标题时回退 TXT 规则。`useReaderEngine` 记录 `textFormat`，章节规则面板只对 TXT 生效。
+- 偏移兼容：`useReaderSelection` 优先用 `[data-run-start]` 计算选区起止，`useReaderLocatorBridge` 改为按 `[data-text-start]` 定位；高亮、摘录、搜索仍按原文字符偏移存储，Markdown 标记不进入偏移。
+- 测试：新增 `tests/frontend/reader-markdown.test.ts`（解析、偏移、表格、列表、代码块、引用、切分与章节）与 `reader-markdown-body.test.ts`（渲染标签、偏移属性、高亮填充、任务列表）；用桌面真实文档 `团队文档接口文档.md` 做临时探针，逐 run 校验 `content.slice(start, end) === text` 后删除探针。
+- 验证：前端 149 个测试文件 / 828 个用例通过；`typecheck`、`lint`、`build`（ReaderPage 1,056.79 kB，沿用既有 >500 kB 告警）、`check:theme`、`check:structure`、`check:layers`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（372 通过，1 忽略）通过。真机 `pnpm tauri dev` 冒烟待补：Markdown 书籍标题 / 表格 / 代码块 / 列表观感，选区高亮与摘录偏移，浅 / 深 / 皮肤与 100–175% 缩放，长表格与代码块横向滚动。
+
 2026-12-14 封面拖拽添加（纯前端 + 文档，未改 IPC 契约）：
 
 - 书库书籍详情页、书库书籍详情浮层、码字台作品编辑弹窗的封面区域支持直接拖入图片设为封面；拖入时显示强调色描边与「松开设为封面」提示，仅接受 PNG / JPG / WebP（≤ 10 MB 仍由后端魔数校验），非图片给出提示。

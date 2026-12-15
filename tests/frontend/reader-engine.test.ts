@@ -52,6 +52,7 @@ function setup() {
   const mode = ref<'epub' | 'text' | 'pdf' | null>(null)
   const toc = ref<ReaderTocItem[]>([])
   const textSource = ref('')
+  const textFormat = ref<'txt' | 'md'>('txt')
   const textChapterIndex = ref(0)
   const textPercent = ref(0)
   const pdfOutline = ref<ReaderTocItem[]>([])
@@ -70,6 +71,7 @@ function setup() {
     pdfViewer: ref(document.createElement('div')),
     toc,
     textSource,
+    textFormat,
     textChapterIndex,
     textPercent,
     pdfOutline,

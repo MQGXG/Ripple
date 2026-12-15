@@ -85,7 +85,7 @@ export function useReaderLocatorBridge(options: ReaderLocatorBridgeOptions) {
 
     let target: HTMLElement | null = null
 
-    for (const paragraph of container.querySelectorAll<HTMLElement>('p[data-text-start]')) {
+    for (const paragraph of container.querySelectorAll<HTMLElement>('[data-text-start]')) {
       const start = Number(paragraph.dataset.textStart ?? 0)
 
       if (start <= offset) {
