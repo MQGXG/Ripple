@@ -1,8 +1,9 @@
-import { listen, type UnlistenFn } from '@/platform/events'
+import { emitTo, listen, type UnlistenFn } from '@/platform/events'
 import { getCurrentWindow } from '@/platform/window'
 import { WebviewWindow } from '@/platform/window'
 import type { Router } from 'vue-router'
 import {
+  COMPANION_CLOSE_REQUEST_EVENT,
   COMPANION_WINDOW_LABEL,
   isCompanionWindow,
   isDetachedReaderWindow,
@@ -10,6 +11,9 @@ import {
   openCompanionWindow,
 } from '@/features/reader/services/readerWindows'
 import { getRecentBooks } from '@/features/reader/services/readingProgress'
+
+const CLOSE_POLL_INTERVAL_MS = 25
+const CLOSE_POLL_MAX_ATTEMPTS = 20
 
 interface CompanionWindowOptions {
   router: Router
@@ -21,7 +25,8 @@ interface ReaderNavigationPayload {
 }
 
 /**
- * 伴读窗与独立窗的跨窗口联动：快捷键切换、伴读导航、收回主窗。
+ * 伴读窗与独立窗的跨窗口联动：快捷键打开/关闭伴读窗、伴读导航、收回主窗。
+ * 关闭伴读窗时先让伴读窗落盘进度，再销毁窗口，不保留隐藏的 WebView2。
  */
 export function useCompanionWindow(options: CompanionWindowOptions) {
   const { router } = options
@@ -31,20 +36,30 @@ export function useCompanionWindow(options: CompanionWindowOptions) {
   let unlistenDocked: UnlistenFn | null = null
   let unlistenCompanion: UnlistenFn | null = null
 
+  async function closeCompanion(companionWindow: WebviewWindow): Promise<void> {
+    try {
+      await emitTo(COMPANION_WINDOW_LABEL, COMPANION_CLOSE_REQUEST_EVENT, {})
+    } catch {
+      // 伴读窗可能已销毁或事件监听尚未就绪，交给下面的轮询与兜底关闭处理。
+    }
+
+    // 等待伴读窗保存进度并自行销毁；超时则直接关闭，避免保留隐藏 WebView。
+    for (let attempt = 0; attempt < CLOSE_POLL_MAX_ATTEMPTS; attempt += 1) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, CLOSE_POLL_INTERVAL_MS))
+      const remaining = await WebviewWindow.getByLabel(COMPANION_WINDOW_LABEL).catch(() => null)
+
+      if (!remaining) return
+    }
+
+    await companionWindow.close().catch(() => {})
+  }
+
   async function toggle(): Promise<void> {
     try {
       const companionWindow = await WebviewWindow.getByLabel(COMPANION_WINDOW_LABEL)
 
       if (companionWindow) {
-        const visible = await companionWindow.isVisible()
-
-        if (visible) {
-          await companionWindow.hide()
-        } else {
-          await companionWindow.show()
-          await companionWindow.setFocus()
-        }
-
+        await closeCompanion(companionWindow)
         return
       }
 

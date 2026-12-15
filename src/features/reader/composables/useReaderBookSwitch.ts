@@ -35,7 +35,7 @@ interface ReaderBookSwitchActions {
   closeSearch: () => void
   resetRulerWheelState: () => void
   centerRuler: () => void
-  flushProgress: () => void
+  flushProgress: () => void | Promise<void>
   destroyEngine: () => void
   resetProgress: () => void
   resetBookmarks: () => void
@@ -68,7 +68,7 @@ export function useReaderBookSwitch(options: ReaderBookSwitchOptions) {
     actions.closeSearch()
     actions.resetRulerWheelState()
     if (preferences.value.readingRuler) void nextTick(actions.centerRuler)
-    actions.flushProgress()
+    void actions.flushProgress()
     actions.destroyEngine()
     actions.resetProgress()
 

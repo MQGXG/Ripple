@@ -61,11 +61,11 @@ describe('useReaderProgress', () => {
     expect(saveProgress).toHaveBeenCalledWith('book-1', JSON.stringify({ type: 'pdf', page: 3 }), 42)
   })
 
-  it('flushes pending progress immediately', () => {
+  it('flushes pending progress immediately', async () => {
     const { bridge } = setup()
     bridge.scheduleSave(location())
 
-    bridge.flushProgress()
+    await bridge.flushProgress()
 
     expect(saveProgress).toHaveBeenCalledOnce()
   })
@@ -117,7 +117,7 @@ describe('useReaderProgress', () => {
     saveProgress.mockRejectedValueOnce(new Error('boom'))
 
     bridge.scheduleSave(location())
-    bridge.flushProgress()
+    await bridge.flushProgress()
 
     await vi.advanceTimersByTimeAsync(0)
     expect(bridge.hasLocation.value).toBe(true)

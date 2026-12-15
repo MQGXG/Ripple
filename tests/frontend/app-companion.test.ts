@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     setFocus: vi.fn(),
   },
   listen: vi.fn(),
+  emitTo: vi.fn(),
 }))
 
 vi.mock('@tauri-apps/plugin-global-shortcut', () => ({
@@ -26,6 +27,7 @@ vi.mock('@tauri-apps/plugin-global-shortcut', () => ({
 }))
 
 vi.mock('@/features/reader/services/readerWindows', () => ({
+  COMPANION_CLOSE_REQUEST_EVENT: 'reader-companion-close-request',
   COMPANION_WINDOW_LABEL: 'reader-companion',
   isTauriRuntime: mocks.isTauriRuntime,
   isCompanionWindow: mocks.isCompanionWindow,
@@ -42,6 +44,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
 }))
 
 vi.mock('@tauri-apps/api/event', () => ({
+  emitTo: mocks.emitTo,
   listen: mocks.listen,
 }))
 
@@ -109,39 +112,43 @@ describe('useCompanionWindow', () => {
     mocks.getRecentBooks.mockReset().mockResolvedValue([])
     mocks.getByLabel.mockReset().mockResolvedValue(null)
     mocks.listen.mockReset().mockResolvedValue(vi.fn())
+    mocks.emitTo.mockReset().mockResolvedValue(undefined)
     for (const fn of Object.values(mocks.currentWindow)) fn.mockReset().mockResolvedValue(undefined)
   })
 
-  it('hides a visible companion window', async () => {
+  it('requests closing the companion window and destroys it instead of hiding', async () => {
     const companionWindow = {
-      isVisible: vi.fn().mockResolvedValue(true),
-      hide: vi.fn().mockResolvedValue(undefined),
-      show: vi.fn(),
-      setFocus: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
     }
-    mocks.getByLabel.mockResolvedValue(companionWindow)
+    mocks.getByLabel.mockResolvedValueOnce(companionWindow).mockResolvedValue(null)
     const bridge = useCompanionWindow({ router: routerStub() })
 
     await bridge.toggle()
 
-    expect(companionWindow.hide).toHaveBeenCalledOnce()
-    expect(companionWindow.show).not.toHaveBeenCalled()
+    expect(mocks.emitTo).toHaveBeenCalledWith(
+      'reader-companion',
+      'reader-companion-close-request',
+      {},
+    )
+    expect(companionWindow.close).not.toHaveBeenCalled()
+    expect(mocks.openCompanionWindow).not.toHaveBeenCalled()
   })
 
-  it('shows and focuses a hidden companion window', async () => {
-    const companionWindow = {
-      isVisible: vi.fn().mockResolvedValue(false),
-      hide: vi.fn(),
-      show: vi.fn().mockResolvedValue(undefined),
-      setFocus: vi.fn().mockResolvedValue(undefined),
+  it('falls back to closing the companion window when it does not respond', async () => {
+    vi.useFakeTimers()
+    try {
+      const companionWindow = { close: vi.fn().mockResolvedValue(undefined) }
+      mocks.getByLabel.mockResolvedValue(companionWindow)
+      const bridge = useCompanionWindow({ router: routerStub() })
+
+      const toggling = bridge.toggle()
+      await vi.advanceTimersByTimeAsync(600)
+      await toggling
+
+      expect(companionWindow.close).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
     }
-    mocks.getByLabel.mockResolvedValue(companionWindow)
-    const bridge = useCompanionWindow({ router: routerStub() })
-
-    await bridge.toggle()
-
-    expect(companionWindow.show).toHaveBeenCalledOnce()
-    expect(companionWindow.setFocus).toHaveBeenCalledOnce()
   })
 
   it('opens a companion window for the current reader book', async () => {

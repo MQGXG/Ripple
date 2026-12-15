@@ -682,7 +682,7 @@ IPC：
 - 伴读窗与独立阅读窗共享同一套 `reader_window_open`；独立窗数量上限排除 `reader-float`。
 - 位置与尺寸按 `companion` 键记忆。
 - P2.1 增强：
-  - 全局快捷键 `Ctrl+Alt+R` 显示 / 隐藏伴读窗；没有伴读窗时打开当前或最近阅读书籍。
+  - 全局快捷键 `Ctrl+Alt+R` 打开 / 关闭伴读窗；关闭时先保存阅读进度再销毁窗口，不保留隐藏的 WebView2；没有伴读窗时打开当前或最近阅读书籍。
   - 伴读窗「更多」新增窗口置顶、任务栏图标、离开弱化开关。
   - 置顶与任务栏状态保存在 `localStorage`，重开伴读窗恢复。
   - 鼠标离开伴读窗时用画布色遮罩弱化，移入立即恢复。
@@ -695,7 +695,7 @@ IPC：
 | `src/features/reader/services/readerWindows.ts` | 伴读窗打开、收回、位置记忆 |
 | `src/App.vue` | 全局热键、伴读窗导航事件、主侧栏隐藏 |
 | `src/features/reader/pages/ReaderPage.vue` | 伴读窗紧凑外壳、置顶 / 任务栏 / 弱化 |
-| `src-tauri/capabilities/default.json` | 热键与窗口显隐权限 |
+| `src-tauri/capabilities/default.json` | 热键与窗口控制权限 |
 
 验证记录：
 

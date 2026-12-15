@@ -16,8 +16,8 @@
 pnpm installer
 ```
 
-- Tauri：`pnpm tauri build --no-bundle` 成功，生成 `src-tauri/target/release/ripple.exe`（20,499,456 字节，即 19.55 MiB，文件版本 1.0.0）。
-- Inno Setup：编译 `src-tauri/installer/Ripple.iss` 成功，生成 `build/installer/Ripple_1.0.0_x64-setup.exe`（10,478,060 字节，即 9.99 MiB，文件版本 1.0.0）。
+- Tauri：`pnpm tauri build --no-bundle` 成功，生成 `src-tauri/target/release/ripple.exe`（20,495,872 字节，即 19.55 MiB，文件版本 1.0.0）。
+- Inno Setup：编译 `src-tauri/installer/Ripple.iss` 成功，生成 `build/installer/Ripple_1.0.0_x64-setup.exe`（10,479,918 字节，即 9.99 MiB，文件版本 1.0.0）。
 - 仅重编安装包：`node scripts/build-installer.mjs --skip-build` 成功。
 
 ## 界面走查（96 DPI / 100%）
@@ -39,7 +39,7 @@ pnpm installer
 
 1. 界面走查：使用 `/DIR=D:\mycodeHub\Ripple\build\inno-test-install /NOICONS /CLOSEAPPLICATIONS` 走完界面并点击“安装”，确认安装成功后取消“运行 Ripple 观澜”并关闭安装程序。
 2. 最终安装包静默安装：`Ripple_1.0.0_x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<testDir> /CLOSEAPPLICATIONS`，退出码 0。
-   - 安装目录内出现：`ripple.exe`（20,499,456 字节，即 19.55 MiB）、`LICENSE.txt`（35,149 字节）、`THIRD_PARTY_NOTICES.md`（4,123 字节）、`unins000.exe`、`unins000.dat`。
+   - 安装目录内出现：`ripple.exe`（20,495,872 字节，即 19.55 MiB）、`LICENSE.txt`（35,149 字节）、`THIRD_PARTY_NOTICES.md`（4,123 字节）、`unins000.exe`、`unins000.dat`。
    - 开始菜单 `Ripple 观澜` 文件夹与 `Ripple 观澜.lnk` 快捷方式已创建（未勾选桌面快捷方式任务，因此未创建桌面快捷方式）。
    - 卸载注册表项显示版本 `1.0.0`，安装位置为测试目录。
 3. 静默卸载：`unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`，退出码 0；测试安装目录、开始菜单分组与卸载注册表项均已清理。

@@ -1,8 +1,10 @@
 import { ref } from 'vue'
+import { listen, type UnlistenFn } from '@/platform/events'
 import { getCurrentWindow } from '@/platform/window'
 import { toIpcError } from '@/services/ipc/invoke'
 import { getSetting, setSetting, SettingsKeys } from '@/services/settings'
 import {
+  COMPANION_CLOSE_REQUEST_EVENT,
   dockReaderWindow,
   isTauriRuntime,
   openCompanionWindow,
@@ -17,7 +19,7 @@ interface ReaderWindowOptions {
   detached: boolean
   bookId: { readonly value: string }
   currentLocatorJson: () => string | null
-  flushProgress: () => void
+  flushProgress: () => void | Promise<void>
   showNotice: ReaderNoticeFn
   windowBoundsKey: string
 }
@@ -51,6 +53,8 @@ export function useReaderWindow(options: ReaderWindowOptions) {
   const dimmed = ref(false)
 
   let boundsCleanup: (() => void) | null = null
+  let unlistenCloseRequest: UnlistenFn | null = null
+  let disposed = false
 
   async function restoreAndTrackBounds(): Promise<void> {
     if (!detached) return
@@ -59,16 +63,43 @@ export function useReaderWindow(options: ReaderWindowOptions) {
     boundsCleanup = trackReaderWindowBounds(options.windowBoundsKey)
   }
 
-  function applyCompanionFlags(): void {
+  async function closeAfterFlush(): Promise<void> {
+    try {
+      await flushProgress()
+    } finally {
+      await getCurrentWindow().close().catch(() => {})
+    }
+  }
+
+  async function listenForCloseRequest(): Promise<void> {
+    if (!companion || !isTauriRuntime()) return
+
+    const unlisten = await listen(COMPANION_CLOSE_REQUEST_EVENT, () => {
+      void closeAfterFlush()
+    })
+
+    if (disposed) {
+      unlisten()
+      return
+    }
+
+    unlistenCloseRequest = unlisten
+  }
+
+  async function applyCompanionFlags(): Promise<void> {
     if (!companion) return
 
     void getCurrentWindow().setAlwaysOnTop(alwaysOnTop.value).catch(() => {})
     void getCurrentWindow().setSkipTaskbar(skipTaskbar.value).catch(() => {})
+    await listenForCloseRequest().catch(() => {})
   }
 
   function cleanup(): void {
+    disposed = true
     boundsCleanup?.()
     boundsCleanup = null
+    unlistenCloseRequest?.()
+    unlistenCloseRequest = null
   }
 
   async function openDetached(): Promise<void> {
@@ -133,7 +164,7 @@ export function useReaderWindow(options: ReaderWindowOptions) {
   async function dockToMain(): Promise<void> {
     if (!isTauriRuntime()) return
 
-    flushProgress()
+    await flushProgress()
 
     try {
       await dockReaderWindow(bookId.value, currentLocatorJson())

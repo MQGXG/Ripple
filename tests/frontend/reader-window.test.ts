@@ -10,10 +10,12 @@ const mocks = vi.hoisted(() => ({
   restoreBounds: vi.fn(),
   trackBounds: vi.fn(),
   isTauriRuntime: vi.fn(),
+  listen: vi.fn(),
   currentWindow: {
     setAlwaysOnTop: vi.fn(),
     setSkipTaskbar: vi.fn(),
     startDragging: vi.fn(),
+    close: vi.fn(),
   },
 }))
 
@@ -28,12 +30,17 @@ vi.mock('@/services/settings', () => ({
 }))
 
 vi.mock('@/features/reader/services/readerWindows', () => ({
+  COMPANION_CLOSE_REQUEST_EVENT: 'reader-companion-close-request',
   openReaderWindow: mocks.openReaderWindow,
   openCompanionWindow: mocks.openCompanionWindow,
   dockReaderWindow: mocks.dockReaderWindow,
   restoreReaderWindowBounds: mocks.restoreBounds,
   trackReaderWindowBounds: mocks.trackBounds,
   isTauriRuntime: mocks.isTauriRuntime,
+}))
+
+vi.mock('@/platform/events', () => ({
+  listen: mocks.listen,
 }))
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -71,6 +78,7 @@ describe('useReaderWindow', () => {
     mocks.restoreBounds.mockReset().mockResolvedValue(undefined)
     mocks.trackBounds.mockReset().mockReturnValue(() => {})
     mocks.isTauriRuntime.mockReset().mockReturnValue(true)
+    mocks.listen.mockReset().mockResolvedValue(vi.fn())
     for (const fn of Object.values(mocks.currentWindow)) fn.mockReset().mockResolvedValue(undefined)
   })
 
@@ -135,6 +143,33 @@ describe('useReaderWindow', () => {
 
     expect(flushProgress).toHaveBeenCalledOnce()
     expect(mocks.dockReaderWindow).toHaveBeenCalledWith('book-1', '{"type":"pdf","page":2}')
+  })
+
+  it('flushes progress and closes the companion window on close request', async () => {
+    const { bridge, flushProgress } = setup({ companion: true })
+    flushProgress.mockResolvedValue(undefined)
+
+    await bridge.applyCompanionFlags()
+    const handler = mocks.listen.mock.calls[0]?.[1] as (() => void) | undefined
+    expect(mocks.listen).toHaveBeenCalledWith('reader-companion-close-request', expect.any(Function))
+    expect(handler).toBeDefined()
+
+    handler?.()
+
+    expect(flushProgress).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(mocks.currentWindow.close).toHaveBeenCalledOnce())
+  })
+
+  it('unlistens companion close requests during cleanup', async () => {
+    const unlisten = vi.fn()
+    mocks.listen.mockResolvedValue(unlisten)
+    const { bridge } = setup({ companion: true })
+
+    await bridge.applyCompanionFlags()
+    expect(mocks.listen).toHaveBeenCalledOnce()
+    bridge.cleanup()
+
+    expect(unlisten).toHaveBeenCalledOnce()
   })
 
   it('restores and tracks bounds only for detached windows', async () => {

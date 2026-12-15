@@ -11,7 +11,7 @@ interface ReaderLifecycleOptions {
   loadBackground: (bookId: string) => Promise<void>
   syncFullscreen: () => Promise<void>
   restoreAndTrackBounds: () => Promise<void>
-  applyCompanionFlags: () => void
+  applyCompanionFlags: () => void | Promise<void>
   scheduleChromeHide: (delay?: number) => void
   onFullscreenChange: () => void
   onReadingVisibilityChange: () => void
@@ -29,7 +29,7 @@ interface ReaderLifecycleOptions {
   resetRulerWheelState: () => void
   resetTextWheel: () => void
   clearRsvpTimer: () => void
-  flushProgress: () => void
+  flushProgress: () => void | Promise<void>
   destroyEngine: () => void
 }
 
@@ -73,7 +73,7 @@ export function useReaderLifecycle(options: ReaderLifecycleOptions) {
     void syncFullscreen()
 
     void restoreAndTrackBounds()
-    applyCompanionFlags()
+    void applyCompanionFlags()
 
     if (!companion && !preferences.value.chromePinned) {
       scheduleChromeHide(3000)
@@ -126,7 +126,7 @@ export function useReaderLifecycle(options: ReaderLifecycleOptions) {
       void document.exitFullscreen().catch(() => {})
     }
 
-    flushProgress()
+    void flushProgress()
     destroyEngine()
   })
 }

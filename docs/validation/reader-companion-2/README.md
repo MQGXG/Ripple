@@ -2,7 +2,7 @@
 
 ## 范围
 
-- 全局快捷键 `Ctrl+Alt+R` 显示 / 隐藏伴读窗。
+- 全局快捷键 `Ctrl+Alt+R` 打开 / 关闭伴读窗；关闭时先保存阅读进度再销毁窗口，不保留隐藏的 WebView2。
 - 没有伴读窗时：当前在主窗口阅读某本书则打开该书；否则打开最近阅读书籍。
 - 伴读窗「更多」新增：
   - `窗口置顶 / 取消置顶`
@@ -18,7 +18,7 @@
   - 主窗口 capability 开放 `allow-register`、`allow-unregister`、`allow-is-registered`。
 - `App.vue` 在主窗口挂载时注册 `CommandOrControl+Alt+R`，卸载时注销。
 - 快捷键行为：
-  - 已有伴读窗：`isVisible` 为真则 `hide`，否则 `show + setFocus`；
+  - 已有伴读窗：向伴读窗发送 `reader-companion-close-request`，伴读窗等待进度落盘后自行 `close()` 销毁；超时未响应则主窗口调用 `close()` 兜底，不再 `hide()` 保留隐藏窗口；
   - 无伴读窗：取当前阅读书籍或 `reader_get_recent` 最近一本，调用 `openCompanionWindow`。
 - 伴读窗设置键：
   - `ripple.reader.companion.alwaysOnTop`
@@ -26,7 +26,7 @@
   - `ripple.reader.companion.dimOnLeave`
 - 置顶 / 任务栏切换调用 `getCurrentWindow().setAlwaysOnTop()` 与 `setSkipTaskbar()`。
 - 离开弱化用 `data-companion-dim` 遮罩：`bg-canvas/75`、`pointer-events-none`、`opacity` 过渡；不改变窗口原生透明度。
-- 主窗口 capability 新增 `core:window:allow-hide`、`allow-show`、`allow-is-visible`，用于快捷键控制伴读窗。
+- 主窗口 capability 保留 `core:window:allow-show` 供收回主窗时显示主窗口；移除不再使用的 `core:window:allow-hide`、`core:window:allow-is-visible`。伴读窗自身使用 `core:window:allow-close` 完成销毁。
 
 ## 验证
 
@@ -57,9 +57,11 @@
 
 ### 全局快捷键
 
-- 第一次 `Ctrl+Alt+R`：伴读窗 `is_visible` 为 `true`。
-- 第二次：`false`（隐藏）。
-- 第三次：`true`（再次显示）。
+- 2026-12-15 起改为关闭即销毁（历史验证记录中“第二次隐藏、第三次显示”的方式已废弃）：
+  - 第一次 `Ctrl+Alt+R`：创建并显示伴读窗。
+  - 第二次：伴读窗保存进度后关闭并销毁，`WebviewWindow.getByLabel('reader-float')` 返回 `null`，进程列表中不再保留伴读窗的 WebView2。
+  - 第三次：重新创建伴读窗，并恢复上次书籍与阅读位置。
+  - 关闭即销毁后的真机冒烟与内存对比待补。
 - 验证后通过「收回」关闭伴读窗。
 
 ## 边界

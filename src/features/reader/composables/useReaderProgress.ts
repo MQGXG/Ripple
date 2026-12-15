@@ -53,14 +53,14 @@ export function useReaderProgress(options: ReaderProgressOptions) {
     }, SAVE_DELAY_MS)
   }
 
-  function flushProgress(): void {
+  async function flushProgress(): Promise<void> {
     if (saveTimer !== null) {
       window.clearTimeout(saveTimer)
       saveTimer = null
     }
 
     if (location.value) {
-      void persist(location.value)
+      await persist(location.value)
     }
   }
 
