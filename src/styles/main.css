@@ -83,8 +83,27 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
-/* 输入框使用自己的焦点环，避免与全局 outline 叠加 */
-.ui-field:focus-visible {
+/* WebView2（Chromium）下 input[type=search] 默认带 -webkit-appearance: searchfield：
+   它会额外渲染蓝色 ::-webkit-search-cancel-button 与原生装饰，颜色不受语义 token 控制，
+   还会和页面自己的清空按钮、焦点环叠成两个 X 与「框中框」。
+   统一去掉原生外观，清空入口与焦点态一律由页面用语义类提供。 */
+input[type='search'] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* display:none 而非只改 appearance：构建会归一化 -webkit- 前缀，
+   伪元素上依赖前缀别名并不可靠，直接不参与布局与绘制最确定。 */
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* 输入框使用自己的焦点环，避免与全局 outline 叠成双环。
+   这条规则在 unlayered 层，优先级高于 Tailwind utilities 的 outline-none / focus:outline-none，
+   所以想自己表达焦点态的输入框必须在这里显式排除。搜索框统一由页面的 focus:border-accent、
+   focus:ring 或容器的 focus-within 表达，不再叠一圈 2px 全局轮廓。 */
+.ui-field:focus-visible,
+input[type='search']:focus-visible {
   outline: none;
 }
 

@@ -560,7 +560,7 @@ function formatUpdatedAt(value: string): string {
       <input
         v-model="memos.query.value"
         type="search"
-        class="h-8 w-64 rounded border border-line bg-surface px-2 text-xs text-ink outline-none placeholder:text-ink/30"
+        class="h-8 w-64 rounded border border-line bg-surface px-2 text-xs text-ink focus:border-accent placeholder:text-ink/30"
         placeholder="搜索标题或正文"
         aria-label="搜索备忘录"
       />

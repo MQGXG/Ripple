@@ -69,6 +69,8 @@ export interface SearchResult {
 - 列表复用 `useScrollBatch` 分批渲染：首屏 30 条，滚动到末尾自动追加，也可点「继续显示」显式加载；行用 `[content-visibility:auto]` 与 `[contain-intrinsic-size:auto_88px]`，屏外行不参与布局与绘制，DOM 数量不随结果总量增长。分段后是嵌套 `v-for`，`v-memo` 会触发 `vue/valid-v-memo`（该指令不允许出现在 v-for 内部），因此不在这里使用；选中态变化只影响已挂载的那批行。
 - 某一类触及每类上限时提示「换个更具体的词能看到更多」，不假装结果已穷尽。
 - 1–2 个字符与 3 个字符以上都能搜索；空结果、加载中与错误状态有独立提示。
+- **空态是「检索台」**：输入框是单一容器，不套第二层卡片；空态与结果态共用同一个 `lg:grid-cols-[180px_minmax(0,1fr)]` 骨架，左目录始终在位，输入后布局不跳变。空态目录不带计数、点击为预选范围（`pendingGroup`），右栏列出 5 个入口「能搜到什么」，点一行即预选该入口并聚焦输入框，搜索完成后按预选范围筛选。不把提示文字居中放在空白屏上。
+- 输入框只有一个清空入口：页面自己的 `×` 按钮（带 `aria-label`）与 Esc。`main.css` 关闭 WebView2 下 `input[type='search']` 的原生 `searchfield` 外观与 `::-webkit-search-cancel-button`，否则会出现系统蓝色 X 与页面清空按钮并排；同时把 `input[type='search']:focus-visible` 排除全局 outline，焦点态由容器的 `focus-within` 边框与 `--shadow-focus` 表达，不再叠成「框中框」。回归断言见 `tests/frontend/search-input-native-appearance.test.ts`。
 
 ## 4. 中文检索策略
 

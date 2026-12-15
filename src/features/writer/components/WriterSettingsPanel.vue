@@ -335,7 +335,7 @@ function resetAll() {
             <input
               v-model="fontQuery"
               type="search"
-              class="h-8 w-full rounded border border-line bg-surface px-2 text-xs text-ink outline-none placeholder:text-ink/30"
+              class="h-8 w-full rounded border border-line bg-surface px-2 text-xs text-ink focus:border-accent placeholder:text-ink/30"
               placeholder="搜索导入字体"
               aria-label="搜索导入字体"
             />

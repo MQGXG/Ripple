@@ -237,6 +237,39 @@ describe('SearchPage 结果布局', () => {
     expect(placeholder).toContain('作者')
   })
 
+  it('空态是检索台：与结果态共用目录骨架，并给出 5 个可点范围', () => {
+    searchAll.mockResolvedValue([])
+    const wrapper = mount(SearchPage)
+
+    expect(
+      wrapper
+        .get('[data-search-groups]')
+        .findAll('button')
+        .map((item) => item.text()),
+    ).toEqual(['全部', '写作章节', '备忘录', '角色', '书库', '摘录与笔记'])
+    expect(wrapper.get('[data-search-welcome]').text()).toContain('输入关键词开始搜索')
+    expect(wrapper.findAll('[data-search-scope]')).toHaveLength(5)
+    expect(wrapper.text()).toContain('点一个范围可以只在该范围内查找')
+  })
+
+  it('检索台预选范围后，输入结果只落在该入口', async () => {
+    searchAll.mockResolvedValue([documentResult(0), bookResult(1)])
+
+    const wrapper = mount(SearchPage)
+    const scope = wrapper
+      .findAll('[data-search-scope]')
+      .find((item) => item.text().includes('书库'))!
+    await scope.trigger('click')
+
+    expect(scope.attributes('aria-pressed')).toBe('true')
+
+    await search(wrapper, '路')
+
+    expect(hitCount(wrapper)).toBe(1)
+    expect(wrapper.text()).toContain('书籍 1')
+    expect(wrapper.text()).not.toContain('章节 0')
+  })
+
   it('分批渲染时段头仍显示该入口总条数', async () => {
     searchAll.mockResolvedValue([
       ...Array.from({ length: 40 }, (_, index) => documentResult(index)),
